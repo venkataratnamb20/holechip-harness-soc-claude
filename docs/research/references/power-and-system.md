@@ -1,6 +1,6 @@
-# Research note 2: power and system references
+# Power and system references
 
-Researched 13 December 2026 for the harness plan ([PLAN.md](../PLAN.md)). This note covers provided references 5–8 and the attached Intel Core Ultra 200S datasheet, Volume 1 (doc 832586, rev 007, March 2026).
+Researched 13 December 2026 for the harness plan ([PLAN.md](../../PLAN.md)). This note covers provided references 5–8 and the attached Intel Core Ultra 200S datasheet, Volume 1 (doc 832586, rev 007, March 2026).
 
 From the Intel PDF, about 75 pages were read: the table of contents and the NPU, power-management, power-delivery and thermal chapters.
 

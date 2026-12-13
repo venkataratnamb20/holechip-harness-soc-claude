@@ -1,6 +1,6 @@
-# Research note 1: NPU datasheet references
+# NPU datasheet references
 
-Researched 13 December 2026 for the harness plan ([PLAN.md](../PLAN.md)). All four pages loaded directly.
+Researched 13 December 2026 for the harness plan ([PLAN.md](../../PLAN.md)). All four pages loaded directly.
 
 None of the four is a full production NPU datasheet:
 

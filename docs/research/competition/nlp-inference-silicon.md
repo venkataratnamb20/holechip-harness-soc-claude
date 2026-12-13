@@ -1,6 +1,6 @@
-# Research note 3: competitive landscape for NLP and LLM inference silicon
+# Competitive landscape for NLP and LLM inference silicon
 
-Researched 13 December 2026 for stage S2 of the harness plan ([PLAN.md](../PLAN.md)).
+Researched 13 December 2026 for stage S2 of the harness plan ([PLAN.md](../../PLAN.md)).
 
 - "n/s" means the cited source doesn't state the value. Treat it as a data gap, not a zero.
 - Source numbers in [brackets] point to the list at the end.
@@ -32,7 +32,7 @@ Researched 13 December 2026 for stage S2 of the harness plan ([PLAN.md](../PLAN.
 | Apple | M5 (16-core ANE + GPU neural accelerators) | Oct 2025 | ANE n/s; GPU AI >4× M4 | n/s | 153 GB/s unified, 32 GB | n/s | 3 nm | n/s | Core ML, Metal 4 | [18] |
 | MediaTek | Dimensity 9500 NPU 990 (compute-in-memory) | 2025 | n/s (2× prior gen) | ≤56% lower peak power | LPDDR5X-10667, 10 MB SLC | n/s | TSMC N3P | ">2× faster token generation" | n/s | [19] |
 
-Arrow Lake's NPU is covered in research note 2: 2 tiles × 4 TOPS INT8 at 1 GHz.
+Arrow Lake's NPU is covered in [power and system references](../references/power-and-system.md): 2 tiles × 4 TOPS INT8 at 1 GHz.
 
 ## 3. Datacenter LLM inference
 

@@ -1,6 +1,6 @@
-# Research note 4: ASIC lifecycle, teams, gates and standards
+# ASIC lifecycle, teams, gates and standards
 
-Researched 13 December 2026 for the stages, roles and gates in [PLAN.md](../PLAN.md).
+Researched 13 December 2026 for the stages, roles and gates in [PLAN.md](../../PLAN.md).
 
 Source tags [Sn] refer to the list at the end. Numbers marked **(typ.)** are common industry rules of thumb that no fetched source confirmed. They are configurable defaults, not standards.
 

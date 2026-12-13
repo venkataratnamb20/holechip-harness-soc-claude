@@ -15,11 +15,14 @@ The plan is at the planning stage. No plugin code exists yet.
 | [docs/PLAN.md](docs/PLAN.md) | The harness plan: target chip, stage map, teams and RACI, stage-by-stage exit checks, subagents, skills, commands, hooks, MCP servers, layout, roadmap, risks, sources |
 | [docs/images/stage-map.png](docs/images/stage-map.png) | Stage flow: 17 stages, 13 gates (Mermaid source in PLAN.md) |
 | [docs/images/harness-architecture.png](docs/images/harness-architecture.png) | How commands, subagents, hooks, MCP servers and gate review fit together |
-| [docs/research/01-datasheet-references.md](docs/research/01-datasheet-references.md) | TI, Columbia, Gateworks and Coral NPU references; datasheet checklist |
-| [docs/research/02-power-and-system-references.md](docs/research/02-power-and-system-references.md) | CSEM, NXP, Intel Core Ultra 200S and Gateworks references; power-state requirements |
-| [docs/research/03-competitive-landscape.md](docs/research/03-competitive-landscape.md) | Edge, client and datacenter LLM inference silicon; benchmarks; scorecard |
-| [docs/research/04-lifecycle-teams-gates.md](docs/research/04-lifecycle-teams-gates.md) | ASIC lifecycle, teams, gate reviews and standards |
-| [docs/research/05-harness-tooling.md](docs/research/05-harness-tooling.md) | Claude Code plugin format, EDA MCP servers, open and commercial EDA tools |
+| [docs/research/](docs/research/README.md) | Research index: the evidence behind the plan, grouped by topic |
+| [docs/research/references/npu-datasheets.md](docs/research/references/npu-datasheets.md) | TI, Columbia, Gateworks and Coral NPU references; datasheet checklist |
+| [docs/research/references/power-and-system.md](docs/research/references/power-and-system.md) | CSEM, NXP, Intel Core Ultra 200S and Gateworks references; power-state requirements |
+| [docs/research/competition/nlp-inference-silicon.md](docs/research/competition/nlp-inference-silicon.md) | Edge, client and datacenter LLM inference silicon; benchmarks; scorecard |
+| [docs/research/lifecycle/asic-lifecycle-teams-gates.md](docs/research/lifecycle/asic-lifecycle-teams-gates.md) | ASIC lifecycle, teams, gate reviews and standards |
+| [docs/research/harness/claude-code-plugin-format.md](docs/research/harness/claude-code-plugin-format.md) | Claude Code plugin layout, manifest, skills, subagents, hooks |
+| [docs/research/harness/mcp-servers.md](docs/research/harness/mcp-servers.md) | MCP servers for EDA, literature and tracking; commercial agentic EDA |
+| [docs/research/harness/eda-tools.md](docs/research/harness/eda-tools.md) | Open-source EDA tools by stage, open PDKs, shuttles, commercial equivalents |
 
 ## Plan at a glance
 
