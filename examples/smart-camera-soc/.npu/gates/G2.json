@@ -1,0 +1,107 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "example-product-owner",
+  "decided_at": "2026-12-14T14:50:19Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "6 documents have a control table and revision history"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/target-spec-sheet.md, docs/product-research/requirements/power-states.md, docs/product-research/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "96 budget rows in 19 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 21, PR 25, REQ 72, SPEC 82)"
+    },
+    {
+      "id": "automotive_requirements",
+      "passed": true,
+      "detail": "automotive profile off"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "frozen files unchanged (1 hashed)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "G2 auto: 11/11 checks green. Human-judgement items G2-H1 to G2-H10 judged pass by the example's product owner (agent; no user present): sampled REQ rows single and testable; budget roots and margins stated, spec rows agree with budget roots; power-state and interface rows cite REQ and budget rows; every Must REQ has a SPEC row; ADR-0001 (pilot), ADR-0003 (node and memory), ADR-0004 (numerics), ADR-0005 (core and system interfaces); chief-architect sign-off line in the spec header; change control via the G2 freeze glob and the CLAUDE.md ECO procedure, accepted by the product owner; WL-01 change recorded in ADR-0002; S3 risks added; tile fit 4x4 in 1 slot recorded. G2-H11 to H13 n/a (automotive off).",
+  "freeze": [
+    "docs/product-research/**"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/competition/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/competition/benchmarks.md": "e7cb0d5678197c45e4f60b3814f7de0a23909f47b6c4709b0b6b95d0b18c69d8",
+    "docs/product-research/competition/competitive-brief.md": "49a43ec3a81c553b1abee6f2d92381356ca1b9340461afe8859fcc745fd51092",
+    "docs/product-research/competition/competitors.md": "216c89f578e829c50c045255bc2a68dfa06337f51e5313b3a0d051bf7bc95470",
+    "docs/product-research/competition/scorecard.md": "eedf22a8759798c6ed34a995f5fea0da3bbb38063e963d4508dd6ffa50fbc25f",
+    "docs/product-research/concept/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/concept/business-case.md": "d64310efedce76f3c9555ae0a629d127a0a4129804f1e1a33ab2aa0242f8dc11",
+    "docs/product-research/concept/ideation.md": "2b56b507f8ff4986a4e5fcef0cce06cfb1c6b7e8ab1c0706c794aa29eff2cf2e",
+    "docs/product-research/concept/market-model.toml": "5b78f3b6c201fb88076f0616258e9f117f8a7781864da93c86e60ba631613490",
+    "docs/product-research/concept/market-sizing.md": "f9a5ad987b6bb4c6dc347ae63057b87fff4b627bef84a91cd4007e48a50c0840",
+    "docs/product-research/concept/mrd.md": "6e61a5b8386d7cff1f321164d26b96b5b82ccfccc68e3c3a96a7bb80a076c712",
+    "docs/product-research/concept/nre-cost-model.md": "aa0464f68f07afdc300087541922195d240286def31b49b30a2951f085603299",
+    "docs/product-research/concept/nre-inputs.toml": "9ae7e56f37c3c6b390065f9800b9015691778dcb95f6409420be0f18474003b9",
+    "docs/product-research/concept/shuttle-scores.toml": "7eb31e18706086c83cdd5a59b1b813e5893fa6aee98a0f4c4598465e07dabb26",
+    "docs/product-research/concept/tile-fit.toml": "2e1f74e912217b671debfd013c253c5d027beb109041576606027663bc081b8e",
+    "docs/product-research/concept/workload-catalogue.md": "11617ea68fc31c85eed17753dd99b5a84ef17ef62df0a45da8413f4ab3f3b54d",
+    "docs/product-research/requirements/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/requirements/interfaces.md": "569bab3b047b4e7ba78e8716971b3af04fa7fbcb27134d57ce8c56ad015a8cc2",
+    "docs/product-research/requirements/power-states.md": "42a8abded61ea562532deaef3fd388d804697c7c9b29fdd911d49910af0acfb9",
+    "docs/product-research/requirements/ppa-budget.md": "44e48a83281be9ba9ea024abc530708b03956067f413adba77667a89c0b62632",
+    "docs/product-research/requirements/prd.md": "29bb11b44231838471bb4c11f73e1a2bac5d0947df2ea0ff361433904f2b1980",
+    "docs/product-research/requirements/srs.md": "ff288b4288c83e54de6bfd95055d5eca8eec5d99009658e86e26aca99df6623d",
+    "docs/product-research/requirements/target-spec-sheet.md": "a3cf57002991e171793714bebbd3f12af862dc2bdf53375b089e3bf5669cdca1",
+    "docs/product-research/requirements/traceability.md": "04df56ac1623bf69ef02a2b72270d199956eae1106adf3c3d7ad46083129ac93"
+  },
+  "doc_versions": {
+    "docs/product-research/requirements/prd.md": "1.0",
+    "docs/product-research/requirements/srs.md": "1.0",
+    "docs/product-research/requirements/ppa-budget.md": "1.0",
+    "docs/product-research/requirements/power-states.md": "1.0",
+    "docs/product-research/requirements/interfaces.md": "1.0",
+    "docs/product-research/requirements/target-spec-sheet.md": "1.0"
+  },
+  "git": {
+    "commit": "b6191011751463f6821f59c438b218b54827e19d",
+    "dirty": false
+  },
+  "tag": "npu/smart-camera-soc/G2"
+}
