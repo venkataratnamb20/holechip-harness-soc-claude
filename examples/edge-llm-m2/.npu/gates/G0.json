@@ -1,0 +1,33 @@
+{
+  "gate": "G0",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "auto",
+  "decided_at": "2026-12-14T13:46:08Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "3 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "toolchain_lock",
+      "passed": true,
+      "detail": "toolchain.lock OK: python 3.13.18, git found"
+    }
+  ],
+  "notes": "G0 auto: 3/3 checks green (artifacts_exist, state_valid, toolchain_lock); S0 files committed in 0c93763. Settings preset for the example by its product owner.",
+  "freeze": [],
+  "frozen_hashes": {},
+  "doc_versions": {},
+  "git": {
+    "commit": "0c93763830e68626dc6dcfcb483333d2877626ac",
+    "dirty": false
+  },
+  "tag": "npu/edge-llm-m2/G0"
+}
