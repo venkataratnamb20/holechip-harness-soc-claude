@@ -1,0 +1,54 @@
+# Bottom-up market model for edge-llm-m2 (market-sizing skill, revenue mode).
+# Model year 2026, USD. Every number is tagged; the tags are described in [tags]
+# and repeated in the Sources and Assumptions sections of market-sizing.md.
+# Run: python3 skills/market-sizing/scripts/market_model.py docs/product-research/concept/market-model.toml --strict
+
+[meta]
+currency = "USD"
+year = 2026
+max_ratio = { value = 3.0, tag = "A13" }
+
+[tags]
+S1 = "IDC, China industrial computer market press release, 2025-06-19, read 2026-12-14: 3.69 million units in 2024, forecast 6.93 million units in 2029. https://www.idc.com/resource-center/press-releases/idc-industry-transformation-shapes-market-opportunities-chinas-industrial-computer-market-stabilizes-and-rebounds/"
+S2 = "Gartner press release, 2025-08-28, read 2026-12-14: 143,113 thousand AI PCs in 2026, 54.7% of PC shipments. https://www.gartner.com/en/newsroom/press-releases/2025-08-28-gartner-says-artificial-intelligence-pcs-will-represent-31-percent-of-worldwide-pc-market-by-the-end-of-2025"
+S3 = "Grand View Research, edge AI accelerators market report page, published August 2026, read 2026-12-14: USD 10.0 B in 2025, USD 13.1 B in 2026, USD 88.4 B by 2033; processors CPU, GPU, ASIC, FPGA; devices smartphones, IoT devices, robots, cameras. https://www.grandviewresearch.com/industry-analysis/edge-ai-accelerators-market-report"
+S4 = "MarketsandMarkets, edge AI hardware press release (page shows 2025-06-25 and 2025-07-04), read 2026-12-14: USD 26.14 B in 2025, USD 58.90 B by 2030; processors CPU, GPU, ASIC. https://www.marketsandmarkets.com/PressReleases/edge-ai-hardware.asp"
+A1 = "China industrial computer shipments in 2026 interpolated at the constant growth rate between IDC's 2024 actual and 2029 forecast: 3.69 M x (6.93 / 3.69)^(2/5) = 4.75 M units."
+A2 = "China's share of global industrial PC unit shipments taken as 50%; no free global unit count was found. Global units = 4.75 M / 0.5 = 9.50 M. Cross-check: Mordor Intelligence puts the global IPC market at USD 5.87 B in 2026, which implies an average IPC price of about USD 620 at 9.50 M units."
+A3 = "Share of 2026 industrial PCs and edge boxes that ship with a discrete LLM-capable AI accelerator module; low 2%, high 8% in the sensitivity table."
+A4 = "Module ASP to OEMs and system integrators at volume, below the distributor single-unit prices of comparable modules (USD 130 to USD 249); low USD 60, high USD 130."
+A5 = "Serviceable share of the IPC segment: a free M.2 2280 M-key slot with PCIe Gen3 x4, a Linux host (x86-64 or Arm64) and workloads inside 1-3B LLMs plus vision."
+A6 = "Obtainable share of the IPC SAM by year 3 after launch for a new module vendor with one product."
+A7 = "PCs without an integrated NPU in 2026 = 143,113 thousand AI PCs / 0.547 x (1 - 0.547) = 118.5 M units (arithmetic on S2)."
+A8 = "Share of non-AI PCs (desktops, thin clients, workstations, laptops with a second M.2 2280 slot) that add an LLM accelerator module; low 0.1%, high 0.4%."
+A9 = "Serviceable share of the PC segment: a free M.2 2280 M-key slot and a Linux host; Windows hosts are outside the MVP."
+A10 = "Obtainable share of the PC SAM by year 3 after launch."
+A11 = "Share of the Grand View edge AI accelerators scope (all processors and devices) that is discrete M.2 or PCIe accelerator modules for IPCs, edge boxes and PCs: 0.5%."
+A12 = "Share of the MarketsandMarkets edge AI hardware scope (CPU, GPU, ASIC in all devices) that matches the same TAM: 0.2%. S4 is a 2025 value used against 2026 units."
+A13 = "Method setting: the bottom-up TAM may differ from a comparable top-down figure by up to a factor of 3 before the gap must be explained."
+
+[[segment]]
+name = "Industrial PCs and edge AI boxes (IDEA-01)"
+units = { value = 9495965, tag = ["S1", "A1", "A2"] }
+attach_rate = { value = 0.04, tag = "A3" }
+asp = { value = 90.0, tag = "A4" }
+serviceable_share = { value = 0.5, tag = "A5" }
+obtainable_share = { value = 0.05, tag = "A6" }
+
+[[segment]]
+name = "PCs without an integrated NPU, add-in module (IDEA-02)"
+units = { value = 118519541, tag = ["S2", "A7"] }
+attach_rate = { value = 0.002, tag = "A8" }
+asp = { value = 90.0, tag = "A4" }
+serviceable_share = { value = 0.3, tag = "A9" }
+obtainable_share = { value = 0.03, tag = "A10" }
+
+[[top_down]]
+label = "Edge AI accelerators 2026 (Grand View Research)"
+value = { value = 13100000000, tag = "S3" }
+scope_share = { value = 0.005, tag = "A11" }
+
+[[top_down]]
+label = "Edge AI hardware 2025 (MarketsandMarkets)"
+value = { value = 26140000000, tag = "S4" }
+scope_share = { value = 0.002, tag = "A12" }

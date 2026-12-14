@@ -1,0 +1,304 @@
+# NRE inputs for edge-llm-m2 (nre-cost-model skill). Tags are numbered as in
+# nre-cost-model.md and described in [tags]. Run:
+#   python3 skills/nre-cost-model/scripts/nre_model.py docs/product-research/concept/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+S2 = "Tiny Tapeout customer FAQ, last updated 2025-09-29, read 2026-12-14: TTIHP25b at EUR 50 per tile, EUR 100 per dev kit and EUR 25 shipping; Sky130 runs are priced in the Tiny Tapeout calculator. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
+S4 = "ChipFoundry home page, read 2026-12-14: chipIgnite at USD 14,950 per tapeout; up to 15 mm2 with a standard I/O ring and 38 I/Os; 100 QFN-packaged parts or bare die plus an evaluation board; CI2709 commitment 2027-07-24, tapeout 2027-09-22, delivery 2028-03-08. https://chipfoundry.io/"
+S7 = "Silicon Analysts, Foundry Engagement Guide, last updated August 2026, read 2026-12-14: full mask set for 16nm/12nm estimated at USD 2M to 3M (Silicon Analysts estimates, not quotes). https://siliconanalysts.com/guide/foundry-engagement"
+S8 = "Project file docs/product-research/concept/market-sizing.md, version 0.1: base module ASP USD 90."
+A7 = "Sky130 tile, dev-kit and shipping prices on TTSKY27a taken equal to the TTIHP25b prices in S2 until read on the Tiny Tapeout calculator [unverified]; sensitivity up to EUR 300 per tile."
+A8 = "EUR to USD rate of 1.15 assumed for the decision date, not read from a rate source."
+A9 = "Pilot tiles from the tile fit (8x2, 16 tiles); three dev kits for bring-up and one shipment."
+A10 = "Open-source flow (LibreLane, OpenROAD, Yosys, KLayout, Verilator, cocotb): one seat, zero licence cost."
+A11 = "CI and flow-run compute: 6 months at USD 300 per month for a pilot; 18 months at USD 5,000 per month for production."
+A12 = "Pilot people-months by role (people plan in nre-cost-model.md): 18 for the Tiny Tapeout pilot."
+A13 = "Fully loaded cost per person-month: USD 15,000."
+A14 = "Contingency on a first open-shuttle pilot on a new flow: 25%."
+A15 = "Bring-up bench equipment for the pilot (logic analyser and probes): USD 1,500."
+A16 = "People-months for the larger chipIgnite die (pad ring, management SoC integration): 24."
+A17 = "ESTIMATE, not a quote: engineering wafers and split lots for the production die: USD 0.3 M."
+A18 = "ESTIMATE, not a quote: commercial EDA licences (Synopsys is the project's deferred-track preference) at USD 120,000 per month for 18 months."
+A19 = "ESTIMATE, not a quote: PCIe Gen3 x4 controller and PHY licence: USD 0.6 M."
+A20 = "ESTIMATE, not a quote: 64-bit LPDDR4X controller and PHY licence: USD 0.9 M."
+A21 = "ESTIMATE, not a quote: PLL, OTP and secure-boot IP: USD 0.2 M."
+A22 = "ESTIMATE, not a quote: FCBGA package design and tooling: USD 0.2 M."
+A23 = "ESTIMATE, not a quote: ATE test program, probe card and load board: USD 0.35 M."
+A24 = "ESTIMATE: M.2 module and evaluation board design with EVT and DVT builds: USD 0.15 M."
+A25 = "ESTIMATE: module regulatory testing (CE, FCC) and reliability tests for a commercial-temperature module: USD 50,000."
+A27 = "ESTIMATE: 360 people-months for the production die, module and software stack."
+A28 = "Contingency on a production estimate without quotes: 30%."
+A29 = "ESTIMATE: module unit cost at volume of USD 48 (die about USD 10, 4 GB LPDDR4X about USD 18, PCB, PMIC, heatsink and assembly about USD 12, test and yield about USD 4, logistics about USD 4)."
+A30 = "Mask set at USD 2.5 M, the middle of the S7 range for 16nm/12nm."
+
+[fx]
+EUR = { value = 1.15, tag = "A8" }
+
+# --- Scenario 1: pilot on Sky130 through Tiny Tapeout TTSKY27a (primary) -----------
+[[scenario]]
+id = "pilot-ttsky27a"
+kind = "open-shuttle"
+name = "Pilot tiles on Sky130 via Tiny Tapeout TTSKY27a"
+contingency = { value = 0.25, tag = "A14" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Tiny Tapeout tiles (8x2)"
+  currency = "EUR"
+  quantity = { value = 16, tag = "A9" }
+  unit_cost = { value = 50, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Tiny Tapeout dev kits"
+  currency = "EUR"
+  quantity = { value = 3, tag = "A9" }
+  unit_cost = { value = 100, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Packaging (chip mounted on the dev kit carrier, included)"
+  quantity = { value = 1, tag = "A9" }
+  unit_cost = { value = 0, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A9" }
+  unit_cost = { value = 25, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 0, tag = "A10" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No licensed IP (in-house RTL)"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 0, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bring-up bench equipment"
+  quantity = { value = 1, tag = "A15" }
+  unit_cost = { value = 1500, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 6, tag = "A11" }
+  unit_cost = { value = 300, tag = "A11" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Architecture, RTL, verification, physical design and bring-up (people-months)"
+  quantity = { value = 18, tag = "A12" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+# --- Scenario 2: the same pilot on the next Sky130 run (backup) ----------------------
+[[scenario]]
+id = "pilot-ttsky27b"
+kind = "open-shuttle"
+name = "Pilot tiles on Sky130 via Tiny Tapeout TTSKY27b (backup)"
+contingency = { value = 0.25, tag = "A14" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Tiny Tapeout tiles (8x2)"
+  currency = "EUR"
+  quantity = { value = 16, tag = "A9" }
+  unit_cost = { value = 50, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Tiny Tapeout dev kits"
+  currency = "EUR"
+  quantity = { value = 3, tag = "A9" }
+  unit_cost = { value = 100, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Packaging (chip mounted on the dev kit carrier, included)"
+  quantity = { value = 1, tag = "A9" }
+  unit_cost = { value = 0, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A9" }
+  unit_cost = { value = 25, tag = ["S2", "A7"] }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 0, tag = "A10" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No licensed IP (in-house RTL)"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 0, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bring-up bench equipment"
+  quantity = { value = 1, tag = "A15" }
+  unit_cost = { value = 1500, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 6, tag = "A11" }
+  unit_cost = { value = 300, tag = "A11" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Architecture, RTL, verification, physical design and bring-up (people-months)"
+  quantity = { value = 18, tag = "A12" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+# --- Scenario 3: larger Sky130 die through ChipFoundry chipIgnite CI2709 (fallback on another programme)
+[[scenario]]
+id = "pilot-chipignite-ci2709"
+kind = "open-shuttle"
+name = "Pilot die on Sky130 via ChipFoundry chipIgnite CI2709 (fallback)"
+contingency = { value = 0.25, tag = "A14" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "chipIgnite tapeout (100 QFN parts and an evaluation board included)"
+  quantity = { value = 1, tag = "S4" }
+  unit_cost = { value = 14950, tag = "S4" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "QFN packaging (included in the tapeout price)"
+  quantity = { value = 1, tag = "S4" }
+  unit_cost = { value = 0, tag = "S4" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Evaluation board (included in the tapeout price)"
+  quantity = { value = 1, tag = "S4" }
+  unit_cost = { value = 0, tag = "S4" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 0, tag = "A10" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No licensed IP (in-house RTL)"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 0, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bring-up bench equipment"
+  quantity = { value = 1, tag = "A15" }
+  unit_cost = { value = 1500, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 6, tag = "A11" }
+  unit_cost = { value = 300, tag = "A11" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Design, pad ring integration, verification and bring-up (people-months)"
+  quantity = { value = 24, tag = "A16" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+# --- Scenario 4: production die, full mask (deferred commercial track) -------------
+[[scenario]]
+id = "production-full-mask"
+kind = "production"
+name = "Production module die, full mask on a 16nm/12nm FinFET node (estimates, not quotes)"
+contingency = { value = 0.30, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Full mask set, 16nm/12nm"
+  quantity = { value = 1, tag = "A30" }
+  unit_cost = { value = 2500000, tag = ["S7", "A30"] }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Engineering wafers and split lots"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 300000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA licences (months)"
+  quantity = { value = 18, tag = "A18" }
+  unit_cost = { value = 120000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "PCIe Gen3 x4 controller and PHY"
+  quantity = { value = 1, tag = "A19" }
+  unit_cost = { value = 600000, tag = "A19" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "64-bit LPDDR4X controller and PHY"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 900000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "PLL, OTP and secure-boot IP"
+  quantity = { value = 1, tag = "A21" }
+  unit_cost = { value = 200000, tag = "A21" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "FCBGA package design and tooling"
+  quantity = { value = 1, tag = "A22" }
+  unit_cost = { value = 200000, tag = "A22" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "ATE test program, probe card and load board"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 350000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "M.2 module and evaluation board, EVT and DVT builds"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 150000, tag = "A24" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Module regulatory and reliability testing"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 50000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Simulation, regression and flow compute (months)"
+  quantity = { value = 18, tag = "A11" }
+  unit_cost = { value = 5000, tag = "A11" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Production die, module and software (people-months)"
+  quantity = { value = 360, tag = "A27" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+  [scenario.economics]
+  asp = { value = 90, tag = "S8" }
+  unit_cost = { value = 48, tag = "A29" }

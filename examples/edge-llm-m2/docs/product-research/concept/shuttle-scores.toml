@@ -1,0 +1,72 @@
+# Shuttle option scoring for the edge-llm-m2 pilot (shuttle-selection skill).
+# Tags are numbered as in nre-cost-model.md. Weights are judgements that sum to one;
+# each option scores every criterion 1 to 5. Run:
+#   python3 skills/shuttle-selection/scripts/score_options.py docs/product-research/concept/shuttle-scores.toml
+
+[tags]
+A2 = "Criterion weights set by the product manager and program manager for a commercial MVP pilot: the reference criteria plus Time to silicon, because the production go/no-go waits for validated pilot samples; they sum to one."
+A3 = "Scores of 1 to 5 per criterion, judged from the comparison table in nre-cost-model.md (deadline margin against a GDS-ready date of 2027-04-15, delivery estimate, tile fit of 8x2, price, packaging, terms, programme history, PDK)."
+
+[[criterion]]
+name = "Deadline fit"
+weight = { value = 0.20, tag = "A2" }
+
+[[criterion]]
+name = "Time to silicon"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Area fit"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Cost per useful mm2"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Packaging and boards"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Terms"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Programme risk"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "PDK fit"
+weight = { value = 0.10, tag = "A2" }
+
+[[option]]
+id = "A"
+name = "Tiny Tapeout TTSKY27a (Sky130)"
+tag = "A3"
+scores = { "Deadline fit" = 4, "Time to silicon" = 5, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "B"
+name = "Tiny Tapeout TTSKY27b (Sky130)"
+tag = "A3"
+scores = { "Deadline fit" = 5, "Time to silicon" = 3, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "C"
+name = "ChipFoundry chipIgnite CI2709 (Sky130)"
+tag = "A3"
+scores = { "Deadline fit" = 5, "Time to silicon" = 2, "Area fit" = 2, "Cost per useful mm2" = 1, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+
+[[option]]
+id = "D"
+name = "ChipFoundry chipIgnite CI2705 (Sky130)"
+tag = "A3"
+scores = { "Deadline fit" = 1, "Time to silicon" = 4, "Area fit" = 2, "Cost per useful mm2" = 1, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+excluded = "commitment date 2027-03-20 falls before the GDS-ready date of 2027-04-15"
+
+[[option]]
+id = "E"
+name = "Tiny Tapeout TTIHP27a (IHP SG13G2)"
+tag = "A3"
+scores = { "Deadline fit" = 1, "Time to silicon" = 5, "Area fit" = 3, "Cost per useful mm2" = 4, "Packaging and boards" = 5, "Terms" = 2, "Programme risk" = 4, "PDK fit" = 1 }
+excluded = "closes 2027-03-08, before the GDS-ready date, and uses a different PDK from the project"
