@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-MARKET-SIZING | 0.1 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-MARKET-SIZING | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (current project); every source is dated on or before it.
 **Model year and currency:** 2029, the first year in which licensee SoCs carrying the IP ship in PCs [A12]; USD.
@@ -120,3 +120,4 @@ The client-only obtainable market is small: about USD 2.6 M a year in the base c
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: royalty and licence-fee segments, IPnest top-down anchor, sensitivity on royalty rate, licensable share and licence fee |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

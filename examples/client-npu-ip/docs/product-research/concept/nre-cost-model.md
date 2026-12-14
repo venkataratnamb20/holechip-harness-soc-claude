@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-NRE-COST-MODEL | 0.2 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-NRE-COST-MODEL | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (current project); every price is dated on or before it.
 **Base currency:** USD; EUR prices converted at 1.0855 USD per EUR [S9].
@@ -384,3 +384,5 @@ Each row reruns `nre_model.py` on a copy of `nre-inputs.toml` with one input cha
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | Created from the template: scope, scenarios, people plan, NRE runs, break-even and sensitivity |
 | 0.2 | 2026-12-14 | product-manager | Shuttle options for TTSKY27a written by shuttle-selection: die-size estimate, fixed 4x2 tile fit (ADR-0001), comparison, score and selection (ADR-0002) |
+| 0.3 | 2026-12-14 | product-manager | Pre-G1 evidence fix: tags added to the 4.5-year break-even summary |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

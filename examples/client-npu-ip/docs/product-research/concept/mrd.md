@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-MRD | 0.2 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-MRD | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (current project); every source is dated on or before it.
 
@@ -130,3 +130,4 @@ Carried into S3: the power and area targets of CN-4K, which no competitor publis
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: 17 market requirements, four hypothesis differentiators, MVP scope against Intel NPU 4, AMD XDNA 2 and Arm Ethos-U85 |
 | 0.2 | 2026-12-14 | product-manager | S2 refinement: differentiators rewritten from the scorecard (one scorecard lead, two subset leads, one ecosystem axis; hardware non-GEMM claim dropped) and agreed; MR-018 and MR-019 added; questions for S2 answered |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

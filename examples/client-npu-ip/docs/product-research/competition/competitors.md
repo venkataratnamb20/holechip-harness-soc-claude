@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-COMPETITORS | 0.1 | Draft | 2026-12-14 | competitive-analyst |
+| CLIENTNPUIP-PR-COMPETITORS | 1.0 | Approved | 2026-12-14 | competitive-analyst |
 
 Project: client-npu-ip · Segment: client laptop and desktop SoCs (licensable NPU IP), from the MRD · As of: 2026-12-14
 
@@ -87,3 +87,4 @@ Project: client-npu-ip · Segment: client laptop and desktop SoCs (licensable NP
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | competitive-analyst | First draft: 8 integrated client NPUs and 7 licensable NPU IP rows with sources and confidence |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

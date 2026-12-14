@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-BUSINESS-CASE | 0.2 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-BUSINESS-CASE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (current project); every source is dated on or before it.
 **Decision requested at:** G1 Concept approval.
@@ -133,3 +133,4 @@ Top risks, kept in `docs/program/risk-register.md` [S16]:
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: S1 case with value scenarios on licence fees and royalties; Go for the pilot, Go with conditions for production |
 | 0.2 | 2026-12-14 | product-manager | S2 refresh: competition summary from the brief, weighted totals, positioning, what changed; recommendation kept with condition 1 met narrowly and condition 4 tightened |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

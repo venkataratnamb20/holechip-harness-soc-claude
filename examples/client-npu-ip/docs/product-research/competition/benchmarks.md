@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-BENCHMARKS | 0.1 | Draft | 2026-12-14 | competitive-analyst |
+| CLIENTNPUIP-PR-BENCHMARKS | 1.0 | Approved | 2026-12-14 | competitive-analyst |
 
 Project: client-npu-ip · Segment: client laptop and desktop SoCs (licensable NPU IP) · As of: 2026-12-14
 
@@ -101,3 +101,4 @@ Project: client-npu-ip · Segment: client laptop and desktop SoCs (licensable NP
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | competitive-analyst | First draft: 16 rows on a decode-bandwidth basis and a ResNet-50 basis; licensable IP results listed as not comparable |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

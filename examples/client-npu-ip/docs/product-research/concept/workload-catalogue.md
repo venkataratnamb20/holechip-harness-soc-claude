@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-WORKLOAD-CATALOGUE | 0.1 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-WORKLOAD-CATALOGUE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (current project); every source is dated on or before it.
 
@@ -106,3 +106,4 @@ WL-13 and WL-14 are the only workloads the pilot runs. The owner fixed the pilot
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: 14 workload rows for small LLMs, camera and audio effects, live captions, MLPerf-aligned rows and the 4x2 pilot |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

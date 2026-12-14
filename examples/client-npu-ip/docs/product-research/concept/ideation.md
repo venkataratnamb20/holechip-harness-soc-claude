@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-IDEATION | 0.1 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-IDEATION | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (`as_of` from `npu-state show --json`; the project is current, not in as-of mode). Every source below is dated on or before it.
 
@@ -120,3 +120,5 @@ IDEA-01 is a minimum viable, scaled-down configuration of a scalable client NPU 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: eight ideas scored, IDEA-01 pursued, MVP scope declared against Intel NPU 4, AMD XDNA 2 and Arm Ethos-U85 |
+| 0.2 | 2026-12-14 | product-manager | Pre-G1 evidence fix: tags added to the segment list and the IDEA-02 and IDEA-03 rows; assumption A8 added |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |

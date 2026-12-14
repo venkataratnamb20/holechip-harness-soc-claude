@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-COMPETITIVE-BRIEF | 0.1 | Draft | 2026-12-14 | competitive-analyst |
+| CLIENTNPUIP-PR-COMPETITIVE-BRIEF | 1.0 | Approved | 2026-12-14 | competitive-analyst |
 
 Project: client-npu-ip · Segment: client laptop and desktop SoCs (licensable NPU IP) · MVP scale: one core of 4,096 INT8 MACs, 10.24 TOPS INT8, about a fifth of Intel NPU 4 and AMD XDNA 2 [S4]
 
@@ -114,3 +114,4 @@ Copy these into `## Differentiators` in `docs/product-research/concept/mrd.md` (
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | competitive-analyst | First draft: landscape, positioning chart, threats, gap tables, deliberate MVP scaling, positioning and four differentiators |
+| 1.0 | 2026-12-14 | example product owner | Approved for G1 (auto) |
