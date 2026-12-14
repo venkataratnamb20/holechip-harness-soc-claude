@@ -1,0 +1,108 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "product-owner",
+  "decided_at": "2026-12-14T14:43:51Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "6 documents have a control table and revision history"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/target-spec-sheet.md, docs/product-research/requirements/power-states.md, docs/product-research/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "106 budget rows in 21 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 20, PR 34, REQ 76, SPEC 79)"
+    },
+    {
+      "id": "automotive_requirements",
+      "passed": true,
+      "detail": "automotive profile off"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "frozen files unchanged (1 hashed)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "G2 auto: 11/11 checks green; human-judgement items G2-H1 to G2-H10 confirmed by the example's product owner (automotive items n/a); change control accepted: docs/product-research/** frozen, changes only through an ECO. Open: production targets Low confidence until G3 quotes (RISK-013, RISK-015, RISK-017).",
+  "freeze": [
+    "docs/product-research/**"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/competition/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/competition/benchmarks.md": "6a385d7e3bc28ca06fb3398342088683bfd7fe9fe8a658b22b9a09d74185fcb4",
+    "docs/product-research/competition/competitive-brief.md": "9fdf3ea399ef4de1ebfe51ee9c2ce63a773ea84b96ba7950d527b3086adcb318",
+    "docs/product-research/competition/competitors.md": "d46782f09dc84eaff86896aa6ef8cd05d70c9b96598a96285dca3127f060ceda",
+    "docs/product-research/competition/scorecard.md": "487faa6b4d82955ff4790c95e4449629890ec674b5ff12d2f66dcda1af9226c2",
+    "docs/product-research/concept/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/concept/business-case.md": "d05a23dffbd46d4296a7a091e977c2a931a52f3e93d09107c1e9a9ea75fc5533",
+    "docs/product-research/concept/ideation.md": "7f8a414aaa4ed7db5f4a44796b362c7859aa9a148e75eefee2c3e2a507b2fb6c",
+    "docs/product-research/concept/market-model.toml": "e0de03feef825e7a9933adab51eef4dcf882618e6cc2133beafae6cebe881d5f",
+    "docs/product-research/concept/market-sizing.md": "82c5d9889dedff144420ba60f339a720ee38cba7f148169ee9056b1e75296031",
+    "docs/product-research/concept/mrd.md": "799d6c10d351476696d97464e2f0fe77323f15d1634cf7eaf676b16e2cde1004",
+    "docs/product-research/concept/nre-cost-model.md": "94947d5a83d971be386aa15458be40c29606f507954658b3f345636579f9432b",
+    "docs/product-research/concept/nre-inputs.toml": "9b9235b21702005b2caabb7d017f376627b7df9da2f4022a85d9a21b8c4abadd",
+    "docs/product-research/concept/shuttle-scores.toml": "e08d0082125060cf1ef104d6406ab90bdd5d46ba61725c33d9d7093662888e6d",
+    "docs/product-research/concept/tile-fit-selected.toml": "75edbad263f4acc4d1c563f04a32c0a932738f71dce2f2bddc1320bdc3172d4f",
+    "docs/product-research/concept/tile-fit.toml": "bde00d3cb966337586bec53fb6453e485a99ccd6554d8b1ce3d8041c92344a1a",
+    "docs/product-research/concept/workload-catalogue.md": "f8e23b0fc6c658082fe17448395fc1be5c34cd6e695f69c65e6e96fd3f4610e7",
+    "docs/product-research/requirements/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/requirements/interfaces.md": "78a48e244ee4dec9f1eb09996ece7c4e9dce52e89443ee1b7890945a0606afe5",
+    "docs/product-research/requirements/power-states.md": "e61e86f7f52a1a15a65f989e5a716ab301ecd342a9b0489e20dde81413c41368",
+    "docs/product-research/requirements/ppa-budget.md": "5e50d033eafc640819d614c75355812a874c632b5a92aff8e9eb465e5e4d71f8",
+    "docs/product-research/requirements/prd.md": "2ab6664f2ed6cbc85bf9902020cd84d6dfb496a09978d18268ce7334635f6662",
+    "docs/product-research/requirements/srs.md": "0e176effc864ce55d229a228823cea06dc0231799ce4e4f340d78ebaa51a64a2",
+    "docs/product-research/requirements/target-spec-sheet.md": "3501329eb58b8688b252b98a5aa8eb3ee2b85516387fe908634933c774e0b601",
+    "docs/product-research/requirements/traceability.md": "6d03f4ec37dc1f24189f2436bb32a0402ef7b7a3bc3e7569d8616cb9d3945e0a"
+  },
+  "doc_versions": {
+    "docs/product-research/requirements/prd.md": "1.0",
+    "docs/product-research/requirements/srs.md": "1.0",
+    "docs/product-research/requirements/ppa-budget.md": "1.0",
+    "docs/product-research/requirements/power-states.md": "1.0",
+    "docs/product-research/requirements/interfaces.md": "1.0",
+    "docs/product-research/requirements/target-spec-sheet.md": "1.0"
+  },
+  "git": {
+    "commit": "34aac923927eb93e8b7289c8e5c5c594b0fc30f6",
+    "dirty": false
+  },
+  "tag": "npu/secure-iot-mcu/G2"
+}
