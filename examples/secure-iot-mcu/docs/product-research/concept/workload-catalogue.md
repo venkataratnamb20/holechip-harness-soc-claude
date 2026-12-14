@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PR-WORKLOAD-CATALOGUE | 1.0 | Approved | 2026-12-14 | product-manager |
+| SECUREIOTMCU-PR-WORKLOAD-CATALOGUE | 2.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 
@@ -98,7 +98,7 @@ Radio, NVM, PMU, the RISC-V cores and the full-size NPU are not on the pilot; th
 - [A8] AES-128-CCM link encryption: the 251-byte maximum Bluetooth LE data payload with a 4-byte MIC; 16 Mbit/s gives eight times the 2 Mbit/s LE 2M PHY rate, leaving room for storage encryption.
 - [A9] ECDH P-256 within 20 ms so that LE Secure Connections pairing completes without a visible pause.
 - [A10] Beacon: three advertising packets of 31 bytes each second at 0 dBm; about 0.4 ms of TX per packet at about 5 mA (the nRF54L15 lists 4.8 mA TX at 0 dBm [S5]) plus wake-up overhead, plus 2 µA sleep, gives about 10 µA; target 15 µA with margin.
-- [A11] Industrial duty cycle: 45 µJ per second for WL-04 is 15 µW, or 5 µA at 3.0 V; one Thread report per minute plus parent polling and 2 µA sleep is estimated at 10 µA to 20 µA; target 30 µA.
+- [A11] Industrial duty cycle: one WL-04 inference per second at 45 µJ is 45 µW, or 15 µA at 3.0 V; one Thread report per minute plus parent polling is estimated at 5 µA to 10 µA; the sleep floor is 1 µA to 2 µA; total about 21 µA to 27 µA, inside the 30 µA target.
 - [A12] Footprint estimates (product-manager estimates from typical open-source builds, to be replaced by linker maps in S4): Bluetooth LE host and controller about 250 KB, OpenThread end device about 250 KB, Zephyr kernel and application about 150 KB, secure firmware about 100 KB, WL-01 model 52.5 KB [S2] (consumer total about 803 KB); the industrial SKU drops the Bluetooth LE host and carries the 270 KB WL-04 model [S2] (total about 770 KB). Target: at most 900 KB of the 1 MB NVM (10% margin) and 112 KB of the 128 KB SRAM.
 - [A13] Pilot workloads sized to the fixed 2x2 tile (ADR-0001): one pointwise layer of 64 × 64 = 4,096 INT8 weights and 125 × 64 activations, streamed over the tile pins, clocked at or below 25 MHz; and one 128-bit AES block per encryption.
 - [A14] Method: a pilot workload passes only on exact agreement with the golden model or the published known-answer vectors.
@@ -109,3 +109,5 @@ Radio, NVM, PMU, the RISC-V cores and the full-size NPU are not on the pilot; th
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: use-case catalogue with ranked success criteria, MLPerf Tiny aligned ML rows, security, radio, footprint and pilot rows |
 | 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |
+| 1.1 | 2026-12-14 | product-manager | S3 back-propagation: corrected the WL-12 arithmetic in A11 (the anomaly-detection share is 15 µA, not 5 µA); the WL-12 target of 30 µA is unchanged |
+| 2.0 | 2026-12-14 | product-owner | Approved for G2 (auto) |

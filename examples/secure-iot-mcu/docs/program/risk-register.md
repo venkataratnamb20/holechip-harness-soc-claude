@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PRG-RISK-REGISTER | 0.3 | Draft | 2026-12-14 | program-manager |
+| SECUREIOTMCU-PRG-RISK-REGISTER | 0.4 | Draft | 2026-12-14 | program-manager |
 
 Created 2026-12-14 by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
@@ -37,8 +37,9 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-011 | Because SIM-1 uses a RISC-V application core instead of the Cortex-M33 of the references, device makers may reject it for software-ecosystem reasons, which would shrink the serviceable share | 3 | 3 | product-manager | Zephyr support and a security-firmware port before sampling; ask OEMs in interviews | Two or more interviewed OEMs name the core as a blocker | Open |
 | RISK-012 | Because the Sky130 tile price, dev-kit price and chip-ownership terms for TTSKY27a were not confirmed (only the TTIHP25b FAQ was read), the pilot cost or terms may differ | 2 | 2 | program-manager | Read the Tiny Tapeout calculator and terms before submission; silicon is under 1% of the pilot cost [S3] | Calculator price or terms differ from the NRE model | Open |
 | RISK-013 | Because every production NRE line is an estimate and not a quote, the production NRE may exceed the USD 16 M condition of the business case [S2] | 4 | 4 | program-manager | Get foundry, EDA and IP quotes before G3; keep the sensitivity table current | Any quote above its estimate by more than 25% [A4] | Open |
-| RISK-015 | Because the S1 radio-current and sleep targets (4.5 mA RX, 5.5 mA TX, 2.0 µA sleep [S4]) trail the volume Bluetooth LE parts (0.7 µA sleep, 3.4 mA RX, 4.8 mA TX on the nRF54L15 [S4]), battery life would be worse than the incumbent's, which breaks MR-019 | 4 | 4 | chief-architect | Set S3 targets at parity (sleep at most 1.0 µA, RX plus TX at most 8.2 mA [S2]); choose radio IP and node in S4 against them | The G2 spec sheet keeps any of these above the parity values | Open |
+| RISK-015 | Because the S1 radio-current and sleep targets (4.5 mA RX, 5.5 mA TX, 2.0 µA sleep [S4]) trail the volume Bluetooth LE parts (0.7 µA sleep, 3.4 mA RX, 4.8 mA TX on the nRF54L15 [S4]), battery life would be worse than the incumbent's, which breaks MR-019 | 4 | 4 | chief-architect | Set S3 targets at parity (sleep at most 1.0 µA, RX plus TX at most 8.2 mA [S2]); choose radio IP and node in S4 against them | The G2 spec sheet keeps any of these above the parity values | Mitigating |
 | RISK-016 | Because the S2 scorecard shows no criterion where SIM-1 leads the best competitor (the EFR32MG24 leads the adjusted totals [S4]), design wins depend on price and on subset leads, which incumbents can erase | 4 | 4 | product-manager | Keep the differentiators measurable (published energy per inference, isolated secure core, price); re-score in S3 with the G2 targets; OEM interviews before G3 | OEM interviews name no reason to choose SIM-1 over the EFR32MG24 | Open |
+| RISK-017 | Because the always-on ML energy targets (60 µJ per keyword inference, 45 µJ per anomaly inference, 300 µA listening [S5]) rest on chief-architect estimates and no wireless-MCU competitor publishes a keyword-spotting energy figure to calibrate against, the first silicon may miss them, which would remove the ML-energy differentiator | 3 | 4 | chief-architect | Build an S4 energy model of the NPU, SRAM and NVM traffic; measure on the FPGA prototype in cycles and scale with the node's energy data | The S4 model puts WL-01 above 54 µJ (the budget after margin [S5]) | Open |
 | RISK-014 | Because the segment-A attach rate (4% of Bluetooth shipments [S2]) is an assumption, the SOM may stay at the low case, which would push payback past the product life | 3 | 4 | product-manager | Interview at least three smart-home OEMs before G3 [S2] | Interviews support less than 4% [S2] | Open |
 
 ## Closed risks
@@ -52,6 +53,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 | 0.1 | 2026-12-14 | cad-engineer | Seeded by /npu:init; all six seed risks apply (open-shuttle pilot); added RISK-007 (fixed 2x2 tile) and RISK-008 (security certification and side channels) |
 | 0.2 | 2026-12-14 | program-manager | S1 refresh: added RISK-009 to RISK-014 (radio IP, incumbent price cuts, RISC-V ecosystem, unverified Sky130 tile terms, production NRE without quotes, attach rate) |
 | 0.3 | 2026-12-14 | program-manager | S2 refresh before G1: added RISK-015 (radio-power and sleep gap) and RISK-016 (no scorecard lead); RISK-010 likelihood raised from 3 to 4 after the scorecard |
+| 0.4 | 2026-12-14 | program-manager | S3 refresh before G2: RISK-015 set to Mitigating (parity targets in the SRS and spec sheet, ADR-0004); added RISK-017 (always-on ML energy targets rest on estimates); RISK-007 cross-checked against the Tiny Tapeout flip-flop rule in the PPA budget |
 
 ## Assumptions
 
@@ -66,3 +68,4 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 - [S2] Project file `docs/product-research/concept/business-case.md`, version 0.2: production conditions of at most USD 16 M NRE, sleep current at most 1.0 µA and RX plus TX at most 8.2 mA at 0 dBm; segment-A attach rate base case 4%; three OEM interviews before G3.
 - [S3] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.2: silicon under 0.1% of the pilot subtotal.
 - [S4] Project files `docs/product-research/competition/scorecard.md` and `benchmarks.md`, version 0.1, and `docs/product-research/concept/mrd.md`, version 0.2: weighted totals, radio and sleep currents, S1 targets.
+- [S5] Project files `docs/product-research/requirements/srs.md` (0.2) and `ppa-budget.md` (0.1): energy and listening targets and the keyword-energy budget after margin.
