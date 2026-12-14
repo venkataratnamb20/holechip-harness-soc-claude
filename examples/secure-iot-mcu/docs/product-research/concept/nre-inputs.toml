@@ -1,0 +1,271 @@
+# NRE inputs for SIM-1 (secure-iot-mcu), read by the nre-cost-model skill's nre_model.py.
+# Tags are numbered as in nre-cost-model.md (## Sources and ## Assumptions there).
+# Scenarios: the pilot the project chose (open shuttle TTSKY27a, fixed 2x2 tiles),
+# a costed alternative pilot (ChipFoundry chipIgnite), and the production die on the
+# deferred commercial track (order-of-magnitude estimates, not quotes).
+
+[meta]
+currency = "USD"
+
+[tags]
+S2 = "Tiny Tapeout customer FAQ, last updated 2025-09-29, read 2026-12-14: TTIHP25b EUR 50 per tile, EUR 100 per dev kit, EUR 25 shipping; Sky130 prices come from the calculator. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
+S4 = "ChipFoundry home page, read 2026-12-14: chipIgnite USD 14,950 per tapeout; up to 15 mm2; 38 IOs; 100 QFN parts or bare die plus a development board; CI2705 commitment 2027-03-20, tapeout 2027-05-19, delivery 2027-11-03. https://chipfoundry.io/"
+S8 = "AnySilicon, 'How much does ASIC design cost in 2026', 2026-09-28, read 2026-12-14: 55/40 nm modelled budget 100-400 person-months, initial development envelope USD 2 M to 12 M (editorial estimates, not quotes). https://anysilicon.com/news/how-much-does-asic-design-cost-in-2026-real-price-ranges-by-process-node/"
+S9 = "Project file docs/product-research/concept/market-sizing.md, version 0.1: consumer-SKU ASP USD 2.20; SOM about 2.53 million chips a year by year 3."
+A15 = "EUR to USD rate of 1.10 on the decision date (not read from a source; a 10% move changes the pilot total by under 0.1%)."
+A16 = "Sky130 TTSKY27a tile, dev-kit and shipping prices taken equal to the TTIHP25b prices in S2 until read on the Tiny Tapeout calculator [unverified]."
+A17 = "Two dev kits (one per bring-up bench) and one shipment."
+A18 = "Two FPGA prototype boards (Artix-7-class FPGA board plus a Bluetooth LE and 802.15.4 radio module) at about USD 500 each, for the full-SoC prototype that the 2x2 pilot cannot hold."
+A19 = "Open-source flow (LibreLane, OpenROAD, Yosys, KLayout, cocotb, Verilator): one seat, zero licence cost."
+A20 = "Compute: 9 months of CI and flow runs at about USD 300 a month for the pilot."
+A21 = "Pilot people-months: 16 (RTL 5, verification 5, physical design 2, FPGA prototype 2, bring-up 2), for the NPU slice and AES core of ADR-0001."
+A22 = "Fully loaded cost per person-month USD 15,000 (salary, benefits, overhead, equipment)."
+A23 = "Contingency on pilot scenarios: 25%, a first pilot on a new flow."
+A24 = "chipIgnite alternative: 20 people-months, adding the harness, pad-ring integration and packaged-part bring-up to A21."
+A25 = "Production mask set and engineering wafers on a 40 nm ultra-low-power node with RF and embedded NVM: USD 1.8 M. Estimate, not a quote; low USD 1.2 M, high USD 3.0 M."
+A26 = "Cadence licences for the deferred commercial track: 18 months at USD 120,000 a month. Estimate, not a quote."
+A27 = "Licensed IP: Bluetooth LE and 802.15.4 radio (RF, PHY, link layer) USD 1.2 M; PMU, ADC and oscillator analog IP USD 0.5 M; embedded-NVM macro licence USD 0.2 M. Estimates, not quotes."
+A28 = "QFN40 package design and tooling USD 60,000; ATE test program, probe card and load board USD 350,000. Estimates."
+A29 = "Product qualification (HTOL, ESD, latch-up; 105 C for the industrial SKU): USD 150,000. Estimate."
+A30 = "Bluetooth SIG qualification and regulatory pre-scan of the reference design USD 100,000; PSA Certified Level 2 lab evaluation USD 80,000. Estimates."
+A31 = "200 evaluation boards at USD 250 each for customers and certification labs."
+A32 = "Production compute: 24 months at USD 2,000 a month (simulation, regression, signoff runs)."
+A33 = "Production people-months: 360, inside the 100 to 400 range of S8 for 55/40 nm; low 280, high 440."
+A34 = "Contingency on the production scenario: 30%, estimates without quotes."
+A35 = "Production ASP USD 2.20, the consumer-SKU ASP of market sizing (S9); the industrial SKU's higher price is left out to stay conservative."
+A36 = "Production unit cost USD 1.05: a die of about 5 mm2 at 40 nm, wafer cost and yield, QFN40 package and final test. Estimate."
+
+[fx]
+EUR = { value = 1.10, tag = "A15" }
+
+# --- Scenario 1: the chosen pilot, Tiny Tapeout TTSKY27a, fixed 2x2 tiles ---------
+[[scenario]]
+id = "pilot-ttsky27a-2x2"
+kind = "open-shuttle"
+name = "Pilot: NPU slice and AES core on 2x2 Tiny Tapeout tiles, TTSKY27a (Sky130)"
+contingency = { value = 0.25, tag = "A23" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Tiny Tapeout tiles (fixed 2x2)"
+  currency = "EUR"
+  quantity = { value = 4, tag = "A16" }
+  unit_cost = { value = 50, tag = ["S2", "A16"] }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Tiny Tapeout dev kits"
+  currency = "EUR"
+  quantity = { value = 2, tag = "A17" }
+  unit_cost = { value = 100, tag = ["S2", "A16"] }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "FPGA prototype boards for the full SoC"
+  quantity = { value = 2, tag = "A18" }
+  unit_cost = { value = 500, tag = "A18" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 25, tag = ["S2", "A16"] }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A19" }
+  unit_cost = { value = 0, tag = "A19" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No licensed IP in the pilot (own NPU slice and AES RTL)"
+  quantity = { value = 1, tag = "A19" }
+  unit_cost = { value = 0, tag = "A19" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Packaging included with the Tiny Tapeout dev kit"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 0, tag = ["S2", "A16"] }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench test with the dev kit and existing lab equipment"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 0, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "No qualification for pilot samples"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 0, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 9, tag = "A20" }
+  unit_cost = { value = 300, tag = "A20" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Design, verification, FPGA prototype and bring-up (people-months)"
+  quantity = { value = 16, tag = "A21" }
+  unit_cost = { value = 15000, tag = "A22" }
+
+# --- Scenario 2: costed alternative pilot, ChipFoundry chipIgnite CI2705 -------------
+[[scenario]]
+id = "pilot-chipfoundry-ci2705"
+kind = "open-shuttle"
+name = "Alternative pilot: the same block in a chipIgnite die, CI2705 (Sky130)"
+contingency = { value = 0.25, tag = "A23" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "chipIgnite tapeout (packaged parts and a development board included)"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 14950, tag = "S4" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "QFN packaging (included in the tapeout price)"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 0, tag = "S4" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Development board (included in the tapeout price)"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 0, tag = "S4" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "FPGA prototype boards for the full SoC"
+  quantity = { value = 2, tag = "A18" }
+  unit_cost = { value = 500, tag = "A18" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A19" }
+  unit_cost = { value = 0, tag = "A19" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No licensed IP in the pilot"
+  quantity = { value = 1, tag = "A19" }
+  unit_cost = { value = 0, tag = "A19" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench test with existing lab equipment"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 0, tag = "A24" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "No qualification for pilot samples"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 0, tag = "A24" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 9, tag = "A20" }
+  unit_cost = { value = 300, tag = "A20" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Design, verification, harness integration and bring-up (people-months)"
+  quantity = { value = 20, tag = "A24" }
+  unit_cost = { value = 15000, tag = "A22" }
+
+# --- Scenario 3: production die on the deferred commercial track (estimates only) ----
+[[scenario]]
+id = "production-40nm-ulp"
+kind = "production"
+name = "Production SIM-1 die, 40 nm ULP with RF and embedded NVM (estimates, not quotes)"
+contingency = { value = 0.30, tag = "A34" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Mask set and engineering wafers"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 1800000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Cadence licences (months)"
+  quantity = { value = 18, tag = "A26" }
+  unit_cost = { value = 120000, tag = "A26" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Bluetooth LE and 802.15.4 radio IP"
+  quantity = { value = 1, tag = "A27" }
+  unit_cost = { value = 1200000, tag = "A27" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "PMU, ADC and oscillator analog IP"
+  quantity = { value = 1, tag = "A27" }
+  unit_cost = { value = 500000, tag = "A27" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Embedded-NVM macro licence"
+  quantity = { value = 1, tag = "A27" }
+  unit_cost = { value = 200000, tag = "A27" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "QFN40 package design and tooling"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 60000, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "ATE test program, probe card and load board"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 350000, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "Product qualification (HTOL, ESD, latch-up, 105 C SKU)"
+  quantity = { value = 1, tag = "A29" }
+  unit_cost = { value = 150000, tag = "A29" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Evaluation boards"
+  quantity = { value = 200, tag = "A31" }
+  unit_cost = { value = 250, tag = "A31" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Simulation, regression and signoff compute (months)"
+  quantity = { value = 24, tag = "A32" }
+  unit_cost = { value = 2000, tag = "A32" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Production design team (people-months)"
+  quantity = { value = 360, tag = ["S8", "A33"] }
+  unit_cost = { value = 15000, tag = "A22" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Bluetooth SIG qualification and regulatory pre-scan"
+  quantity = { value = 1, tag = "A30" }
+  unit_cost = { value = 100000, tag = "A30" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "PSA Certified Level 2 lab evaluation"
+  quantity = { value = 1, tag = "A30" }
+  unit_cost = { value = 80000, tag = "A30" }
+
+  [scenario.economics]
+  asp = { value = 2.20, tag = ["S9", "A35"] }
+  unit_cost = { value = 1.05, tag = "A36" }

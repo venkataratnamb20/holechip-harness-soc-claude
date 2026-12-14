@@ -17,14 +17,15 @@
   "ci": "github",
   "eda_vendor": "cadence",
   "layout_version": 2,
-  "stage": "S0",
+  "stage": "S1",
   "active": null,
   "gates": {
     "G0": {
-      "status": "open",
+      "status": "passed",
       "mode": "auto",
-      "decided_at": null,
-      "record": null
+      "decided_at": "2026-12-14T13:46:57Z",
+      "record": ".npu/gates/G0.json",
+      "frozen_digest": "5fbc40b9edfce96b38cea9847d2e69b4ad289b05a4522a72346a4c5967a2711a"
     },
     "G1": {
       "status": "open",

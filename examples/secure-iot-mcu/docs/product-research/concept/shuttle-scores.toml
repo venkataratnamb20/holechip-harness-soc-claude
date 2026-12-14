@@ -1,0 +1,67 @@
+# Shuttle scoring for SIM-1's pilot (shuttle-selection skill, score_options.py).
+# Tags are numbered as in nre-cost-model.md. Weights and scores are judgements
+# from the comparison table in nre-cost-model.md, section "Shuttle options".
+
+[tags]
+A2 = "Criterion weights agreed by the product manager and program manager for this pilot; they sum to one. Deadline fit weighs most because the pilot must report before G3."
+A3 = "Scores of 1 to 5 per criterion, judged from the comparison table in nre-cost-model.md (dates and prices with their [S#] tags there)."
+
+[[criterion]]
+name = "Deadline fit"
+weight = { value = 0.25, tag = "A2" }
+
+[[criterion]]
+name = "Area fit"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Cost per useful mm2"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Packaging and boards"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Terms"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Programme risk"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "PDK fit"
+weight = { value = 0.10, tag = "A2" }
+
+[[option]]
+id = "A"
+name = "Tiny Tapeout TTSKY27a (Sky130), 2x2 tiles"
+tag = "A3"
+scores = { "Deadline fit" = 4, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 4, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "B"
+name = "Tiny Tapeout TTSKY27b (Sky130), 2x2 tiles"
+tag = "A3"
+scores = { "Deadline fit" = 3, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 4, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "C"
+name = "ChipFoundry chipIgnite CI2705 (Sky130)"
+tag = "A3"
+scores = { "Deadline fit" = 3, "Area fit" = 1, "Cost per useful mm2" = 1, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+
+[[option]]
+id = "D"
+name = "Tiny Tapeout TTIHP27a (IHP SG13G2)"
+tag = "A3"
+scores = { "Deadline fit" = 1, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 4, "Terms" = 2, "Programme risk" = 4, "PDK fit" = 1 }
+excluded = "closes 2027-03-08, before the GDS-ready date of 2027-04-15, and a different PDK from the project"
+
+[[option]]
+id = "E"
+name = "Tiny Tapeout TTGF27a (GF180MCU)"
+tag = "A3"
+scores = { "Deadline fit" = 2, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 4, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 1 }
+excluded = "a different PDK from the project (sky130); the tile area differs and the flow would need re-targeting"
