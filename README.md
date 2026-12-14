@@ -2,7 +2,7 @@
 
 Harness to design SOC using Claude.
 
-This is a Claude Code plugin (`npu`) that takes an NLP inference NPU (transformer and LLM workloads), or another SoC, from concept to silicon. The flow runs as seven main stages on open-source tools, from product research through RTL, PnR, GDS release and post-silicon validation. The seven stages group all 17 sub-stages (S0 to S16) and 13 gate reviews (G0 to G12). Commercial production is a deferred track that keeps its place in the plan.
+This is a plugin (`npu`) for Claude Code, the Claude app, Codex, Cursor and Antigravity that takes an NLP inference NPU (transformer and LLM workloads), or another SoC, from concept to silicon. The flow runs as seven main stages on open-source tools, from product research through RTL, PnR, GDS release and post-silicon validation. The seven stages group all 17 sub-stages (S0 to S16) and 13 gate reviews (G0 to G12). Commercial production is a deferred track that keeps its place in the plan.
 
 ![Seven main stages carry all 17 sub-stages; commercial production waits](docs/images/stage-map.png)
 
@@ -32,6 +32,34 @@ From a shell: `claude plugin marketplace add venkataratnamb20/holechip-harness-s
 ```bash
 pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude
 ```
+
+**Codex**: add the marketplace, then install `npu` from the `holechip` marketplace in Codex's `/plugins` list. Codex loads the skills and the hooks in `hooks/codex-hooks.json` (context at session start, the freeze guard on `Bash` and `apply_patch`, the exit check).
+
+```bash
+codex plugin marketplace add venkataratnamb20/holechip-harness-soc-claude
+```
+
+**Cursor**: the repository carries a Cursor plugin manifest (`.cursor-plugin/plugin.json`: skills, agents, `rules/`, `hooks/cursor-hooks.json`). To install into a project without a marketplace, run the installer from a clone (below) with `--target cursor`. It copies the skills as `npu-<skill>` into `.cursor/skills/`, the always-on rule into `.cursor/rules/`, and merges the freeze guard into `.cursor/hooks.json`.
+
+**Antigravity (experimental)**: `agy plugin install https://github.com/venkataratnamb20/holechip-harness-soc-claude`. Without `agy`, the installer copies the skills into the project's `.agents/skills/` (or `~/.gemini/config/skills/` with `--scope user`). The Antigravity hooks need the CLIs on PATH.
+
+**All tools from a clone** (like ECC's installer): `install.sh` (macOS, Linux) and `install.ps1` (Windows) install the CLIs with pipx or pip, then each tool. `--dry-run` prints the plan without changing anything.
+
+```bash
+git clone https://github.com/venkataratnamb20/holechip-harness-soc-claude
+cd holechip-harness-soc-claude
+./install.sh --target all --project-dir ~/chips/my-npu --dry-run      # then again without --dry-run
+```
+
+| Tool | Manifest | Skills | Commands | Subagents | Hooks | Rules |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | `.claude-plugin/` | yes | `/npu:*` | yes | `hooks/hooks.json` | `CLAUDE.md` in the project |
+| Claude app, claude.ai | `.claude-plugin/` | yes | `/npu:*` | Cowork only | Cowork only | `CLAUDE.md` in the project |
+| Codex | `.codex-plugin/`, `.agents/plugins/` | yes | `/skills` or a `$` mention | — | `hooks/codex-hooks.json` | `AGENTS.md` in the project |
+| Cursor | `.cursor-plugin/` or the installer | yes (`npu-<skill>`) | `/npu-<skill>` | plugin only | `hooks/cursor-hooks.json` | `rules/npu-harness.mdc`, `AGENTS.md` |
+| Antigravity | `.antigravity-plugin/` or the installer | yes | ask for the skill | — | experimental | `AGENTS.md` in the project |
+
+Outside Claude Code the command skills keep `disable-model-invocation: true`, so the agent runs them only when you invoke them: `/npu-init` in Cursor, `/skills` or `$` in Codex, or by name where the tool has no skill menu. `/npu:init` writes an `AGENTS.md` next to `CLAUDE.md` so Codex, Cursor and Antigravity read the project rules. The freeze guard answers each tool in its own hook format; Codex cannot ask the user yet, so a command that needs approval is denied there with instructions to ask. The gate checks (`npu-gate check`, `npu-gate ci`) catch a frozen file changed by any tool.
 
 The hooks and CLIs need Python 3.11 or later; they use the standard library only. The plugin has no top-level `bin/` folder on purpose: claude.ai and Cowork refuse a plugin that has one.
 
@@ -102,10 +130,17 @@ Python follows the project rules: functional style, Google docstrings, tests fir
 
 ```text
 holechip-harness-soc-claude/
-├── .claude-plugin/        # plugin.json (name: npu), marketplace.json
+├── .claude-plugin/        # plugin.json (name: npu), marketplace.json (holechip)
+├── .codex-plugin/         # Codex manifest
+├── .agents/plugins/       # Codex marketplace (holechip)
+├── .cursor-plugin/        # Cursor manifest
+├── .antigravity-plugin/   # Antigravity manifest and hooks (experimental)
+├── AGENTS.md              # instructions for agents working on this repository
+├── install.sh install.ps1 # installers for every tool (scripts/install.py)
 ├── agents/                # 8 Phase 1 subagents
-├── skills/                # 13 command skills + 23 capability skills
-├── hooks/hooks.json       # 6 hooks
+├── skills/                # 13 command skills + 23 capability skills (one source for every tool)
+├── rules/npu-harness.mdc  # always-on rule for Cursor and Antigravity
+├── hooks/                 # hooks.json (Claude Code), codex-hooks.json, cursor-hooks.json
 ├── lib/npu_harness/       # shared library (stdlib only); setup.py + pyproject.toml make it pip-installable
 ├── config/gates.toml      # gate definitions
 ├── schemas/               # JSON Schemas for state, gate records and table rows
@@ -119,13 +154,14 @@ holechip-harness-soc-claude/
 │   └── score_quality.py   # example quality scorer
 ├── examples/              # five example projects; see examples/README.md
 ├── scripts/cli/           # npu-state, npu-gate, npu-guard, npu-trace (put on PATH by a SessionStart hook)
-├── scripts/plugin_health.py
+├── scripts/plugin_health.py  # plugin self-check, incl. every tool's manifest and version
+├── scripts/install.py     # multi-tool installer
 ├── tests/                 # see tests/README.md
 │   ├── unit/              # library modules
 │   ├── guard/             # freeze guard and Bash guard, incl. the bypass table
 │   ├── cli/               # the four CLIs in process
-│   ├── integration/       # bin launchers, hook JSON, full Phase 1 flow
-│   ├── plugin/            # plugin self-check
+│   ├── integration/       # CLI launchers, hook JSON, full Phase 1 flow
+│   ├── plugin/            # plugin self-check, packaging, installer
 │   ├── skills/            # skill scripts and skill files
 │   ├── evals/             # scorer and aggregator
 │   └── fixtures/          # a valid and a defective Phase 1 project
@@ -151,6 +187,8 @@ These used to be open decisions; they are now settled. `/npu:init` asks each one
 
 - [docs/PLAN.md](docs/PLAN.md): the full harness plan for all seven stages
 - [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md): Phase 1 paths, IDs, tables, CLIs and gates
+- [AGENTS.md](AGENTS.md): working on this repository with any agent
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [docs/research/README.md](docs/research/README.md): the evidence behind the plan
 
 ## License
