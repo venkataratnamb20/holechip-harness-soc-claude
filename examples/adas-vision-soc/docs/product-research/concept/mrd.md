@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-MRD | 0.1 | Draft | 2026-12-14 | product-manager |
+| ADASVISIONSOC-PR-MRD | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source below is dated on or before it.
 
@@ -36,26 +36,31 @@ AVS-1 lets a Tier-1 supplier build an entry L2 or single-camera L2+ front camera
 | MR-004 | Detect lane markings for lane keeping at camera rate | Light-vehicle front camera | Must | WL-04, [S1] |
 | MR-005 | Recognise speed-limit and other traffic signs for intelligent speed assistance | Light-vehicle front camera | Must | WL-06, [S1] |
 | MR-006 | Process one high-dynamic-range automotive camera on chip (a 2.6 MP sensor with more than 140 dB HDR at 30 frames/s) | All | Must | WL-09, [S4] |
-| MR-007 | Run the Tier-1's own perception networks through an open toolchain, without buying a closed perception stack | Light-vehicle front camera | Must | IDEA-01, [S5] |
-| MR-008 | Be usable as an ISO 26262 ASIL B safety element out of context: safety manual, FMEDA and hardware metrics that support ASIL B (SPFM of at least 90%, LFM of at least 60%) | All | Must | IDEA-01, [S6], [S7] |
-| MR-009 | Operate over the AEC-Q100 Grade 2 range, -40 °C to +105 °C ambient, behind the windscreen | All | Must | [S8], [S9] |
-| MR-010 | Run inside the power budget of a sealed, passively cooled windscreen camera module, a few watts for the SoC | Light-vehicle front camera | Must | [S10], [S11] |
+| MR-007 | Run the Tier-1's own perception networks through an open toolchain, without buying a closed perception stack | Light-vehicle front camera | Must | IDEA-01, COMP-mobileye-eyeq6-lite, [S5] |
+| MR-008 | Be usable as an ISO 26262 ASIL B safety element out of context: safety manual, FMEDA and hardware metrics that support ASIL B (SPFM of at least 90%, LFM of at least 60%) | All | Must | IDEA-01, COMP-mobileye-eyeq6-lite, COMP-texas-instruments-tda4vm, [S6], [S7] |
+| MR-009 | Operate over the AEC-Q100 Grade 2 range, -40 °C to +105 °C ambient, behind the windscreen | All | Must | COMP-ambarella-cv2fs, COMP-horizon-robotics-journey-3, [S8], [S9] |
+| MR-010 | Run inside the power budget of a sealed, passively cooled windscreen camera module, a few watts for the SoC | Light-vehicle front camera | Must | COMP-horizon-robotics-journey-3, COMP-renesas-r-car-v4m, [S10], [S11] |
 | MR-011 | Support the vehicle's UN R155 cybersecurity case: secure boot, authenticated updates, protected keys, developed to ISO/SAE 21434 | All | Must | [S12], [S13] |
 | MR-012 | Signal an internal fault to the vehicle and reach a safe state well inside the system's fault-tolerant time | All | Must | WL-13, [S6] |
 | MR-013 | Send the object list to the vehicle over CAN-FD and automotive Ethernet | All | Must | IDEA-01, [S14] |
 | MR-014 | Cost an entry vehicle program well below a closed vision system priced at about USD 50 | Light-vehicle front camera | Must | IDEA-01, [S15] |
-| MR-015 | Fit a small camera module: package size comparable to the smallest front-camera SoCs (about 14 mm × 14 mm) | Light-vehicle front camera | Should | [S9] |
+| MR-015 | Fit a small camera module: package size comparable to the smallest front-camera SoCs (about 14 mm × 14 mm) | Light-vehicle front camera | Should | COMP-ambarella-cv2fs, [S9] |
 | MR-016 | Remain available for the full life of a vehicle platform | All | Should | IDEA-01, [S16] |
 | MR-017 | Serve heavy-truck front cameras with the same qualified part | Heavy-truck front camera | Could | IDEA-07, [S17] |
 | MR-018 | Report results on public benchmarks the sourcing team already uses | All | Could | WL-10, WL-11, [S3] |
+| MR-019 | Match the energy efficiency of current low-power front-camera SoCs, about 2 TOPS per watt at the chip | Light-vehicle front camera | Should | COMP-horizon-robotics-journey-3, COMP-renesas-r-car-v4m, [S19] |
+| MR-020 | Use the CNN engine at least as efficiently per TOPS as the open SoC the Tier-1 knows, on the detection networks it runs | Light-vehicle front camera | Should | COMP-texas-instruments-tda4vm, WL-01, WL-10, [S19] |
 
 ## Differentiators
 
-S1 hypotheses; S2 confirms, sharpens or replaces each with scorecard and `COMP-` evidence.
+Confirmed in S2 from the scorecard and competitive brief. The scorecard shows no criterion where AVS-1 leads the best competitor (weighted totals: OURS last on adjusted, fifth on raw totals), so each bullet rests on a lead over named competitors or on an axis outside the scorecard, as stated [S19].
 
-- **Right-sized single-camera SoC (axis: cost and integration).** One CSI-2 camera input, a 4-TOPS engine and a small package for entry NCAP and GSR2 cameras, where the open SoCs in the field are multi-camera parts in 770- to 827-pin packages [S14] (IDEA-01; MR-014, MR-015).
-- **Open toolchain with a safety package (axis: software and safety-qualified toolchain).** The Tier-1 runs its own networks through an open compiler path and receives the ASIL B safety manual and FMEDA, unlike the closed vision system that holds 36% of the ADAS market [S5] (MR-007, MR-008).
-- **Lockstep-protected CNN datapath proven early in silicon (axis: ASIL capability evidence).** The CNN engine's own datapath runs in lockstep with ECC-protected buffers, and the open GF180 pilot (WL-12, WL-13) shows the mechanisms and their fault-injection results before the production mask set [S17]; S2 must check whether competitors document NN-engine lockstep (MR-008, MR-012).
+- **Open toolchain against the closed incumbent (lead over a named competitor; axis: software and toolchain).** OURS scores 7 against COMP-mobileye-eyeq6-lite 3 on software and safety-qualified toolchain, a 4-point lead, and matches the TI SDK [S19]; the incumbent ships its own perception software with the chip (MR-007).
+- **Smaller single-camera package than the open TI parts (lead over named competitors; axis: cost, area and availability).** OURS scores 6 against COMP-texas-instruments-tda4vm 4 and COMP-texas-instruments-tda4vl 5, with a target of about 15 mm × 15 mm against their 24 mm and 23 mm packages [S19]; COMP-ambarella-cv2fs stays ahead at 14 mm × 14 mm (MR-014, MR-015).
+- **Safety evidence inside the CNN engine (axis outside the scorecard: safety-mechanism evidence and openness).** The CNN datapath runs in lockstep with SECDED-protected buffers, proven on open GF180 pilot silicon with published fault-injection results (WL-12, WL-13); none of the competitor sources read documents lockstep inside the NN engine [S19] (MR-008, MR-012).
+- **Documented ASIL B against an undocumented low-power part (lead over a named competitor; axis: ASIL capability).** OURS scores 6 against COMP-horizon-robotics-journey-3 3, whose page lists no ASIL [S19] (MR-008).
+
+Agreed by product-manager on 2026-12-14 from docs/product-research/competition/competitive-brief.md.
 
 ## MVP scope
 
@@ -90,11 +95,13 @@ AVS-1 is a minimum viable, scaled-down front-camera SoC (ideation, MVP scope). L
 
 ## Questions for S2
 
-- Which front-camera SoCs publish frames/s, latency or power on named detection networks, and on what basis?
-- Which competitors document lockstep or other hardware safety mechanisms inside the NN engine itself, and at what ASIL?
-- Which open SoCs ship an ONNX-based compiler a Tier-1 can use without the vendor's perception stack?
-- Where does each competitor sit on power and package size for a single front camera?
-- Do the newest entry parts (R-Car V4M, TDA4VL and TDA4VE, Journey 3) already cover the right-sized single-camera niche?
+Answered in S2 (competitive brief, competitors and benchmarks [S19]):
+
+- **Published performance:** only TI publishes frames/s on named models (ResNet-50, SSD MobileNet-V1, YOLOX-S-lite); no front-camera vendor submitted to MLPerf Automotive v0.5. Closed. [S19]
+- **NN-engine safety mechanisms:** no competitor source read documents lockstep inside the NN engine; CV22FS documents ECC memories and a central error handler, the TDA4 main domain is ASIL B. Closed; kept as a differentiator. [S19]
+- **Open toolchains:** TI ships an SDK with an ONNX and TFLite model zoo; Mobileye ships its own perception software; the others do not state their toolchain on the pages read. Closed. [S19]
+- **Power and package:** only Journey 3 (2.5 W) and R-Car V4M (about 5 W in an 8 MP camera, 9 TOPS/W) state power; packages range from 14 mm × 14 mm (CV2FS) to 24 mm × 24 mm (TDA4VM). Closed; added MR-019. [S19]
+- **Is the niche covered?** Partly: the R-Car V4M targets the same entry front camera with 17 TOPS and mass production from Q1 2026, so AVS-1's position rests on openness, package and safety evidence rather than compute. Open for the business case (RISK-012). [S19]
 
 ## Sources
 
@@ -117,6 +124,8 @@ AVS-1 is a minimum viable, scaled-down front-camera SoC (ideation, MVP scope). L
 - [S17] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.2, and ADR-0001: GF180MCU pilot on Tiny Tapeout TTGF27a, 3x2 tiles; heavy-truck production of 3,640,069 in 2024 is in market sizing.
 - [S18] Mobileye, EyeQ chip page, read 2026-12-14: EyeQ 6 Lite 5 DL TOPS (int8), 7 nm, ADAS front camera. https://www.mobileye.com/technology/eyeq-chip/
 
+- [S19] Project files `docs/product-research/competition/competitive-brief.md`, `scorecard.md`, `competitors.md` and `benchmarks.md`, all version 0.1 (2026-12-14): weighted totals (OURS 3.22 adjusted, 4.60 raw; R-Car V4M 5.91 adjusted), gap table, leads over named competitors, safety and package data, Journey 3 2.0 TOPS/W, TDA4VM 20.25 frames/s per TOPS on ResNet-50.
+
 ## Assumptions
 
 - [A1] MVP scale chosen by the product manager (ideation, version 0.2): 4 TOPS INT8, one 2.6 MP camera at 30 frames/s, at least 80 MPixel/s ISP, two Cortex-A55-class cores at 1.2 GHz, a lockstep island, ASIL B, AEC-Q100 Grade 2, LPDDR4/4X at 3200 MT/s, at most 2.5 W typical, no video encode; the GF180 pilot is a datapath slice. S3 turns these into requirements.
@@ -126,3 +135,5 @@ AVS-1 is a minimum viable, scaled-down front-camera SoC (ideation, MVP scope). L
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: 18 market requirements including ASIL B (MR-008) and AEC-Q100 Grade 2 (MR-009), three hypothesis differentiators, MVP scope |
+| 0.2 | 2026-12-14 | product-manager | S2 refinement: differentiators confirmed on named-competitor leads and one non-scorecard axis, agreement recorded; COMP- evidence added; MR-019 (efficiency) and MR-020 (engine use per TOPS) added; S2 questions answered |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

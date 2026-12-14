@@ -16,7 +16,7 @@
   "ci": "github",
   "eda_vendor": "siemens",
   "layout_version": 2,
-  "stage": "S1",
+  "stage": "S2",
   "active": null,
   "gates": {
     "G0": {

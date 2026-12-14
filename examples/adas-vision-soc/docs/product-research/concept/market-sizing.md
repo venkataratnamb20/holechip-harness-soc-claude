@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-MARKET-SIZING | 0.1 | Draft | 2026-12-14 | product-manager |
+| ADASVISIONSOC-PR-MARKET-SIZING | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source below is dated on or before it.
 **Model year and currency:** 2026 [A1], USD. Mode: revenue (business model `commercial`). Inputs: `docs/product-research/concept/market-model.toml`.
@@ -120,3 +120,4 @@ The obtainable share has the widest effect, then the ASP.
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: light-vehicle and heavy-truck front-camera SoC segments, Yole and Mobileye cross-checks, sensitivity |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

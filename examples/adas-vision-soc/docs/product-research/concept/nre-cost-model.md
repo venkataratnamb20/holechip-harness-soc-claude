@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-NRE-COST-MODEL | 0.2 | Draft | 2026-12-14 | product-manager |
+| ADASVISIONSOC-PR-NRE-COST-MODEL | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every price is dated on or before it.
 **Base currency:** USD. Inputs: `docs/product-research/concept/nre-inputs.toml`; shuttle scoring: `shuttle-scores.toml`; tile fit: `tile-fit.toml`.
@@ -274,3 +274,4 @@ People are the largest production category (56.56% of the subtotal); the ASP mov
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | Document created from the nre-cost-model template before the shuttle-selection skill writes its section |
 | 0.2 | 2026-12-14 | product-manager | Shuttle options for TTGF27a (tile fit 3x2, scoring, ADR-0001); pilot, wafer.space and 16 nm production scenarios costed with nre_model.py; break-even and sensitivity |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

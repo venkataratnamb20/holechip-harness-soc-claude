@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-WORKLOAD-CATALOGUE | 0.1 | Draft | 2026-12-14 | product-manager |
+| ADASVISIONSOC-PR-WORKLOAD-CATALOGUE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source below is dated on or before it. This is a vision SoC, so the catalogue is a use-case catalogue in the Workload table format: Model is the network or pixel pipeline, Params the weights, Seq in and Seq out the input and output sizes, Batch the frames or crops per inference.
 
@@ -13,7 +13,7 @@
 - **Safety context per function [A15].** AEB detection (WL-01 to WL-03, WL-08): ASIL B, because a missed or phantom brake can injure; FMVSS No. 127 requires AEB for vehicles up to 62 mph and pedestrians up to 45 mph, in daylight and darkness [S11]. Lane detection (WL-04, WL-05): ASIL B. Traffic-sign classification (WL-06, WL-07): QM to ASIL A, because the driver keeps control of speed and EU speed assistance warns rather than brakes [S12]. Image pipeline (WL-09): inherits ASIL B from its consumers.
 - **Classes left out.** Language models, speech, translation and keyword spotting (no front-camera function needs them); surround view, parking, driver monitoring and 3D bird's-eye-view perception (outside the single-front-camera brief; MLPerf Automotive's BEVFormer task uses six cameras [S7]); video recording.
 - **Licences.** YOLOX is Apache-2.0 [S1] and Ultra-Fast-Lane-Detection is MIT [S2], both usable in a product demo. Ultralytics YOLO11 is AGPL-3.0 or an enterprise licence [S13], so it is used only as a comparison point, never in a shipped demo.
-- **Feature pressure.** CNN convolution data reuse and an INT8 MAC array (WL-01, WL-04); deterministic memory bandwidth and quality-of-service so the 99.9th-percentile latency holds (WL-03); a multi-exposure HDR image pipeline (WL-09); lockstep, ECC and self-test diagnostics around the datapath (WL-12, WL-13).
+- **Feature pressure.** CNN convolution data reuse and an INT8 MAC array (WL-01, WL-04); deterministic memory bandwidth and quality-of-service so the 99.9th-percentile latency [S6] holds (WL-03); a multi-exposure HDR image pipeline (WL-09); lockstep, ECC and self-test diagnostics around the datapath (WL-12, WL-13).
 
 ## Workloads
 
@@ -28,7 +28,7 @@
 | WL-07 | Sign accuracy for WL-06 | Compact sign CNN | <= 0.3M [A7] | INT8 weights and activations [A1] | GTSRB test image, 15 x 15 to 250 x 250 resized to 32 x 32 [S5] | One of 43 classes [S5] | 1 crop [A7] | Top-1 accuracy | >= 98.84% (GTSRB human performance) and >= 99% of FP32 [S5][A4] | [S5][A1][A4] |
 | WL-08 | Pedestrian and cyclist recall in darkness for pedestrian AEB (ASIL B) | YOLOX-S, person and cyclist classes | 9.0M [S1] | INT8 weights and activations [A1] | 640 x 640 night frame from the project validation set [A8] | Boxes [A8] | 1 frame [A2] | Recall at IoU 0.5 relative to the FP32 model | >= 99% of FP32 [A4][A8] | [S1][S11][A4][A8] |
 | WL-09 | Image pipeline of one HDR front camera (ASIL B by inheritance) | Multi-exposure HDR merge, demosaic, denoise, tone map, scaler | n/a (fixed-function) | 12-bit RAW in, 8-bit YUV out [A9] | 2048 x 1280 RAW, up to 3 exposures [S9][A9] | 2048 x 1280 YUV plus a 640 x 640 scaled copy [A9] | 1 camera [A9] | Pixel throughput | >= 78.6 MPixel/s (2048 x 1280 x 30) [S9][A3] | [S9][A3][A9] |
-| WL-10 | Image classification, MLPerf Inference Edge alignment | ResNet50-v1.5 (MLPerf resnet50-v1.5) | n/a (the suite's reference model) [S8] | INT8 weights and activations [A1] | 224 x 224 ImageNet image [S8] | One label [S8] | 1 (SingleStream) [S8] | Frames/s | >= 35 frames/s [A10] | [S8][A1][A10] |
+| WL-10 | Image classification, MLPerf Inference Edge alignment | ResNet50-v1.5 (MLPerf resnet50-v1.5) | n/a (the suite's reference model) [S8] | INT8 weights and activations [A1] | 224 x 224 ImageNet image [S8] | One label [S8] | 1 (SingleStream) [S8] | Frames/s | >= 60 frames/s [A10] | [S8][A1][A10] |
 | WL-11 | Classification accuracy for WL-10 | ResNet50-v1.5 (MLPerf resnet50-v1.5) | n/a (the suite's reference model) [S8] | INT8 weights and activations [A1] | 224 x 224 ImageNet image [S8] | One label [S8] | 1 (SingleStream) [S8] | Top-1 accuracy relative to FP32 | >= 99% of FP32 [A4] | [S8][A1][A4] |
 | WL-12 | Pilot tile: bit-exact INT8 convolution of the sign CNN's first layer (TTGF27a) | Sign CNN layer 1: 3 x 3 kernels, 3 input and 8 output channels | 216 weights and 8 biases [A11] | INT8 weights and activations, 24-bit accumulators [A11] | 16 x 16 x 3 crop tile [A11] | 14 x 14 x 8 feature map [A11] | 1 tile [A11] | Bit-exact agreement with the golden model | 100% of output words [A12] | [A11][A12] |
 | WL-13 | Pilot tile: safety-mechanism fault-injection campaign | Lockstep comparator and SECDED ECC of the pilot datapath | n/a (test pattern set) | n/a (injected faults) [A13] | Single-bit faults injected in the buffers and the lockstep datapath [A13] | Error flags on the tile outputs [A13] | 1 campaign [A13] | Injected faults detected, and buffer faults corrected | 100% of injected faults [A13] | [A13] |
@@ -39,7 +39,7 @@
 - **Crops/s:** sign crops classified per second.
 - **99.9th-percentile latency:** the latency that 99.9% of frames do not exceed, from the last camera line of the frame entering the SoC to the object and lane list leaving it; MLPerf Automotive reports the same percentile [S6].
 - **Accuracy relative to FP32:** the INT8 score divided by the FP32 model's score on the same dataset, in the MLPerf quality-target style [S6].
-- **Recall at IoU 0.5:** detected ground-truth pedestrians and cyclists divided by all of them, a match needing an intersection over union of at least 0.5.
+- **Recall at IoU 0.5:** detected ground-truth pedestrians and cyclists divided by all of them, a match needing an intersection over union of at least 0.5, the usual detection-matching threshold [A4].
 - **Pixel throughput:** pixels per second the image pipeline processes for one camera, all exposures merged.
 - **Bit-exact agreement:** every output word of the RTL, netlist or pilot silicon equals the golden model's output.
 - **Injected faults detected:** share of injected single-bit faults that raise the tile's error flag, and for buffer faults are corrected by ECC, within the pilot's fault-handling interval.
@@ -101,7 +101,7 @@ At a sustained utilisation of 40% [A14], 1.31 tera-operations per second needs a
 - [A7] Sign CNN: an in-house network of 3 convolution and 2 dense layers with at most 0.3 million parameters, about 0.04 G operations per 32 × 32 crop, up to 10 sign candidates per frame (300 crops/s at 30 frames/s); designed in S4.
 - [A8] Night pedestrian validation set: a project-owned set of night-time front-camera frames with pedestrians and cyclists, to be built with a Tier-1 partner; no public dataset with the needed licence was selected in S1.
 - [A9] Image pipeline: 12-bit RAW input, up to 3 exposures merged for HDR, 8-bit YUV 4:2:0 output plus one scaled copy for the networks; one camera.
-- [A10] ResNet50-v1.5 frames/s target 35: the TDA4VM's published 162 frames/s at 8 TOPS [S16] scaled to half the compute (81 frames/s) and discounted for a single-camera memory system; deliberately conservative until S4 models it. S2 sets the comparison.
+- [A10] ResNet50-v1.5 frames/s target 60 (raised from 35 in version 0.1 after S2): the TDA4VM's published 162 frames/s at 8 TOPS [S16] scaled to the MVP's 4 TOPS is 81 frames/s; 60 frames/s (15 frames/s per TOPS) allows for the MVP's 2 MB on-chip SRAM against the TDA4VM's 8 MB and its 75% LPDDR4 data rate. S4's performance model confirms it.
 - [A11] Pilot layer: the first convolution of the sign CNN on a 16 × 16 × 3 crop tile, 3 × 3 kernels and 8 output channels (216 weights and 8 biases), INT8 with 24-bit accumulators, sized to stream through the pilot tile's pins [S14].
 - [A12] Method: the pilot passes only on exact agreement with the golden model; pilot speed is reported, not targeted.
 - [A13] Pilot fault-injection campaign: single-bit faults injected through a test-mode port into every buffer word and every lockstep datapath register; passes only if all are flagged and all buffer faults are corrected.
@@ -113,3 +113,5 @@ At a sustained utilisation of 40% [A14], 1.31 tera-operations per second needs a
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: AEB detection, lane, sign, latency, image-pipeline, MLPerf-aligned and pilot workloads with targets and ASIL context; sizing check |
+| 0.2 | 2026-12-14 | product-manager | S2 update: WL-10 ResNet50-v1.5 target raised from 35 to 60 frames/s after normalising the TDA4VM's published ResNet-50 result per TOPS |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

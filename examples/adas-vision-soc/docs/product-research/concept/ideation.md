@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-IDEATION | 0.2 | Draft | 2026-12-14 | product-manager |
+| ADASVISIONSOC-PR-IDEATION | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (`as_of` in `npu-state show --json`); every source below is dated on or before it.
 **Product kind:** SoC (automotive ADAS front-camera vision SoC); segment profile `edge`; business model `commercial` (chips sold to Tier-1 suppliers); automotive profile on.
@@ -107,3 +107,4 @@ IDEA-01 is a minimum viable, scaled-down front-camera SoC. Market references: Mo
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: seven ideas scored, IDEA-01 pursued, MVP scope declared against EyeQ6 Lite, TDA4VM and CV2FS |
 | 0.2 | 2026-12-14 | product-manager | MVP compute raised from 2 to 4 TOPS INT8 after the workload catalogue's sizing check; scale statement clarified |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |
