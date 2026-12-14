@@ -21,6 +21,10 @@ Checks whatever exists, so it works while the plugin is being built:
   ``${CLAUDE_PLUGIN_ROOT}/scripts/cli/...`` command exists and is executable;
 * there is no top-level ``bin/`` folder: claude.ai and Cowork refuse a plugin
   that has one, so the CLIs live in ``scripts/cli/``;
+* the Codex, Cursor and Antigravity manifests and the Codex marketplace, when
+  present, are valid JSON, name the same plugin at the same version as
+  ``.claude-plugin/plugin.json`` and point at paths that exist; and
+  ``pyproject.toml`` and ``npu_harness.__version__`` carry that version too;
 * ``claude plugin validate --strict`` passes, when the ``claude`` binary is
   on PATH (skipped with ``--no-claude``).
 
@@ -37,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -389,6 +394,121 @@ def check_layout(root: Path) -> tuple[Finding, ...]:
     return ()
 
 
+#: Other tools' manifests and the component paths each one names.
+ADAPTER_MANIFESTS = (
+    (".codex-plugin/plugin.json", ("skills", "hooks")),
+    (".cursor-plugin/plugin.json", ("skills", "agents", "rules", "hooks")),
+    (".antigravity-plugin/plugin.json", ()),
+)
+#: Marketplace files for other tools.
+MARKETPLACES = (".agents/plugins/marketplace.json",)
+_INIT_VERSION = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.MULTILINE)
+
+
+def _json(path: Path) -> tuple[Any, str | None]:
+    """Read a JSON file; return its data and a problem message, if any."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), None
+    except json.JSONDecodeError as exc:
+        return None, f"not valid JSON: {exc}"
+
+
+def _claude_manifest(root: Path) -> dict[str, Any]:
+    """Return the Claude manifest, or an empty mapping when it cannot be read."""
+    path = root / ".claude-plugin" / "plugin.json"
+    data, problem = _json(path) if path.is_file() else (None, "missing")
+    return data if problem is None and isinstance(data, dict) else {}
+
+
+def _differs(found: Any, version: str) -> str:
+    """Return the message for a version that is not the plugin's."""
+    return f"version {found} differs from .claude-plugin/plugin.json ({version})"
+
+
+def _adapter(root: Path, rel: str, keys: Sequence[str], name: str, version: Any) -> list[Finding]:
+    """Check one tool's manifest against the Claude manifest."""
+    data, problem = _json(root / rel)
+    if problem or not isinstance(data, dict):
+        return [Finding("error", rel, problem or "must be a JSON object")]
+    found = []
+    if data.get("name") != name:
+        found.append(Finding("error", rel, f"name '{data.get('name')}' differs from '{name}'"))
+    if version and data.get("version") != version:
+        found.append(Finding("error", rel, _differs(data.get("version"), version)))
+    for key in keys:
+        value = data.get(key)
+        if isinstance(value, str) and not (root / value).exists():
+            found.append(Finding("error", rel, f"{value} does not exist"))
+    return found
+
+
+def _marketplace(root: Path, rel: str, name: str, version: Any) -> list[Finding]:
+    """Check that a marketplace lists the plugin at the plugin's version."""
+    data, problem = _json(root / rel)
+    if problem or not isinstance(data, dict):
+        return [Finding("error", rel, problem or "must be a JSON object")]
+    entries = [e for e in data.get("plugins", []) if isinstance(e, dict) and e.get("name") == name]
+    if not entries:
+        return [Finding("error", rel, f"lists no plugin named '{name}'")]
+    return [
+        Finding("error", rel, f"plugin '{name}' has version {e['version']}, expected {version}")
+        for e in entries
+        if version and e.get("version") not in (None, version)
+    ]
+
+
+def check_adapters(root: Path) -> tuple[Finding, ...]:
+    """Check the Codex, Cursor and Antigravity manifests and marketplaces.
+
+    Each one is optional; when present it must be valid JSON, name the same
+    plugin at the same version as ``.claude-plugin/plugin.json``, and point
+    at component paths that exist.
+
+    Args:
+        root: Plugin root.
+
+    Returns:
+        Findings.
+    """
+    claude = _claude_manifest(root)
+    name, version = claude.get("name", "npu"), claude.get("version")
+    found: list[Finding] = []
+    for rel, keys in ADAPTER_MANIFESTS:
+        if (root / rel).is_file():
+            found += _adapter(root, rel, keys, name, version)
+    for rel in MARKETPLACES:
+        if (root / rel).is_file():
+            found += _marketplace(root, rel, name, version)
+    return tuple(found)
+
+
+def check_versions(root: Path) -> tuple[Finding, ...]:
+    """Check that the Python package carries the plugin's version.
+
+    Args:
+        root: Plugin root.
+
+    Returns:
+        Findings for ``pyproject.toml`` and ``lib/npu_harness/__init__.py``.
+    """
+    version = _claude_manifest(root).get("version")
+    found: list[Finding] = []
+    pyproject = root / "pyproject.toml"
+    if version and pyproject.is_file():
+        declared = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project", {})
+        if declared.get("version") != version:
+            found.append(
+                Finding("error", "pyproject.toml", _differs(declared.get("version"), version))
+            )
+    init = root / "lib" / "npu_harness" / "__init__.py"
+    match = _INIT_VERSION.search(init.read_text(encoding="utf-8")) if init.is_file() else None
+    if version and match and match.group(1) != version:
+        found.append(
+            Finding("error", "lib/npu_harness/__init__.py", _differs(match.group(1), version))
+        )
+    return tuple(found)
+
+
 def check_plugin(root: Path) -> tuple[Finding, ...]:
     """Run every static check.
 
@@ -404,6 +524,8 @@ def check_plugin(root: Path) -> tuple[Finding, ...]:
         + check_skills(root)
         + check_agents(root, skill_names(root))
         + check_hooks(root)
+        + check_adapters(root)
+        + check_versions(root)
     )
 
 

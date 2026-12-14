@@ -1,0 +1,16 @@
+{
+  "npu-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|delete_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npu-guard --hook",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+---
+description: "npu harness: how to run its skills and CLIs outside Claude Code, and the project-state and freeze rules every agent must follow in an npu chip project"
+alwaysApply: true
+---
+
+# npu harness rules
+
+These rules apply only in a project that has `.npu/state.json` (an npu chip project). Elsewhere, ignore them.
+
+## Running the skills outside Claude Code
+
+The skills were written for Claude Code. Read their notation like this:
+
+- `${CLAUDE_SKILL_DIR}` is the folder of the skill you are reading; `${CLAUDE_PLUGIN_ROOT}` is the plugin root, `<plugin root>` below. Copies made by the plugin's installer already have real paths here.
+- A line written ``!`command` `` means: run the command and read its output before going on.
+- `$ARGUMENTS` means the arguments the user gave with the command.
+- "Hand to the `npu:<role>` subagent" means: read `<plugin root>/agents/<role>.md` and do that work yourself under its rules, unless your tool can start that subagent.
+- `/npu:<command>` is the skill named `<command>`, or `npu-<command>` in a copy made by the installer (`/npu-gate` in Cursor). Command skills are user-invoked: run one only when the user asks for it.
+
+## CLIs
+
+`npu-state`, `npu-gate`, `npu-trace` and `npu-guard` must be on PATH. If they are not, install them with `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`, or run them as `python3 <plugin root>/scripts/cli/<name>`.
+
+## Never
+
+- Never edit `.npu/**` or `config/gates.toml` by hand. Only `npu-state` and `npu-gate` change them.
+- Never edit a frozen path (listed by `npu-state show`) unless an open ECO covers it. An ECO needs the user's approval: `npu-state eco open --paths … --reason …`.
+- Never record a gate decision (`npu-gate record`), open or close an ECO, run `npu-state set` or `npu-state init --force` without the user's explicit approval in this conversation.
+- Never weaken a check or a gate configuration to make a gate pass; fix the documents.
+
+## Always
+
+- Every number in a product-research document carries an `[S#]` source or `[A#]` assumption tag, or cites the trace row that does. Check with `npu-trace evidence`.
+- Run `npu-trace validate` after editing a product-research document, and `npu-gate check G<n>` before asking for a gate decision.
+- Version documents as the gate skill says: `npu-gate approve-docs G<n>`, a path-limited `git commit`, then `npu-gate record`.

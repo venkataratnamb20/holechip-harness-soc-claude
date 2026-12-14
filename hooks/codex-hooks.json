@@ -1,0 +1,39 @@
+{
+  "description": "npu hooks for Codex: inject stage and gate state at session start, deny shell commands and apply_patch edits that change project state or frozen paths (gate decisions and ECOs are refused with instructions, because Codex hooks cannot ask), and keep a stage command working until its gate checks pass. Codex sets CLAUDE_PLUGIN_ROOT for compatibility.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-state\" context --hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$|^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-guard\" --hook",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-gate\" exit-check --hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

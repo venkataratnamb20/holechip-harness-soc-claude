@@ -1,0 +1,6 @@
+{
+  "name": "npu",
+  "displayName": "holechip NPU harness",
+  "version": "0.3.0",
+  "description": "Gate-driven harness that takes an NLP inference NPU from product research to silicon on open-source tools. Phase 1: ideation, market research, competitor analysis, requirements and target spec sheet (S0-S3, gates G0-G2). Antigravity support is experimental: skills and rules load; the freeze-guard hook needs the CLIs on PATH (pip install)."
+}

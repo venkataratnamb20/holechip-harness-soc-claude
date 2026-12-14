@@ -325,3 +325,125 @@ def test_a_top_level_bin_folder_is_an_error(tmp_path):
     assert findings.where == "bin/"
     assert "claude.ai" in findings.message
     assert findings in ph.check_plugin(root)
+
+
+ADAPTERS = {
+    ".codex-plugin/plugin.json": {
+        "name": "npu",
+        "version": "1.0.0",
+        "skills": "./skills/",
+        "hooks": "./hooks/codex-hooks.json",
+    },
+    ".cursor-plugin/plugin.json": {
+        "name": "npu",
+        "version": "1.0.0",
+        "skills": "./skills/",
+        "agents": "./agents/",
+        "rules": "./rules/",
+        "hooks": "./hooks/cursor-hooks.json",
+    },
+    ".antigravity-plugin/plugin.json": {"name": "npu", "version": "1.0.0"},
+    ".agents/plugins/marketplace.json": {
+        "name": "holechip",
+        "plugins": [
+            {"name": "npu", "version": "1.0.0", "source": {"source": "local", "path": "./"}}
+        ],
+    },
+}
+
+
+def with_adapters(root):
+    """Add a manifest for every other tool, matching the Claude manifest's version."""
+    manifest = root / ".claude-plugin" / "plugin.json"
+    manifest.write_text(json.dumps({"name": "npu", "version": "1.0.0"}))
+    for rel, data in ADAPTERS.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(json.dumps(data))
+    (root / "rules").mkdir()
+    for name in ("codex-hooks.json", "cursor-hooks.json"):
+        (root / "hooks" / name).write_text(json.dumps({"hooks": {}}))
+    return root
+
+
+def test_adapters_that_match_pass(tmp_path):
+    """Manifests with the plugin's name, version and existing paths give no findings."""
+    root = with_adapters(make_plugin(tmp_path / "p"))
+    assert ph.check_adapters(root) == ()
+
+
+def test_adapters_are_optional(tmp_path):
+    """A Claude-only plugin has no other manifests and that is fine."""
+    assert ph.check_adapters(make_plugin(tmp_path / "p")) == ()
+
+
+def test_adapter_problems_are_errors(tmp_path):
+    """Bad JSON, a wrong name or version, and a missing path are each reported."""
+    root = with_adapters(make_plugin(tmp_path / "p"))
+    (root / ".antigravity-plugin" / "plugin.json").write_text("{bad")
+    codex = dict(ADAPTERS[".codex-plugin/plugin.json"], version="0.9.0")
+    (root / ".codex-plugin" / "plugin.json").write_text(json.dumps(codex))
+    cursor = dict(ADAPTERS[".cursor-plugin/plugin.json"], name="other", rules="./missing/")
+    (root / ".cursor-plugin" / "plugin.json").write_text(json.dumps(cursor))
+    market = json.loads(json.dumps(ADAPTERS[".agents/plugins/marketplace.json"]))
+    market["plugins"][0]["version"] = "2.0.0"
+    (root / ".agents" / "plugins" / "marketplace.json").write_text(json.dumps(market))
+    found = sorted((f.where, f.message) for f in ph.check_adapters(root))
+    assert all(f.level == "error" for f in ph.check_adapters(root))
+    assert found == [
+        (".agents/plugins/marketplace.json", "plugin 'npu' has version 2.0.0, expected 1.0.0"),
+        (".antigravity-plugin/plugin.json", found[1][1]),
+        (
+            ".codex-plugin/plugin.json",
+            "version 0.9.0 differs from .claude-plugin/plugin.json (1.0.0)",
+        ),
+        (".cursor-plugin/plugin.json", "./missing/ does not exist"),
+        (".cursor-plugin/plugin.json", "name 'other' differs from 'npu'"),
+    ]
+    assert found[1][1].startswith("not valid JSON")
+
+
+def test_package_versions_must_match_the_manifest(tmp_path):
+    """pyproject.toml and npu_harness.__version__ follow the plugin version."""
+    root = make_plugin(tmp_path / "p")
+    (root / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "npu", "version": "1.0.0"})
+    )
+    (root / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1.0.0"\n')
+    (root / "lib" / "npu_harness").mkdir(parents=True)
+    init = root / "lib" / "npu_harness" / "__init__.py"
+    init.write_text('__version__ = "1.0.0"\n')
+    assert ph.check_versions(root) == ()
+    init.write_text('__version__ = "0.1.0"\n')
+    (root / "pyproject.toml").write_text('[project]\nversion = "1.1.0"\n')
+    assert sorted(f.message for f in ph.check_versions(root)) == [
+        "version 0.1.0 differs from .claude-plugin/plugin.json (1.0.0)",
+        "version 1.1.0 differs from .claude-plugin/plugin.json (1.0.0)",
+    ]
+
+
+def test_the_real_plugin_is_consistent_across_tools():
+    """This repository's manifests all agree."""
+    root = Path(ph.__file__).resolve().parents[1]
+    assert ph.check_adapters(root) == ()
+    assert ph.check_versions(root) == ()
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("[]", "must be a JSON object"),
+        ('{"plugins": [{"name": "other"}]}', "lists no plugin named 'npu'"),
+    ],
+)
+def test_marketplace_must_list_the_plugin(tmp_path, content, message):
+    """A marketplace that is not an object, or lists other plugins only, is an error."""
+    root = with_adapters(make_plugin(tmp_path / "p"))
+    (root / ".agents" / "plugins" / "marketplace.json").write_text(content)
+    assert [f.message for f in ph.check_adapters(root)] == [message]
+
+
+def test_adapter_manifest_must_be_an_object(tmp_path):
+    """A manifest holding a JSON list is reported."""
+    root = with_adapters(make_plugin(tmp_path / "p"))
+    (root / ".antigravity-plugin" / "plugin.json").write_text("[]")
+    assert [f.message for f in ph.check_adapters(root)] == ["must be a JSON object"]

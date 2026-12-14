@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "./scripts/cli/npu-guard --hook"
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "./scripts/cli/npu-guard --hook",
+        "matcher": "Write|Delete"
+      }
+    ]
+  }
+}
