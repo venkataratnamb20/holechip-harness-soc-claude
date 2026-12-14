@@ -12,6 +12,7 @@ This is a Claude Code plugin (`npu`) that takes an NLP inference NPU (transforme
 
 - Phase 1 interfaces: [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md)
 - Evaluation report: [evals/reports/phase1/report.md](evals/reports/phase1/report.md)
+- Five example projects and their quality scores: [examples/](examples/README.md), [examples-quality.md](evals/reports/phase1/examples-quality.md)
 
 ## Install
 
@@ -71,6 +72,8 @@ The design principles are:
 
 Phase 1 was tested on six open-source designs, four NPUs and two SoCs: NVDLA (nv_small), Gemmini, Coral NPU, VTA, OpenTitan Earl Grey and Croc. Each run took a blind concept brief through S0–S3 and G0–G2, and its target spec sheet was compared with what the real project built. An independent audit tested the CLIs and hooks adversarially. Findings from both fed a fix round across every skill, command, CLI and hook. The [evaluation report](evals/reports/phase1/report.md) has the results; [evals/README.md](evals/README.md) explains the corpus, runs and reports.
 
+Update 1 added five [example projects](examples/README.md), each a minimum viable version of a product class on the market: an edge LLM M.2 module, a client PC NPU IP, an automotive ADAS vision SoC, a secure IoT MCU and a smart-camera SoC. Each was built blind to a market quality bar drawn from real datasheets, then scored by an independent reviewer. All five pass G0–G2 and score 87–94 out of 100. The [example quality report](evals/reports/phase1/examples-quality.md) gives the results and the remaining weaknesses; the defects the examples found fed a second fix round.
+
 ## Development
 
 ```bash
@@ -99,9 +102,11 @@ holechip-harness-soc-claude/
 │   ├── socs/              # eval corpus: blind briefs and ground truth
 │   ├── runs/round1/       # six eval projects on the plugin as first built
 │   ├── runs/round2/       # two eval projects on the updated plugin
-│   ├── reports/phase1/    # report, audit and per-round summaries
+│   ├── reports/phase1/    # report, audit, round summaries, example quality and findings
 │   ├── score_phase1.py
-│   └── aggregate_phase1.py
+│   ├── aggregate_phase1.py
+│   └── score_quality.py   # example quality scorer
+├── examples/              # five example projects; see examples/README.md
 ├── scripts/plugin_health.py
 ├── tests/                 # see tests/README.md
 │   ├── unit/              # library modules
