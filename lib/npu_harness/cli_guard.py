@@ -40,7 +40,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from npu_harness import guard, hookio, shellguard
+from npu_harness import guard, hookio, hosts, shellguard
 from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
@@ -266,30 +266,36 @@ def bash_decision(
     return None
 
 
+def _verdict(
+    call: hosts.ToolCall, payload: Mapping[str, Any], root: Path, state: Mapping[str, Any]
+) -> hosts.Verdict:
+    """Decide on a normalised tool call: a shell command, or the files it changes."""
+    if call.command is not None:
+        cwd = payload.get("cwd")
+        base = Path(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) else root
+        return bash_decision(call.command, root, base, state)
+    reason = _first([file_decision(path, root, state) for path in call.paths])
+    return ("deny", reason) if reason else None
+
+
 def hook_guard(io: Io) -> int:
-    """PreToolUse hook: print a deny or ask decision when needed."""
+    """Pre-tool hook for every host: print the decision in the host's own format.
+
+    Claude Code and Codex treat silence as allow; Cursor and Antigravity need
+    an explicit allow (see :mod:`npu_harness.hosts`).
+    """
     payload, problem = hookio.read_hook_input(io.stdin)
     if problem:
         warn(io, f"npu-guard --hook: {problem}")
         return 0
+    call = hosts.normalise(payload)
     root = project_dir(None, io, payload)
-    if not st.has_state(root):
-        return 0
-    state = _state_data(io, root) or {}
-    tool_input = payload.get("tool_input")
-    command = tool_input.get("command") if isinstance(tool_input, dict) else None
-    if payload.get("tool_name") == "Bash" and isinstance(command, str):
-        cwd = payload.get("cwd")
-        base = Path(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) else root
-        verdict = bash_decision(command, root, base, state)
-        if verdict:
-            kind, reason = verdict
-            emit(io, hookio.deny_output(reason) if kind == "deny" else hookio.ask_output(reason))
-        return 0
-    file_path = hookio.tool_file_path(payload)
-    reason = file_decision(file_path, root, state) if file_path else None
-    if reason:
-        emit(io, hookio.deny_output(reason))
+    verdict = (
+        _verdict(call, payload, root, _state_data(io, root) or {}) if st.has_state(root) else None
+    )
+    text = hosts.reply(call.host, verdict)
+    if text:
+        emit(io, text)
     return 0
 
 
