@@ -23,7 +23,7 @@ def test_init_creates_state_and_refuses_overwrite(run_cli, tmp_path):
     data = json.loads((tmp_path / ".npu" / "state.json").read_text())
     assert data["stage"] == "S0"
     assert list(data["gates"]) == [f"G{n}" for n in range(13)]
-    assert data["gates"]["G8"]["mode"] == "approve"
+    assert data["gates"]["G8"]["mode"] == "auto"
     again = init(run_cli, tmp_path)
     assert again.code == 1
     assert "--force" in again.err
@@ -51,7 +51,7 @@ def test_show_text_and_json(run_cli, tmp_path):
     shown = run_cli(cli_state.main, ["show", "--project-dir", str(tmp_path)])
     assert shown.code == 0
     assert "Stage: S0" in shown.out
-    assert "G1 Concept approval: open (review)" in shown.out
+    assert "G1 Concept approval: open (auto)" in shown.out
     assert "Active: none" in shown.out
     assert "Frozen: none" in shown.out
     as_json = run_cli(cli_state.main, ["show", "--json", "--project-dir", str(tmp_path)])
@@ -121,7 +121,7 @@ def test_context_plain_and_hook(run_cli, tmp_path):
     plain = run_cli(cli_state.main, ["context", "--project-dir", str(tmp_path)])
     assert plain.code == 0
     assert "stage S0" in plain.out
-    assert "Next gate: G0 Kickoff [review]." in plain.out
+    assert "Next gate: G0 Kickoff [auto]." in plain.out
     assert "Missing artifacts: CLAUDE.md, config/toolchain.lock" in plain.out
     payload = json.dumps({"hook_event_name": "SessionStart", "cwd": str(tmp_path)})
     hooked = run_cli(cli_state.main, ["context", "--hook"], stdin=payload)
@@ -467,8 +467,8 @@ def test_context_when_the_next_gate_is_ready(run_cli, good_project):
     path.write_text(json.dumps(data))
     (good_project / ".npu" / "gates" / "G2.json").unlink()
     out = run_cli(cli_state.main, ["context", "--project-dir", str(good_project)]).out
-    assert "Next gate: G2 Spec freeze [review]." in out
-    assert "All 9 checks pass; run /npu:gate G2 to decide." in out
+    assert "Next gate: G2 Spec freeze [auto]." in out
+    assert "All 11 checks pass; run /npu:gate G2 to decide." in out
     assert "Missing artifacts" not in out
 
 
@@ -517,17 +517,17 @@ def test_eco_close_keeps_the_record_digest_in_step(run_cli, good_project, plugin
 def test_set_amends_fixed_choices_and_logs_them(run_cli, tmp_path, plugin_root):
     init(run_cli, tmp_path)
     result = state_cli(
-        run_cli, tmp_path, "set", "--pdk", "sky130", "--pilot", "fpga", "--as-of", "2026-11-30"
+        run_cli, tmp_path, "set", "--pdk", "ihp-sg13g2", "--pilot", "fpga", "--as-of", "2026-11-30"
     )
     assert result.code == 0, result.err
-    assert "pdk: ihp-sg13g2 -> sky130" in result.out
+    assert "pdk: sky130 -> ihp-sg13g2" in result.out
     state = st.read_state(tmp_path, plugin_root)
-    assert (state.pdk, state.pilot, state.as_of) == ("sky130", "fpga", "2026-11-30")
+    assert (state.pdk, state.pilot, state.as_of) == ("ihp-sg13g2", "fpga", "2026-11-30")
     log = (tmp_path / ".npu" / "logs" / "state-changes.jsonl").read_text().splitlines()
     entry = json.loads(log[-1])
     assert entry["command"] == "set" and entry["at"] == "2026-12-14T10:00:00Z"
-    assert entry["changes"]["pdk"] == ["ihp-sg13g2", "sky130"]
-    same = state_cli(run_cli, tmp_path, "set", "--pdk", "sky130")
+    assert entry["changes"]["pdk"] == ["sky130", "ihp-sg13g2"]
+    same = state_cli(run_cli, tmp_path, "set", "--pdk", "ihp-sg13g2")
     assert same.code == 0 and "Nothing changed" in same.out
     assert len((tmp_path / ".npu" / "logs" / "state-changes.jsonl").read_text().splitlines()) == 1
     more = state_cli(
@@ -588,3 +588,132 @@ def test_eco_close_rehashes_records_of_reopened_gates_without_a_digest(
     state = st.read_state(good_project, plugin_root)
     assert st.gate_state(state, "G2").frozen_digest is None
     assert checks.state_valid(checks.read_snapshot(good_project, plugin_root), ())[0]
+
+
+# ---------------------------------------------------------------- update 1: decision fields
+
+
+def test_init_defaults_follow_the_decisions(run_cli, tmp_path, plugin_root):
+    assert init(run_cli, tmp_path).code == 0
+    data = json.loads((tmp_path / ".npu" / "state.json").read_text())
+    assert (data["profile"], data["pdk"], data["shuttle"]) == ("edge", "sky130", None)
+    assert data["tile"] == {"mode": "estimate"}
+    assert (data["tracker"], data["automotive"], data["ci"]) == ("markdown", False, "github")
+    assert (data["eda_vendor"], data["layout_version"]) == ("undecided", 2)
+    assert {gate["mode"] for gate in data["gates"].values()} == {"auto"}
+
+
+def test_init_takes_every_decision_flag(run_cli, tmp_path, plugin_root):
+    result = init(
+        run_cli,
+        tmp_path,
+        "--segment",
+        "client",
+        "--pdk",
+        "gf180mcu",
+        "--shuttle",
+        "wafer-space-gf180",
+        "--tile",
+        "2x2",
+        "--slots",
+        "2",
+        "--tracker",
+        "github",
+        "--automotive",
+        "on",
+        "--ci",
+        "none",
+        "--eda-vendor",
+        "synopsys",
+    )
+    assert result.code == 0, result.err
+    state = st.read_state(tmp_path, plugin_root)
+    assert (state.profile, state.pdk, state.shuttle) == ("client", "gf180mcu", "wafer-space-gf180")
+    assert state.tile == st.Tile("fixed", tiles="2x2", slots=2)
+    assert (state.tracker, state.automotive, state.ci, state.eda_vendor) == (
+        "github",
+        True,
+        "none",
+        "synopsys",
+    )
+    assert "Pilot: shuttle wafer-space-gf180; tile 2x2 tiles, 2 slots" in result.out
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ("--tile", "5x5"),
+        ("--tile", "0mm2"),
+        ("--slots", "0"),
+        ("--slots", "two"),
+        ("--automotive", "maybe"),
+        ("--tracker", "jira"),
+        ("--shuttle", "has space"),
+        ("--eda-vendor", "ansys"),
+        ("--ci", "gitlab"),
+    ],
+)
+def test_init_rejects_bad_decision_values(run_cli, tmp_path, flags):
+    assert init(run_cli, tmp_path, *flags).code == 2
+
+
+def test_show_and_context_expose_the_decisions(run_cli, tmp_path):
+    init(run_cli, tmp_path, "--tile", "0.5mm2", "--automotive", "on")
+    shown = state_cli(run_cli, tmp_path, "show").out
+    assert (
+        "Pilot: shuttle not chosen; tile 0.5 mm2; tracker markdown; automotive on; CI github; "
+        "EDA vendor undecided; layout 2"
+    ) in shown
+    data = state_cli(run_cli, tmp_path, "show", "--json").json()
+    assert data["tile"] == {"mode": "fixed", "area_mm2": 0.5} and data["automotive"] is True
+    context = state_cli(run_cli, tmp_path, "context").out
+    assert "PDK sky130, shuttle not chosen, tile 0.5 mm2" in context
+    assert "EDA vendor undecided (ask the user which vendor they prefer)" in context
+
+
+def test_set_changes_every_decision_while_g1_is_open(run_cli, tmp_path, plugin_root):
+    init(run_cli, tmp_path, "--tile", "2x2", "--slots", "3")
+    result = state_cli(
+        run_cli,
+        tmp_path,
+        "set",
+        "--segment",
+        "datacenter",
+        "--shuttle",
+        "tinytapeout-sky130",
+        "--tracker",
+        "linear",
+        "--automotive",
+        "on",
+        "--ci",
+        "none",
+        "--eda-vendor",
+        "cadence",
+    )
+    assert result.code == 0, result.err
+    assert "automotive: off -> on" in result.out
+    assert "shuttle: none -> tinytapeout-sky130" in result.out
+    assert state_cli(run_cli, tmp_path, "set", "--slots", "1").code == 0
+    assert st.read_state(tmp_path, plugin_root).tile == st.Tile("fixed", tiles="2x2", slots=1)
+    resized = state_cli(run_cli, tmp_path, "set", "--tile", "estimate")
+    assert "tile: 2x2 tiles, 1 slot -> estimate, 1 slot" in resized.out
+    entry = json.loads(
+        (tmp_path / ".npu" / "logs" / "state-changes.jsonl").read_text().splitlines()[-1]
+    )
+    assert entry["changes"]["tile"] == [
+        {"mode": "fixed", "tiles": "2x2", "slots": 1},
+        {"mode": "estimate", "slots": 1},
+    ]
+    state = st.read_state(tmp_path, plugin_root)
+    assert (state.profile, state.tracker, state.automotive, state.eda_vendor) == (
+        "datacenter",
+        "linear",
+        True,
+        "cadence",
+    )
+
+
+def test_context_with_a_chosen_eda_vendor(run_cli, tmp_path):
+    init(run_cli, tmp_path, "--eda-vendor", "siemens")
+    context = state_cli(run_cli, tmp_path, "context").out
+    assert "EDA vendor siemens;" in context and "ask the user" not in context

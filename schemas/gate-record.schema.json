@@ -91,6 +91,37 @@
         "failed",
         "waived"
       ]
+    },
+    "doc_versions": {
+      "description": "Control-table version of each versioned document of the gate, when it passed or was waived (layout 2): {path: \"MAJOR.MINOR\"}.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+      }
+    },
+    "git": {
+      "description": "The git commit (HEAD) when the gate was decided, and whether the product-research documents had uncommitted changes. Absent outside a git work tree.",
+      "type": "object",
+      "required": [
+        "commit",
+        "dirty"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+        },
+        "dirty": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tag": {
+      "description": "Annotated tag npu-gate record created on HEAD: npu/<project>/<gate>, or npu/<project>/<gate>-r<N> for a re-decided gate.",
+      "type": "string",
+      "pattern": "^npu/[A-Za-z0-9][A-Za-z0-9._-]*/G([0-9]|1[0-2])(-r[1-9][0-9]*)?$"
     }
   }
 }

@@ -33,6 +33,22 @@ def bad_project(tmp_path: Path) -> Path:
     return target
 
 
+@pytest.fixture
+def good_project_v2(tmp_path: Path) -> Path:
+    """Return a writable copy of the valid Phase 1 fixture in layout 2 (G0-G2 passed)."""
+    target = tmp_path / "good_v2"
+    shutil.copytree(FIXTURES / "phase1_good_v2", target)
+    return target
+
+
+@pytest.fixture
+def bad_project_v2(tmp_path: Path) -> Path:
+    """Return a writable copy of the defective Phase 1 fixture in layout 2."""
+    target = tmp_path / "bad_v2"
+    shutil.copytree(FIXTURES / "phase1_bad_v2", target)
+    return target
+
+
 class RunResult:
     """Outcome of an in-process CLI run."""
 

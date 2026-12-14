@@ -114,6 +114,116 @@ def stage_id(text: str) -> str:
     return text
 
 
+def tile_size(text: str) -> st.Tile:
+    """Parse ``--tile estimate|<WxH>|<n>mm2``.
+
+    Args:
+        text: The option value.
+
+    Returns:
+        The tile setting.
+
+    Raises:
+        argparse.ArgumentTypeError: For anything else.
+    """
+    try:
+        return st.parse_tile(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def slot_count(text: str) -> int:
+    """Parse ``--slots N`` (a whole number of at least 1).
+
+    Args:
+        text: The option value.
+
+    Returns:
+        The number.
+
+    Raises:
+        argparse.ArgumentTypeError: For anything else.
+    """
+    if not text.isdigit() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"invalid slot count '{text}': use a whole number >= 1")
+    return int(text)
+
+
+def on_off(text: str) -> bool:
+    """Parse ``--automotive on|off``.
+
+    Args:
+        text: The option value.
+
+    Returns:
+        True for ``on``, False for ``off``.
+
+    Raises:
+        argparse.ArgumentTypeError: For anything else.
+    """
+    if text not in ("on", "off"):
+        raise argparse.ArgumentTypeError(f"invalid value '{text}': use on or off")
+    return text == "on"
+
+
+def shuttle_name(text: str) -> str:
+    """Validate ``--shuttle``: 1-64 letters, digits, ``.``, ``_``, ``+`` or ``-``.
+
+    Args:
+        text: The option value.
+
+    Returns:
+        The name.
+
+    Raises:
+        argparse.ArgumentTypeError: For a name with spaces or other characters.
+    """
+    problem = st.AMENDABLE["shuttle"](text)
+    if problem:
+        raise argparse.ArgumentTypeError(f"invalid shuttle: {problem}")
+    return text
+
+
+def _add_decisions(parser: argparse.ArgumentParser, defaults: bool) -> None:
+    """Add the concept-decision flags shared by ``init`` (with defaults) and ``set``."""
+
+    def default(value: object) -> object:
+        return value if defaults else None
+
+    parser.add_argument(
+        "--profile", "--segment", dest="profile", choices=st.PROFILES, default=default("edge")
+    )
+    parser.add_argument("--pdk", choices=st.PDKS, default=default(st.DEFAULT_PDK))
+    parser.add_argument("--pilot", choices=st.PILOTS, default=default(st.DEFAULT_PILOT))
+    parser.add_argument(
+        "--business-model", choices=st.BUSINESS_MODELS, default=default(st.DEFAULT_BUSINESS_MODEL)
+    )
+    parser.add_argument(
+        "--as-of", type=iso_date, default=None, help="concept date YYYY-MM-DD (init: today)"
+    )
+    parser.add_argument(
+        "--shuttle", type=shuttle_name, default=None, help="for example tinytapeout-sky130"
+    )
+    parser.add_argument(
+        "--tile",
+        type=tile_size,
+        default=None,
+        metavar="estimate|WxH|<n>mm2",
+        help="pilot tile size",
+    )
+    parser.add_argument("--slots", type=slot_count, default=None, metavar="N", help="shuttle slots")
+    parser.add_argument("--tracker", choices=st.TRACKERS, default=default("markdown"))
+    parser.add_argument(
+        "--automotive",
+        type=on_off,
+        default=default(False),
+        metavar="on|off",
+        help="automotive profile",
+    )
+    parser.add_argument("--ci", choices=st.CI_KINDS, default=default("github"))
+    parser.add_argument("--eda-vendor", choices=st.EDA_VENDORS, default=default("undecided"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ``npu-state`` argument parser.
 
@@ -125,14 +235,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     init = sub.add_parser("init", help="create .npu/ with every gate open and stage S0")
     init.add_argument("--project", required=True, type=project_name, help="project name")
-    init.add_argument("--profile", choices=st.PROFILES, default="edge")
-    init.add_argument("--pdk", choices=st.PDKS, default="ihp-sg13g2")
     init.add_argument("--flow", choices=st.FLOWS, default="open")
-    init.add_argument("--as-of", type=iso_date, default=None, help="concept date (default today)")
-    init.add_argument("--pilot", choices=st.PILOTS, default=st.DEFAULT_PILOT)
-    init.add_argument(
-        "--business-model", choices=st.BUSINESS_MODELS, default=st.DEFAULT_BUSINESS_MODEL
-    )
+    _add_decisions(init, defaults=True)
     init.add_argument("--force", action="store_true", help="overwrite an existing state")
 
     show = sub.add_parser("show", help="print stage, gates, frozen paths and ECOs")
@@ -152,14 +256,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("end", help="clear the running stage command")
 
-    amend = sub.add_parser(
-        "set", help="amend PDK, pilot, business model, date or profile while G1 is open"
-    )
-    amend.add_argument("--pdk", choices=st.PDKS, default=None)
-    amend.add_argument("--pilot", choices=st.PILOTS, default=None)
-    amend.add_argument("--business-model", choices=st.BUSINESS_MODELS, default=None)
-    amend.add_argument("--as-of", type=iso_date, default=None, help="concept date YYYY-MM-DD")
-    amend.add_argument("--profile", choices=st.PROFILES, default=None)
+    amend = sub.add_parser("set", help="amend the concept's decisions while G1 is open")
+    _add_decisions(amend, defaults=False)
 
     doc = sub.add_parser("doctor", help="check Python, git and the optional EDA tools")
     doc.add_argument("--pilot", choices=st.PILOTS, default=None, help="default: the state's")
@@ -194,6 +292,29 @@ def _concept_line(state: st.State) -> str:
     )
 
 
+def _flag(value: bool) -> str:
+    """Render a boolean decision as on or off."""
+    return "on" if value else "off"
+
+
+def _decisions_line(state: st.State) -> str:
+    """Describe the shuttle, tile, tracker, automotive, CI, EDA vendor and layout."""
+    return (
+        f"Pilot: shuttle {state.shuttle or 'not chosen'}; tile {st.describe_tile(state.tile)}; "
+        f"tracker {state.tracker}; automotive {_flag(state.automotive)}; CI {state.ci}; "
+        f"EDA vendor {state.eda_vendor}; layout {state.layout_version}"
+    )
+
+
+def _shown(value: object) -> str:
+    """Render a state value for a ``set`` change line."""
+    if isinstance(value, st.Tile):
+        return st.describe_tile(value)
+    if isinstance(value, bool):
+        return _flag(value)
+    return "none" if value is None else str(value)
+
+
 def render_show(state: st.State, names: dict[str, str]) -> str:
     """Render the human-readable ``show`` output.
 
@@ -208,6 +329,7 @@ def render_show(state: st.State, names: dict[str, str]) -> str:
     lines = [
         f"Project: {state.project} ({state.profile}, {state.pdk}, {state.flow} flow)",
         _concept_line(state),
+        _decisions_line(state),
         f"Stage: {state.stage}",
         f"Active: {active.command} ({active.stage}, since {active.started_at})"
         if active
@@ -236,7 +358,7 @@ def _gate_lines(gate: gates.GateDef, partial: str | None, snap: checks.Snapshot)
     scope = f", checked with --partial {partial}" if partial else ""
     lines = [f"Next gate: {gate.id} {gate.name} [{gate.mode}]{scope}."]
     results = gates.run_gate(gate, snap, partial)
-    missing = gates.missing_artifacts(gate, snap.files, partial)
+    missing = gates.missing_artifacts(gate, snap.files, partial, snap.layout)
     if missing:
         lines.append("Missing artifacts: " + ", ".join(missing))
     failed = gates.failing(results)
@@ -265,10 +387,17 @@ def render_context(
     """
     stage = state.active.stage if state.active else state.stage
     running = f" (running: {state.active.command})" if state.active else ""
+    vendor = state.eda_vendor
+    if vendor == "undecided":
+        vendor = "undecided (ask the user which vendor they prefer)"
     lines = [
         f"npu chip project '{state.project}': stage {state.stage}{running}; "
         f"as of {state.as_of or 'not set'}, pilot {state.pilot}, "
-        f"business model {state.business_model}."
+        f"business model {state.business_model}.",
+        f"Decisions: {state.profile} segment, PDK {state.pdk}, shuttle "
+        f"{state.shuttle or 'not chosen'}, tile {st.describe_tile(state.tile)}, tracker "
+        f"{state.tracker}, automotive {_flag(state.automotive)}, CI {state.ci}, EDA vendor "
+        f"{vendor}; documents in layout {state.layout_version}.",
     ]
     fed = gates.feeding_gate(stage, defs)
     phase_done = all(st.is_passed(state, gid) for gid in PHASE_GATES)
@@ -312,6 +441,7 @@ def cmd_init(args: argparse.Namespace, io: Io) -> int:
     """Create ``.npu/`` and the initial state (validated against the schema first)."""
     root = project_dir(args.project_dir, io)
     defs = gates.read_gates(root, io.plugin_root)
+    tile = args.tile or st.ESTIMATE
     state = st.new_state(
         args.project,
         args.profile,
@@ -321,6 +451,12 @@ def cmd_init(args: argparse.Namespace, io: Io) -> int:
         as_of=args.as_of or io.now()[:10],
         pilot=args.pilot,
         business_model=args.business_model,
+        shuttle=args.shuttle,
+        tile=replace(tile, slots=args.slots) if args.slots is not None else tile,
+        tracker=args.tracker,
+        automotive=args.automotive,
+        ci=args.ci,
+        eda_vendor=args.eda_vendor,
     )
     problems = st.validate_state_data(st.state_to_dict(state), io.plugin_root)
     if problems:
@@ -328,6 +464,7 @@ def cmd_init(args: argparse.Namespace, io: Io) -> int:
     path = st.init_project(root, state, args.force)
     emit(io, f"Created {path} (stage S0, gates {defs[0].id}-{defs[-1].id} open).")
     emit(io, _concept_line(state) + ".")
+    emit(io, _decisions_line(state) + ".")
     emit(io, "Next: run `npu-state doctor --write-lock`, write CLAUDE.md, then check G0.")
     return 0
 
@@ -423,21 +560,46 @@ def cmd_end(args: argparse.Namespace, io: Io) -> int:
 
 
 _LOG_PATH = ".npu/logs/state-changes.jsonl"
-_AMENDABLE = ("pdk", "pilot", "business_model", "as_of", "profile")
+_SIMPLE_DECISIONS = (
+    "profile",
+    "pdk",
+    "pilot",
+    "business_model",
+    "as_of",
+    "shuttle",
+    "tracker",
+    "automotive",
+    "ci",
+    "eda_vendor",
+)
+_SET_FLAGS = (
+    "--profile/--segment, --pdk, --pilot, --business-model, --as-of, --shuttle, --tile, "
+    "--slots, --tracker, --automotive, --ci, --eda-vendor"
+)
+
+
+def _requested(args: argparse.Namespace, state: st.State) -> dict[str, object]:
+    """Collect the decisions ``set`` was given; ``--tile`` and ``--slots`` form one tile."""
+    values: dict[str, object] = {
+        name: getattr(args, name) for name in _SIMPLE_DECISIONS if getattr(args, name) is not None
+    }
+    if args.tile is not None or args.slots is not None:
+        tile = args.tile or state.tile
+        slots = args.slots if args.slots is not None else state.tile.slots
+        values["tile"] = replace(tile, slots=slots)
+    return values
 
 
 def cmd_set(args: argparse.Namespace, io: Io) -> int:
-    """Amend the concept's fixed choices while G1 is open, and log the change."""
-    values = {name: getattr(args, name) for name in _AMENDABLE if getattr(args, name) is not None}
-    if not values:
-        warn(
-            io,
-            "npu-state set: give at least one of --pdk, --pilot, --business-model, "
-            "--as-of, --profile",
-        )
+    """Amend the concept's decisions while G1 is open, and log the change."""
+    given = [
+        name for name in (*_SIMPLE_DECISIONS, "tile", "slots") if getattr(args, name) is not None
+    ]
+    if not given:
+        warn(io, f"npu-state set: give at least one of {_SET_FLAGS}")
         return 2
     root, state = _load(args, io)
-    new, changes = st.amend(state, values)
+    new, changes = st.amend(state, _requested(args, state))
     if not changes:
         emit(io, "Nothing changed: the state already has these values.")
         return 0
@@ -445,14 +607,17 @@ def cmd_set(args: argparse.Namespace, io: Io) -> int:
     entry = {
         "at": io.now(),
         "command": "set",
-        "changes": {name: list(pair) for name, pair in changes.items()},
+        "changes": {
+            name: [st.plain_value(old), st.plain_value(value)]
+            for name, (old, value) in changes.items()
+        },
     }
     log = root / _LOG_PATH
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
     for name, (old, value) in changes.items():
-        emit(io, f"{name}: {old} -> {value}")
+        emit(io, f"{name}: {_shown(old)} -> {_shown(value)}")
     emit(io, f"Logged in {_LOG_PATH}.")
     return 0
 

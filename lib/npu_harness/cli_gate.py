@@ -15,6 +15,11 @@ Subcommands (contract section 7):
   needs ``--notes``.
 * ``exit-check [--hook]``: Stop hook; keeps Claude working while the active
   stage's gate checks fail (never when ``stop_hook_active`` is true).
+* ``ci [--summary FILE] [--json]``: validate every product-research document,
+  run ``state_valid``, re-run every passed or waived gate (a failure fails;
+  failures a waiver accepted do not) and the next open gate for information;
+  write a Markdown summary (to ``$GITHUB_STEP_SUMMARY`` in GitHub Actions).
+  Exit 0 or 1. See :mod:`npu_harness.ci`.
 """
 
 from __future__ import annotations
@@ -25,7 +30,17 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from npu_harness import checks, gates, hookio, integrity, schema
+from npu_harness import (
+    checks,
+    ci,
+    cli_trace,
+    gates,
+    gitinfo,
+    hookio,
+    integrity,
+    schema,
+    versioning,
+)
 from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
@@ -68,11 +83,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="with --reopen: also reopen the later gates that are already decided",
     )
+    record.add_argument(
+        "--no-tag", action="store_true", help="do not create the npu/<project>/<gate> git tag"
+    )
 
     exit_check = sub.add_parser("exit-check", help="Stop hook: block while stage checks fail")
     exit_check.add_argument("--hook", action="store_true")
 
-    for subparser in (check, record, exit_check):
+    ci_parser = sub.add_parser("ci", help="CI: validate documents and re-run decided gates")
+    ci_parser.add_argument(
+        "--summary",
+        default=None,
+        metavar="FILE",
+        help="append the Markdown summary here (default: $GITHUB_STEP_SUMMARY when set)",
+    )
+    ci_parser.add_argument("--json", action="store_true")
+
+    for subparser in (check, record, exit_check, ci_parser):
         add_project_dir(subparser)
     return parser
 
@@ -154,6 +181,49 @@ def _cascade(state: st.State, gate: gates.GateDef, args: argparse.Namespace) -> 
     return tuple(gid for gid, _ in later)
 
 
+def _doc_versions(gate: gates.GateDef, snap: checks.Snapshot) -> dict[str, str]:
+    """Return the control-table version of each versioned document of the gate."""
+    versioned = set(snap.layout.versioned_documents())
+    found = (
+        (path, versioning.version_of(snap.files[path]))
+        for path in gate.artifacts
+        if path in versioned and path in snap.files
+    )
+    return {path: version for path, version in found if version}
+
+
+_SHOWN_CHANGES = 10
+
+
+def _warn_uncommitted(io: Io, info: gitinfo.GitInfo) -> None:
+    """Warn on stderr when product-research documents have uncommitted changes."""
+    if not info.changed:
+        return
+    shown = ", ".join(info.changed[:_SHOWN_CHANGES])
+    more = (
+        f" (+{len(info.changed) - _SHOWN_CHANGES} more)"
+        if len(info.changed) > _SHOWN_CHANGES
+        else ""
+    )
+    warn(
+        io,
+        f"npu-gate record: warning: uncommitted changes in product-research documents: "
+        f"{shown}{more}. Commit them so the record and the tag point at the approved text.",
+    )
+
+
+def _tag(
+    root: Path, project: str, gate: gates.GateDef, record: gates.GateRecord, io: Io
+) -> str | None:
+    """Create the annotated tag for a pass or waive; warn and return None on failure."""
+    name = gitinfo.free_tag(root, f"npu/{project}/{gate.id}", record.reopened_from is not None)
+    message = f"{gate.id} {gate.name}: {gates.DECISIONS[record.decision]} by {record.reviewer}"
+    created = gitinfo.create_tag(root, name, message)
+    if created is None:
+        warn(io, f"npu-gate record: warning: could not create tag {name}; the decision stands")
+    return created
+
+
 def cmd_record(args: argparse.Namespace, io: Io) -> int:
     """Re-run the checks, then record the decision and update the state."""
     root = project_dir(args.project_dir, io)
@@ -183,10 +253,18 @@ def cmd_record(args: argparse.Namespace, io: Io) -> int:
     if closes:
         frozen = integrity.matching_files(root, gate.freeze) if gate.freeze else ()
         record = gates.with_hashes(record, integrity.digests(root, frozen))
+        record = replace(record, doc_versions=_doc_versions(gate, snap))
+    info = gitinfo.inspect(root, snap.layout.validated_dirs)
+    if info is not None:
+        record = replace(record, git=gitinfo.to_record(info))
+        _warn_uncommitted(io, info)
     data = gates.record_to_dict(record)
     problems = schema.validate(data, schema.load_schema("gate-record", io.plugin_root))
     if problems:
         raise gates.GateError("gate record fails its schema: " + "; ".join(problems))
+    if closes and info is not None and not args.no_tag:
+        record = replace(record, tag=_tag(root, state.project, gate, record, io))
+        data = gates.record_to_dict(record)
     decided = st.gate_state(new, gate.id)
     digest = integrity.record_digest(data) if closes else None
     new = st.set_gate(new, gate.id, replace(decided, frozen_digest=digest))
@@ -196,6 +274,8 @@ def cmd_record(args: argparse.Namespace, io: Io) -> int:
     st.write_state(root, new)
     emit(io, f"{gate.id} {gate.name}: {gates.DECISIONS[args.decision]} by {record.reviewer}.")
     emit(io, f"Record: {path.relative_to(root).as_posix()}. Stage: {new.stage}.")
+    if record.tag and info is not None:
+        emit(io, f"Tag: {record.tag} on {info.commit[:12]}.")
     if cascade:
         was = ", ".join(f"{gid} (was {st.gate_state(state, gid).status})" for gid in cascade)
         emit(io, f"Reopened by --cascade: {was}.")
@@ -226,7 +306,7 @@ def blocking_reason(
     failed = gates.failing(gates.run_gate(gate, snap, partial))
     if not failed:
         return None
-    missing = gates.missing_artifacts(gate, snap.files, partial)
+    missing = gates.missing_artifacts(gate, snap.files, partial, snap.layout)
     scope = f" --partial {partial}" if partial else ""
     parts = [
         f"npu: {state.active.command} ({state.active.stage}) is not finished.",
@@ -271,7 +351,32 @@ def cmd_exit_check(args: argparse.Namespace, io: Io) -> int:
     return 1 if reason else 0
 
 
-_COMMANDS = {"check": cmd_check, "record": cmd_record, "exit-check": cmd_exit_check}
+def cmd_ci(args: argparse.Namespace, io: Io) -> int:
+    """CI: validate documents, check the state, re-run decided gates, preview the next one."""
+    root = project_dir(args.project_dir, io)
+    state = st.read_state(root, io.plugin_root)
+    defs = gates.read_gates(root, io.plugin_root)
+    checked, issues = cli_trace.validate_files((), root)
+    snap = checks.read_snapshot(root, io.plugin_root, tuple(a for g in defs for a in g.artifacts))
+    report = ci.build_report(state, defs, snap, checked, issues)
+    summary = ci.render_summary(report)
+    target = args.summary or io.env.get("GITHUB_STEP_SUMMARY") or None
+    if target:
+        with Path(target).open("a", encoding="utf-8") as handle:
+            handle.write(summary)
+    if args.json:
+        emit(io, json.dumps(ci.report_to_dict(report, target), indent=2))
+    else:
+        emit(io, summary.rstrip())
+    return 0 if report.ok else 1
+
+
+_COMMANDS = {
+    "check": cmd_check,
+    "record": cmd_record,
+    "exit-check": cmd_exit_check,
+    "ci": cmd_ci,
+}
 
 
 def main(argv: Sequence[str] | None = None, io: Io | None = None) -> int:

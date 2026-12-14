@@ -466,3 +466,51 @@ def test_glob_expansion_skips_files_used_as_folders(tmp_path):
     matches, left = cli_guard._expand_glob(f"{tmp_path}/*/*.md", 100)
     assert matches == (str(tmp_path / "sub" / "a.md"),)
     assert left == 100 - 2 - 1
+
+
+# ---------------------------------------------------------------- update 1: layout 2
+
+
+def test_validate_reads_the_layout2_documents(run_cli, good_project_v2, bad_project_v2):
+    clean = run_cli(cli_trace.main, ["validate", "--project-dir", str(good_project_v2)])
+    assert clean.code == 0
+    assert clean.out.strip() == "17 files checked, 0 errors, 0 warnings."
+    bad = run_cli(cli_trace.main, ["validate", "--json", "--project-dir", str(bad_project_v2)])
+    rules = {issue["rule"] for issue in bad.json()["issues"]}
+    assert "versioning" in rules
+
+
+def test_validate_hook_scope_follows_the_layout(run_cli, bad_project_v2):
+    srs = "docs/product-research/requirements/srs.md"
+    blocked = run_cli(cli_trace.main, ["validate", "--hook"], stdin=post(bad_project_v2, srs))
+    assert blocked.json()["decision"] == "block"
+    (bad_project_v2 / "docs" / "business").mkdir(parents=True)
+    old = bad_project_v2 / "docs" / "business" / "mrd.md"
+    old.write_text(
+        "| ID | Need | Segment | Priority | Evidence |\n| --- | --- | --- | --- | --- |\n"
+    )
+    ignored = run_cli(
+        cli_trace.main, ["validate", "--hook"], stdin=post(bad_project_v2, "docs/business/mrd.md")
+    )
+    assert ignored.out == ""
+
+
+def test_matrix_writes_the_layout2_traceability(run_cli, good_project_v2):
+    target = good_project_v2 / "docs" / "product-research" / "requirements" / "traceability.md"
+    before = target.read_text()
+    target.unlink()
+    written = run_cli(cli_trace.main, ["matrix", "--write", "--project-dir", str(good_project_v2)])
+    assert written.code == 0
+    assert "wrote docs/product-research/requirements/traceability.md" in written.err
+    assert target.read_text() == before
+
+
+def test_validate_layout2_scorecard_alone_reads_the_competitors(run_cli, good_project_v2):
+    scorecard = good_project_v2 / "docs" / "product-research" / "competition" / "scorecard.md"
+    scorecard.write_text(scorecard.read_text().replace("COMP-hailo-10h", "COMP-ghost"))
+    result = run_cli(
+        cli_trace.main,
+        ["validate", str(scorecard), "--project-dir", str(good_project_v2)],
+    )
+    assert "scorecard-unknown-comp" in result.out
+    assert "docs/product-research/competition/competitors.md" in result.out

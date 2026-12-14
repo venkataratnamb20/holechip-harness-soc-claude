@@ -87,7 +87,9 @@ def test_areas_are_the_contract_list():
         "DBG",
         "CLK",
         "PROC",
+        "SAF",
     )
+    assert ids.is_id("REQ", "REQ-SAF-001")
 
 
 _slug = st.from_regex(r"[a-z0-9]{1,6}(-[a-z0-9]{1,6}){0,2}", fullmatch=True)

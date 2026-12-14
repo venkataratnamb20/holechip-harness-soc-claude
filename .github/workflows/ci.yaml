@@ -1,0 +1,82 @@
+# CI for the npu plugin repository (update 1, section 6).
+#
+# test:     ruff, pytest at 100% line and branch coverage, the plugin
+#           self-check, and `npu-gate ci` on every example project.
+# validate: `claude plugin validate --strict .` with the Claude Code CLI.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install the dev tools
+        run: python -m pip install "pytest>=8" "hypothesis>=6" "pytest-cov>=5" "ruff>=0.6"
+
+      - name: Ruff
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Tests at 100% coverage
+        run: >-
+          python -m pytest -q
+          --cov=lib/npu_harness --cov=skills --cov=evals --cov=scripts
+          --cov-branch --cov-report=term-missing --cov-fail-under=100
+
+      - name: Plugin self-check
+        run: python scripts/plugin_health.py --no-claude
+
+      - name: npu-gate ci on every example project
+        run: |
+          shopt -s nullglob
+          projects=(examples/*/)
+          if [ ${#projects[@]} -eq 0 ]; then
+            echo "No example projects under examples/; skipping."
+            exit 0
+          fi
+          status=0
+          for project in "${projects[@]}"; do
+            if [ ! -f "${project}.npu/state.json" ]; then
+              echo "::notice::${project} has no .npu/state.json yet; skipping."
+              continue
+            fi
+            echo "::group::npu-gate ci ${project}"
+            bin/npu-gate ci --project-dir "${project}" --summary "$GITHUB_STEP_SUMMARY" || status=1
+            echo "::endgroup::"
+          done
+          exit "${status}"
+
+  validate:
+    name: claude plugin validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Claude Code
+        run: npm i -g @anthropic-ai/claude-code
+
+      - name: Validate the plugin
+        run: claude plugin validate --strict .

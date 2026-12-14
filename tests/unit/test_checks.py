@@ -36,6 +36,8 @@ def test_registry_has_every_contract_check():
         "frozen_intact",
         "no_placeholders",
         "business_case_refreshed",
+        "docs_versioned",
+        "automotive_requirements",
     }
     assert all(spec.id == cid for cid, spec in checks.REGISTRY.items())
     assert [cid for cid, spec in checks.REGISTRY.items() if spec.advisory] == [
@@ -451,3 +453,100 @@ def test_records_from_before_round_two_keep_passing(snap):
     legacy = checks.with_files(snap, changes)
     assert checks.state_valid(legacy, ())[0]
     assert checks.frozen_intact(legacy, ())[0]
+
+
+# ---------------------------------------------------------------- update 1: layout 2 checks
+
+
+@pytest.fixture
+def snap_v2(good_project_v2, plugin_root):
+    return checks.read_snapshot(good_project_v2, plugin_root)
+
+
+def test_layout2_snapshot_reads_product_research_paths(snap_v2):
+    assert snap_v2.layout.version == 2
+    assert "docs/product-research/concept/mrd.md" in snap_v2.files
+    assert "docs/business/mrd.md" not in snap_v2.files
+    for cid, spec in checks.REGISTRY.items():
+        artifacts = G0 if cid == "artifacts_exist" else tuple(snap_v2.files)
+        passed, detail = spec.func(snap_v2, artifacts)
+        assert passed, f"{cid}: {detail}"
+
+
+def test_docs_versioned(snap, snap_v2):
+    assert checks.docs_versioned(snap, tuple(snap.files)) == (
+        True,
+        "layout 1: documents carry no control table",
+    )
+    docs = snap_v2.layout.versioned_documents()
+    assert checks.docs_versioned(snap_v2, docs) == (
+        True,
+        f"{len(docs)} documents have a control table and revision history",
+    )
+    mrd = "docs/product-research/concept/mrd.md"
+    broken = checks.with_files(
+        snap_v2,
+        {
+            mrd: snap_v2.files[mrd].replace("| 1.0 | Approved |", "| one | Approved |"),
+            "docs/product-research/concept/ideation.md": "# Ideation\n",
+            docs[-1]: "# Risks\n",
+            "docs/product-research/requirements/srs.md": "# SRS\n",
+        },
+    )
+    ok, detail = checks.docs_versioned(broken, docs)
+    assert not ok and "(+" in detail and "ideation.md: no document control table" in detail
+    only_ideation = checks.docs_versioned(broken, (docs[0],))[1]
+    assert "ideation.md" in only_ideation and "mrd.md" not in only_ideation
+
+
+AUTO_SRS = (
+    "| REQ-SAF-001 | [Prod] Safe state | The NPU shall enter a safe state within the FTTI. | "
+    "ISO 26262 | MR-001 | requirements-engineer | Must | Safe state within 10 ms [A1] | "
+    "Test | Draft |\n"
+)
+
+
+def automotive(snap_v2, srs_row="", spec_rows=""):
+    state = json.loads(snap_v2.files[".npu/state.json"])
+    state["automotive"] = True
+    srs_path = "docs/product-research/requirements/srs.md"
+    spec_path = "docs/product-research/requirements/target-spec-sheet.md"
+    srs = snap_v2.files[srs_path]
+    spec = snap_v2.files[spec_path]
+    srs_lines = srs.split("\n")
+    head = next(i for i, line in enumerate(srs_lines) if line.startswith("| REQ-"))
+    srs_lines.insert(head, srs_row.rstrip("\n")) if srs_row else None
+    spec_lines = spec.split("\n")
+    first = next(i for i, line in enumerate(spec_lines) if line.startswith("| SPEC-"))
+    for row in reversed(spec_rows.strip().split("\n") if spec_rows else []):
+        spec_lines.insert(first, row)
+    return checks.with_files(
+        snap_v2,
+        {
+            ".npu/state.json": json.dumps(state),
+            srs_path: "\n".join(srs_lines),
+            spec_path: "\n".join(spec_lines),
+        },
+    )
+
+
+SAFETY_ROWS = (
+    "| SPEC-090 | Safety | Functional safety | — | ASIL-B | — | level | ISO 26262 | REQ-PERF-001 "
+    "| [A1] | Medium |\n"
+    "| SPEC-091 | Reliability | Temperature grade | — | AEC-Q100 Grade 2 | — | grade | -40 to "
+    "105 C | REQ-PERF-001 | [A1] | Medium |"
+)
+
+
+def test_automotive_requirements(snap_v2):
+    assert checks.automotive_requirements(snap_v2, ()) == (True, "automotive profile off")
+    empty = automotive(snap_v2)
+    ok, detail = checks.automotive_requirements(empty, ())
+    assert not ok and "no REQ-SAF-NNN" in detail and "ASIL" in detail and "AEC-Q100" in detail
+    full = automotive(snap_v2, AUTO_SRS, SAFETY_ROWS)
+    assert checks.automotive_requirements(full, ()) == (
+        True,
+        "automotive profile: 1 REQ-SAF requirements; ASIL in SPEC-090; AEC-Q100 grade in SPEC-091",
+    )
+    missing = checks.with_files(full, {"docs/product-research/requirements/srs.md": None})
+    assert checks.automotive_requirements(missing, ())[1].endswith("srs.md is missing")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from npu_harness import checks, gates
@@ -20,7 +22,7 @@ def defs(plugin_root, tmp_path):
 def test_default_gates_load_in_order(defs):
     assert [g.id for g in defs] == [f"G{n}" for n in range(13)]
     g1 = gates.gate_by_id(defs, "G1")
-    assert g1.closes == "S2" and g1.next_stage == "S3" and g1.mode == "review"
+    assert g1.closes == "S2" and g1.next_stage == "S3" and g1.mode == "auto"
     assert "mrd_differentiators" in g1.checks
     assert g1.freeze == ("docs/business/mrd.md",)
     assert gates.gate_by_id(defs, "G12").next_stage == ""
@@ -36,7 +38,7 @@ def test_project_override_may_only_tighten(plugin_root, tmp_path):
     write_project_gates(
         tmp_path,
         '[G1]\nmode = "approve"\nartifacts = ["docs/extra.md"]\n\n'
-        '[G0]\nchecks = ["artifacts_exist"]\nmode = "auto"\n\n'
+        '[G0]\nchecks = ["artifacts_exist"]\nmode = "review"\n\n'
         '[G2]\nchecks = []\nfreeze = []\nname = "Spec freeze (project)"\n\n'
         '[G3]\nchecks = ["artifacts_exist"]\n',
     )
@@ -150,6 +152,7 @@ def test_run_gate_full_and_partial(defs, good_project, plugin_root):
     partial = gates.run_gate(g1, snap, partial="S1")
     assert [r.id for r in partial] == [
         "artifacts_exist",
+        "docs_versioned",
         "ideas_valid",
         "workloads_valid",
         "mrd_valid",
@@ -214,6 +217,7 @@ def test_apply_pass_freezes_and_moves_stage():
         "notes": "",
         "freeze": ["docs/business/mrd.md"],
         "frozen_hashes": {},
+        "doc_versions": {},
     }
 
 
@@ -363,3 +367,65 @@ def test_every_built_gate_checks_state_integrity(defs):
     assert all("state_valid" in gate.checks for gate in built)
     assert all("frozen_intact" in gate.checks for gate in built[1:])
     assert "business_case_refreshed" in gates.gate_by_id(defs, "G1").checks
+
+
+# ---------------------------------------------------------------- update 1: modes and layout 2
+
+
+def test_every_default_gate_decides_in_auto_mode(defs):
+    assert {gate.mode for gate in defs} == {"auto"}
+
+
+def test_layout2_gates_use_product_research_paths(plugin_root, tmp_path):
+    from npu_harness import layout
+
+    v2 = gates.read_gates(tmp_path, plugin_root, layout_version=2)
+    g0, g1, g2 = v2[:3]
+    lay = layout.layout_for(2)
+    assert g0.artifacts == (".npu/state.json", "CLAUDE.md", "config/toolchain.lock")
+    assert g1.freeze == ("docs/product-research/concept/mrd.md",)
+    assert g2.freeze == ("docs/product-research/**",)
+    assert all(path in {a.path for a in lay.artifacts} for path in g1.artifacts + g2.artifacts)
+    assert set(g1.artifacts) == set(lay.stage_artifacts("S1") + lay.stage_artifacts("S2"))
+    assert "docs_versioned" in g1.checks and "docs_versioned" in g2.checks
+    assert "automotive_requirements" in g2.checks
+    v1 = gates.read_gates(tmp_path, plugin_root)
+    assert v1[1].freeze == ("docs/business/mrd.md",) and v1[1].checks == g1.checks
+
+
+def test_read_gates_takes_the_layout_from_the_project_state(plugin_root, tmp_path):
+    (tmp_path / ".npu").mkdir()
+    (tmp_path / ".npu" / "state.json").write_text('{"layout_version": 2}')
+    assert gates.read_gates(tmp_path, plugin_root)[2].freeze == ("docs/product-research/**",)
+
+
+def test_project_layout2_overrides_also_only_tighten(plugin_root, tmp_path):
+    write_project_gates(
+        tmp_path,
+        '[G2.layout2]\nfreeze = ["docs/program/**"]\n\n[G1]\nartifacts = ["docs/x.md"]\n',
+    )
+    g1, g2 = gates.read_gates(tmp_path, plugin_root, layout_version=2)[1:3]
+    assert g2.freeze == ("docs/product-research/**", "docs/program/**")
+    assert g1.artifacts[-1] == "docs/x.md"
+
+
+def test_select_layout_ignores_bad_layout_tables():
+    data = {"G1": {"name": "n", "artifacts": ["a"], "layout2": "oops"}, "G2": "bad"}
+    assert gates.select_layout(data, 2) == {"G1": {"name": "n", "artifacts": ["a"]}, "G2": "bad"}
+    assert gates.select_layout(data, 1)["G1"] == {"name": "n", "artifacts": ["a"]}
+
+
+def test_record_to_dict_writes_git_and_tag_only_when_known():
+    _, record = gates.apply_decision(base_state(), G1, "pass", "a", "review", "", PASSING, NOW)
+    full = replace(
+        record,
+        doc_versions={"docs/x.md": "1.0"},
+        git={"commit": "a" * 40, "dirty": False},
+        tag="npu/p/G1",
+        reopened_from="failed",
+    )
+    data = gates.record_to_dict(full)
+    assert data["doc_versions"] == {"docs/x.md": "1.0"} and data["tag"] == "npu/p/G1"
+    assert data["git"] == {"commit": "a" * 40, "dirty": False}
+    assert data["reopened_from"] == "failed"
+    assert list(data)[-4:] == ["doc_versions", "reopened_from", "git", "tag"]

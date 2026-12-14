@@ -89,6 +89,11 @@ class GateRecord:
             keys are the manifest of files present under the freeze globs.
         reopened_from: Status the gate had before a ``--reopen``, or None.
         freeze: The gate's freeze globs for a pass or waive (empty for a fail).
+        doc_versions: Path to the control-table version of each versioned
+            gate document, on a pass or waive (layout 2).
+        git: ``{"commit": sha, "dirty": bool}`` when the project is in a git
+            work tree, else None.
+        tag: The annotated tag created for the decision, or None.
     """
 
     gate: str
@@ -101,6 +106,9 @@ class GateRecord:
     frozen_hashes: Mapping[str, str] = field(default_factory=dict)
     reopened_from: str | None = None
     freeze: tuple[str, ...] = ()
+    doc_versions: Mapping[str, str] = field(default_factory=dict)
+    git: Mapping[str, Any] | None = None
+    tag: str | None = None
 
 
 # --------------------------------------------------------------------------
@@ -237,12 +245,45 @@ def _load_toml(path: Path) -> dict[str, Any]:
         raise GateError(f"{path} is not valid TOML (gates.toml): {exc}") from exc
 
 
-def read_gates(project_dir: Path, plugin_root: Path) -> tuple[GateDef, ...]:
+def select_layout(data: Mapping[str, Any], version: int) -> dict[str, Any]:
+    """Pick each gate's artifact and freeze lists for a document layout.
+
+    A gate table may hold a ``layout2`` sub-table with ``artifacts`` and
+    ``freeze`` lists for layout 2; they replace the top-level lists when
+    ``version`` is 2. The sub-table is dropped either way.
+
+    Args:
+        data: Parsed ``gates.toml`` data.
+        version: The project's ``layout_version``.
+
+    Returns:
+        Gate tables without ``layout2`` keys (non-table values are kept for
+        the parser to report).
+    """
+    selected: dict[str, Any] = {}
+    for gid, table in data.items():
+        if not isinstance(table, dict):
+            selected[gid] = table
+            continue
+        extra = table.get("layout2")
+        base = {key: value for key, value in table.items() if key != "layout2"}
+        if version == 2 and isinstance(extra, dict):
+            base |= {key: extra[key] for key in ("artifacts", "freeze") if key in extra}
+        selected[gid] = base
+    return selected
+
+
+def read_gates(
+    project_dir: Path, plugin_root: Path, layout_version: int | None = None
+) -> tuple[GateDef, ...]:
     """Load gate definitions with project-over-plugin precedence.
 
     Args:
         project_dir: Project root (its ``config/gates.toml`` is optional).
         plugin_root: Plugin root holding the default ``config/gates.toml``.
+        layout_version: Document layout whose artifact and freeze lists to
+            use; None reads it from the project's ``state.json`` (1 without
+            one).
 
     Returns:
         The merged, validated gate definitions.
@@ -251,8 +292,11 @@ def read_gates(project_dir: Path, plugin_root: Path) -> tuple[GateDef, ...]:
         GateError: If either file is invalid, a project tries to move a gate,
             or a gate names a check that is not in the registry.
     """
-    default = _load_toml(plugin_root / layout.GATES_PATH)
-    override = _load_toml(project_dir / layout.GATES_PATH)
+    version = (
+        layout.project_layout_version(project_dir) if layout_version is None else layout_version
+    )
+    default = select_layout(_load_toml(plugin_root / layout.GATES_PATH), version)
+    override = select_layout(_load_toml(project_dir / layout.GATES_PATH), version)
     defs = parse_gates(merge_gate_tables(default, override))
     for gate in defs:
         unknown = [cid for cid in gate.checks if cid not in checks.REGISTRY]
@@ -337,9 +381,9 @@ def feeding_gate(stage: str, defs: Sequence[GateDef]) -> tuple[GateDef, str | No
 # --------------------------------------------------------------------------
 
 
-def _in_scope(spec: checks.CheckSpec, stage_files: set[str]) -> bool:
-    """Return True when a check belongs to a partial run."""
-    return spec.scoped or set(spec.reads) <= stage_files
+def _in_scope(spec: checks.CheckSpec, stage_keys: set[str]) -> bool:
+    """Return True when a check belongs to a partial run (it reads only stage artifacts)."""
+    return spec.scoped or set(spec.reads) <= stage_keys
 
 
 def run_gate(
@@ -362,7 +406,8 @@ def run_gate(
         check that raises fails with the exception text; an advisory check
         that misses passes with a ``warning:`` detail.
     """
-    stage_files = set(layout.stage_artifacts(partial)) if partial else set()
+    stage_files = set(snap.layout.stage_artifacts(partial)) if partial else set()
+    stage_keys = set(snap.layout.keys_for_stage(partial)) if partial else set()
     scope = tuple(a for a in gate.artifacts if not partial or a in stage_files)
     results: list[CheckResult] = []
     for cid in gate.checks:
@@ -370,7 +415,7 @@ def run_gate(
         if spec is None:
             results.append(CheckResult(cid, False, f"unknown check '{cid}'"))
             continue
-        if partial and not _in_scope(spec, stage_files):
+        if partial and not _in_scope(spec, stage_keys):
             continue
         try:
             passed, detail = spec.func(snap, scope)
@@ -383,7 +428,10 @@ def run_gate(
 
 
 def missing_artifacts(
-    gate: GateDef, files: Mapping[str, str], partial: str | None = None
+    gate: GateDef,
+    files: Mapping[str, str],
+    partial: str | None = None,
+    lay: layout.Layout = layout.LAYOUTS[1],
 ) -> tuple[str, ...]:
     """Return the gate artifacts that do not exist.
 
@@ -391,11 +439,12 @@ def missing_artifacts(
         gate: The gate.
         files: Snapshot files.
         partial: Limit to the artifacts of this sub-stage.
+        lay: The project's document layout (for the sub-stage's artifacts).
 
     Returns:
         Missing project-relative paths, in gate order.
     """
-    stage_files = set(layout.stage_artifacts(partial)) if partial else None
+    stage_files = set(lay.stage_artifacts(partial)) if partial else None
     return tuple(
         a for a in gate.artifacts if a not in files and (stage_files is None or a in stage_files)
     )
@@ -592,4 +641,8 @@ def record_to_dict(record: GateRecord) -> dict[str, Any]:
         "notes": record.notes,
         "freeze": list(record.freeze),
         "frozen_hashes": dict(record.frozen_hashes),
-    } | ({"reopened_from": record.reopened_from} if record.reopened_from else {})
+        "doc_versions": dict(record.doc_versions),
+        **({"reopened_from": record.reopened_from} if record.reopened_from else {}),
+        **({"git": dict(record.git)} if record.git is not None else {}),
+        **({"tag": record.tag} if record.tag else {}),
+    }

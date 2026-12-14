@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
@@ -298,3 +299,156 @@ def test_amend_refuses_after_the_lock_gate_closes():
         st_mod.amend(state, {"project": "other"})
     with pytest.raises(StateError, match="'pdk' must be one of"):
         st_mod.amend(state, {"pdk": "tsmc3"})
+
+
+# ---------------------------------------------------------------- update 1: decision fields
+
+UPDATE1_KEYS = (
+    "shuttle",
+    "tile",
+    "tracker",
+    "automotive",
+    "ci",
+    "eda_vendor",
+    "layout_version",
+)
+
+
+def test_update1_defaults_for_new_and_old_states():
+    state = fresh()
+    assert st_mod.DEFAULT_PDK == "sky130" and st_mod.PDKS[0] == "sky130"
+    assert state.shuttle is None and state.tile == st_mod.Tile("estimate")
+    assert (state.tracker, state.automotive, state.ci, state.eda_vendor) == (
+        "markdown",
+        False,
+        "github",
+        "undecided",
+    )
+    assert state.layout_version == 2
+    data = st_mod.state_to_dict(state)
+    assert data["tile"] == {"mode": "estimate"} and data["layout_version"] == 2
+    for key in UPDATE1_KEYS:
+        data.pop(key)
+    assert st_mod.validate_state_data(data, ROOT) == ()
+    old = st_mod.state_from_dict(data)
+    assert old.layout_version == 1 and old.tile == st_mod.Tile("estimate")
+    assert (old.tracker, old.automotive, old.ci, old.eda_vendor) == (
+        "markdown",
+        False,
+        "github",
+        "undecided",
+    )
+
+
+def test_update1_fields_round_trip():
+    custom = st_mod.new_state(
+        "p",
+        "client",
+        "gf180mcu",
+        "open",
+        GATES,
+        shuttle="wafer-space-gf180",
+        tile=st_mod.Tile("fixed", tiles="2x2", slots=2),
+        tracker="linear",
+        automotive=True,
+        ci="none",
+        eda_vendor="cadence",
+        layout_version=1,
+    )
+    data = st_mod.state_to_dict(custom)
+    assert data["tile"] == {"mode": "fixed", "tiles": "2x2", "slots": 2}
+    assert data["automotive"] is True and data["shuttle"] == "wafer-space-gf180"
+    assert st_mod.validate_state_data(data, ROOT) == ()
+    assert st_mod.state_from_dict(data) == custom
+    area = dataclasses.replace(custom, tile=st_mod.Tile("fixed", area_mm2=0.5))
+    assert st_mod.state_to_dict(area)["tile"] == {"mode": "fixed", "area_mm2": 0.5}
+
+
+@pytest.mark.parametrize(
+    ("text", "tile"),
+    [
+        ("estimate", st_mod.Tile("estimate")),
+        ("2x2", st_mod.Tile("fixed", tiles="2x2")),
+        ("8x2", st_mod.Tile("fixed", tiles="8x2")),
+        ("0.5mm2", st_mod.Tile("fixed", area_mm2=0.5)),
+        ("3mm2", st_mod.Tile("fixed", area_mm2=3.0)),
+    ],
+)
+def test_parse_tile(text, tile):
+    assert st_mod.parse_tile(text) == tile
+
+
+@pytest.mark.parametrize("text", ["5x5", "big", "0mm2", "-1mm2", "", "2x2x2", "mm2"])
+def test_parse_tile_rejects(text):
+    with pytest.raises(ValueError, match="tile"):
+        st_mod.parse_tile(text)
+
+
+@pytest.mark.parametrize(
+    ("tile", "described"),
+    [
+        (st_mod.Tile("estimate"), "estimate"),
+        (st_mod.Tile("estimate", slots=2), "estimate, 2 slots"),
+        (st_mod.Tile("fixed", tiles="2x2"), "2x2 tiles"),
+        (st_mod.Tile("fixed", area_mm2=0.5, slots=1), "0.5 mm2, 1 slot"),
+    ],
+)
+def test_describe_tile(tile, described):
+    assert st_mod.describe_tile(tile) == described
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("tracker", "jira"),
+        ("automotive", "yes"),
+        ("ci", "gitlab"),
+        ("eda_vendor", "ansys"),
+        ("layout_version", 3),
+        ("layout_version", True),
+        ("shuttle", "has space"),
+        ("tile", {"mode": "fixed"}),
+        ("tile", {"mode": "fixed", "tiles": "2x2", "area_mm2": 1.0}),
+        ("tile", {"mode": "estimate", "tiles": "2x2"}),
+        ("tile", {"mode": "fixed", "tiles": "9x9"}),
+        ("tile", {"mode": "estimate", "slots": 0}),
+        ("tile", {"mode": "guess"}),
+    ],
+)
+def test_schema_rejects_bad_update1_values(key, value):
+    data = st_mod.state_to_dict(fresh())
+    data[key] = value
+    assert st_mod.validate_state_data(data, ROOT) != ()
+
+
+def test_amend_update1_fields():
+    state = fresh()
+    new, changes = st_mod.amend(
+        state,
+        {
+            "shuttle": "tinytapeout-sky130",
+            "tile": st_mod.Tile("fixed", tiles="1x2"),
+            "tracker": "github",
+            "automotive": True,
+            "ci": "none",
+            "eda_vendor": "siemens",
+        },
+    )
+    assert new.shuttle == "tinytapeout-sky130" and new.automotive is True
+    assert changes["tile"] == (st_mod.Tile("estimate"), st_mod.Tile("fixed", tiles="1x2"))
+    with pytest.raises(StateError, match="'automotive' must be one of"):
+        st_mod.amend(state, {"automotive": "on"})
+    with pytest.raises(StateError, match="'shuttle'"):
+        st_mod.amend(state, {"shuttle": "a b"})
+    with pytest.raises(StateError, match="cannot amend 'layout_version'"):
+        st_mod.amend(state, {"layout_version": 1})
+    with pytest.raises(StateError, match="'tile'"):
+        st_mod.amend(state, {"tile": "2x2"})
+
+
+def test_change_values_render_for_logs():
+    assert st_mod.plain_value(st_mod.Tile("fixed", tiles="2x2")) == {
+        "mode": "fixed",
+        "tiles": "2x2",
+    }
+    assert st_mod.plain_value(True) is True and st_mod.plain_value(None) is None

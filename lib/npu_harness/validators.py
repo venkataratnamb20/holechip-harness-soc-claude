@@ -26,7 +26,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from npu_harness import budget, ids, layout
+from npu_harness import budget, ids, layout, versioning
 from npu_harness.tables import (
     Table,
     find_tables,
@@ -764,6 +764,25 @@ def validate_document(path: str, text: str) -> tuple[Issue, ...]:
     return validate_tables(path, text) + document_issues(path, text)
 
 
+def versioning_issues(path: str, text: str) -> tuple[Issue, ...]:
+    """Report control-table and revision-history problems as warnings.
+
+    ``npu-trace validate`` adds them for the versioned documents of a layout-2
+    project; the ``docs_versioned`` gate check makes them errors at the gate.
+
+    Args:
+        path: Project-relative path.
+        text: Document text.
+
+    Returns:
+        One ``versioning`` warning per problem.
+    """
+    return tuple(
+        Issue(path, 1, "versioning", message, "warning")
+        for message in versioning.problems(path, text)
+    )
+
+
 def placeholder_issues(path: str, text: str) -> tuple[Issue, ...]:
     """Find placeholders anywhere in a document outside code and comments.
 
@@ -815,7 +834,7 @@ def cross_document_issues(docs: Mapping[str, str]) -> tuple[Issue, ...]:
     """Return warnings that need two documents at once.
 
     Today: every ``COMP-`` column of the scorecard should name a competitor
-    that ``docs/competition/competitors.md`` defines.
+    that the competitor list (``competitors.md`` of the same layout) defines.
 
     Args:
         docs: Project-relative path to text, for the documents available.
@@ -823,9 +842,9 @@ def cross_document_issues(docs: Mapping[str, str]) -> tuple[Issue, ...]:
     Returns:
         Warning issues; empty when a needed document is absent.
     """
-    scorecard_path = "docs/competition/scorecard.md"
-    competitors_path = "docs/competition/competitors.md"
-    if scorecard_path not in docs or competitors_path not in docs:
+    scorecard_path = next((p for p in docs if layout.key_of(p) == "scorecard"), None)
+    competitors_path = next((p for p in docs if layout.key_of(p) == "competitors"), None)
+    if scorecard_path is None or competitors_path is None:
         return ()
     header = layout.HEADERS["competitor"]
     known = {row[0] for table in find_tables(docs[competitors_path], header) for row in table.rows}

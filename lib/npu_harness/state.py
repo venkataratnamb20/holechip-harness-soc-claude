@@ -15,17 +15,27 @@ import datetime as dt
 import json
 import os
 import re
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
 from npu_harness import schema
+from npu_harness.layout import LATEST_LAYOUT
 
 SCHEMA_VERSION = 1
 PROFILES: tuple[str, ...] = ("edge", "client", "datacenter", "embedded")
-PDKS: tuple[str, ...] = ("ihp-sg13g2", "gf180mcu", "sky130", "other", "none")
+PDKS: tuple[str, ...] = ("sky130", "ihp-sg13g2", "gf180mcu", "other", "none")
+DEFAULT_PROFILE = "edge"
+DEFAULT_PDK = "sky130"
+TRACKERS: tuple[str, ...] = ("markdown", "linear", "github")
+CI_KINDS: tuple[str, ...] = ("github", "none")
+EDA_VENDORS: tuple[str, ...] = ("synopsys", "cadence", "siemens", "undecided")
+#: Tiny Tapeout tile notation (width x height in tiles).
+TILE_SIZES: tuple[str, ...] = ("1x1", "1x2", "2x2", "3x2", "4x2", "6x2", "8x2")
+_SHUTTLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
+_AREA = re.compile(r"^(\d+(?:\.\d+)?)mm2$")
 FLOWS: tuple[str, ...] = ("open",)
 PILOTS: tuple[str, ...] = ("open-shuttle", "fpga", "commercial-shuttle", "none")
 BUSINESS_MODELS: tuple[str, ...] = ("commercial", "open-source", "academic", "internal")
@@ -61,6 +71,27 @@ class GateState:
     decided_at: str | None
     record: str | None
     frozen_digest: str | None = None
+
+
+@dataclass(frozen=True)
+class Tile:
+    """Pilot tile size and shuttle slots.
+
+    Attributes:
+        mode: ``estimate`` (suggest a size from the SoC) or ``fixed``.
+        tiles: Tiny Tapeout notation such as ``2x2`` (fixed mode).
+        area_mm2: Fixed area in mm² (fixed mode, instead of ``tiles``).
+        slots: Shuttle slots, or None when not set.
+    """
+
+    mode: str
+    tiles: str | None = None
+    area_mm2: float | None = None
+    slots: int | None = None
+
+
+#: The default tile setting: estimate the size from the SoC.
+ESTIMATE = Tile("estimate")
 
 
 @dataclass(frozen=True)
@@ -116,6 +147,15 @@ class State:
             ``commercial-shuttle`` or ``none``.
         business_model: ``commercial``, ``open-source``, ``academic`` or
             ``internal``.
+        shuttle: Chosen shuttle (free text such as ``tinytapeout-sky130``), or
+            None until S1 chooses it.
+        tile: Pilot tile size and shuttle slots.
+        tracker: ``markdown``, ``linear`` or ``github``.
+        automotive: Whether the automotive profile (ISO 26262, AEC-Q100) is on.
+        ci: ``github`` or ``none``.
+        eda_vendor: ``synopsys``, ``cadence``, ``siemens`` or ``undecided``.
+        layout_version: Document layout (``1`` or ``2``; a state without the
+            field is layout 1).
     """
 
     schema_version: int
@@ -131,6 +171,101 @@ class State:
     as_of: str | None = None
     pilot: str = DEFAULT_PILOT
     business_model: str = DEFAULT_BUSINESS_MODEL
+    shuttle: str | None = None
+    tile: Tile = field(default_factory=lambda: ESTIMATE)
+    tracker: str = "markdown"
+    automotive: bool = False
+    ci: str = "github"
+    eda_vendor: str = "undecided"
+    layout_version: int = 1
+
+
+# --------------------------------------------------------------------------
+# Tile size
+# --------------------------------------------------------------------------
+
+
+def parse_tile(text: str) -> Tile:
+    """Parse ``--tile``: ``estimate``, a tile size such as ``2x2``, or ``<n>mm2``.
+
+    Args:
+        text: The option value.
+
+    Returns:
+        The tile setting (without slots).
+
+    Raises:
+        ValueError: For anything else, or a non-positive area.
+    """
+    if text == "estimate":
+        return Tile("estimate")
+    if text in TILE_SIZES:
+        return Tile("fixed", tiles=text)
+    match = _AREA.match(text)
+    if match and float(match.group(1)) > 0:
+        return Tile("fixed", area_mm2=float(match.group(1)))
+    sizes = ", ".join(TILE_SIZES)
+    raise ValueError(f"invalid tile '{text}': use estimate, one of {sizes}, or <n>mm2")
+
+
+def describe_tile(tile: Tile) -> str:
+    """Describe a tile setting for people.
+
+    Args:
+        tile: The setting.
+
+    Returns:
+        For example ``estimate``, ``2x2 tiles`` or ``0.5 mm2, 1 slot``.
+    """
+    size = tile.tiles and f"{tile.tiles} tiles" or tile.area_mm2 and f"{tile.area_mm2:g} mm2"
+    text = size or "estimate"
+    if tile.slots is not None:
+        text += f", {tile.slots} slot{'s' if tile.slots != 1 else ''}"
+    return text
+
+
+def tile_to_dict(tile: Tile) -> dict[str, Any]:
+    """Convert a tile setting to ``state.json`` data (unset fields left out).
+
+    Args:
+        tile: The setting.
+
+    Returns:
+        JSON-ready data.
+    """
+    return {k: v for k, v in dataclasses.asdict(tile).items() if v is not None}
+
+
+def tile_problems(data: Any) -> tuple[str, ...]:
+    """Check the rules of a tile object that the schema cannot express.
+
+    Args:
+        data: The ``tile`` value of ``state.json``.
+
+    Returns:
+        Problems; empty when ``fixed`` has exactly one of ``tiles`` and
+        ``area_mm2`` and ``estimate`` has neither.
+    """
+    if not isinstance(data, dict):
+        return ()
+    sizes = sum(key in data for key in ("tiles", "area_mm2"))
+    if data.get("mode") == "fixed" and sizes != 1:
+        return ("$.tile: fixed mode needs exactly one of 'tiles' and 'area_mm2'",)
+    if data.get("mode") == "estimate" and sizes:
+        return ("$.tile: estimate mode takes no 'tiles' or 'area_mm2'",)
+    return ()
+
+
+def plain_value(value: Any) -> Any:
+    """Return a state value as JSON-ready data (a tile becomes a dict).
+
+    Args:
+        value: A state field value.
+
+    Returns:
+        The JSON-ready value.
+    """
+    return tile_to_dict(value) if isinstance(value, Tile) else value
 
 
 # --------------------------------------------------------------------------
@@ -148,6 +283,13 @@ def new_state(
     as_of: str | None = None,
     pilot: str = DEFAULT_PILOT,
     business_model: str = DEFAULT_BUSINESS_MODEL,
+    shuttle: str | None = None,
+    tile: Tile | None = None,
+    tracker: str = "markdown",
+    automotive: bool = False,
+    ci: str = "github",
+    eda_vendor: str = "undecided",
+    layout_version: int = LATEST_LAYOUT,
 ) -> State:
     """Create the initial state: stage S0, every gate open.
 
@@ -160,6 +302,13 @@ def new_state(
         as_of: Concept date ``YYYY-MM-DD``.
         pilot: Pilot kind.
         business_model: Business model.
+        shuttle: Chosen shuttle, or None.
+        tile: Pilot tile size and slots (None: estimate).
+        tracker: Issue tracker.
+        automotive: Automotive profile on or off.
+        ci: CI kind.
+        eda_vendor: Preferred EDA vendor.
+        layout_version: Document layout; new projects use the latest.
 
     Returns:
         The new state.
@@ -179,6 +328,13 @@ def new_state(
         as_of,
         pilot,
         business_model,
+        shuttle,
+        tile or ESTIMATE,
+        tracker,
+        automotive,
+        ci,
+        eda_vendor,
+        layout_version,
     )
 
 
@@ -206,6 +362,13 @@ def state_to_dict(state: State) -> dict[str, Any]:
         "as_of": state.as_of,
         "pilot": state.pilot,
         "business_model": state.business_model,
+        "shuttle": state.shuttle,
+        "tile": tile_to_dict(state.tile),
+        "tracker": state.tracker,
+        "automotive": state.automotive,
+        "ci": state.ci,
+        "eda_vendor": state.eda_vendor,
+        "layout_version": state.layout_version,
         "stage": state.stage,
         "active": dataclasses.asdict(state.active) if state.active else None,
         "gates": {gid: _gate_to_dict(gate) for gid, gate in state.gates},
@@ -218,7 +381,9 @@ def state_from_dict(data: Mapping[str, Any]) -> State:
     """Build a state from schema-valid ``state.json`` data.
 
     Fields added after schema version 1 was first written (``as_of``,
-    ``pilot``, ``business_model``) take their defaults when absent.
+    ``pilot``, ``business_model``, ``shuttle``, ``tile``, ``tracker``,
+    ``automotive``, ``ci``, ``eda_vendor``, ``layout_version``) take their
+    defaults when absent; a missing ``layout_version`` means layout 1.
 
     Args:
         data: Parsed JSON that passed :func:`validate_state_data`.
@@ -241,6 +406,13 @@ def state_from_dict(data: Mapping[str, Any]) -> State:
         data.get("as_of"),
         data.get("pilot", DEFAULT_PILOT),
         data.get("business_model", DEFAULT_BUSINESS_MODEL),
+        data.get("shuttle"),
+        Tile(**data["tile"]) if "tile" in data else ESTIMATE,
+        data.get("tracker", "markdown"),
+        data.get("automotive", False),
+        data.get("ci", "github"),
+        data.get("eda_vendor", "undecided"),
+        data.get("layout_version", 1),
     )
 
 
@@ -252,9 +424,12 @@ def validate_state_data(data: Any, plugin_root: Path) -> tuple[str, ...]:
         plugin_root: Plugin root holding ``schemas/``.
 
     Returns:
-        Schema errors; empty when valid.
+        Schema errors, then tile rules the schema cannot express; empty when
+        valid.
     """
-    return schema.validate(data, schema.load_schema("state", plugin_root))
+    problems = schema.validate(data, schema.load_schema("state", plugin_root))
+    tile = data.get("tile") if isinstance(data, dict) else None
+    return tuple(problems) + tile_problems(tile)
 
 
 def format_timestamp(moment: dt.datetime) -> str:
@@ -607,21 +782,62 @@ def init_project(project_dir: Path, state: State, force: bool) -> Path:
     return write_state(project_dir, state)
 
 
-#: Fields ``npu-state set`` may change, with their allowed values (None: a date).
-AMENDABLE: Mapping[str, tuple[str, ...] | None] = MappingProxyType(
+def _one_of(values: tuple[Any, ...]) -> Callable[[Any], str | None]:
+    """Build a validator that accepts only the listed values."""
+
+    def check(value: Any) -> str | None:
+        """Explain why a value is not allowed, or return None."""
+        shown = ", ".join(str(v) for v in values)
+        return None if value in values else f"must be one of {shown}, got '{value}'"
+
+    return check
+
+
+def _shuttle_check(value: Any) -> str | None:
+    """Accept a shuttle name: 1-64 letters, digits, ``.``, ``_``, ``+`` or ``-``."""
+    if isinstance(value, str) and _SHUTTLE.match(value):
+        return None
+    return f"must be 1-64 letters, digits, '.', '_', '+' or '-' (no spaces), got '{value}'"
+
+
+def _flag_check(value: Any) -> str | None:
+    """Accept True or False only (not 1, 0 or text)."""
+    return None if isinstance(value, bool) else f"must be one of True, False, got '{value}'"
+
+
+def _tile_check(value: Any) -> str | None:
+    """Accept a :class:`Tile`."""
+    return None if isinstance(value, Tile) else f"must be a tile setting, got '{value}'"
+
+
+def _date_check(value: Any) -> str | None:
+    """Accept a ``YYYY-MM-DD`` text (the CLI checks that it is a real date)."""
+    ok = isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
+    return None if ok else f"must be a date YYYY-MM-DD, got '{value}'"
+
+
+#: Fields ``npu-state set`` may change, with their validators (not
+#: ``layout_version``: moving documents between layouts is not supported).
+AMENDABLE: Mapping[str, Callable[[Any], str | None]] = MappingProxyType(
     {
-        "pdk": PDKS,
-        "pilot": PILOTS,
-        "business_model": BUSINESS_MODELS,
-        "profile": PROFILES,
-        "as_of": None,
+        "profile": _one_of(PROFILES),
+        "pdk": _one_of(PDKS),
+        "pilot": _one_of(PILOTS),
+        "business_model": _one_of(BUSINESS_MODELS),
+        "as_of": _date_check,
+        "shuttle": _shuttle_check,
+        "tile": _tile_check,
+        "tracker": _one_of(TRACKERS),
+        "automotive": _flag_check,
+        "ci": _one_of(CI_KINDS),
+        "eda_vendor": _one_of(EDA_VENDORS),
     }
 )
 
 
 def amend(
-    state: State, values: Mapping[str, str], lock_gate: str = "G1"
-) -> tuple[State, dict[str, tuple[str | None, str]]]:
+    state: State, values: Mapping[str, Any], lock_gate: str = "G1"
+) -> tuple[State, dict[str, tuple[Any, Any]]]:
     """Change the concept's fixed choices while the gate that fixes them is open.
 
     Args:
@@ -640,9 +856,9 @@ def amend(
     for name, value in values.items():
         if name not in AMENDABLE:
             raise StateError(f"cannot amend '{name}': only {', '.join(AMENDABLE)} can change")
-        allowed = AMENDABLE[name]
-        if allowed is not None and value not in allowed:
-            raise StateError(f"'{name}' must be one of {', '.join(allowed)}, got '{value}'")
+        problem = AMENDABLE[name](value)
+        if problem:
+            raise StateError(f"'{name}' {problem}")
     gate = gate_state(state, lock_gate)
     if gate is not None and gate.status in ("passed", "waived"):
         raise StateError(

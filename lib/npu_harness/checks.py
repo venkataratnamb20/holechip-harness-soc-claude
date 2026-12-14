@@ -44,20 +44,32 @@ Check meanings:
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from npu_harness import budget, doctor, ids, integrity, layout, schema, trace, validators
-from npu_harness.layout import HEADERS, LOCK_PATH, STATE_PATH, TRACEABILITY_PATH
+from npu_harness import (
+    budget,
+    doctor,
+    ids,
+    integrity,
+    layout,
+    schema,
+    trace,
+    validators,
+    versioning,
+)
+from npu_harness.layout import HEADERS, LOCK_PATH, STATE_PATH
 from npu_harness.tables import all_rows, find_tables
 
+#: ``(artifact key, table kind)`` of the tables whose ``Req`` cells must resolve.
 _REQ_SATELLITES = (
-    ("docs/requirements/ppa-budget.md", "budget"),
-    ("docs/requirements/power-states.md", "power_state"),
-    ("docs/requirements/interfaces.md", "interface"),
+    ("budget", "budget"),
+    ("power_states", "power_state"),
+    ("interfaces", "interface"),
 )
 _SHOWN_ERRORS = 3
 
@@ -77,6 +89,7 @@ class Snapshot:
             records are not schema-checked).
         frozen_files: Files on disk that match a glob some gate froze, or None
             when not collected (new files are then not looked for).
+        layout: The project's document layout (from ``layout_version``).
     """
 
     files: Mapping[str, str]
@@ -85,6 +98,7 @@ class Snapshot:
     digests: Mapping[str, str] = field(default_factory=dict)
     record_schema: Mapping[str, Any] = field(default_factory=dict)
     frozen_files: tuple[str, ...] | None = None
+    layout: layout.Layout = layout.LAYOUTS[1]
 
 
 CheckFn = Callable[[Snapshot, tuple[str, ...]], tuple[bool, str]]
@@ -97,7 +111,8 @@ class CheckSpec:
     Attributes:
         id: Check ID used in ``gates.toml``.
         func: The check function.
-        reads: Fixed files the check reads; empty for scoped checks.
+        reads: Artifact keys (see :mod:`npu_harness.layout`) of the files the
+            check reads; empty for scoped checks.
         scoped: True when the check works on the gate's artifact list.
         advisory: True when a miss is only a warning and never fails a gate.
     """
@@ -157,9 +172,10 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
         record hashed in ``digests``, and the files now under the frozen
         globs in ``frozen_files``.
     """
+    lay = layout.layout_for(layout.project_layout_version(project_dir))
     records = sorted(project_dir.glob(".npu/gates/G*.json"))
     rels = (
-        *(a.path for a in layout.ARTIFACTS),
+        *(a.path for a in lay.artifacts),
         *extra,
         *(path.relative_to(project_dir).as_posix() for path in records),
     )
@@ -181,6 +197,7 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
         MappingProxyType(integrity.digests(project_dir, sorted(hashed))),
         schema.load_schema("gate-record", plugin_root),
         integrity.matching_files(project_dir, globs) if globs else (),
+        lay,
     )
 
 
@@ -228,9 +245,10 @@ def _absent(snap: Snapshot, path: str) -> str:
 
 
 def _validate_files(
-    snap: Snapshot, paths: tuple[str, ...], validate: Callable[[str, str], tuple]
+    snap: Snapshot, keys: tuple[str, ...], validate: Callable[[str, str], tuple]
 ) -> tuple[bool, str]:
-    """Validate several documents; fail on the first missing or invalid one."""
+    """Validate several documents (by artifact key); fail on the first missing or invalid one."""
+    paths = tuple(snap.layout.path(key) for key in keys)
     for path in paths:
         if path not in snap.files:
             return False, _absent(snap, path)
@@ -240,22 +258,22 @@ def _validate_files(
     return True, f"{', '.join(paths)} valid"
 
 
-def _table_check(*paths: str) -> CheckFn:
-    """Build a check that validates the machine tables of the given files."""
+def _table_check(*keys: str) -> CheckFn:
+    """Build a check that validates the machine tables of the given artifacts."""
 
     def check(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
         """Validate the machine tables of the bound documents."""
-        return _validate_files(snap, paths, validators.validate_tables)
+        return _validate_files(snap, keys, validators.validate_tables)
 
     return check
 
 
-def _document_check(*paths: str) -> CheckFn:
+def _document_check(*keys: str) -> CheckFn:
     """Build a check that validates tables and document-level rules."""
 
     def check(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
         """Validate the tables and document-level rules of the bound documents."""
-        return _validate_files(snap, paths, validators.validate_document)
+        return _validate_files(snap, keys, validators.validate_document)
 
     return check
 
@@ -264,39 +282,30 @@ def _document_check(*paths: str) -> CheckFn:
 # Checks
 # --------------------------------------------------------------------------
 
-_IDEATION = "docs/business/ideation.md"
-_WORKLOADS = "docs/business/workload-catalogue.md"
-_MRD = "docs/business/mrd.md"
-_PRD = "docs/requirements/prd.md"
-_SRS = "docs/requirements/srs.md"
-_COMPETITORS = ("docs/competition/competitors.md", "docs/competition/benchmarks.md")
-_BUDGET = "docs/requirements/ppa-budget.md"
-_SPEC = (
-    "docs/requirements/target-spec-sheet.md",
-    "docs/requirements/power-states.md",
-    "docs/requirements/interfaces.md",
-)
+_COMPETITORS = ("competitors", "benchmarks")
+_SPEC = ("spec", "power_states", "interfaces")
 
-ideas_valid = _table_check(_IDEATION)
-workloads_valid = _table_check(_WORKLOADS)
-mrd_valid = _table_check(_MRD)
+ideas_valid = _table_check("ideation")
+workloads_valid = _table_check("workloads")
+mrd_valid = _table_check("mrd")
 competitors_valid = _table_check(*_COMPETITORS)
-prd_valid = _table_check(_PRD)
-srs_valid = _table_check(_SRS)
+prd_valid = _table_check("prd")
+srs_valid = _table_check("srs")
 spec_valid = _document_check(*_SPEC)
 
 
 def budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the Budget table and its tree: parents, cycles, sums under margin."""
-    if _BUDGET not in snap.files:
-        return False, _absent(snap, _BUDGET)
-    text = snap.files[_BUDGET]
-    problems = validators.errors(validators.validate_tables(_BUDGET, text))
+    path = snap.layout.path("budget")
+    if path not in snap.files:
+        return False, _absent(snap, path)
+    text = snap.files[path]
+    problems = validators.errors(validators.validate_tables(path, text))
     if problems:
-        return False, summarise(_BUDGET, problems)
+        return False, summarise(path, problems)
     found = budget.violations(budget.rows_from_text(text))
     if found:
-        return False, f"{len(found)} budget violations in {_BUDGET}: " + "; ".join(found)
+        return False, f"{len(found)} budget violations in {path}: " + "; ".join(found)
     rows = budget.rows_from_text(text)
     roots = sum(1 for row in rows if row.parent.strip() in ("—", "–", "-", "", "n/a"))
     return True, f"{len(rows)} budget rows in {roots} trees are consistent"
@@ -407,15 +416,15 @@ def frozen_intact(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, st
     return True, f"frozen files unchanged ({hashed} hashed)"
 
 
-_BUSINESS_CASE = "docs/business/business-case.md"
 _REFRESH_HEADING = "## S2 refresh"
 
 
 def business_case_refreshed(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check (advisory) that the business case was refreshed after S2 research."""
-    text = snap.files.get(_BUSINESS_CASE)
+    path = snap.layout.path("business_case")
+    text = snap.files.get(path)
     if text is None:
-        return False, _absent(snap, _BUSINESS_CASE)
+        return False, _absent(snap, path)
     lines = (line.strip() for line in text.splitlines())
     if any(line == _REFRESH_HEADING for line in lines):
         return True, f"business-case.md has a '{_REFRESH_HEADING}' section"
@@ -438,7 +447,7 @@ def toolchain_lock(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
 
 def mrd_differentiators(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check that the MRD lists at least three differentiators."""
-    path = "docs/business/mrd.md"
+    path = snap.layout.path("mrd")
     if path not in snap.files:
         return False, _absent(snap, path)
     count = validators.differentiator_count(snap.files[path])
@@ -449,7 +458,7 @@ def mrd_differentiators(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bo
 
 def scorecard_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the scorecard table and its ``## Weighted totals`` section."""
-    return _validate_files(snap, ("docs/competition/scorecard.md",), validators.validate_document)
+    return _validate_files(snap, ("scorecard",), validators.validate_document)
 
 
 def no_placeholders(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
@@ -466,23 +475,30 @@ def no_placeholders(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, s
     return False, "; ".join(parts) + more
 
 
-def trace_report(files: Mapping[str, str]) -> trace.TraceReport:
+def trace_report(
+    files: Mapping[str, str], lay: layout.Layout = layout.LAYOUTS[1]
+) -> trace.TraceReport:
     """Build the trace report from snapshot files.
 
     Args:
         files: Snapshot files.
+        lay: The project's document layout.
 
     Returns:
         The trace report over the MRD, PRD, SRS and spec sheet.
     """
-    docs = {s.path: files[s.path] for s in trace.SOURCES if s.path in files}
-    return trace.build_report(trace.collect_nodes(docs))
+    sources = trace.sources_for(lay)
+    docs = {s.path: files[s.path] for s in sources if s.path in files}
+    return trace.build_report(trace.collect_nodes(docs, sources))
 
 
-def _satellite_dangling(files: Mapping[str, str], defined: set[str]) -> tuple[str, ...]:
+def _satellite_dangling(
+    files: Mapping[str, str], defined: set[str], lay: layout.Layout
+) -> tuple[str, ...]:
     """Find REQ IDs in budget, power-state and interface tables that do not exist."""
     dangling = []
-    for path, kind in _REQ_SATELLITES:
+    for key, kind in _REQ_SATELLITES:
+        path = lay.path(key)
         rows = all_rows(find_tables(files.get(path, ""), HEADERS[kind]))
         for row in rows:
             missing = [r for r in ids.find_ids(row[-1], ("REQ",)) if r not in defined]
@@ -492,15 +508,17 @@ def _satellite_dangling(files: Mapping[str, str], defined: set[str]) -> tuple[st
 
 def trace_complete(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the trace graph and that ``traceability.md`` is current."""
-    report = trace_report(snap.files)
+    report = trace_report(snap.files, snap.layout)
     defined = {node.id for node in report.nodes}
     problems = [line for line in trace.issue_lines(report) if not line.startswith("warning:")]
-    problems += [f"dangling reference: {d}" for d in _satellite_dangling(snap.files, defined)]
-    matrix = snap.files.get(TRACEABILITY_PATH)
+    dangling = _satellite_dangling(snap.files, defined, snap.layout)
+    problems += [f"dangling reference: {d}" for d in dangling]
+    matrix_path = snap.layout.traceability
+    matrix = snap.files.get(matrix_path)
     if matrix is None:
-        problems.append(f"{TRACEABILITY_PATH} is missing; run `npu-trace matrix --write`")
+        problems.append(f"{matrix_path} is missing; run `npu-trace matrix --write`")
     elif not trace.matrix_is_current(matrix, report):
-        problems.append(f"{TRACEABILITY_PATH} is stale; run `npu-trace matrix --write`")
+        problems.append(f"{matrix_path} is stale; run `npu-trace matrix --write`")
     if problems:
         return False, "; ".join(problems)
     warnings = [line for line in trace.issue_lines(report) if line.startswith("warning:")]
@@ -508,40 +526,83 @@ def trace_complete(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
     return True, "; ".join([f"trace complete ({counts})", *warnings])
 
 
+def docs_versioned(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the control table and revision history of the gate's present documents."""
+    if snap.layout.version < 2:
+        return True, "layout 1: documents carry no control table"
+    versioned = set(snap.layout.versioned_documents())
+    docs = [a for a in artifacts if a in versioned and a in snap.files]
+    problems = [p for path in docs for p in versioning.problems(path, snap.files[path])]
+    if problems:
+        more = f" (+{len(problems) - _SHOWN_ERRORS} more)" if len(problems) > _SHOWN_ERRORS else ""
+        return False, "; ".join(problems[:_SHOWN_ERRORS]) + more
+    return True, f"{len(docs)} documents have a control table and revision history"
+
+
+_ASIL = re.compile(r"\bASIL[- ]?[A-D]\b")
+_AEC_GRADE = re.compile(r"\bAEC-Q100\b[^|]*?\bGrade\s*[0-3]\b", re.IGNORECASE)
+
+
+def automotive_requirements(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the automotive profile: safety requirements, an ASIL and an AEC-Q100 grade."""
+    if _state_data(snap.files).get("automotive") is not True:
+        return True, "automotive profile off"
+    srs, spec = snap.layout.path("srs"), snap.layout.path("spec")
+    for path in (srs, spec):
+        if path not in snap.files:
+            return False, _absent(snap, path)
+    req_ids = [row[0] for row in all_rows(find_tables(snap.files[srs], HEADERS["srs"]))]
+    safety = [rid for rid in req_ids if ids.is_id("REQ", rid) and rid.startswith("REQ-SAF-")]
+    rows = all_rows(find_tables(snap.files[spec], HEADERS["spec"]))
+    asil = [row[0] for row in rows if row[1] == "Safety" and _ASIL.search(" ".join(row))]
+    grade = [row[0] for row in rows if _AEC_GRADE.search(" ".join(row))]
+    problems = []
+    if not safety:
+        problems.append(f"{srs} has no REQ-SAF-NNN requirement")
+    if not asil:
+        problems.append(f"{spec} has no Safety row naming an ASIL (ASIL A-D)")
+    if not grade:
+        problems.append(f"{spec} has no row naming an AEC-Q100 grade (Grade 0-3)")
+    if problems:
+        return False, "automotive profile: " + "; ".join(problems)
+    return True, (
+        f"automotive profile: {len(safety)} REQ-SAF requirements; ASIL in {asil[0]}; "
+        f"AEC-Q100 grade in {grade[0]}"
+    )
+
+
 # --------------------------------------------------------------------------
 # Registry
 # --------------------------------------------------------------------------
 
-_TRACE_READS = (
-    *(s.path for s in trace.SOURCES),
-    *(path for path, _ in _REQ_SATELLITES),
-    TRACEABILITY_PATH,
-)
+_TRACE_READS = ("mrd", "prd", "srs", "spec", *(key for key, _ in _REQ_SATELLITES), "traceability")
 
 REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
     {
         spec.id: spec
         for spec in (
             CheckSpec("artifacts_exist", artifacts_exist, scoped=True),
-            CheckSpec("state_valid", state_valid, (STATE_PATH,)),
-            CheckSpec("toolchain_lock", toolchain_lock, (LOCK_PATH,)),
-            CheckSpec("ideas_valid", ideas_valid, (_IDEATION,)),
-            CheckSpec("workloads_valid", workloads_valid, (_WORKLOADS,)),
-            CheckSpec("mrd_valid", mrd_valid, (_MRD,)),
-            CheckSpec("mrd_differentiators", mrd_differentiators, (_MRD,)),
+            CheckSpec("state_valid", state_valid, ("state",)),
+            CheckSpec("toolchain_lock", toolchain_lock, ("toolchain_lock",)),
+            CheckSpec("docs_versioned", docs_versioned, scoped=True),
+            CheckSpec("ideas_valid", ideas_valid, ("ideation",)),
+            CheckSpec("workloads_valid", workloads_valid, ("workloads",)),
+            CheckSpec("mrd_valid", mrd_valid, ("mrd",)),
+            CheckSpec("mrd_differentiators", mrd_differentiators, ("mrd",)),
             CheckSpec("competitors_valid", competitors_valid, _COMPETITORS),
-            CheckSpec("scorecard_valid", scorecard_valid, ("docs/competition/scorecard.md",)),
-            CheckSpec("prd_valid", prd_valid, (_PRD,)),
-            CheckSpec("srs_valid", srs_valid, (_SRS,)),
+            CheckSpec("scorecard_valid", scorecard_valid, ("scorecard",)),
+            CheckSpec("prd_valid", prd_valid, ("prd",)),
+            CheckSpec("srs_valid", srs_valid, ("srs",)),
             CheckSpec("spec_valid", spec_valid, _SPEC),
-            CheckSpec("budget_valid", budget_valid, (_BUDGET,)),
+            CheckSpec("budget_valid", budget_valid, ("budget",)),
             CheckSpec("trace_complete", trace_complete, _TRACE_READS),
-            CheckSpec("frozen_intact", frozen_intact, (STATE_PATH,)),
+            CheckSpec("automotive_requirements", automotive_requirements, ("state", "srs", "spec")),
+            CheckSpec("frozen_intact", frozen_intact, ("state",)),
             CheckSpec("no_placeholders", no_placeholders, scoped=True),
             CheckSpec(
                 "business_case_refreshed",
                 business_case_refreshed,
-                (_BUSINESS_CASE, "docs/competition/scorecard.md"),
+                ("business_case", "scorecard"),
                 advisory=True,
             ),
         )

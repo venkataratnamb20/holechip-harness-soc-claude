@@ -5,7 +5,7 @@ The chain runs upward: a SPEC row's ``Req`` cell names REQ IDs, a REQ's
 builds the graph from the four documents, finds dangling references, MRs that
 no PR or REQ covers, SPEC rows that trace to no REQ, and ``Must`` REQs that no
 SPEC row carries (a warning when their verification is ``Test``), and renders
-the deterministic ``docs/requirements/traceability.md``.
+the deterministic traceability matrix (``traceability.md`` of the layout).
 """
 
 from __future__ import annotations
@@ -15,13 +15,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from npu_harness import ids
-from npu_harness.layout import HEADERS
+from npu_harness.layout import HEADERS, LAYOUTS, Layout
 from npu_harness.tables import find_tables
 
-MRD_PATH = "docs/business/mrd.md"
-PRD_PATH = "docs/requirements/prd.md"
-SRS_PATH = "docs/requirements/srs.md"
-SPEC_PATH = "docs/requirements/target-spec-sheet.md"
+MRD_PATH = LAYOUTS[1].path("mrd")
+PRD_PATH = LAYOUTS[1].path("prd")
+SRS_PATH = LAYOUTS[1].path("srs")
+SPEC_PATH = LAYOUTS[1].path("spec")
 
 _DASH = "—"
 
@@ -161,12 +161,25 @@ class NodeSource:
     ref_kinds: tuple[str, ...]
 
 
-SOURCES: tuple[NodeSource, ...] = (
-    NodeSource("MR", MRD_PATH, "mrd", None, ()),
-    NodeSource("PR", PRD_PATH, "prd", "Source", ("MR",)),
-    NodeSource("REQ", SRS_PATH, "srs", "Source", ("PR", "MR")),
-    NodeSource("SPEC", SPEC_PATH, "spec", "Req", ("REQ",)),
-)
+def sources_for(lay: Layout) -> tuple[NodeSource, ...]:
+    """Return where each node kind is defined in a document layout.
+
+    Args:
+        lay: The project's layout.
+
+    Returns:
+        The MR, PR, REQ and SPEC sources.
+    """
+    return (
+        NodeSource("MR", lay.path("mrd"), "mrd", None, ()),
+        NodeSource("PR", lay.path("prd"), "prd", "Source", ("MR",)),
+        NodeSource("REQ", lay.path("srs"), "srs", "Source", ("PR", "MR")),
+        NodeSource("SPEC", lay.path("spec"), "spec", "Req", ("REQ",)),
+    )
+
+
+#: Layout-1 sources (kept for callers written before layout 2).
+SOURCES: tuple[NodeSource, ...] = sources_for(LAYOUTS[1])
 
 
 def _nodes_from(source: NodeSource, text: str) -> tuple[Node, ...]:
@@ -187,7 +200,9 @@ def _nodes_from(source: NodeSource, text: str) -> tuple[Node, ...]:
     return tuple(nodes)
 
 
-def collect_nodes(docs: Mapping[str, str]) -> tuple[Node, ...]:
+def collect_nodes(
+    docs: Mapping[str, str], sources: tuple[NodeSource, ...] = SOURCES
+) -> tuple[Node, ...]:
     """Build trace nodes from the MRD, PRD, SRS and spec-sheet texts.
 
     Rows whose ID is malformed are skipped (the validators report them); for a
@@ -196,13 +211,15 @@ def collect_nodes(docs: Mapping[str, str]) -> tuple[Node, ...]:
     Args:
         docs: Project-relative path to document text; missing documents are
             simply absent from the mapping.
+        sources: Where each kind is defined (:func:`sources_for`); layout 1
+            by default.
 
     Returns:
         The nodes, in MR, PR, REQ, SPEC order.
     """
     nodes: list[Node] = []
     seen: set[str] = set()
-    for source in SOURCES:
+    for source in sources:
         if source.path not in docs:
             continue
         for node in _nodes_from(source, docs[source.path]):

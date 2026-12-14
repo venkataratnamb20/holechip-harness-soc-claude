@@ -1,14 +1,15 @@
 """``npu-trace``: validate machine tables and build the traceability matrix.
 
 * ``validate [PATH ...] [--json] [--hook]``: validate the machine tables (and
-  document-level rules) of the given files, or of every Phase 1 document that
-  exists. ``--hook`` is the PostToolUse hook for ``Write|Edit``: it validates
-  only files under ``docs/business/``, ``docs/competition/`` or
-  ``docs/requirements/`` and prints ``{"decision": "block", "reason": ...}``
-  on errors so Claude fixes them.
+  document-level rules) of the given files, or of every Phase 1 document of
+  the project's layout that exists. ``--hook`` is the PostToolUse hook for
+  ``Write|Edit``: it validates only files under the layout's document folders
+  (``docs/product-research/`` in layout 2; ``docs/business/``,
+  ``docs/competition/`` and ``docs/requirements/`` in layout 1) and prints
+  ``{"decision": "block", "reason": ...}`` on errors so Claude fixes them.
 * ``matrix [--write] [--json]``: build MR -> PR -> REQ -> SPEC; ``--write``
-  writes ``docs/requirements/traceability.md``. Exit 1 on dangling
-  references or uncovered ``Must`` MRs.
+  writes the layout's ``traceability.md``. Exit 1 on dangling references or
+  uncovered ``Must`` MRs.
 """
 
 from __future__ import annotations
@@ -57,9 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
 def _targets(paths: Sequence[str], root: Path) -> tuple[tuple[str, Path], ...]:
     """Map requested paths to ``(display/rel path, file path)`` pairs."""
     if not paths:
-        return tuple(
-            (rel, root / rel) for rel in layout.phase1_documents() if (root / rel).is_file()
-        )
+        documents = layout.for_project(root).documents()
+        return tuple((rel, root / rel) for rel in documents if (root / rel).is_file())
     pairs = []
     for raw in paths:
         file = Path(raw) if Path(raw).is_absolute() else root / raw
@@ -73,15 +73,18 @@ def validate_files(
     """Validate files from disk.
 
     Args:
-        paths: Requested paths (empty for every Phase 1 document present).
+        paths: Requested paths (empty for every Phase 1 document of the
+            project's layout that is present).
         root: Project root.
 
     Returns:
-        ``(checked paths, issues)``.
+        ``(checked paths, issues)``; in a layout-2 project the versioned
+        documents also get ``versioning`` warnings.
     """
     checked: list[str] = []
     issues: list[validators.Issue] = []
     docs: dict[str, str] = {}
+    versioned = set(layout.for_project(root).versioned_documents())
     for rel, file in _targets(paths, root):
         checked.append(rel)
         try:
@@ -91,15 +94,17 @@ def validate_files(
             continue
         docs[rel] = text
         issues.extend(validators.validate_document(rel, text))
+        issues.extend(validators.versioning_issues(rel, text) if rel in versioned else ())
     issues.extend(validators.cross_document_issues(_with_competitors(docs, root)))
     return tuple(checked), tuple(issues)
 
 
 def _with_competitors(docs: dict[str, str], root: Path) -> dict[str, str]:
     """Add the project's competitor list when only the scorecard was requested."""
-    competitors = "docs/competition/competitors.md"
+    lay = layout.for_project(root)
+    competitors = lay.path("competitors")
     path = root / competitors
-    if "docs/competition/scorecard.md" not in docs or competitors in docs or not path.is_file():
+    if lay.path("scorecard") not in docs or competitors in docs or not path.is_file():
         return docs
     try:
         return docs | {competitors: path.read_text(encoding="utf-8")}
@@ -147,7 +152,7 @@ def hook_validate(io: Io) -> int:
     if file_path is None or not st.has_state(root):
         return 0
     rel = relative_path(file_path, root)
-    if rel is None or not layout.in_validated_dirs(rel):
+    if rel is None or not layout.for_project(root).in_validated_dirs(rel):
         return 0
     _, issues = validate_files((rel,), root)
     errors = validators.errors(issues)
@@ -164,7 +169,7 @@ class UnreadableError(Exception):
 
 
 def read_trace_docs(root: Path) -> dict[str, str]:
-    """Read the MRD, PRD, SRS and spec sheet that exist.
+    """Read the MRD, PRD, SRS and spec sheet of the project's layout that exist.
 
     Args:
         root: Project root.
@@ -176,7 +181,7 @@ def read_trace_docs(root: Path) -> dict[str, str]:
         UnreadableError: When a document exists but is not readable UTF-8.
     """
     docs: dict[str, str] = {}
-    for source in trace.SOURCES:
+    for source in trace.sources_for(layout.for_project(root)):
         path = root / source.path
         if not path.exists():
             continue
@@ -190,13 +195,15 @@ def read_trace_docs(root: Path) -> dict[str, str]:
 def cmd_matrix(args: argparse.Namespace, io: Io) -> int:
     """Build (and optionally write) the traceability matrix."""
     root = project_dir(args.project_dir, io)
-    report = trace.build_report(trace.collect_nodes(read_trace_docs(root)))
+    lay = layout.for_project(root)
+    sources = trace.sources_for(lay)
+    report = trace.build_report(trace.collect_nodes(read_trace_docs(root), sources))
     text = trace.render_matrix(report)
     if args.write:
-        target = root / layout.TRACEABILITY_PATH
+        target = root / lay.traceability
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
-        warn(io, f"wrote {layout.TRACEABILITY_PATH}")
+        warn(io, f"wrote {lay.traceability}")
     if args.json:
         emit(io, json.dumps(trace.report_to_dict(report), indent=2))
     else:

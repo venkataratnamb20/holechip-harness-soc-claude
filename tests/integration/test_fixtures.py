@@ -108,3 +108,54 @@ def test_bad_fixture_shows_budget_and_example_defects():
     assert "interfaces.md row Debug (example row): template example row left in" in (
         g2["no_placeholders"].detail
     )
+
+
+# ---------------------------------------------------------------- update 1: layout-2 fixtures
+
+GOOD_V2 = FIXTURES / "phase1_good_v2"
+BAD_V2 = FIXTURES / "phase1_bad_v2"
+V2 = layout.layout_for(2)
+
+
+@pytest.mark.parametrize("gate_id", ["G0", "G1", "G2"])
+def test_good_v2_fixture_passes_every_gate(gate_id):
+    assert [r for r in results(GOOD_V2, gate_id).values() if not r.passed] == []
+
+
+def test_good_v2_documents_are_the_v1_documents_plus_versioning():
+    for v1_path, v2_path in zip(layout.ARTIFACTS, V2.artifacts, strict=True):
+        if v2_path.path not in V2.versioned_documents():
+            continue
+        text = (GOOD_V2 / v2_path.path).read_text(encoding="utf-8")
+        assert validators.validate_document(v2_path.path, text) == (), v2_path.path
+        assert validators.versioning_issues(v2_path.path, text) == (), v2_path.path
+        assert (GOOD / v1_path.path).is_file()
+
+
+def test_good_v2_records_hold_versions_and_digests():
+    import json
+
+    from npu_harness import integrity
+
+    state = json.loads((GOOD_V2 / ".npu" / "state.json").read_text())
+    assert state["layout_version"] == 2
+    for gid in ("G0", "G1", "G2"):
+        record = json.loads((GOOD_V2 / ".npu" / "gates" / f"{gid}.json").read_text())
+        assert state["gates"][gid]["frozen_digest"] == integrity.record_digest(record)
+    g2 = json.loads((GOOD_V2 / ".npu" / "gates" / "G2.json").read_text())
+    assert set(g2["doc_versions"]) == {
+        path for path in V2.stage_artifacts("S3") if path in V2.versioned_documents()
+    }
+
+
+@pytest.mark.parametrize(
+    ("gate_id", "extra"),
+    [("G0", set()), ("G1", {"docs_versioned"}), ("G2", {"docs_versioned"})],
+)
+def test_bad_v2_fixture_fails_like_v1_plus_versioning(gate_id, extra):
+    v1 = {cid for cid, r in results(BAD, gate_id).items() if not r.passed}
+    v2 = {cid for cid, r in results(BAD_V2, gate_id).items() if not r.passed}
+    assert v2 == v1 | extra
+    if extra:
+        detail = results(BAD_V2, gate_id)["docs_versioned"].detail
+        assert ("ideation.md" if gate_id == "G1" else "srs.md") in detail

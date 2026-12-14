@@ -1,0 +1,88 @@
+{
+  "gate": "G1",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "lead",
+  "decided_at": "2026-12-10T12:00:00Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "10 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "10 documents have a control table and revision history"
+    },
+    {
+      "id": "ideas_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/ideation.md valid"
+    },
+    {
+      "id": "workloads_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/workload-catalogue.md valid"
+    },
+    {
+      "id": "mrd_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/mrd.md valid"
+    },
+    {
+      "id": "mrd_differentiators",
+      "passed": true,
+      "detail": "3 differentiators"
+    },
+    {
+      "id": "competitors_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/competitors.md, docs/product-research/competition/benchmarks.md valid"
+    },
+    {
+      "id": "scorecard_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/scorecard.md valid"
+    },
+    {
+      "id": "business_case_refreshed",
+      "passed": true,
+      "detail": "business-case.md has a '## S2 refresh' section"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "nothing frozen yet"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 10 documents"
+    }
+  ],
+  "notes": "",
+  "freeze": [
+    "docs/product-research/concept/mrd.md"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/concept/mrd.md": "959d9d0b896448b6669c218cb711e28ce2282571c5504aac21059200b65e1c73"
+  },
+  "doc_versions": {
+    "docs/product-research/concept/ideation.md": "1.0",
+    "docs/product-research/concept/market-sizing.md": "1.0",
+    "docs/product-research/concept/workload-catalogue.md": "1.0",
+    "docs/product-research/concept/nre-cost-model.md": "1.0",
+    "docs/product-research/concept/business-case.md": "1.0",
+    "docs/product-research/concept/mrd.md": "1.0",
+    "docs/product-research/competition/competitors.md": "1.0",
+    "docs/product-research/competition/benchmarks.md": "1.0",
+    "docs/product-research/competition/scorecard.md": "1.0",
+    "docs/product-research/competition/competitive-brief.md": "1.0"
+  }
+}

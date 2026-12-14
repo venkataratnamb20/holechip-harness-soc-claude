@@ -209,3 +209,26 @@ def test_reqs_for_keeps_document_order_and_deduplicates():
     report = trace.build_report(trace.collect_nodes(docs_))
     assert trace.reqs_for(report, "MR-001") == ("REQ-SW-001", "REQ-PERF-001")
     assert trace.reqs_for(report, "MR-404") == ()
+
+
+# ---------------------------------------------------------------- update 1: layouts
+
+
+def test_sources_follow_the_layout():
+    from npu_harness import layout
+
+    v2 = trace.sources_for(layout.layout_for(2))
+    assert [s.path for s in v2] == [
+        "docs/product-research/concept/mrd.md",
+        "docs/product-research/requirements/prd.md",
+        "docs/product-research/requirements/srs.md",
+        "docs/product-research/requirements/target-spec-sheet.md",
+    ]
+    assert trace.sources_for(layout.layout_for(1)) == trace.SOURCES
+    moved = {source.path: docs()[old.path] for source, old in zip(v2, trace.SOURCES, strict=True)}
+    assert trace.collect_nodes(moved, v2) == tuple(
+        trace.Node(n.id, n.kind, n.refs, n.priority, n.verification, new, n.line)
+        for n, new in (
+            (node, v2[trace.KINDS.index(node.kind)].path) for node in trace.collect_nodes(docs())
+        )
+    )

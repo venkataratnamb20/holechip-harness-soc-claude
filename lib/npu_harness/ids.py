@@ -12,7 +12,8 @@ import re
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
-#: System-requirement areas allowed in ``REQ-<AREA>-NNN``.
+#: System-requirement areas allowed in ``REQ-<AREA>-NNN`` (``SAF``: functional
+#: safety, used by the automotive profile).
 AREAS: tuple[str, ...] = (
     "PERF",
     "PWR",
@@ -27,6 +28,7 @@ AREAS: tuple[str, ...] = (
     "DBG",
     "CLK",
     "PROC",
+    "SAF",
 )
 
 _AREA_ALT = "|".join(AREAS)

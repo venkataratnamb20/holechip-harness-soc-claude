@@ -12,6 +12,11 @@
 #   artifacts   files that must exist (project-relative)
 #   checks      check IDs from lib/npu_harness/checks.py
 #   freeze      globs frozen after a pass or waive (** = any directories)
+#   [Gn.layout2] artifacts and freeze for projects with layout_version 2
+#               (docs/product-research/**); the top-level lists are layout 1
+#
+# Every gate decides in auto mode by default (update 1); a project may set a
+# stricter mode (review or approve) in its own config/gates.toml.
 #
 # G3-G12 are stubs until their phases are built: they carry no artifacts or
 # checks yet, so `npu-state init` can list every gate from G0 to G12, while
@@ -31,7 +36,7 @@
 name = "Kickoff"
 closes = "S0"
 next_stage = "S1"
-mode = "review"
+mode = "auto"
 artifacts = [".npu/state.json", "CLAUDE.md", "config/toolchain.lock"]
 checks = ["artifacts_exist", "state_valid", "toolchain_lock"]
 freeze = []
@@ -40,7 +45,7 @@ freeze = []
 name = "Concept approval"
 closes = "S2"
 next_stage = "S3"
-mode = "review"
+mode = "auto"
 artifacts = [
   "docs/business/ideation.md",
   "docs/business/market-sizing.md",
@@ -56,6 +61,7 @@ artifacts = [
 checks = [
   "artifacts_exist",
   "state_valid",
+  "docs_versioned",
   "ideas_valid",
   "workloads_valid",
   "mrd_valid",
@@ -68,11 +74,26 @@ checks = [
 ]
 freeze = ["docs/business/mrd.md"]
 
+[G1.layout2]
+artifacts = [
+  "docs/product-research/concept/ideation.md",
+  "docs/product-research/concept/market-sizing.md",
+  "docs/product-research/concept/workload-catalogue.md",
+  "docs/product-research/concept/nre-cost-model.md",
+  "docs/product-research/concept/business-case.md",
+  "docs/product-research/concept/mrd.md",
+  "docs/product-research/competition/competitors.md",
+  "docs/product-research/competition/benchmarks.md",
+  "docs/product-research/competition/scorecard.md",
+  "docs/product-research/competition/competitive-brief.md",
+]
+freeze = ["docs/product-research/concept/mrd.md"]
+
 [G2]
 name = "Spec freeze"
 closes = "S3"
 next_stage = "S4"
-mode = "review"
+mode = "auto"
 artifacts = [
   "docs/requirements/prd.md",
   "docs/requirements/srs.md",
@@ -85,21 +106,35 @@ artifacts = [
 checks = [
   "artifacts_exist",
   "state_valid",
+  "docs_versioned",
   "prd_valid",
   "srs_valid",
   "spec_valid",
   "budget_valid",
   "trace_complete",
+  "automotive_requirements",
   "frozen_intact",
   "no_placeholders",
 ]
 freeze = ["docs/requirements/**", "docs/business/**"]
 
+[G2.layout2]
+artifacts = [
+  "docs/product-research/requirements/prd.md",
+  "docs/product-research/requirements/srs.md",
+  "docs/product-research/requirements/ppa-budget.md",
+  "docs/product-research/requirements/power-states.md",
+  "docs/product-research/requirements/interfaces.md",
+  "docs/product-research/requirements/target-spec-sheet.md",
+  "docs/product-research/requirements/traceability.md",
+]
+freeze = ["docs/product-research/**"]
+
 [G3]
 name = "Architecture review"
 closes = "S4"
 next_stage = "S5"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -108,7 +143,7 @@ freeze = []
 name = "Micro-architecture review"
 closes = "S5"
 next_stage = "S6"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -117,7 +152,7 @@ freeze = []
 name = "RTL freeze"
 closes = "S8"
 next_stage = "S9"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -126,7 +161,7 @@ freeze = []
 name = "Verification complete"
 closes = "S7"
 next_stage = "S12"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -135,7 +170,7 @@ freeze = []
 name = "Netlist freeze"
 closes = "S9"
 next_stage = "S10"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -144,7 +179,7 @@ freeze = []
 name = "Tapeout readiness"
 closes = "S11"
 next_stage = "S12"
-mode = "approve"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -153,7 +188,7 @@ freeze = []
 name = "Post-silicon readiness"
 closes = "S13"
 next_stage = "S14"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -162,7 +197,7 @@ freeze = []
 name = "Validated samples"
 closes = "S14"
 next_stage = "S15"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -171,7 +206,7 @@ freeze = []
 name = "Qualification complete"
 closes = "S15"
 next_stage = "S16"
-mode = "review"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []
@@ -180,7 +215,7 @@ freeze = []
 name = "Production release"
 closes = "S16"
 next_stage = ""
-mode = "approve"
+mode = "auto"
 artifacts = []
 checks = []
 freeze = []

@@ -1,0 +1,95 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "lead",
+  "decided_at": "2026-12-14T16:00:00Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "6 documents have a control table and revision history"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/target-spec-sheet.md, docs/product-research/requirements/power-states.md, docs/product-research/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "8 budget rows in 2 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 5, PR 6, REQ 13, SPEC 13)"
+    },
+    {
+      "id": "automotive_requirements",
+      "passed": true,
+      "detail": "automotive profile off"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "frozen files unchanged (1 hashed)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "",
+  "freeze": [
+    "docs/product-research/**"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/competition/benchmarks.md": "0e7515dfff342602be7efecbac34030da6c8463701579551745f472bf278b420",
+    "docs/product-research/competition/competitive-brief.md": "eb77e8d8a48f690e7ca49dec3a98a67db05169de54c3f17e6c45c289172a4c69",
+    "docs/product-research/competition/competitors.md": "d1aca3c2a772492493328633d40f8915673e65e52525ff704ed9b83b56dbe231",
+    "docs/product-research/competition/scorecard.md": "7bca630f20c2041cdd78fcf21fdff55de7fe1bbceb70a76083428f23e5526b5c",
+    "docs/product-research/concept/business-case.md": "a505888f17b2efae899d2914386887fb972c466be4eb424f3b305cd3255d192d",
+    "docs/product-research/concept/ideation.md": "f96d22fc5eedc51be2090e36b7d2c7acf2851116c879a174594832a2ca7c1213",
+    "docs/product-research/concept/market-sizing.md": "d45710cc681db929f06db6bdc0f94193e062172dba6e024b92a3e1be7b6a3aab",
+    "docs/product-research/concept/mrd.md": "959d9d0b896448b6669c218cb711e28ce2282571c5504aac21059200b65e1c73",
+    "docs/product-research/concept/nre-cost-model.md": "a546b3ec60999b683569fc6f65c1e32029937c111135d3f93df37bef3451aba6",
+    "docs/product-research/concept/workload-catalogue.md": "e26a196dbf66f22d6d09f700f24c57e4375ae776f5ca0cdda6ca32557ff54e0c",
+    "docs/product-research/requirements/interfaces.md": "9c2db46221e0bd3ab574ea85d4d3db1da38ce0f8ea360267f17657ff556b9105",
+    "docs/product-research/requirements/power-states.md": "74414d1cbdfaf04335c4d1f3aadd697ea86912385c23349909f558822951c414",
+    "docs/product-research/requirements/ppa-budget.md": "3ff961669db435ad883d71f25b0f59b58dab64883e105d8bc42908a7919369af",
+    "docs/product-research/requirements/prd.md": "9cca49e303e54f23d53679434d83ab8b112943ce1f170dac5bbb6be1aa400b6f",
+    "docs/product-research/requirements/srs.md": "c7a50ad44a595b64b364a53f17eaed7f557900c6f3c9d5247313c0fb953f5b11",
+    "docs/product-research/requirements/target-spec-sheet.md": "0f22d3662660a34f292cb04b6a52727820f31e149eb45db1dba327de393290df",
+    "docs/product-research/requirements/traceability.md": "a9f87b56f307e5388cf3f9e1acb0441540b63380a4eaf1b88b1af6e499f9acba"
+  },
+  "doc_versions": {
+    "docs/product-research/requirements/prd.md": "1.0",
+    "docs/product-research/requirements/srs.md": "1.0",
+    "docs/product-research/requirements/ppa-budget.md": "1.0",
+    "docs/product-research/requirements/power-states.md": "1.0",
+    "docs/product-research/requirements/interfaces.md": "1.0",
+    "docs/product-research/requirements/target-spec-sheet.md": "1.0"
+  }
+}

@@ -11,7 +11,7 @@ The pytest suite for the `npu` plugin. Python here is written test-first and cov
 | `plugin/` | `scripts/plugin_health.py` and edge paths of the eval tooling |
 | `skills/` | The helper scripts and SKILL.md files of each skill (`test_<skill>_*.py`) |
 | `evals/` | `evals/score_phase1.py` and `evals/aggregate_phase1.py` |
-| `fixtures/` | `phase1_good` (passes G0–G2) and `phase1_bad` (full of defects); also reference examples for skill authors |
+| `fixtures/` | `phase1_good_v2` (layout 2, versioned documents, passes G0–G2) and `phase1_bad_v2` (full of defects); `phase1_good` and `phase1_bad` keep the same content in layout 1 for back-compatibility. The v2 fixtures are the reference examples for skill authors |
 
 `conftest.py` holds the shared fixtures (plugin root, copies of the fixture projects, an in-process CLI runner). `hookrun.py` runs a launcher or hook as a subprocess.
 

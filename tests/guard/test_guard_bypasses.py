@@ -243,6 +243,10 @@ CASES: list[tuple[str, str, str]] = [
         "",
     ),
     ("npu-gate check G1 && npu-state show", "allow", ""),
+    ("npu-gate ci --json --summary /tmp/s.md", "allow", ""),
+    ("npu-gate record G1 --decision pass --reviewer me --no-tag", "ask", ""),
+    ("npu-state set --tile 2x2 --slots 2", "ask", ""),
+    ("npu-state init --project p --pdk none --pilot fpga --shuttle none --force", "ask", ""),
 ]
 
 

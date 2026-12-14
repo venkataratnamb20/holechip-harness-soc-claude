@@ -35,9 +35,9 @@
     },
     "pdk": {
       "enum": [
+        "sky130",
         "ihp-sg13g2",
         "gf180mcu",
-        "sky130",
         "other",
         "none"
       ]
@@ -72,6 +72,81 @@
         "academic",
         "internal"
       ]
+    },
+    "shuttle": {
+      "description": "Chosen shuttle (free text such as tinytapeout-sky130, ihp-free-mpw, wafer-space-gf180, none); null until S1 chooses it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+    },
+    "tile": {
+      "description": "Pilot tile size: {mode: estimate} or {mode: fixed, tiles: WxH} or {mode: fixed, area_mm2: n}; optional slots. Default {mode: estimate}.",
+      "type": "object",
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "estimate",
+            "fixed"
+          ]
+        },
+        "tiles": {
+          "enum": [
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x2",
+            "6x2",
+            "8x2"
+          ]
+        },
+        "area_mm2": {
+          "type": "number",
+          "minimum": 0.0001
+        },
+        "slots": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "tracker": {
+      "enum": [
+        "markdown",
+        "linear",
+        "github"
+      ]
+    },
+    "automotive": {
+      "type": "boolean"
+    },
+    "ci": {
+      "enum": [
+        "github",
+        "none"
+      ]
+    },
+    "eda_vendor": {
+      "enum": [
+        "synopsys",
+        "cadence",
+        "siemens",
+        "undecided"
+      ]
+    },
+    "layout_version": {
+      "description": "Document layout: 1 (docs/business, docs/competition, docs/requirements) or 2 (docs/product-research/**). Missing means 1; new projects use 2.",
+      "enum": [
+        1,
+        2
+      ],
+      "type": "integer"
     },
     "stage": {
       "$ref": "#/$defs/stage"
