@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-PR-MRD | 0.1 | Draft | 2026-12-14 | product-manager |
+| SMARTCAMERASOC-PR-MRD | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 
@@ -31,17 +31,17 @@ SCS-1 lets camera makers build a 4MP AI camera or video doorbell around one low-
 
 | ID | Need | Segment | Priority | Evidence |
 | --- | --- | --- | --- | --- |
-| MR-001 | Detect people and vehicles on the camera itself, on every second frame of a 30 frames/s stream, so alerts do not depend on the cloud | All | Must | WL-01, IDEA-01, IDEA-02, [S4] |
-| MR-002 | Keep detection accuracy close to the full-precision model after quantisation | All | Must | WL-02, WL-04, [S5] |
-| MR-003 | Record and stream 4MP video at 30 frames/s in H.265, with H.264 for older viewers | All | Must | WL-10, [S6] |
+| MR-001 | Detect people and vehicles on the camera itself, on every second frame of a 30 frames/s stream, so alerts do not depend on the cloud | All | Must | WL-01, IDEA-01, IDEA-02, COMP-hailo-15l, COMP-rockchip-rv1126b, [S4] |
+| MR-002 | Keep detection accuracy close to the full-precision model after quantisation | All | Must | WL-02, WL-04, COMP-hailo-15l, [S5] |
+| MR-003 | Record and stream 4MP video at 30 frames/s in H.265, with H.264 for older viewers | All | Must | WL-10, COMP-rockchip-rv1106g2, [S6] |
 | MR-004 | Give mobile apps a low-resolution live view and snapshots at the same time as the main recording | Consumer cameras and video doorbells | Must | WL-11, IDEA-01 |
 | MR-005 | Produce usable images in backlit and low-light scenes from one 4MP sensor | All | Must | WL-09, [S7] |
-| MR-006 | Run the whole camera pipeline inside the power and heat budget of a small fanless camera or doorbell | Consumer cameras and video doorbells | Must | WL-12, [S1] |
-| MR-007 | Need no DRAM chip on the camera board | Consumer cameras and video doorbells | Should | IDEA-01, [S8] |
-| MR-008 | Cost the camera maker less per chip than today's 1-TOPS reference at volume | All | Must | IDEA-01, [S1] |
+| MR-006 | Run the whole camera pipeline inside the power and heat budget of a small fanless camera or doorbell | Consumer cameras and video doorbells | Must | WL-12, COMP-texas-instruments-am62a3, [S1] |
+| MR-007 | Need no DRAM chip on the camera board | Consumer cameras and video doorbells | Should | IDEA-01, COMP-rockchip-rv1106g3, [S8] |
+| MR-008 | Cost the camera maker less per chip than today's 1-TOPS reference at volume | All | Must | IDEA-01, COMP-texas-instruments-am62a3, [S1] |
 | MR-009 | Support secure boot, hardware crypto, a hardware random number source and protected key storage so the camera can meet EU CRA obligations | All | Must | IDEA-01, IDEA-02, [S2] |
 | MR-010 | Let a professional camera maker document that the camera silicon does not come from a covered entity under Section 889 | Entry professional IP cameras | Must | IDEA-02, [S3] |
-| MR-011 | Import customer and permissively licensed models (ONNX) into the NPU toolchain, not only one vendor's model zoo | All | Should | WL-03, [S9] |
+| MR-011 | Import customer and permissively licensed models (ONNX) into the NPU toolchain, not only one vendor's model zoo | All | Must | WL-03, COMP-rockchip-rv1126b, COMP-hailo-15l, [S9] |
 | MR-012 | Wake from standby and record the first frame fast enough to catch a visitor at the door | Consumer cameras and video doorbells | Should | WL-13, IDEA-01 |
 | MR-013 | Detect a person cheaply before full wake, to save battery on false motion triggers | Consumer cameras and video doorbells | Could | WL-07, WL-08, IDEA-03 |
 | MR-014 | Support the stream, metadata and two-way audio features of ONVIF Profile T | Entry professional IP cameras | Should | [S6], IDEA-02 |
@@ -51,15 +51,20 @@ SCS-1 lets camera makers build a 4MP AI camera or video doorbell around one low-
 | MR-018 | Count people and queue lengths from the camera's own detections | Retail analytics cameras | Could | WL-01, IDEA-02 |
 | MR-019 | Report results on public benchmarks that buyers already use | All | Could | WL-05, WL-06, [S11] |
 | MR-020 | Prove the NPU arithmetic on silicon before the production commitment | All | Should | WL-14, [S12] |
+| MR-021 | See published detection frame rates, accuracy and chip power on named public models, with a model zoo in the SDK, before choosing a camera SoC | All | Should | COMP-hailo-15l, COMP-rockchip-rv1126b, [S16] |
 
 ## Differentiators
 
-S1 hypotheses; S2 confirms, sharpens or replaces them with `COMP-` evidence.
+Agreed in S2 from the scorecard and the competitive brief [S16]. Two bullets are scorecard leads that rest on OURS targets (Low confidence); two rest on axes outside the scorecard and say so.
 
-- **Supply and compliance (axis outside the scorecard: availability and supply).** A low-cost camera SoC whose supply chain a professional camera maker can document as outside the covered entities of Section 889 [S3], with the secure boot, crypto and key storage the CRA asks for [S2]; the low-cost references in S1 come from Chinese suppliers, and the eligible US supplier sits at a higher price point (IDEA-02) [S8][S10].
-- **Pipeline power (efficiency axis).** 1.0 W typical for 4MP@30 with HDR, H.265 and detection (WL-12), against "less than 2 W" for the 1-TOPS reference [S1] and "less than 3 W" for the 5 nm mainstream part [S13]; S2 checks whether any competitor states a lower whole-pipeline figure.
-- **Open NPU toolchain (software axis).** ONNX import with published operator coverage so customers can deploy permissively licensed or their own detectors (WL-03), because the most used small detector is AGPL-3.0 or enterprise-licensed [S9]; S2 compares the competitors' toolchains.
-- **Single package at the lowest cost (cost axis).** ISP, encoder, NPU and 2 Gb of DRAM in one package at a price below the 1-TOPS reference (MR-007, MR-008) [S1][S8]; S2 checks the price points.
+- **Whole-SoC power (scorecard lead over a named subset):** OURS leads by 5 points on whole-SoC power with its 1.0 W target (WL-12) against the published 2 W typical of COMP-texas-instruments-am62a3 and the under-3 W bounds of COMP-ambarella-cv72s and COMP-hailo-15l [S16]; RV1106, RV1126B, V861 and CV25S publish no power, so the lead covers only the three that do.
+- **Cost and supply eligibility (scorecard lead):** OURS leads COMP-texas-instruments-am62a3 by 1 point: a USD 9.24 blended ASP target below its USD 12 at 1,000 units, with a supply chain a Section 889-sensitive buyer can document [S3][S16]; the low-cost Chinese parts COMP-rockchip-rv1106g3 and COMP-allwinner-v861 do not serve that buyer [S16].
+- **In-package DRAM from a non-Chinese supplier (axis outside the scorecard: availability and supply):** every compared part with DRAM in the package (COMP-rockchip-rv1106g2, COMP-rockchip-rv1106g3, COMP-allwinner-v861) comes from a Chinese vendor, and every non-Chinese part (COMP-ambarella-cv25s, COMP-ambarella-cv72s, COMP-texas-instruments-am62a3, COMP-hailo-15l) needs external DRAM [S16]; SCS-1 combines both for the IDEA-02 channels.
+- **Open pilot evidence (axis outside the scorecard: openness):** the NPU slice is taped out on Tiny Tapeout's free open-source IHP shuttle, so its RTL and test vectors are public and buyers can inspect the quantisation arithmetic before design-in [S12]; no compared competitor publishes NPU RTL [S16].
+
+Dropped from S1: "Open NPU toolchain" is no longer a differentiator. Software is the largest real gap (OURS 3 against 7 for COMP-rockchip-rv1126b and COMP-hailo-15l) [S16]; it becomes a Must need (MR-011) and a new need (MR-021) instead.
+
+Agreed by product-manager on 2026-12-14 from docs/product-research/competition/competitive-brief.md.
 
 ## MVP scope
 
@@ -92,11 +97,15 @@ The first product is a scaled-down camera SoC. Later quality reviews judge each 
 
 ## Questions for S2
 
-- Which competitors state a whole-pipeline power figure at 4MP [A1] with detection, and how low?
-- Which competitors publish NPU frames/s for YOLO-class or SSDLite-class detectors, and with what accuracy retention?
-- What do the competitors' NPU toolchains import (ONNX, TFLite, PyTorch), and are their operator lists public?
-- Which low-cost camera SoCs integrate the DRAM in the package, and at what price?
-- Which camera SoC vendors could a Section 889-sensitive buyer [S3] accept at the RV1106 price point?
+Answered in S2 [S16]:
+
+- Whole-pipeline power at 4MP with detection: no competitor states one; only bounds exist (AM62A 2 W typical under full load, CV72S and Hailo-15L under 3 W) [S16].
+- Detector frame rates: Hailo-15L (146 frames/s on YOLO11n, 97.4% accuracy retention) and RV1126B (73.7 frames/s on yolo11n INT8) publish them; RV1106, Ambarella, TI and Allwinner do not [S16].
+- Toolchains: Rockchip (RKNN) and Hailo (Dataflow Compiler) have public model zoos; Ambarella's CVflow toolkit and TI's toolchain were not readable in this run [S16].
+- In-package DRAM: RV1106G2 (1 Gb), RV1106G3 (2 Gb) and V861 (128 MB); the RV1106G3 single-unit retail price is USD 19.534, and no volume price was found [S16].
+- Section 889-sensitive buyers: the non-Chinese parts compared are CV25S, CV72S, AM62A3 and Hailo-15L, all with external DRAM [S16].
+
+Open for S3: the DRAM bandwidth needed by the MVP pipeline (RISK-010) and the SDK scope for MR-011 and MR-021.
 
 ## Sources
 
@@ -114,7 +123,8 @@ The first product is a scaled-down camera SoC. Later quality reviews judge each 
 - [S12] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.1, and ADR-0001: NPU slice on TTIHP27a in a 4x4-tile project; IHP chips loaned, not saleable.
 - [S13] Ambarella, CV72S press release, 2023-03-21, read 2026-12-14: "consumes less than 3W of power". https://investor.ambarella.com/node/14776
 - [S14] Texas Instruments, AM62A3 product page, read 2026-12-14: 16-nm FinFET. https://www.ti.com/product/AM62A3
-- [S15] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.1: production scenario with licensed DDR3L, MIPI, USB, ISP and codec IP on 22 nm.
+- [S15] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.1: production scenario with licensed DDR3L, MIPI, USB, ISP and codec IP on 22 nm; blended ASP USD 9.24.
+- [S16] Project files `docs/product-research/competition/competitive-brief.md` and `scorecard.md`, version 0.1: gap table (power +5, cost and supply eligibility +1, software -4), weighted totals, KPI values (AM62A 2 W typical; CV72S and Hailo-15L under 3 W; Hailo-15L 146 frames/s and 97.4% retention; RV1126B 73.7 frames/s), in-package DRAM by vendor.
 
 ## Assumptions
 
@@ -125,3 +135,5 @@ The first product is a scaled-down camera SoC. Later quality reviews judge each 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: vision, personas, 20 market requirements, four hypothesis differentiators, MVP scope |
+| 0.2 | 2026-12-14 | product-manager | S2 refinement: differentiators agreed from the scorecard (power and cost leads, in-package DRAM from a non-Chinese supplier, open pilot evidence; open toolchain dropped); COMP- evidence added; MR-011 raised to Must; MR-021 added; S2 questions answered |
+| 1.0 | 2026-12-14 | example-product-owner | Approved for G1 (auto) |

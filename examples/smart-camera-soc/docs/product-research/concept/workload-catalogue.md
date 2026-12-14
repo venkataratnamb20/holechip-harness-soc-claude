@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-PR-WORKLOAD-CATALOGUE | 0.2 | Draft | 2026-12-14 | product-manager |
+| SMARTCAMERASOC-PR-WORKLOAD-CATALOGUE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 
@@ -21,7 +21,7 @@ The product is a camera SoC, not an NLP NPU, so this file is a **use-case catalo
 
 | ID | Workload | Model | Params | Precision | Seq in | Seq out | Batch | Metric | Target | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| WL-01 | Person and vehicle detection on the main stream (IDEA-01, IDEA-02) | YOLO11n (COCO, 80 classes incl. person, car, truck, bus) | 2.6 M [S2] | INT8 weights and activations [A4] | 640 x 640 RGB frame [S2] | Boxes and classes for 80 COCO classes [S2] | 1 stream [A5] | Frames/s, NPU inference only | >= 15 frames/s [A6] | [S2][A4][A5][A6] |
+| WL-01 | Person and vehicle detection on the main stream (IDEA-01, IDEA-02) | YOLO11n (COCO, 80 classes incl. person, car, truck, bus) | 2.6 M [S2] | INT8 weights and activations [A4] | 640 x 640 RGB frame [S2] | Boxes and classes for 80 COCO classes [S2] | 1 stream [A5] | Frames/s, NPU inference only | >= 20 frames/s [A6] | [S2][S10][A4][A5][A6] |
 | WL-02 | Detection accuracy for WL-01 | YOLO11n (COCO val2017) | 2.6 M [S2] | INT8 weights and activations [A4] | 640 x 640 RGB frame [S2] | Boxes and classes [S2] | 1 stream [A5] | mAP50-95 relative to the FP32 reference (39.5 [S2]) | >= 97% of FP32 [A7] | [S2][A4][A7] |
 | WL-03 | Person and vehicle detection with a permissively licensed model (IDEA-01, IDEA-02) | SSDLite320 MobileNetV3-Large (torchvision) | 3.44 M [S3] | INT8 weights and activations [A4] | 320 x 320 RGB frame [S3] | Boxes and classes [S3] | 1 stream [A5] | Frames/s, NPU inference only | >= 30 frames/s [A8] | [S3][A4][A5][A8] |
 | WL-04 | Detection accuracy for WL-03 | SSDLite320 MobileNetV3-Large (COCO val2017) | 3.44 M [S3] | INT8 weights and activations [A4] | 320 x 320 RGB frame [S3] | Boxes and classes [S3] | 1 stream [A5] | Box mAP relative to the FP32 reference (21.3 [S3]) | >= 97% of FP32 [A7] | [S3][A4][A7] |
@@ -74,6 +74,7 @@ WL-14 is the only workload the pilot tile runs. The TTIHP27a tile carries 8 inpu
 - [S7] Texas Instruments, AM62A press release, 2023-03-15, read 2026-12-14: one to two cameras at less than 2 W. https://www.ti.com/about-ti/newsroom/news-releases/2023/2023-03-15-ti-unlocks-scalable-edge-ai-performance-in-smart-camera-applications-with-new-vision-processor-family.html
 - [S8] Ambarella, CV72S press release, 2023-03-21, read 2026-12-14: "consumes less than 3W of power". https://investor.ambarella.com/node/14776
 - [S9] Tiny Tapeout, ttihp-verilog-template `info.yaml`, read 2026-12-14: 8 inputs, 8 outputs, 8 bidirectional pins; a single tile is about 202 x 155 µm. https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
+- [S10] Project file `docs/product-research/competition/benchmarks.md`, version 0.1: BM-01 (Hailo-15L, YOLO11n, 146 frames/s), BM-05 (RV1126B, yolo11n INT8, 73.7 frames/s) and the per-TOPS view under Not comparable yet.
 
 ## Assumptions
 
@@ -82,7 +83,7 @@ WL-14 is the only workload the pilot tile runs. The TTIHP27a tile carries 8 inpu
 - [A3] Engineering judgement on the hardware feature each use case stresses; S4 confirms with a performance model.
 - [A4] Production numerics: INT8 weights and activations for every network row; INT16 allowed per layer where accuracy needs it (S3 decides).
 - [A5] One detection stream per camera, batch 1, on the main stream downscaled to the model input.
-- [A6] Target set by the product manager: 15 frames/s keeps detection on every second frame of a 30 frames/s stream. Sanity check: YOLO11n needs 6.5 GFLOPs per frame [S2], so 15 frames/s needs 6.5 x 15 = 97.5 GOPS, about 10% of a 1.0 TOPS INT8 peak; achievable with the operator coverage S3 sets.
+- [A6] Target set by the product manager. S1 set 15 frames/s (detection on every second frame of a 30 frames/s stream); S2 raised it to 20 frames/s because the published YOLO11n results reach about 21 to 25 frames/s per stated peak TOPS (Hailo-15L 146 frames/s at 7 TOPS; RV1126B 73.7 frames/s at a sparse 3.0 TOPS) [S10], so 15 frames/s at 1.0 TOPS would trail the class. Sanity check: YOLO11n needs 6.5 GFLOPs per frame [S2], so 20 frames/s needs 6.5 x 20 = 130 GOPS, about 13% of a 1.0 TOPS INT8 peak.
 - [A7] Accuracy floor set by the product manager at 97% of FP32 for small detectors after INT8 quantisation, between the 95% and 99% MLPerf YOLO targets [S4]; S2 checks it against published quantised results.
 - [A8] Target set by the product manager: 30 frames/s for the 0.58-GFLOPS SSDLite model [S3], 30 x 0.58 = 17.4 GOPS, under 2% of a 1.0 TOPS peak.
 - [A9] Target set by the product manager: 25 frames/s on ResNet50-v1.5; at about 8.2 GOPS per 224 x 224 image (2 operations per multiply-accumulate on about 4.1 G multiply-accumulates; the 4.1 G figure is recalled from the model's published size, not re-read in this run) it needs about 205 GOPS, about 21% of a 1.0 TOPS peak.
@@ -101,3 +102,5 @@ WL-14 is the only workload the pilot tile runs. The TTIHP27a tile carries 8 inpu
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: vision use-case catalogue with detection, ISP, encode, power, doorbell wake and pilot rows |
 | 0.2 | 2026-12-14 | product-manager | WL-14 pilot slice reduced to 8 input and 16 output channels so its weights and line buffer fit one 2 KB IHP SRAM (tile fit in the NRE model) |
+| 0.3 | 2026-12-14 | product-manager | S2: WL-01 detection target raised from 15 to 20 frames/s from the S2 benchmark evidence (BM-01, BM-05) |
+| 1.0 | 2026-12-14 | example-product-owner | Approved for G1 (auto) |

@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-PR-MARKET-SIZING | 0.1 | Draft | 2026-12-14 | product-manager |
+| SMARTCAMERASOC-PR-MARKET-SIZING | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 **Model year and currency:** 2026 [A1], USD. Business model `commercial`, so the model runs in revenue mode (units x attach rate x ASP). Inputs: `docs/product-research/concept/market-model.toml`.
@@ -131,3 +131,4 @@ The base case is a year-3 SOM of USD 6.35 M a year on about 688 K units [S1][S2]
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: three segments, bottom-up model run in strict mode, Omdia top-down cross-check, sensitivity |
+| 1.0 | 2026-12-14 | example-product-owner | Approved for G1 (auto) |

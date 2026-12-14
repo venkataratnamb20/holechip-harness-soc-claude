@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-PR-NRE-COST-MODEL | 0.1 | Draft | 2026-12-14 | product-manager |
+| SMARTCAMERASOC-PR-NRE-COST-MODEL | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every price is dated on or before it.
 **Base currency:** USD (EUR lines converted at the rate in [A1]). Inputs: `docs/product-research/concept/nre-inputs.toml`; shuttle scoring `shuttle-scores.toml`; tile fit `tile-fit.toml`.
@@ -296,3 +296,4 @@ The open-PDK pilot costs USD 190.10 K on TTIHP27a, or USD 274.60 K on the Europr
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: TTIHP27a pilot, Europractice IHP backup, 22 nm production estimate, shuttle options and tile fit (shuttle-selection), sensitivity |
+| 1.0 | 2026-12-14 | example-product-owner | Approved for G1 (auto) |

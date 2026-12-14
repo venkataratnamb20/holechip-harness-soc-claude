@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-PRG-RISK-REGISTER | 0.2 | Draft | 2026-12-14 | program-manager |
+| SMARTCAMERASOC-PRG-RISK-REGISTER | 0.3 | Draft | 2026-12-14 | program-manager |
 
 Created 2026-12-14 by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
@@ -28,13 +28,16 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-002 | PDK rules, foundry data or other NDA material leaks into prompts, web requests, commits or docs | 2 | 5 | cad-engineer | Keep PDK installs outside the repository; `.gitignore` NDA patterns; no web or external tool calls on NDA paths | Any NDA file appears in `git status` or a prompt | Open |
 | RISK-003 | Invented or unsourced numbers enter the market, competitor or spec documents and drive wrong requirements | 3 | 4 | program-manager | Evidence tags on every number; confidence on competitor and spec rows; independent gate reviews | A reviewer spot check finds an untagged number | Open |
 | RISK-004 | Because TTIHP27a closes on 2027-03-08 [S1], about twelve weeks after the concept date, the NPU slice may not reach a clean GDS in time, which would push the pilot to a 2027 Europractice IHP run whose dates are not yet published [S2] | 4 | 3 | program-manager | Freeze the slice scope now (WL-14, ADR-0001); golden model first, then RTL; weekly GDS-readiness check; keep the Europractice IHP backup costed (nre-cost-model.md) | The slice is not DRC and LVS clean on 2027-02-15, two weeks before the 2027-03-01 GDS-ready date [A2] | Open |
-| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift | 3 | 3 | competitive-analyst | Date every source; refresh S2 with `/npu:compete --refresh` before G2 | A tracked competitor announces a new product | Open |
+| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift; camera SoC vendors refresh every one to two years (CV25 in 2019, CV72S in 2023, V861 in 2026) [S8] | 3 | 3 | competitive-analyst | Date every source; refresh S2 with `/npu:compete --refresh` before G2 and before the production commitment | A tracked competitor announces a new camera SoC or publishes power or frame-rate data | Open |
 | RISK-006 | Young open EDA tools or MCP servers break or change, stalling later stages | 3 | 3 | cad-engineer | Pin the container tag in the toolchain lock and an ADR; keep third-party servers optional | `npu-state doctor` reports a version change | Open |
 | RISK-007 | Because Tiny Tapeout IHP chips are loaned for up to two years, cannot be sold and ship only to the EU or Switzerland [S3], the pilot chips cannot be shown in paid demos or evaluated outside those countries, which limits customer sampling from the pilot | 3 | 2 | program-manager | Plan bring-up with an EU-based lab or partner; use FPGA demos for customers; never count pilot chips as samples for revenue | A customer asks for pilot silicon outside the EU or Switzerland | Open |
 | RISK-008 | Because the professional camera unit count (60 M a year [A3]) and the attach rates are assumptions, the year-3 SOM of USD 6.35 M [S4] may be overstated, which would stretch the production payback further | 3 | 4 | product-manager | Buy or obtain an Omdia or Novaira unit count; interview at least five camera ODMs on detection attach and price in S2 or S3 | Any source puts professional camera units below 30 M a year [A3] | Open |
 | RISK-009 | Because the production NRE of USD 23.02 M [S5] rests on estimates, not quotes, and breaks even only after about 7.1 years of year-3 volume [S5], the production track may not pay back within the six-year product life [A4] | 4 | 4 | product-manager | Get mask, IP and EDA quotes before G3; seek an anchor customer or co-funding; consider licensing the ISP and codec on royalty terms to cut NRE | Quotes put production NRE above USD 25 M [A5], or no anchor customer commits by G3 | Open |
 | RISK-010 | Because the MVP keeps a 16-bit in-package DDR3L like the RV1106 [S6] while adding two-exposure HDR, 3D noise reduction, H.265 and a 1 TOPS NPU on a 4MP stream, DRAM bandwidth may not carry all of them at 30 frames/s, which would force lower frame rates or a wider bus | 3 | 4 | chief-architect | Budget DRAM bandwidth per block in the S3 PPA budget with margin; plan frame-buffer compression; keep a 32-bit option in the S4 trade study | The S3 bandwidth budget exceeds 70% of the DDR3L peak [A6] | Open |
 | RISK-011 | Because component inflation driven by AI data centres is expected to continue through 2027 [S7], the in-package DRAM die may cost more than the unit-cost estimate assumes, which would cut the unit margin | 3 | 3 | product-manager | Quote known-good DRAM dies from two suppliers in S3; keep the DRAM capacity at 2 Gb; track the unit-cost sensitivity in the NRE model | A DRAM die quote is more than 25% above the estimate [A7] | Open |
+| RISK-012 | Because Rockchip and Hailo publish SDKs with model zoos and frame rates while SCS-1 has no toolchain yet (software score 3 against 7) [S9], camera makers may not design in SCS-1 even if the silicon meets its targets | 4 | 4 | product-manager | Plan the SDK in S3 as Must requirements (MR-011, MR-021): ONNX import, operator list, model zoo with published frame rates; start the compiler with the pilot golden model | The S3 SDK plan cannot name the operator set of WL-01 and WL-03 | Open |
+| RISK-013 | Because low-cost RISC-V camera SiPs with in-package DRAM such as the Allwinner V861 (1 TOPS, 128 MB, 9 x 9 mm) [S9] keep lowering the consumer price floor, the consumer ASP of USD 8 [S4] may not hold | 3 | 3 | product-manager | Lead with the IDEA-02 channels where supply eligibility matters; keep the die small; recheck consumer prices in S3 | A volume price below USD 6 for a 1-TOPS camera SoC is published [A8] | Open |
+| RISK-014 | Because the OURS power and cost leads rest on targets (Low confidence) and on competitors not publishing power [S9], the claimed differentiators may not survive measured data | 3 | 4 | chief-architect | Build the WL-12 power budget bottom-up in S3; confirm with the S4 performance and power model before any external claim | The S3 PPA budget cannot close WL-12 at 1.0 W with margin | Open |
 
 ## Closed risks
 
@@ -46,6 +49,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | cad-engineer | Seeded by /npu:init |
 | 0.2 | 2026-12-14 | program-manager | S1 refresh: RISK-004 made specific to TTIHP27a; added RISK-007 to RISK-011 (pilot terms, market size, production NRE, DRAM bandwidth, DRAM cost) |
+| 0.3 | 2026-12-14 | program-manager | S2 refresh: RISK-005 re-rated with camera SoC refresh cadence; added RISK-012 (software gap), RISK-013 (low-cost RISC-V SiP price floor), RISK-014 (power and cost leads rest on targets) |
 
 ## Assumptions
 
@@ -57,6 +61,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 - [A5] Trigger level set by the product manager, about 10% above the base production NRE.
 - [A6] Trigger level set by the chief architect: 70% of peak DRAM bandwidth as the most a camera pipeline should plan to use.
 - [A7] Trigger level set by the product manager.
+- [A8] Trigger level set by the product manager, a quarter below the consumer ASP assumption.
 
 ## Sources
 
@@ -67,3 +72,5 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 - [S5] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.1: production NRE USD 23.02 M; break-even 4,857,173 units.
 - [S6] Rockchip, RV1106 Datasheet Rev 1.8, 2025-03-12: 16-bit DDR3L interface, 1 Gb or 2 Gb in the package. https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf
 - [S7] Cyprus Mail, 2026-08-19, quoting Omdia: component inflation expected to continue through 2027. https://cyprus-mail.com/2026/08/19/global-video-surveillance-market-reaches-27-billion-as-ai-reshapes-sector
+- [S8] Project file `docs/product-research/competition/competitors.md`, version 0.1: CV25 announced 2019-01-07, CV72S 2023-03-21, V861 reported 2026-01-04.
+- [S9] Project files `docs/product-research/competition/scorecard.md` and `competitors.md`, version 0.1: software scores (OURS 3, RV1126B and Hailo-15L 7), V861 row, power leads resting on targets.

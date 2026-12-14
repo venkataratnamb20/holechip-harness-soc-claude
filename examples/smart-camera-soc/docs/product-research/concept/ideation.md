@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-PR-IDEATION | 0.1 | Draft | 2026-12-14 | product-manager |
+| SMARTCAMERASOC-PR-IDEATION | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (`as_of` in `npu-state show --json`); every source below is dated on or before it.
 **Product kind:** SoC (camera vision SoC with ISP, video encoder and NPU), segment profile `edge`, business model `commercial` (chips sold to camera makers), pilot `open-shuttle` on IHP SG13G2 via Tiny Tapeout TTIHP27a.
@@ -120,3 +120,4 @@ The first product is a **scaled-down** camera SoC. Market references: Ambarella 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: problem framing, jobs, seven ideas scored, IDEA-01 and IDEA-02 pursued, MVP scope declared |
+| 1.0 | 2026-12-14 | example-product-owner | Approved for G1 (auto) |

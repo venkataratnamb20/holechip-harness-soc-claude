@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-PR-BUSINESS-CASE | 0.1 | Draft | 2026-12-14 | product-manager |
+| SMARTCAMERASOC-PR-BUSINESS-CASE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 **Decision requested at:** G1 Concept approval. Business model `commercial`: value is unit revenue from chips sold to camera makers.
@@ -13,7 +13,7 @@ Camera makers building consumer cameras, video doorbells, entry professional IP 
 
 ## Solution
 
-SCS-1 is a single-chip camera SoC in a system-in-package with 2 Gb of DDR3L inside: one 4MP sensor at 30 frames/s with two-exposure HDR, an H.265 main stream plus an H.264 sub-stream and JPEG snapshots, and a 1.0 TOPS INT8 NPU that runs person and vehicle detection on every second frame [S2]. It runs the use cases WL-01 to WL-13 [S2]. The same die ships as a consumer bin (IDEA-01) and an industrial bin with a documented supply chain (IDEA-02) [S1]. The plan: a pilot of the NPU convolution slice (WL-14) on Tiny Tapeout TTIHP27a on IHP SG13G2 [S3], then the production die on a 22 nm commercial node on the deferred track [S3].
+SCS-1 is a single-chip camera SoC in a system-in-package with 2 Gb of DDR3L inside: one 4MP sensor at 30 frames/s with two-exposure HDR, an H.265 main stream plus an H.264 sub-stream and JPEG snapshots, and a 1.0 TOPS INT8 NPU that runs person and vehicle detection at 20 frames/s or more [S2]. It runs the use cases WL-01 to WL-13 [S2]. The same die ships as a consumer bin (IDEA-01) and an industrial bin with a documented supply chain (IDEA-02) [S1]. The plan: a pilot of the NPU convolution slice (WL-14) on Tiny Tapeout TTIHP27a on IHP SG13G2 [S3], then the production die on a 22 nm commercial node on the deferred track [S3].
 
 ## MVP scope
 
@@ -44,7 +44,7 @@ Year-3 market for the model year 2026: TAM USD 1.05 B, SAM USD 374.4 M, SOM USD 
 
 ## Competition summary
 
-S1 draft, from the reference products read in S1, without scores: Rockchip's RV1106 line sets the low-end price and integration bar (1 Gb or 2 Gb DDR3L in a QFN128, 0.5 or 1.0 TOPS) [S7]; Ambarella's CV25S sets the image-quality bar at 4KP30+ with up to three sensors in 10 nm [S7]; TI's AM62A3 is the 1-TOPS general-purpose reference at US$12 per 1,000 [S1]. None of the S1 references publishes a whole-pipeline power figure at 4MP with detection [A1]. S2 completes this section from `docs/product-research/competition/competitive-brief.md` and the weighted totals in `docs/product-research/competition/scorecard.md`.
+From the S2 competitive brief [S10]: nine camera SoCs sell into the segment; on evidence-adjusted totals Rockchip RV1126B (COMP-rockchip-rv1126b, 5.30), Hailo-15L (COMP-hailo-15l, 5.10) and Ambarella CV72S (COMP-ambarella-cv72s, 4.97) lead, and OURS ranks eighth at 3.73 because its scores rest on targets [S10]. OURS leads on whole-SoC power (+5, against the published 2 W of COMP-texas-instruments-am62a3 and the under-3 W bounds of CV72S and Hailo-15L) and on cost and supply eligibility (+1 against AM62A3) [S10]. Its real gaps are software and operator coverage (-4), numerics (-3) and integration (-2, against the RV1106's in-package PHY and audio codec) [S10]; the throughput, pipeline and memory gaps are the declared MVP scaling [S10].
 
 ## Costs
 
@@ -77,22 +77,28 @@ Top risks, kept in `docs/program/risk-register.md`:
 - RISK-009: the production NRE rests on estimates and does not pay back in the base case.
 - RISK-010: a 16-bit in-package DDR3L [S7] may not carry HDR, 3DNR, H.265 and the NPU at 4MP@30 [S2].
 - RISK-011: DRAM die cost inflation, expected to continue through 2027 [S9], erodes the unit margin.
+- RISK-012: the SDK and model zoo trail Rockchip's and Hailo's, the largest real gap in the scorecard.
+- RISK-013: low-cost RISC-V camera SiPs with in-package DRAM set a lower consumer price floor.
+- RISK-014: the power and cost leads rest on targets and on competitors not publishing power.
 
 ## S2 refresh
 
-Filled by `/npu:compete` after the scorecard exists.
+- Refreshed on 2026-12-14 after S2, from the competitive brief `docs/product-research/competition/competitive-brief.md` and the scorecard `docs/product-research/competition/scorecard.md` [S10].
+- Weighted totals (edge profile, adjusted for evidence confidence): COMP-rockchip-rv1126b 5.30, COMP-hailo-15l 5.10, COMP-ambarella-cv72s 4.97, COMP-rockchip-rv1106g3 4.31, COMP-rockchip-rv1106g2 4.21, COMP-texas-instruments-am62a3 4.17, COMP-ambarella-cv25s 4.08, OURS 3.73, COMP-allwinner-v861 2.95; on raw totals OURS is fourth at 5.33 [S10].
+- Positioning: the lowest-power, lowest-cost single-package 4MP AI camera SoC that a Section 889-sensitive buyer can document, for consumer doorbells and entry cameras, not 4K professional cameras [S10]. Every non-Chinese competitor compared needs external DRAM [S10].
+- What changed: the WL-01 detection target rose from 15 to 20 frames/s to match the published 21 to 25 frames/s per stated TOPS (ADR-0002) [S2]; the S1 "open NPU toolchain" differentiator was dropped because software is the largest real gap, and the MRD raised MR-011 to Must and added MR-021 [S11]; risks RISK-012 (software gap), RISK-013 (low-cost RISC-V SiP competitor) and RISK-014 (power lead rests on targets) were added. Market, costs and the recommendation are unchanged; the production conditions now also need the software condition below.
 
 ## Recommendation
 
 **Go with conditions** for the pilot and **Go with conditions** for the production track.
 
 - Pilot (open PDK): Go once G1 confirms the differentiators in S2. It costs at most USD 274.60 K including the backup [S3] and proves the NPU arithmetic the product designs itself. Condition: the slice is DRC and LVS clean by 2027-02-15 (RISK-004), else switch to the Europractice backup.
-- Production: proceed to S3 requirements, but commit the production NRE only when two conditions hold, checked before the production commitment at G3: (1) letters of intent or design-in commitments from camera makers for at least 1.38 M units a year by year 3, the high case [S4]; (2) mask, IP and EDA quotes bring the production NRE to USD 20.10 M or below, the low end of the sensitivity, or an anchor customer co-funds the difference [S3].
+- Production: proceed to S3 requirements, but commit the production NRE only when three conditions hold, checked before the production commitment at G3: (1) letters of intent or design-in commitments from camera makers for at least 1.38 M units a year by year 3, the high case [S4]; (2) mask, IP and EDA quotes bring the production NRE to USD 20.10 M or below, the low end of the sensitivity, or an anchor customer co-funds the difference [S3]; (3) the S4 performance model confirms 20 frames/s on YOLO11n and 1.0 W for the WL-12 pipeline, and the SDK plan publishes frame rates for at least the WL-01 and WL-03 models at launch (MR-011, MR-021) [S2][S11].
 
 ## Sources
 
 - [S1] Project file `docs/product-research/concept/ideation.md`, version 0.1: problem framing, jobs, IDEA-01 and IDEA-02, MVP scope, IDC 137 M consumer cameras in 2024, AM62A3 US$12 and under 2 W, CV72S and Hailo-15L under 3 W.
-- [S2] Project file `docs/product-research/concept/workload-catalogue.md`, version 0.2: use cases WL-01 to WL-14, 1.0 W typical power target, 15 frames/s detection target.
+- [S2] Project file `docs/product-research/concept/workload-catalogue.md`, version 0.3: use cases WL-01 to WL-14, 1.0 W typical power target, 20 frames/s detection target (raised from 15 in S2).
 - [S3] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.1: pilot USD 190.10 K and backup USD 274.60 K; production USD 23.02 M (USD 20.10 M to 25.95 M); ASP USD 9.24, unit cost USD 4.50; six-year product life; mask set estimate USD 1.5 M.
 - [S4] Project file `docs/product-research/concept/market-sizing.md`, version 0.1: TAM USD 1.05 B, SAM USD 374.4 M, SOM USD 6.35 M on 687.6 K units; SOM USD 3.18 M to 12.70 M (343.8 K to 1.38 M units).
 - [S5] Acquisition.gov, FAR 52.204-25 (Nov 2021), retrieved 2026-12-14: covered video surveillance equipment of Hytera, Hikvision and Dahua; Section 889 of the FY2019 NDAA. https://www.acquisition.gov/far/52.204-25
@@ -100,6 +106,8 @@ Filled by `/npu:compete` after the scorecard exists.
 - [S7] Project file `docs/product-research/concept/ideation.md`, version 0.1, citing the Rockchip RV1106 datasheet Rev 1.8 (16-bit in-package DDR3L) and the Ambarella CV25S product brief (November 2022).
 - [S8] IDC, consumer smart camera tracker press release, 2025-09-22, retrieved 2026-12-14: 66.65 million units in H1 2025, up 2.7%. https://www.idc.com/?p=104367
 - [S9] Cyprus Mail, "Global video surveillance market reaches $27 billion as AI reshapes sector", 2026-08-19, quoting Omdia, retrieved 2026-12-14: component inflation expected to continue through 2027. https://cyprus-mail.com/2026/08/19/global-video-surveillance-market-reaches-27-billion-as-ai-reshapes-sector
+- [S10] Project files `docs/product-research/competition/competitive-brief.md` and `scorecard.md`, version 0.1: weighted totals, gap table, positioning, in-package DRAM by vendor.
+- [S11] Project file `docs/product-research/concept/mrd.md`, version 0.2: agreed differentiators, MR-011 (Must), MR-021.
 
 ## Assumptions
 
@@ -111,3 +119,5 @@ Filled by `/npu:compete` after the scorecard exists.
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: problem, solution, MVP scope, market, costs, value scenarios, risks and recommendation |
+| 0.2 | 2026-12-14 | product-manager | S2 refresh: competition summary from the brief, weighted totals and positioning, WL-01 target 20 frames/s, third production condition, RISK-012 to RISK-014 |
+| 1.0 | 2026-12-14 | example-product-owner | Approved for G1 (auto) |
