@@ -1,0 +1,98 @@
+{
+  "example": "edge-llm-m2",
+  "class": "Edge LLM / generative-AI accelerator, M.2 module",
+  "references": [
+    "Hailo-10H M.2",
+    "Metis M.2",
+    "DX-M1 M.2"
+  ],
+  "score": 91.51,
+  "grade": "datasheet-grade",
+  "rubric_mean": 4.4,
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 26,
+      "total": 26,
+      "failing": []
+    },
+    "completeness": {
+      "ratio": 0.8947368421052632,
+      "present": 17,
+      "total": 19,
+      "missing": [
+        "Module height / thickness",
+        "Storage temperature and humidity"
+      ],
+      "method": "review",
+      "category_mismatch": [
+        "M.2 form factor"
+      ],
+      "disagreements": [
+        "Module height / thickness: aliases found a row, reviewer says missing"
+      ]
+    },
+    "plausibility": {
+      "counts": {
+        "in range": 11,
+        "scaled": 4,
+        "justified": 1,
+        "unjustified": 1,
+        "missing": 2,
+        "n/a": 0,
+        "other": 0
+      },
+      "scored": 19,
+      "ratio": 0.8289473684210527
+    },
+    "depth": {
+      "ratio": 1.0,
+      "met": 13,
+      "total": 13,
+      "notes": []
+    },
+    "evidence": {
+      "ratio": 0.9,
+      "numeric_lines": 160,
+      "untraced_lines": 16,
+      "examples": [
+        "docs/product-research/concept/ideation.md:9",
+        "docs/product-research/concept/ideation.md:22",
+        "docs/product-research/concept/ideation.md:41",
+        "docs/product-research/concept/workload-catalogue.md:15",
+        "docs/product-research/concept/workload-catalogue.md:42",
+        "docs/product-research/concept/workload-catalogue.md:44",
+        "docs/product-research/competition/scorecard.md:86",
+        "docs/product-research/competition/competitive-brief.md:7",
+        "docs/product-research/competition/competitive-brief.md:87",
+        "docs/product-research/requirements/prd.md:7"
+      ]
+    },
+    "trace": {
+      "ratio": 1.0,
+      "dangling": 0,
+      "uncovered_mrs": [],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    },
+    "versioning": {
+      "ratio": 0.8888888888888888,
+      "docs": {
+        "versioned": 17,
+        "total": 17
+      },
+      "records": {
+        "versioned": 2,
+        "total": 3
+      },
+      "tags": {
+        "found": 3,
+        "names": [
+          "npu/edge-llm-m2/G0",
+          "npu/edge-llm-m2/G1",
+          "npu/edge-llm-m2/G2"
+        ]
+      }
+    }
+  }
+}

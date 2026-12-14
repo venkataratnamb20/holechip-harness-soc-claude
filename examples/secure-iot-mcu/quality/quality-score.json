@@ -1,0 +1,100 @@
+{
+  "example": "secure-iot-mcu",
+  "class": "Secure 2.4 GHz wireless IoT microcontroller (Bluetooth LE and IEEE 802.15.4)",
+  "references": [
+    "nRF54L15",
+    "STM32U585AI (STM32U5 series)",
+    "STM32WBA55CG (STM32WBA series)",
+    "EFR32MG24"
+  ],
+  "score": 94.07,
+  "grade": "datasheet-grade",
+  "rubric_mean": 4.26,
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 26,
+      "total": 26,
+      "failing": []
+    },
+    "completeness": {
+      "ratio": 0.9629629629629629,
+      "present": 26,
+      "total": 27,
+      "missing": [
+        "CoreMark score"
+      ],
+      "method": "review",
+      "category_mismatch": [
+        "CoreMark score",
+        "Operating temperature range",
+        "Protocol stacks and secure firmware"
+      ],
+      "disagreements": [
+        "CoreMark score: aliases found a row, reviewer says missing"
+      ]
+    },
+    "plausibility": {
+      "counts": {
+        "in range": 17,
+        "scaled": 5,
+        "justified": 2,
+        "unjustified": 2,
+        "missing": 1,
+        "n/a": 0,
+        "other": 0
+      },
+      "scored": 27,
+      "ratio": 0.8703703703703703
+    },
+    "depth": {
+      "ratio": 1.0,
+      "met": 13,
+      "total": 13,
+      "notes": []
+    },
+    "evidence": {
+      "ratio": 0.9161290322580645,
+      "numeric_lines": 155,
+      "untraced_lines": 13,
+      "examples": [
+        "docs/product-research/concept/workload-catalogue.md:51",
+        "docs/product-research/concept/nre-cost-model.md:12",
+        "docs/product-research/concept/nre-cost-model.md:167",
+        "docs/product-research/concept/nre-cost-model.md:194",
+        "docs/product-research/concept/nre-cost-model.md:255",
+        "docs/product-research/competition/competitors.md:7",
+        "docs/product-research/requirements/prd.md:36",
+        "docs/product-research/requirements/prd.md:86",
+        "docs/product-research/requirements/srs.md:7",
+        "docs/product-research/requirements/ppa-budget.md:7"
+      ]
+    },
+    "trace": {
+      "ratio": 1.0,
+      "dangling": 0,
+      "uncovered_mrs": [],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    },
+    "versioning": {
+      "ratio": 0.8888888888888888,
+      "docs": {
+        "versioned": 17,
+        "total": 17
+      },
+      "records": {
+        "versioned": 2,
+        "total": 3
+      },
+      "tags": {
+        "found": 3,
+        "names": [
+          "npu/secure-iot-mcu/G0",
+          "npu/secure-iot-mcu/G1",
+          "npu/secure-iot-mcu/G2"
+        ]
+      }
+    }
+  }
+}

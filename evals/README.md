@@ -7,7 +7,7 @@ How Phase 1 of the `npu` plugin is evaluated on real open-source designs.
 | `socs/<soc-id>/` | The corpus: a blind concept `brief.md` and a sourced `ground_truth.toml` per design. [socs/README.md](socs/README.md) has the selection, the protocol and the scoring rules |
 | `runs/round1/<soc-id>/` | Six Phase 1 projects (NVDLA nv_small, Gemmini, Coral NPU, VTA, OpenTitan Earl Grey, Croc) made with the plugin as first built |
 | `runs/round2/<soc-id>/` | Two projects (Croc, Coral NPU) made with the updated plugin by runners who had not seen their ground truth |
-| `reports/phase1/` | [report.md](reports/phase1/report.md) (the Phase 1 evaluation report), `audit.md` (independent audit and re-audit), `summary-round1.md`, `summary-round1-first-scorer.md` and `summary-round2.md` |
+| `reports/phase1/` | [report.md](reports/phase1/report.md) (the Phase 1 evaluation report), `audit.md` (independent audit and re-audit), `summary-round1.md`, `summary-round1-first-scorer.md` and `summary-round2.md`; [examples-quality.md](reports/phase1/examples-quality.md) (the five examples against their market quality bars) and [examples-findings.md](reports/phase1/examples-findings.md) (plugin defects the examples found, with fix status) |
 | `score_phase1.py` | Scores one run out of 100: gates 25, category coverage 10, accuracy 40, evidence 10, trace 15 |
 | `aggregate_phase1.py` | Re-scores every run of one round and writes a summary with verdicts, findings and skill ratings |
 | `score_quality.py` | Scores one example project in `examples/<name>/` against its market quality bar out of 100: gates 20, datasheet completeness 20, plausibility 25, document depth 10, evidence 10, trace 5, versioning 10 |
@@ -40,6 +40,12 @@ python3 evals/score_quality.py examples/edge-llm-m2 --write   # add --json to pr
 ```
 
 Grades: 80 or more is datasheet-grade, 65 to 80 a usable draft, below 65 needs work. The reviewer's rubric mean is reported beside the score, not inside it.
+
+How two components are measured:
+- **Completeness** follows the reviewer's mapping of each bar parameter to SPEC rows when the review has one verdict per parameter, in bar order. Otherwise every word of one of the parameter's aliases must appear in a spec row. Disagreements between the two are listed, so the bar's aliases can be improved.
+- **Evidence** is the share of numeric prose lines that carry an `[S#]`/`[A#]` tag or cite a trace ID. Standard names, qualification grades and version citations don't count as numbers.
+
+The automated components (gates, depth, trace, versioning) reach full marks once a project passes G2. Totals therefore cluster high, and most of the difference between examples sits in plausibility and in the reviewer's weaknesses.
 
 ## Blind runs
 

@@ -197,6 +197,64 @@ def test_completeness_counts_a_match_in_another_category() -> None:
     assert result["category_mismatch"] == ["Junction range"]
 
 
+def test_completeness_matches_words_in_any_order_and_the_unit() -> None:
+    """An alias matches when all its words are in the row; the Unit column counts."""
+    power = sq.Parameter("Power", "Max power", ("maximum power",), "", "", "", "", False)
+    tops = sq.Parameter("Compute", "Headline TOPS", ("TOPS",), "", "", "", "", True)
+    bar = sq.QualityBar("x", "", "", (), (power, tops), ())
+    rows = (
+        {"Category": "Power", "Parameter": "Maximum module power", "Conditions": "", "Unit": "W"},
+        {"Category": "Compute", "Parameter": "Peak INT8 throughput", "Unit": "TOPS"},
+    )
+    assert sq.completeness(bar, rows)["present"] == 2
+
+
+@pytest.mark.parametrize(
+    ("alias", "parameter"),
+    [("YOLO", "Detection, YOLO11m at 640 x 640"), ("ResNet-50", "ResNet50 throughput")],
+)
+def test_completeness_splits_letters_from_digits(alias: str, parameter: str) -> None:
+    """Model names with version digits match their family name and either spelling."""
+    param = sq.Parameter("Compute", "CNN", (alias,), "", "", "", "", True)
+    bar = sq.QualityBar("x", "", "", (), (param,), ())
+    assert sq.completeness(bar, ({"Category": "Compute", "Parameter": parameter},))["present"] == 1
+
+
+def test_completeness_does_not_match_part_of_a_word() -> None:
+    """A term must match whole words: 'max' does not match 'maximum'."""
+    param = sq.Parameter("Power", "Max", ("max power",), "", "", "", "", False)
+    bar = sq.QualityBar("x", "", "", (), (param,), ())
+    rows = ({"Category": "Power", "Parameter": "Maximum module power"},)
+    assert sq.completeness(bar, rows)["missing"] == ["Max"]
+
+
+def test_completeness_follows_the_reviewer_when_the_review_covers_the_bar() -> None:
+    """The reviewer's SPEC mapping decides; alias disagreements are listed."""
+    found = sq.Parameter("Power", "Max power", ("maximum power",), "", "", "", "", False)
+    unseen = sq.Parameter("Thermal", "Storage", ("storage temperature",), "", "", "", "", False)
+    bar = sq.QualityBar("x", "", "", (), (found, unseen), ())
+    rows = ({"Category": "Power", "Parameter": "Maximum module power"},)
+    result = sq.completeness(bar, rows, ("missing", "in range"))
+    assert result["method"] == "review"
+    assert result["missing"] == ["Max power"]
+    assert result["present"] == 1
+    assert result["disagreements"] == [
+        "Max power: aliases found a row, reviewer says missing",
+        "Storage: reviewer found a SPEC row, aliases did not",
+    ]
+
+
+def test_completeness_falls_back_to_aliases_when_the_review_does_not_fit() -> None:
+    """A review with a different row count cannot be mapped, so aliases decide."""
+    param = sq.Parameter("Power", "Max power", ("maximum power",), "", "", "", "", False)
+    bar = sq.QualityBar("x", "", "", (), (param,), ())
+    rows = ({"Category": "Power", "Parameter": "Maximum module power"},)
+    result = sq.completeness(bar, rows, ("missing", "missing"))
+    assert result["method"] == "aliases"
+    assert result["present"] == 1
+    assert result["disagreements"] == []
+
+
 def test_completeness_with_an_empty_bar_is_zero() -> None:
     """No parameters to check gives a ratio of 0, not a division error."""
     bar = sq.QualityBar("x", "", "", (), (), ())
@@ -286,6 +344,58 @@ def test_depth_with_no_expectations_is_zero(project: Path) -> None:
     """A bar without document expectations scores 0."""
     bar = sq.QualityBar("x", "", "", (), (), ())
     assert sq.depth(bar, project)["ratio"] == 0.0
+
+
+# ----------------------------------------------------------------- evidence
+
+EVIDENCE_DOC = """# MRD
+
+## Summary
+
+- Peak throughput 4 TOPS at 1 GHz [S1].
+- Typical power 2 W and 15 mm package.
+- At most 2.0 W typical (SPEC-031).
+- Developed to ISO 26262 ASIL B and AEC-Q100 Grade 2.
+- Derived from `docs/product-research/requirements/srs.md` (0.2, frozen).
+- No numbers on this line.
+
+## Sources
+
+- [S1] Vendor page 2026, 4 TOPS.
+"""
+
+
+def _evidence_project(tmp_path: Path, text: str) -> Path:
+    """Return a layout-2 project holding one MRD with the given text."""
+    (tmp_path / ".npu").mkdir()
+    (tmp_path / ".npu" / "state.json").write_text('{"layout_version": 2}', encoding="utf-8")
+    mrd = tmp_path / "docs" / "product-research" / "concept" / "mrd.md"
+    mrd.parent.mkdir(parents=True)
+    mrd.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_evidence_counts_tagged_and_traced_lines(tmp_path: Path) -> None:
+    """Tags and trace IDs evidence a line; standards and version citations are not numbers."""
+    result = sq.evidence(_evidence_project(tmp_path, EVIDENCE_DOC))
+    assert result["numeric_lines"] == 3
+    assert result["untraced_lines"] == 1
+    assert result["ratio"] == pytest.approx(2 / 3)
+    assert result["examples"] == ["docs/product-research/concept/mrd.md:6"]
+
+
+def test_evidence_without_numbers_is_zero(tmp_path: Path) -> None:
+    """A project with no numeric prose has nothing to credit."""
+    result = sq.evidence(_evidence_project(tmp_path, "# MRD\n\nNo numbers here.\n"))
+    assert result == {"ratio": 0.0, "numeric_lines": 0, "untraced_lines": 0, "examples": []}
+
+
+@given(st.integers(min_value=1, max_value=999), st.sampled_from(["ISO", "IEC", "ISO/SAE"]))
+def test_standard_names_are_not_numbers(number: int, body: str) -> None:
+    """A standard's designation never counts as a numeric claim."""
+    assert (
+        sq.strip_non_claims(f"Developed to {body} {number}.").strip(" .").endswith("Developed to")
+    )
 
 
 # --------------------------------------------------------------- versioning

@@ -1,0 +1,110 @@
+{
+  "example": "client-npu-ip",
+  "class": "Client PC NPU, licensable IP",
+  "references": [
+    "Intel NPU 4 (Core Ultra 200V, Lunar Lake; Core Ultra 7 258V)",
+    "Intel NPU (Core Ultra 200S, Arrow Lake; Core Ultra 9 285K)",
+    "AMD XDNA 2 (Ryzen AI 300, Strix Point; Ryzen AI 9 HX 370)",
+    "Arm Ethos-U85"
+  ],
+  "score": 86.82,
+  "grade": "datasheet-grade",
+  "rubric_mean": 4.35,
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 26,
+      "total": 26,
+      "failing": []
+    },
+    "completeness": {
+      "ratio": 0.7777777777777778,
+      "present": 14,
+      "total": 18,
+      "missing": [
+        "Sparsity support",
+        "Weight compression",
+        "Host-SoC system memory",
+        "Host-SoC power envelope"
+      ],
+      "method": "review",
+      "category_mismatch": [
+        "System bus interface",
+        "Power-management granularity"
+      ],
+      "disagreements": [
+        "Windows Copilot+ PC NPU threshold: reviewer found a SPEC row, aliases did not",
+        "Concurrent isolated workloads (spatial partitioning): reviewer found a SPEC row, aliases did not",
+        "Sparsity support: aliases found a row, reviewer says missing",
+        "Host-SoC system memory: aliases found a row, reviewer says missing",
+        "Supported AI frameworks and runtimes: reviewer found a SPEC row, aliases did not",
+        "Transformer operator support: reviewer found a SPEC row, aliases did not",
+        "Host-SoC power envelope: aliases found a row, reviewer says missing"
+      ]
+    },
+    "plausibility": {
+      "counts": {
+        "in range": 7,
+        "scaled": 3,
+        "justified": 4,
+        "unjustified": 0,
+        "missing": 4,
+        "n/a": 0,
+        "other": 0
+      },
+      "scored": 18,
+      "ratio": 0.7222222222222222
+    },
+    "depth": {
+      "ratio": 1.0,
+      "met": 13,
+      "total": 13,
+      "notes": []
+    },
+    "evidence": {
+      "ratio": 0.9382716049382716,
+      "numeric_lines": 162,
+      "untraced_lines": 10,
+      "examples": [
+        "docs/product-research/concept/ideation.md:69",
+        "docs/product-research/concept/ideation.md:70",
+        "docs/product-research/concept/nre-cost-model.md:12",
+        "docs/product-research/concept/nre-cost-model.md:240",
+        "docs/product-research/competition/scorecard.md:11",
+        "docs/product-research/competition/competitive-brief.md:91",
+        "docs/product-research/requirements/srs.md:24",
+        "docs/product-research/requirements/ppa-budget.md:179",
+        "docs/product-research/requirements/interfaces.md:53",
+        "docs/product-research/requirements/target-spec-sheet.md:14"
+      ]
+    },
+    "trace": {
+      "ratio": 0.9868421052631579,
+      "dangling": 0,
+      "uncovered_mrs": [
+        "MR-016"
+      ],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    },
+    "versioning": {
+      "ratio": 0.8888888888888888,
+      "docs": {
+        "versioned": 17,
+        "total": 17
+      },
+      "records": {
+        "versioned": 2,
+        "total": 3
+      },
+      "tags": {
+        "found": 3,
+        "names": [
+          "npu/client-npu-ip/G0",
+          "npu/client-npu-ip/G1",
+          "npu/client-npu-ip/G2"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "example": "smart-camera-soc",
+  "class": "Smart-camera vision SoC (ISP, video encoder, NPU, application CPU)",
+  "references": [
+    "CV25S (CV25 family)",
+    "RV1106 (G2 and G3)",
+    "AM62A7"
+  ],
+  "score": 92.28,
+  "grade": "datasheet-grade",
+  "rubric_mean": 4.4,
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 26,
+      "total": 26,
+      "failing": []
+    },
+    "completeness": {
+      "ratio": 0.8928571428571429,
+      "present": 25,
+      "total": 28,
+      "missing": [
+        "Real-time or control microcontroller",
+        "Core supply voltage",
+        "DRAM protection"
+      ],
+      "method": "review",
+      "category_mismatch": [],
+      "disagreements": [
+        "Maximum sensor resolution and frame rate: reviewer found a SPEC row, aliases did not",
+        "Number of camera sensors: reviewer found a SPEC row, aliases did not",
+        "MIPI CSI-2 lane rate (4 lanes): reviewer found a SPEC row, aliases did not",
+        "Core supply voltage: aliases found a row, reviewer says missing",
+        "Linux SDK and neural-network toolchain: reviewer found a SPEC row, aliases did not"
+      ]
+    },
+    "plausibility": {
+      "counts": {
+        "in range": 20,
+        "scaled": 3,
+        "justified": 0,
+        "unjustified": 2,
+        "missing": 3,
+        "n/a": 0,
+        "other": 0
+      },
+      "scored": 28,
+      "ratio": 0.8214285714285714
+    },
+    "depth": {
+      "ratio": 1.0,
+      "met": 13,
+      "total": 13,
+      "notes": []
+    },
+    "evidence": {
+      "ratio": 1.0,
+      "numeric_lines": 135,
+      "untraced_lines": 0,
+      "examples": []
+    },
+    "trace": {
+      "ratio": 1.0,
+      "dangling": 0,
+      "uncovered_mrs": [],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    },
+    "versioning": {
+      "ratio": 0.8888888888888888,
+      "docs": {
+        "versioned": 17,
+        "total": 17
+      },
+      "records": {
+        "versioned": 2,
+        "total": 3
+      },
+      "tags": {
+        "found": 3,
+        "names": [
+          "npu/smart-camera-soc/G0",
+          "npu/smart-camera-soc/G1",
+          "npu/smart-camera-soc/G2"
+        ]
+      }
+    }
+  }
+}

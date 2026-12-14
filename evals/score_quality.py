@@ -24,7 +24,7 @@ completeness      20    bar parameters present in the target spec sheet
 plausibility      25    reviewer verdicts: in range / scaled 1, justified
                         0.75, unjustified / missing 0; n/a excluded
 depth             10    document expectations (table rows) met
-evidence          10    numbers carrying a source or assumption tag
+evidence          10    numeric prose lines with an evidence tag or a trace ID
 trace              5    MR -> PR -> REQ -> SPEC health
 versioning        10    versioned documents, versioned gate records and
                         ``npu/<project>/<gate>`` git tags (mean of three)
@@ -53,7 +53,7 @@ sys.path[:0] = [] if str(_EVALS) in sys.path else [str(_EVALS)]
 
 import score_phase1  # noqa: E402  (also puts lib/ on sys.path)
 
-from npu_harness import layout  # noqa: E402
+from npu_harness import ids, layout  # noqa: E402
 from npu_harness.layout import HEADERS, SCORECARD_PREFIX  # noqa: E402
 from npu_harness.tables import (  # noqa: E402
     Table,
@@ -326,48 +326,82 @@ def spec_rows(project: Path) -> tuple[Mapping[str, str], ...]:
 # --------------------------------------------------------------- completeness
 
 
-def _row_text(row: Mapping[str, str]) -> str:
-    """Lower-case searchable text of a spec row (parameter and conditions)."""
-    return f"{row.get('Parameter', '')} {row.get('Conditions', '')}".lower()
+_WORD = re.compile(r"[a-z]+|[0-9]+")
+
+
+def _words(text: str) -> frozenset[str]:
+    """Return the lower-case words of a text, letters split from digits."""
+    return frozenset(_WORD.findall(text.lower()))
+
+
+def _row_words(row: Mapping[str, str]) -> frozenset[str]:
+    """Searchable words of a spec row: parameter, conditions and unit."""
+    return _words(f"{row.get('Parameter', '')} {row.get('Conditions', '')} {row.get('Unit', '')}")
 
 
 def _mentions(rows: Iterable[Mapping[str, str]], terms: Sequence[str]) -> bool:
-    """Tell whether any row's text contains any of the terms."""
-    return any(term in _row_text(row) for row in rows for term in terms)
+    """Tell whether any row holds every word of any term, in any order."""
+    wanted = [_words(term) for term in terms]
+    return any(want and want <= _row_words(row) for row in rows for want in wanted)
 
 
-def completeness(bar: QualityBar, rows: Sequence[Mapping[str, str]]) -> dict[str, Any]:
+def _alias_found(param: Parameter, rows: Sequence[Mapping[str, str]]) -> tuple[bool, bool]:
+    """Return (found, found only outside the parameter's category) for one parameter."""
+    same = [r for r in rows if r.get("Category", "").lower() == param.category.lower()]
+    if _mentions(same, param.terms):
+        return True, False
+    found = _mentions(rows, param.terms)
+    return found, found
+
+
+def completeness(
+    bar: QualityBar,
+    rows: Sequence[Mapping[str, str]],
+    verdicts: Sequence[str] | None = None,
+) -> dict[str, Any]:
     """Measure which bar parameters the spec sheet states.
 
-    A parameter is present when one of its terms appears in a spec row of the
-    same category, or failing that in any row (reported as a category mismatch).
+    When the reviewer's verdicts cover the bar (one per parameter, in bar
+    order), a parameter is present unless the reviewer marked it ``missing``:
+    the reviewer mapped each parameter to its SPEC rows by reading them.
+    Otherwise a parameter is present when all words of one of its aliases
+    appear in a spec row (same category first, then any row).
 
     Args:
         bar: The quality bar.
         rows: Spec-table rows.
+        verdicts: Normalised reviewer verdicts in bar order, if any.
 
     Returns:
-        ``ratio``, ``present``, ``total``, ``missing`` and ``category_mismatch``.
+        ``ratio``, ``present``, ``total``, ``missing``, ``method`` (``review``
+        or ``aliases``), ``category_mismatch`` and ``disagreements`` between
+        the reviewer and the alias match.
     """
-    present: list[str] = []
-    mismatch: list[str] = []
-    missing: list[str] = []
-    for param in bar.parameters:
-        same = [r for r in rows if r.get("Category", "").lower() == param.category.lower()]
-        if _mentions(same, param.terms):
-            present.append(param.parameter)
-        elif _mentions(rows, param.terms):
-            present.append(param.parameter)
-            mismatch.append(param.parameter)
-        else:
-            missing.append(param.parameter)
+    alias = [_alias_found(param, rows) for param in bar.parameters]
+    by_review = verdicts is not None and len(verdicts) == len(bar.parameters)
+    found = [v != "missing" for v in verdicts] if by_review and verdicts else [a for a, _ in alias]
+    names = [param.parameter for param in bar.parameters]
+    disagreements = (
+        [
+            f"{name}: aliases found a row, reviewer says missing"
+            if hit
+            else f"{name}: reviewer found a SPEC row, aliases did not"
+            for name, (hit, _), present in zip(names, alias, found, strict=True)
+            if hit != present
+        ]
+        if by_review
+        else []
+    )
     total = len(bar.parameters)
+    present = sum(found)
     return {
-        "ratio": len(present) / total if total else 0.0,
-        "present": len(present),
+        "ratio": present / total if total else 0.0,
+        "present": present,
         "total": total,
-        "missing": missing,
-        "category_mismatch": mismatch,
+        "missing": [name for name, ok in zip(names, found, strict=True) if not ok],
+        "method": "review" if by_review else "aliases",
+        "category_mismatch": [n for n, (_, other) in zip(names, alias, strict=True) if other],
+        "disagreements": disagreements,
     }
 
 
@@ -401,6 +435,18 @@ def _verdict_cells(markdown: str) -> list[str]:
             at = header.index("verdict")
             cells.extend(row[at] for row in table.rows)
     return cells
+
+
+def review_verdicts(markdown: str) -> tuple[str, ...]:
+    """Return the reviewer's normalised verdicts in table order.
+
+    Args:
+        markdown: The ``quality-review.md`` text.
+
+    Returns:
+        One verdict per row of the verdict table.
+    """
+    return tuple(normalise_verdict(cell) for cell in _verdict_cells(markdown))
 
 
 def plausibility(markdown: str) -> dict[str, Any]:
@@ -491,6 +537,69 @@ def depth(bar: QualityBar, project: Path) -> dict[str, Any]:
     total = len(bar.documents)
     met = total - len(notes)
     return {"ratio": met / total if total else 0.0, "met": met, "total": total, "notes": notes}
+
+
+# ------------------------------------------------------------------- evidence
+
+_EVIDENCE_TAG = re.compile(r"\[[SA]\d+\]")
+# Text that contains digits but states no numeric claim.
+_NON_CLAIMS = (
+    # a document version cited after its path: `docs/.../srs.md` (0.2, frozen)
+    re.compile(r"`[^`\n]*`[ \t]*\(\d+\.\d+[^)\n]*\)"),
+    # standard designations: ISO 26262, ISO/SAE 21434, IEC 61508-2, IEEE 802.15.4
+    re.compile(r"\b(?:ISO/SAE|ISO|IEC|IEEE|JESD)[ \t]*\d+(?:[-:.]\d+)*", re.IGNORECASE),
+    # qualification grades: AEC-Q100 Grade 2
+    re.compile(r"\bGrade[ \t]+\d\b"),
+)
+
+
+def strip_non_claims(text: str) -> str:
+    """Remove standard names, qualification grades and version citations.
+
+    Args:
+        text: Markdown text.
+
+    Returns:
+        The text with those spans blanked; line breaks are kept.
+    """
+    for pattern in _NON_CLAIMS:
+        text = pattern.sub(" ", text)
+    return text
+
+
+def evidence(project: Path) -> dict[str, Any]:
+    """Measure how many numeric prose lines carry evidence.
+
+    A prose line with a number is evidenced when it carries an ``[S#]`` or
+    ``[A#]`` tag, or cites a trace ID (SPEC-, REQ-, ADR- …) whose row holds
+    the evidence. Tables are checked by the validators, so only prose counts,
+    as in ``score_phase1``; ``## Sources`` and ``## Assumptions`` are skipped.
+
+    Args:
+        project: Project root.
+
+    Returns:
+        ``ratio`` (evidenced / numeric lines; 0 when there are none),
+        ``numeric_lines``, ``untraced_lines`` and up to ten ``examples``
+        (``path:line``).
+    """
+    numeric = 0
+    untraced: list[str] = []
+    for rel in layout.for_project(project).documents():
+        text = strip_non_claims(_read(project / rel))
+        lines = text.splitlines()
+        numeric += len(score_phase1.untagged_numbers(_EVIDENCE_TAG.sub(" ", text)))
+        untraced.extend(
+            f"{rel}:{number}"
+            for number, _ in score_phase1.untagged_numbers(text)
+            if not ids.find_ids(lines[number - 1])
+        )
+    return {
+        "ratio": 1 - len(untraced) / numeric if numeric else 0.0,
+        "numeric_lines": numeric,
+        "untraced_lines": len(untraced),
+        "examples": untraced[:10],
+    }
 
 
 # ----------------------------------------------------------------- versioning
@@ -631,13 +740,12 @@ def score_example(project: Path) -> dict[str, Any]:
     """
     bar = load_bar(project / "quality" / "quality-bar.toml")
     review = _read(project / "quality" / "quality-review.md")
-    defects = sum(score_phase1.evidence_defects(project).values())
     components = {
         "gates": score_phase1.gate_results(project),
-        "completeness": completeness(bar, spec_rows(project)),
+        "completeness": completeness(bar, spec_rows(project), review_verdicts(review)),
         "plausibility": plausibility(review),
         "depth": depth(bar, project),
-        "evidence": {"ratio": score_phase1.evidence_ratio(defects), "defects": defects},
+        "evidence": evidence(project),
         "trace": score_phase1.trace_health(project),
         "versioning": versioning(project),
     }

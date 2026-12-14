@@ -1,0 +1,99 @@
+{
+  "example": "adas-vision-soc",
+  "class": "Automotive ADAS front-camera vision SoC",
+  "references": [
+    "EyeQ6 Lite (EyeQ6L)",
+    "TDA4VM-Q1 (Jacinto 7)",
+    "CV3-AD685"
+  ],
+  "score": 89.17,
+  "grade": "datasheet-grade",
+  "rubric_mean": 4.46,
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 26,
+      "total": 26,
+      "failing": []
+    },
+    "completeness": {
+      "ratio": 0.8695652173913043,
+      "present": 20,
+      "total": 23,
+      "missing": [
+        "Cooling requirement",
+        "Video encode",
+        "Operating systems supported"
+      ],
+      "method": "review",
+      "category_mismatch": [
+        "Memory ECC"
+      ],
+      "disagreements": [
+        "Functional-safety certification: reviewer found a SPEC row, aliases did not",
+        "Image signal processor: reviewer found a SPEC row, aliases did not",
+        "ADAS functions supported: reviewer found a SPEC row, aliases did not"
+      ]
+    },
+    "plausibility": {
+      "counts": {
+        "in range": 9,
+        "scaled": 5,
+        "justified": 4,
+        "unjustified": 2,
+        "missing": 3,
+        "n/a": 0,
+        "other": 0
+      },
+      "scored": 23,
+      "ratio": 0.7391304347826086
+    },
+    "depth": {
+      "ratio": 1.0,
+      "met": 13,
+      "total": 13,
+      "notes": []
+    },
+    "evidence": {
+      "ratio": 0.9416058394160584,
+      "numeric_lines": 137,
+      "untraced_lines": 8,
+      "examples": [
+        "docs/product-research/concept/market-sizing.md:70",
+        "docs/product-research/concept/mrd.md:91",
+        "docs/product-research/competition/benchmarks.md:12",
+        "docs/product-research/competition/scorecard.md:11",
+        "docs/product-research/requirements/prd.md:40",
+        "docs/product-research/requirements/srs.md:31",
+        "docs/product-research/requirements/srs.md:210",
+        "docs/product-research/requirements/target-spec-sheet.md:12"
+      ]
+    },
+    "trace": {
+      "ratio": 1.0,
+      "dangling": 0,
+      "uncovered_mrs": [],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    },
+    "versioning": {
+      "ratio": 0.8888888888888888,
+      "docs": {
+        "versioned": 17,
+        "total": 17
+      },
+      "records": {
+        "versioned": 2,
+        "total": 3
+      },
+      "tags": {
+        "found": 3,
+        "names": [
+          "npu/adas-vision-soc/G0",
+          "npu/adas-vision-soc/G1",
+          "npu/adas-vision-soc/G2"
+        ]
+      }
+    }
+  }
+}
