@@ -1,0 +1,93 @@
+{
+  "gate": "G1",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "product-owner",
+  "decided_at": "2026-12-14T14:24:43Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "10 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "10 documents have a control table and revision history"
+    },
+    {
+      "id": "ideas_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/ideation.md valid"
+    },
+    {
+      "id": "workloads_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/workload-catalogue.md valid"
+    },
+    {
+      "id": "mrd_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/mrd.md valid"
+    },
+    {
+      "id": "mrd_differentiators",
+      "passed": true,
+      "detail": "4 differentiators"
+    },
+    {
+      "id": "competitors_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/competitors.md, docs/product-research/competition/benchmarks.md valid"
+    },
+    {
+      "id": "scorecard_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/scorecard.md valid"
+    },
+    {
+      "id": "business_case_refreshed",
+      "passed": true,
+      "detail": "business-case.md has a '## S2 refresh' section"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "nothing frozen yet"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 10 documents"
+    }
+  ],
+  "notes": "G1 auto: 12/12 checks green; human items G1-H1 to G1-H12 (incl. H12 automotive ASIL B MR-008 and AEC-Q100 Grade 2 MR-009) confirmed by the example's product owner; OURS ranks last on adjusted totals, differentiators rest on named-competitor leads and one non-scorecard axis; RISK-012 R-Car V4M",
+  "freeze": [
+    "docs/product-research/concept/mrd.md"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/concept/mrd.md": "11e14e2080eeaac0b66d0c6c39255edaa53c4aa3ff0403c625796f0c782caf50"
+  },
+  "doc_versions": {
+    "docs/product-research/concept/ideation.md": "1.0",
+    "docs/product-research/concept/market-sizing.md": "1.0",
+    "docs/product-research/concept/workload-catalogue.md": "1.0",
+    "docs/product-research/concept/nre-cost-model.md": "1.0",
+    "docs/product-research/concept/business-case.md": "1.0",
+    "docs/product-research/concept/mrd.md": "1.0",
+    "docs/product-research/competition/competitors.md": "1.0",
+    "docs/product-research/competition/benchmarks.md": "1.0",
+    "docs/product-research/competition/scorecard.md": "1.0",
+    "docs/product-research/competition/competitive-brief.md": "1.0"
+  },
+  "git": {
+    "commit": "04141508f175d1d9b49870837ce81f1e634b8f30",
+    "dirty": false
+  },
+  "tag": "npu/adas-vision-soc/G1"
+}

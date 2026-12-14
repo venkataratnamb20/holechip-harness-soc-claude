@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PRG-RISK-REGISTER | 0.3 | Draft | 2026-12-14 | program-manager |
+| ADASVISIONSOC-PRG-RISK-REGISTER | 0.4 | Draft | 2026-12-14 | program-manager |
 
 Created 2026-12-14 by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
@@ -38,6 +38,8 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-012 | Because the Renesas R-Car V4M targets the same entry front camera with up to 17 TOPS and mass production from Q1 2026 [S5], years before AVS-1's 2031 SOP [S3], Tier-1s may standardise on it, which would shrink AVS-1's obtainable share below the business case's base | 4 | 4 | product-manager | Position on openness, package and CNN-engine safety evidence (MRD differentiators); re-run the business case against the V4M before the production commitment | A Tier-1 announces a V4M-based entry camera for a platform starting after 2030 | Open |
 | RISK-013 | Because AVS-1's 16 nm target of 1.6 TOPS/W at the chip trails the Journey 3's 2.0 TOPS/W [S5], the part may lose on power in sealed camera modules, which would fail MR-019 and weaken the cost case | 3 | 3 | chief-architect | Set a chip efficiency target of at least 2 TOPS/W in S3 and test it in the S4 performance and power model; revisit the node in the S3 ADR | The S4 power model shows more than 2.0 W at 4 TOPS on the reference workload | Open |
 | RISK-014 | Because no front-camera vendor publishes audited benchmarks (MLPerf Automotive v0.5 had two submitters, neither in the segment) [S5], the scorecard rests on vendor claims, which could hide a competitor lead or overstate AVS-1's per-TOPS efficiency | 3 | 3 | competitive-analyst | Keep competitor rows at Medium or Low confidence; re-mine with `/npu:compete --refresh` before G2 and when MLPerf Automotive publishes a new round | A competitor publishes model-level results or an MLPerf Automotive submission | Open |
+| RISK-015 | Because no 16 nm standard-cell or SRAM density anchor could be read for the production node [S6], the production area leaves (25 mm² die root) are estimates, which could understate the die and the USD 8 unit cost | 3 | 3 | chief-architect | Read foundry or IP-vendor density data in S4 and rebuild the area tree; keep the 15% area margin until then | The S4 floorplan exceeds 21.25 mm² of placed blocks [S6] | Open |
+| RISK-016 | Because three budget trees are fully allocated (worst-case power, pilot power and safe-state entry latency have zero headroom) [S6], any leaf growth in S4 breaks a Must requirement unless a sibling shrinks | 3 | 3 | chief-architect | Track headroom per tree at every S4 review; trade leaves between siblings and record margin changes in an ADR | A leaf estimate in S4 exceeds its S3 budget | Open |
 
 ## Closed risks
 
@@ -50,6 +52,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 | 0.1 | 2026-12-14 | cad-engineer | Seeded by /npu:init; added RISK-007 (automotive safety-case and qualification effort) because the automotive profile is on |
 | 0.2 | 2026-12-14 | program-manager | Added S1 risks RISK-008 to RISK-011 (pilot run deadline, GF180 price and terms, production break-even, night pedestrian dataset) |
 | 0.3 | 2026-12-14 | program-manager | S2 refresh before G1: added RISK-012 (R-Car V4M in the same niche), RISK-013 (efficiency gap), RISK-014 (no audited benchmarks); RISK-005 likelihood raised to 4 because two scored rows rely on 2022 briefs |
+| 0.4 | 2026-12-14 | program-manager | S3 risks before G2: RISK-015 (no 16 nm area anchor) and RISK-016 (zero-headroom budget trees) |
 
 ## Assumptions
 
@@ -63,4 +66,5 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 - [S2] Tiny Tapeout customer FAQ, last updated 2025-09-29, retrieved 2026-12-14: TTIHP25b at EUR 50 per tile; no GF180 prices listed. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic
 - [S3] Project files `docs/product-research/concept/nre-cost-model.md` (version 0.2) and `market-sizing.md` (version 0.1): break-even 2,585,917 units at a USD 12 margin; cumulative 7-year volume about 2.55 million chips; ASP range USD 12 to 30; SOP 2031.
 - [S4] Project file `docs/product-research/concept/workload-catalogue.md` (version 0.1), assumption A8: no public night pedestrian set selected.
+- [S6] Project file `docs/product-research/requirements/ppa-budget.md`, version 0.1: 25 mm² production area root with 15% margin (21.25 mm² available); zero headroom on worst-case power, pilot power and safe-state entry trees.
 - [S5] Project files `docs/product-research/competition/competitors.md`, `benchmarks.md` and `competitive-brief.md`, version 0.1: R-Car V4M up to 17 TOPS, mass production Q1 2026; Journey 3 2.0 TOPS/W; OURS 1.6 TOPS/W target; MLPerf Automotive v0.5 submitters GateOverflow and Nvidia.

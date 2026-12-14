@@ -16,7 +16,7 @@
   "ci": "github",
   "eda_vendor": "siemens",
   "layout_version": 2,
-  "stage": "S2",
+  "stage": "S3",
   "active": null,
   "gates": {
     "G0": {
@@ -27,10 +27,11 @@
       "frozen_digest": "5fbc40b9edfce96b38cea9847d2e69b4ad289b05a4522a72346a4c5967a2711a"
     },
     "G1": {
-      "status": "open",
+      "status": "passed",
       "mode": "auto",
-      "decided_at": null,
-      "record": null
+      "decided_at": "2026-12-14T14:24:43Z",
+      "record": ".npu/gates/G1.json",
+      "frozen_digest": "3c6e5581ba2af081ac96317559c58c523506df95d28be1b8f69ee9ed8d84e0c0"
     },
     "G2": {
       "status": "open",
@@ -99,6 +100,8 @@
       "record": null
     }
   },
-  "frozen": [],
+  "frozen": [
+    "docs/product-research/concept/mrd.md"
+  ],
   "eco": []
 }
