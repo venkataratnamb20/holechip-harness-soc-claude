@@ -1,0 +1,93 @@
+{
+  "gate": "G1",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "product-owner",
+  "decided_at": "2026-12-14T14:28:44Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "10 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "10 documents have a control table and revision history"
+    },
+    {
+      "id": "ideas_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/ideation.md valid"
+    },
+    {
+      "id": "workloads_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/workload-catalogue.md valid"
+    },
+    {
+      "id": "mrd_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/mrd.md valid"
+    },
+    {
+      "id": "mrd_differentiators",
+      "passed": true,
+      "detail": "4 differentiators"
+    },
+    {
+      "id": "competitors_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/competitors.md, docs/product-research/competition/benchmarks.md valid"
+    },
+    {
+      "id": "scorecard_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/scorecard.md valid"
+    },
+    {
+      "id": "business_case_refreshed",
+      "passed": true,
+      "detail": "business-case.md has a '## S2 refresh' section"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "nothing frozen yet"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 10 documents"
+    }
+  ],
+  "notes": "G1 auto: 12/12 checks green. Human-judgement items G1-H1 to H11 confirmed by the example's product owner; H5 holds with a caveat: the per-dollar and 5 W-class decode differentiators rest partly on the Low-confidence third-party Hailo-10H measurement BM-01, flagged in the MRD and tracked as RISK-012.",
+  "freeze": [
+    "docs/product-research/concept/mrd.md"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/concept/mrd.md": "96172321348a268b754ee991df91088d32cc5919db41e06c5567ffed6d5d550b"
+  },
+  "doc_versions": {
+    "docs/product-research/concept/ideation.md": "1.0",
+    "docs/product-research/concept/market-sizing.md": "1.0",
+    "docs/product-research/concept/workload-catalogue.md": "1.0",
+    "docs/product-research/concept/nre-cost-model.md": "1.0",
+    "docs/product-research/concept/business-case.md": "1.0",
+    "docs/product-research/concept/mrd.md": "1.0",
+    "docs/product-research/competition/competitors.md": "1.0",
+    "docs/product-research/competition/benchmarks.md": "1.0",
+    "docs/product-research/competition/scorecard.md": "1.0",
+    "docs/product-research/competition/competitive-brief.md": "1.0"
+  },
+  "git": {
+    "commit": "3e6141014676590442df2549dbac02b4f596e1be",
+    "dirty": false
+  },
+  "tag": "npu/edge-llm-m2/G1"
+}
