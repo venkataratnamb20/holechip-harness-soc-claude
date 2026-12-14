@@ -16,7 +16,7 @@
   "ci": "github",
   "eda_vendor": "synopsys",
   "layout_version": 2,
-  "stage": "S3",
+  "stage": "S4",
   "active": null,
   "gates": {
     "G0": {
@@ -34,10 +34,11 @@
       "frozen_digest": "bc3585f8d11fcb64ec014948de28827f481c484ad94c163e41125510b72c8471"
     },
     "G2": {
-      "status": "open",
+      "status": "passed",
       "mode": "auto",
-      "decided_at": null,
-      "record": null
+      "decided_at": "2026-12-14T14:41:24Z",
+      "record": ".npu/gates/G2.json",
+      "frozen_digest": "4d5c73d3f4e88ddeec136c0c4c3bac678dea9ab2f33387cf40aa1127bd15fbc8"
     },
     "G3": {
       "status": "open",
@@ -101,7 +102,8 @@
     }
   },
   "frozen": [
-    "docs/product-research/concept/mrd.md"
+    "docs/product-research/concept/mrd.md",
+    "docs/product-research/**"
   ],
   "eco": []
 }
