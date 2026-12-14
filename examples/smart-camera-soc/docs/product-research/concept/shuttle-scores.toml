@@ -1,0 +1,61 @@
+# Shuttle scoring for the SCS-1 pilot slice (IHP SG13G2), score_options.py input.
+# Tags are numbered as in docs/product-research/concept/nre-cost-model.md.
+# Run: python3 skills/shuttle-selection/scripts/score_options.py docs/product-research/concept/shuttle-scores.toml
+
+[tags]
+A18 = "Criterion weights set by the product manager and program manager for a pilot that must prove one block on the project PDK soon; they sum to one."
+A19 = "Scores of 1 to 5 per criterion, judged from the comparison table in nre-cost-model.md (Shuttle options)."
+
+[[criterion]]
+name = "Deadline fit"
+weight = { value = 0.25, tag = "A18" }
+
+[[criterion]]
+name = "Area fit"
+weight = { value = 0.15, tag = "A18" }
+
+[[criterion]]
+name = "Cost per useful mm2"
+weight = { value = 0.10, tag = "A18" }
+
+[[criterion]]
+name = "Packaging and boards"
+weight = { value = 0.15, tag = "A18" }
+
+[[criterion]]
+name = "Terms"
+weight = { value = 0.10, tag = "A18" }
+
+[[criterion]]
+name = "Programme risk"
+weight = { value = 0.10, tag = "A18" }
+
+[[criterion]]
+name = "PDK fit"
+weight = { value = 0.15, tag = "A18" }
+
+[[option]]
+id = "A"
+name = "Tiny Tapeout TTIHP27a (IHP SG13G2), 4x4 tiles"
+tag = "A19"
+scores = { "Deadline fit" = 3, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 2, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "B"
+name = "Europractice IHP SG13G2 MPW, first 2027 run (dates unverified)"
+tag = "A19"
+scores = { "Deadline fit" = 3, "Area fit" = 3, "Cost per useful mm2" = 3, "Packaging and boards" = 2, "Terms" = 4, "Programme risk" = 4, "PDK fit" = 5 }
+
+[[option]]
+id = "C"
+name = "Tiny Tapeout TTSKY27a (Sky130)"
+tag = "A19"
+scores = { "Deadline fit" = 4, "Area fit" = 4, "Cost per useful mm2" = 4, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 1 }
+excluded = "different PDK from the project (Sky130, not IHP SG13G2): the slice would need re-targeting and new SRAM macros"
+
+[[option]]
+id = "D"
+name = "IHP Free MPW (IHP-Open-DesignLib)"
+tag = "A19"
+scores = { "Deadline fit" = 1, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 1, "Terms" = 1, "Programme risk" = 2, "PDK fit" = 5 }
+excluded = "funds only non-commercial activities, and no 2026 or 2027 tape-in date is listed"

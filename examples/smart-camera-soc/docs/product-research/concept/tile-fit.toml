@@ -1,0 +1,24 @@
+# Tile fit for the SCS-1 pilot slice on Tiny Tapeout TTIHP27a (IHP SG13G2), estimate mode
+# (npu-state show --json: tile = {"mode": "estimate"}).
+# Tags are numbered as in docs/product-research/concept/nre-cost-model.md.
+# Run: python3 skills/shuttle-selection/scripts/tile_fit.py docs/product-research/concept/tile-fit.toml
+
+[meta]
+mode = "estimate"
+utilisation = { value = 0.5, tag = "A12" }
+
+[tags]
+S3 = "Tiny Tapeout ttihp-verilog-template info.yaml, read 2026-12-14: a single tile is about 202 x 155 um; valid tile values 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4. https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml"
+S4 = "IHP Open PDK sg13g2_stdcell.lef, read 2026-12-14: sg13g2_nand2_1 SIZE 1.92 BY 3.78 (7.2576 um2). https://github.com/IHP-GmbH/IHP-Open-PDK/blob/main/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"
+S5 = "Tiny Tapeout memory specification, read 2026-12-14: IHP SG13G2 single-port SRAM 1024x16 is 236.80 x 336.46 um, minimum tile 2x2 (rotated). https://tinytapeout.com/specs/memory/"
+A10 = "Logic size of the pilot slice: 16 INT8 MACs with 24-bit accumulators (about 650 GE each, 10.4 kGE), requantisation unit (about 4 kGE), control, address generation and serial interface (about 6 kGE); about 20 kGE in total; 20,000 x 7.2576 um2 [S4] = 0.1452 mm2."
+A11 = "Memory of the pilot slice: one IHP 1024x16 single-port SRAM (2 KB) for 1,152 weights and the three-row line buffer; 236.80 x 336.46 um [S5] = 0.0797 mm2."
+A12 = "Planned placement utilisation of the tile outline, 50%: an SRAM macro plus routing to the tile pins; below the 60% often used for logic-only tiles."
+
+[tile]
+width_um = { value = 202, tag = "S3" }
+height_um = { value = 155, tag = "S3" }
+configs = ["1x1", "1x2", "2x2", "3x2", "4x2", "6x2", "8x2", "3x4", "4x4", "5x4", "6x4", "8x4"]
+
+[design]
+cell_area_mm2 = { value = 0.2249, tag = ["S4", "S5", "A10", "A11"] }

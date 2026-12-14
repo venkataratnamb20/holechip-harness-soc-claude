@@ -1,0 +1,59 @@
+# Market model inputs for SCS-1 (smart-camera-soc), revenue mode.
+# Run: python3 skills/market-sizing/scripts/market_model.py docs/product-research/concept/market-model.toml --strict
+# Every value is tagged; the tags are described below and repeated in market-sizing.md.
+
+[meta]
+currency = "USD"
+year = 2026
+max_ratio = { value = 3.0, tag = "A13" }
+
+[tags]
+S1 = "IDC, 2024 global consumer camera shipments press release, 2025-03-25: 137 million consumer indoor and outdoor cameras in 2024, up 7.7%; China 51.398 million units; the US 39.6% of global shipments. https://www.idc.com/resource-center/press-releases/idc%ef%bc%9a2024%e5%b9%b4%e5%85%a8%e7%90%83%e6%b6%88%e8%b4%b9%e6%91%84%e5%83%8f%e5%a4%b4%e5%87%ba%e8%b4%a71-37%e4%ba%bf%e5%8f%b0%ef%bc%8c%e5%a2%9e%e9%80%9f%e6%94%be%e7%bc%93/"
+S2 = "IDC, consumer smart camera tracker press release, 2025-09-22: 66.65 million units in H1 2025, up 2.7%. https://www.idc.com/?p=104367"
+S3 = "Cyprus Mail, 2026-08-19, quoting Omdia: global video surveillance market USD 27 billion in 2025, up 4.3%. https://cyprus-mail.com/2026/08/19/global-video-surveillance-market-reaches-27-billion-as-ai-reshapes-sector"
+S7 = "Texas Instruments press release, 2023-03-15: AM62A3 1-TOPS vision processor at US$12 in 1,000-unit quantities. https://www.ti.com/about-ti/newsroom/news-releases/2023/2023-03-15-ti-unlocks-scalable-edge-ai-performance-in-smart-camera-applications-with-new-vision-processor-family.html"
+A1 = "Consumer camera units in 2026: 137 million in 2024 [S1] grown at 2.5% a year for two years (H1 2025 growth was 2.7% [S2]); 137 x 1.025^2 = 143.9 million, rounded to 144 million."
+A2 = "Share of consumer cameras and doorbells shipping with an on-camera NPU for person or vehicle detection in 2026; product-manager estimate, Low confidence; verify with ODM interviews."
+A3 = "Consumer-tier SoC ASP to the camera ODM in volume, below the US$12 1,000-unit list price of the 1-TOPS AM62A3 [S7]; product-manager estimate."
+A4 = "Serviceable share of the consumer segment: cameras outside China (1 - 51.398/137 = 62.5% [S1]) times the share of single-sensor cameras at 4MP or below (70%, product-manager estimate) = 43.75%, entered as 0.44."
+A5 = "Obtainable share of the consumer SAM by year 3 after launch for a new entrant against Rockchip, Ingenic, SigmaStar and Allwinner; product-manager estimate."
+A6 = "Professional (non-consumer) IP camera units per year worldwide; no public unit count was found in this run, so this is a product-manager order-of-magnitude estimate, Low confidence; verify first against Omdia or Novaira unit data."
+A7 = "Share of professional cameras shipping with on-camera AI analytics in 2026; product-manager estimate."
+A8 = "Professional and retail-tier SoC ASP, equal to the AM62A3 1,000-unit price [S7] because industrial screening and longer support carry a premium over the consumer tier."
+A9 = "Serviceable share of professional cameras: entry tier (single sensor, 4MP or below) outside China, in channels that value a documented non-covered supply chain; product-manager estimate."
+A10 = "Obtainable share of the professional SAM by year 3 after launch; product-manager estimate."
+A11 = "Retail analytics cameras (people counting, queue and dwell analytics) shipped per year; product-manager estimate, Low confidence."
+A12 = "Share of retail analytics cameras that run detection on the camera; product-manager estimate."
+A13 = "Method setting of the market-sizing skill: the bottom-up TAM may differ from a comparable top-down figure by up to a factor of 3 before the gap must be explained."
+A14 = "Serviceable share of retail analytics cameras: single-sensor units outside China; product-manager estimate."
+A15 = "Obtainable share of the retail SAM by year 3 after launch; product-manager estimate."
+A16 = "Share of the 2025 video surveillance equipment market [S3] that is camera SoC silicon (ISP, encoder and AI SoC content of cameras); product-manager estimate, Low confidence. The anchor is a 2025 value used against 2026 units."
+
+[[segment]]
+name = "Consumer cameras and video doorbells (IDEA-01)"
+units = { value = 144000000, tag = ["S1", "S2", "A1"] }
+attach_rate = { value = 0.5, tag = "A2" }
+asp = { value = 8.0, tag = "A3" }
+serviceable_share = { value = 0.44, tag = ["S1", "A4"] }
+obtainable_share = { value = 0.015, tag = "A5" }
+
+[[segment]]
+name = "Entry professional IP cameras (IDEA-02)"
+units = { value = 60000000, tag = "A6" }
+attach_rate = { value = 0.6, tag = "A7" }
+asp = { value = 12.0, tag = ["S7", "A8"] }
+serviceable_share = { value = 0.25, tag = "A9" }
+obtainable_share = { value = 0.02, tag = "A10" }
+
+[[segment]]
+name = "Retail analytics cameras (IDEA-02)"
+units = { value = 4000000, tag = "A11" }
+attach_rate = { value = 0.9, tag = "A12" }
+asp = { value = 12.0, tag = ["S7", "A8"] }
+serviceable_share = { value = 0.3, tag = "A14" }
+obtainable_share = { value = 0.03, tag = "A15" }
+
+[[top_down]]
+label = "Video surveillance equipment 2025 (Omdia via Cyprus Mail)"
+value = { value = 27000000000, tag = "S3" }
+scope_share = { value = 0.04, tag = "A16" }

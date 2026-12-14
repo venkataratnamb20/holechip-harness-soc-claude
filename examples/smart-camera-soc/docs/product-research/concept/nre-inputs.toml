@@ -1,0 +1,284 @@
+# NRE inputs for SCS-1 (smart-camera-soc), nre_model.py input.
+# Tags are described below and repeated in docs/product-research/concept/nre-cost-model.md.
+# Run: python3 skills/nre-cost-model/scripts/nre_model.py docs/product-research/concept/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+S2 = "Tiny Tapeout customer FAQ, last updated 2025-09-29, read 2026-12-14: TTIHP25b EUR 50 per tile, EUR 100 per dev kit, EUR 25 shipping (EU and Switzerland); IHP chips loaned for up to two years and cannot be sold. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
+S6 = "Europractice, schedules and prices 2026, read 2026-12-14: IHP SG13G2 open-source runs EUR 2,800 per mm2 (cumulative-area condition), chips under 0.8 mm2 on request, 40 diced samples by default, signed Open Silicon MPW participation agreement for open-source runs. https://europractice-ic.com/schedules-prices-2026/"
+S8 = "Project file docs/product-research/concept/market-sizing.md, version 0.1: year-3 SOM USD 6.35 M on 687.6 K units."
+A1 = "EUR to USD rate 1.15 on the decision date; not read from a published rate in this run, so the EUR lines carry this assumption."
+A2 = "TTIHP27a tile, dev-kit and shipping prices taken equal to the TTIHP25b prices in S2 until the Tiny Tapeout calculator is read [unverified]."
+A3 = "16 tiles: the 4x4 recommendation of the tile fit (tile-fit.toml)."
+A4 = "Two dev kits and one shipment for bring-up of the pilot slice."
+A5 = "Open-source flow (LibreLane or OpenROAD, Yosys, KLayout, Verilator, cocotb): zero licence cost."
+A6 = "Three months of CI and flow-run compute at USD 300 a month for the pilot; six months for the backup die."
+A7 = "Pilot people-months: 10 (RTL 4, verification 3, physical design 2, bring-up 1)."
+A8 = "Fully loaded cost per person-month USD 15,000 (salary, benefits, overhead, equipment)."
+A9 = "Contingency 25% on the pilot scenarios (first tape-out of this block on a new flow)."
+A13 = "Backup die on the Europractice IHP SG13G2 MPW: 0.8 mm2 charged at EUR 2,800 per mm2 [S6]; the 2027 price and run dates were not published when read [unverified]."
+A14 = "Packaging of backup samples on request, EUR 2,000."
+A15 = "Two bring-up boards for the backup die at USD 1,500 each (KiCad design, fabrication and assembly)."
+A16 = "Backup people-months: 14 (adds a pad ring, die integration and a bring-up board to the 10 of A7)."
+A20 = "ESTIMATE, not a quote: 22 nm planar mask set USD 1.5 M; get a foundry quote before G3."
+A21 = "ESTIMATE: engineering wafer lot and prototype packaging for the production die, USD 0.3 M."
+A22 = "ESTIMATE: commercial EDA (Synopsys preference recorded at init) for 18 months at USD 120 K a month during the deferred commercial track."
+A23 = "ESTIMATE, not quotes: interface and function IP licence fees: DDR3L controller and PHY USD 0.6 M; MIPI CSI-2 receiver and D-PHY USD 0.3 M; USB 2.0 controller and PHY USD 0.15 M; H.265/H.264 encoder USD 0.8 M; ISP USD 0.8 M; RISC-V application core USD 0.5 M; security subsystem (crypto, TRNG, OTP) USD 0.2 M."
+A24 = "ESTIMATE: SiP package (logic die plus DDR3L die) design and tooling USD 0.25 M."
+A25 = "ESTIMATE: ATE test program, probe card and load board USD 0.4 M."
+A26 = "ESTIMATE: JEDEC-style qualification (HTOL, ESD, latch-up) and industrial-bin screening USD 0.3 M; no AEC-Q100 (automotive off)."
+A27 = "ESTIMATE: evaluation board and reference camera design USD 0.15 M."
+A28 = "ESTIMATE: compute for simulation, emulation and signoff USD 0.2 M."
+A29 = "ESTIMATE: 600 people-months for the production die (architecture 30, RTL and integration 180, verification 200, physical design 80, DFT 30, SDK and NPU compiler 60, validation 20)."
+A30 = "ESTIMATE: other costs (legal review of IP licences, HEVC patent-pool and certification set-up) USD 0.1 M."
+A31 = "Contingency 30% on the production scenario (estimates, not quotes)."
+A32 = "Blended ASP = year-3 SOM ÷ SOM units = USD 6.35 M ÷ 687.6 K = USD 9.24 [S8]."
+A33 = "ESTIMATE: unit cost USD 4.50 (22 nm logic die about USD 1.5, 2 Gb DDR3L known-good die about USD 1.2, SiP package and test about USD 1.3, IP and HEVC royalties about USD 0.5)."
+
+[fx]
+EUR = { value = 1.15, tag = "A1" }
+
+[[scenario]]
+id = "pilot-ttihp27a"
+kind = "open-shuttle"
+name = "Pilot NPU slice on IHP SG13G2 via Tiny Tapeout TTIHP27a"
+contingency = { value = 0.25, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Tiny Tapeout IHP tiles (4x4)"
+  currency = "EUR"
+  quantity = { value = 16, tag = "A3" }
+  unit_cost = { value = 50, tag = ["S2", "A2"] }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Tiny Tapeout dev kits"
+  currency = "EUR"
+  quantity = { value = 2, tag = "A4" }
+  unit_cost = { value = 100, tag = ["S2", "A2"] }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Packaging (on the Tiny Tapeout chip and dev kit)"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "S2" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench test equipment (existing lab)"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 25, tag = ["S2", "A2"] }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open IP only (IHP SRAM macro, own RTL)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "None for an engineering pilot"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 3, tag = "A6" }
+  unit_cost = { value = 300, tag = "A6" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Design, verification, physical design and bring-up (people-months)"
+  quantity = { value = 10, tag = "A7" }
+  unit_cost = { value = 15000, tag = "A8" }
+
+[[scenario]]
+id = "pilot-europractice-ihp"
+kind = "open-shuttle"
+name = "Backup pilot die on the Europractice IHP SG13G2 MPW (2027)"
+contingency = { value = 0.25, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "MPW area (mm2)"
+  currency = "EUR"
+  quantity = { value = 0.8, tag = "A13" }
+  unit_cost = { value = 2800, tag = ["S6", "A13"] }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Sample packaging (on request)"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A14" }
+  unit_cost = { value = 2000, tag = "A14" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Bring-up boards"
+  quantity = { value = 2, tag = "A15" }
+  unit_cost = { value = 1500, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench test equipment (existing lab)"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open IP only (IHP SRAM and IO cells, own RTL)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "None for an engineering pilot"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 6, tag = "A6" }
+  unit_cost = { value = 300, tag = "A6" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Design, verification, die integration and bring-up (people-months)"
+  quantity = { value = 14, tag = "A16" }
+  unit_cost = { value = 15000, tag = "A8" }
+
+[[scenario]]
+id = "production-22nm"
+kind = "production"
+name = "Production SCS-1 die, full mask on a 22 nm commercial node (estimates, not quotes)"
+contingency = { value = 0.30, tag = "A31" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Full mask set, 22 nm"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 1500000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Engineering wafer lot and prototype packaging"
+  quantity = { value = 1, tag = "A21" }
+  unit_cost = { value = 300000, tag = "A21" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA licences (months)"
+  quantity = { value = 18, tag = "A22" }
+  unit_cost = { value = 120000, tag = "A22" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "DDR3L controller and PHY"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 600000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "MIPI CSI-2 receiver and D-PHY"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 300000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "USB 2.0 controller and PHY"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 150000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "H.265/H.264 video encoder"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 800000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "ISP"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 800000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "RISC-V application core"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 500000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Security subsystem (crypto, TRNG, OTP)"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 200000, tag = "A23" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "SiP package design and tooling"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 250000, tag = "A24" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "ATE test program, probe card and load board"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 400000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "JEDEC-style qualification and industrial screening"
+  quantity = { value = 1, tag = "A26" }
+  unit_cost = { value = 300000, tag = "A26" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Evaluation board and reference camera design"
+  quantity = { value = 1, tag = "A27" }
+  unit_cost = { value = 150000, tag = "A27" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Simulation, emulation and signoff compute"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 200000, tag = "A28" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Production design team (people-months)"
+  quantity = { value = 600, tag = "A29" }
+  unit_cost = { value = 15000, tag = "A8" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Legal, patent-pool and certification set-up"
+  quantity = { value = 1, tag = "A30" }
+  unit_cost = { value = 100000, tag = "A30" }
+
+  [scenario.economics]
+  asp = { value = 9.24, tag = ["S8", "A32"] }
+  unit_cost = { value = 4.5, tag = "A33" }

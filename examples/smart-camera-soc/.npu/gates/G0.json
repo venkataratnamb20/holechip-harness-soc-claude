@@ -1,0 +1,33 @@
+{
+  "gate": "G0",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "auto",
+  "decided_at": "2026-12-14T13:46:50Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "3 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "toolchain_lock",
+      "passed": true,
+      "detail": "toolchain.lock OK: python 3.13.18, git found"
+    }
+  ],
+  "notes": "G0 auto: 3/3 checks green (artifacts_exist, state_valid, toolchain_lock). Example settings preset; no user present.",
+  "freeze": [],
+  "frozen_hashes": {},
+  "doc_versions": {},
+  "git": {
+    "commit": "9862a548279c10d2f2c5b351ffe4ec52ec6baf84",
+    "dirty": false
+  },
+  "tag": "npu/smart-camera-soc/G0"
+}
