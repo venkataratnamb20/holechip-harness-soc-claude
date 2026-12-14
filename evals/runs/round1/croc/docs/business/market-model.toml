@@ -1,0 +1,37 @@
+# Bottom-up adoption-value model for Finch (concept year 2024).
+# "asp" is a value-equivalent per adopting institution per year (avoided
+# platform effort), because open licences rule out sales revenue.
+
+[meta]
+currency = "USD"
+year = 2024
+max_ratio = { value = 3.0, tag = "A10" }
+
+[tags]
+S2 = "Europractice (UKRI-STFC) About us page, undated, accessed 2026-12-14: more than 600 academic institutions in 43 countries. https://www.europractice.stfc.ac.uk/about/about_us.html"
+A1 = "Share of Europractice academic members running a digital VLSI course that could add a tapeout; team judgement."
+A2 = "Value per adopting course per year: about 3 teaching-assistant person-months of platform and flow work avoided at about USD 6,500 per person-month."
+A3 = "Serviceable share: institutions able to use the IHP open PDK, a container flow and a European shuttle."
+A4 = "Obtainable share of serviceable European institutions by year 3."
+A5 = "Universities outside the Europractice membership with digital VLSI teaching; team estimate, Low confidence."
+A6 = "Share of those that could add a tapeout to a course."
+A7 = "Value per adopting institution outside Europe per year (smaller courses, more hobby use)."
+A8 = "Serviceable share outside Europe (shuttle access and shipping)."
+A9 = "Obtainable share outside Europe by year 3."
+A10 = "Method setting: allowed factor between bottom-up and top-down before the gap must be explained."
+
+[[segment]]
+name = "European academic VLSI courses"
+units = { value = 600, tag = "S2" }
+attach_rate = { value = 0.3, tag = "A1" }
+asp = { value = 20000, tag = "A2" }
+serviceable_share = { value = 0.5, tag = "A3" }
+obtainable_share = { value = 0.1, tag = "A4" }
+
+[[segment]]
+name = "Academic and hobbyist users outside Europe"
+units = { value = 1000, tag = "A5" }
+attach_rate = { value = 0.2, tag = "A6" }
+asp = { value = 15000, tag = "A7" }
+serviceable_share = { value = 0.3, tag = "A8" }
+obtainable_share = { value = 0.05, tag = "A9" }

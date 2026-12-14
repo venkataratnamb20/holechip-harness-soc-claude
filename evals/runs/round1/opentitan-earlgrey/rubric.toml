@@ -1,0 +1,218 @@
+# Rubric for the opentitan-earlgrey eval run. Scores 1-5 (5 best). adaptability = fit for this
+# non-NPU (secure root-of-trust microcontroller, 2019) brief using the skills' "other SoCs" lines.
+
+[init]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 5
+comment = "Profile (edge/client/datacenter) and open-PDK-only flags carry NPU meaning; 'datacenter' chosen for a 150 mW RoT."
+
+[harness-setup]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Template needed one sentence changed by hand for a non-NPU SoC; the skill's pointer to that line is wrong."
+
+[eda-env-doctor]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Unchanged for a non-NPU SoC."
+
+[risk-register]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "Other-SoC line (certification, side-channel risks) was useful; seed rows still open-PDK centric."
+
+[concept]
+clarity = 5
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "No as-of-date mode; business case not refreshed in S2 by any command."
+
+[product-ideation]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Reference section 7 (secure microcontroller segments and jobs) fit directly."
+
+[market-sizing]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Worked for partner chip sales; one tag per TOML value forced [A#] on source-derived units; no top-down RoT revenue anchor."
+
+[nlp-workload-catalogue]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Section 9 use-case mapping worked well; no crypto-agility or standards-driven prompt (SHA-3 miss)."
+
+[nre-cost-model]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Economics block gave a useful partner break-even; forced open-PDK-first scenario does not fit."
+
+[shuttle-selection]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 1
+output_quality = 3
+comment = "No FPGA or no-shuttle outcome; anachronistic for 2019; demands fetches beyond budget."
+
+[business-case]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Partner-centric revenue scenarios worked; coalition (non-revenue) view needed improvising."
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 4
+adaptability = 5
+output_quality = 5
+comment = "S2 refinement clear; the three-bullet minimum pushed target-based differentiators when the scorecard showed one lead."
+
+[compete]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Same gap: business-case refresh missing."
+
+[datasheet-mining]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Non-ML column mapping (crypto in Precision, certification in Software) worked as written."
+
+[benchmark-normalization]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 3
+comment = "Recommends CoreMark/MHz for non-ML but normalize.py vocabulary rejects it with a warning; competitors publish no comparable metrics."
+
+[competitor-scorecard]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Criteria replacement easy; gaps command found only one lead, in tension with the three-differentiator gate."
+
+[requirements]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 5
+comment = "Flow worked first time; non-NPU rule 'drop areas that do not apply' conflicts with chief-architect's 'Numerics holds data types'."
+
+[prd-writer]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 4
+comment = "Other-SoC line adequate; validator does not check 'shall' in PRD."
+
+[system-requirements-spec]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 5
+comment = "SEC area carries most RoT functions well; no MCU peripheral or clock-domain patterns."
+
+[interface-spec]
+clarity = 4
+completeness = 2
+correctness = 4
+adaptability = 3
+output_quality = 3
+comment = "Pin-budget step good; no peripheral-instance checklist, causing 4 of 8 misses."
+
+[power-state-spec]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Microcontroller mapping worked; no prompt for retention memory size."
+
+[ppa-budget]
+clarity = 5
+completeness = 4
+correctness = 3
+adaptability = 4
+output_quality = 4
+comment = "Latency tree for the host-release path worked nicely; wrong note about G2 not running the roll-up."
+
+[target-spec-sheet]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "All fourteen categories applicable; non-NPU reference helpful but memory/peripheral parameters not driven from it."
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Flagged six Must+Test REQs without SPEC rows at once."
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Four ADRs written quickly."
+
+[gate]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 5
+comment = "Identical for a non-NPU SoC."
+
+[gate-review]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 4
+output_quality = 4
+comment = "G2 checklist omits budget_valid; G1-H3 wording NLP-specific but its other-SoC line covers it."

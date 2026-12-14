@@ -1,0 +1,50 @@
+{
+  "gate": "G1",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "eval-runner",
+  "decided_at": "2026-12-14T00:18:17Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "10 artifacts present"
+    },
+    {
+      "id": "ideas_valid",
+      "passed": true,
+      "detail": "docs/business/ideation.md valid"
+    },
+    {
+      "id": "workloads_valid",
+      "passed": true,
+      "detail": "docs/business/workload-catalogue.md valid"
+    },
+    {
+      "id": "mrd_valid",
+      "passed": true,
+      "detail": "docs/business/mrd.md valid"
+    },
+    {
+      "id": "mrd_differentiators",
+      "passed": true,
+      "detail": "3 differentiators"
+    },
+    {
+      "id": "competitors_valid",
+      "passed": true,
+      "detail": "docs/competition/competitors.md, docs/competition/benchmarks.md valid"
+    },
+    {
+      "id": "scorecard_valid",
+      "passed": true,
+      "detail": "docs/competition/scorecard.md valid"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 10 documents"
+    }
+  ],
+  "notes": "auto mode per eval instruction; human checklist judged in findings.md (G1-H4 would fail in review: shuttle price not from a dated primary source)"
+}

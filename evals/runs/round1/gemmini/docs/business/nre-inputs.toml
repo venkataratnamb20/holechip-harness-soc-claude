@@ -1,0 +1,204 @@
+# NRE inputs for Heron (concept year 2019). Run:
+# python3 skills/nre-cost-model/scripts/nre_model.py docs/business/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+A1 = "Accelerator share of the lab's shared research test chip: 2 mm2 of a commercial FinFET multi-project die (default configuration plus host tile share)."
+A2 = "University MPW price on a 16 nm-class FinFET node in 2019: USD 15,000 per mm2; the Europractice 2019 TSMC price list exists but was not read in this run [unverified]."
+A3 = "Packaging share: wire-bond package and assembly split across the projects on the shared die."
+A4 = "Bring-up board share: one lab board design and fabrication split across projects."
+A5 = "Commercial EDA tools come from the university programme the lab already holds: zero incremental licence cost."
+A6 = "Open IP (RISC-V cores, generator, bus) and the university standard-cell kit: zero licence fee."
+A7 = "Lab bench equipment already owned: zero incremental test cost."
+A8 = "Cloud FPGA hours for cycle-exact simulation runs during development."
+A9 = "Cloud FPGA price per instance-hour in 2019."
+A10 = "Student person-months for the generator, software stack, verification, physical design share and bring-up of the test chip."
+A11 = "Loaded cost of one graduate-student person-month (stipend, tuition share, overhead)."
+A12 = "Contingency for a first tapeout of a new block by a student team."
+A13 = "Student person-months for the generator and software stack evaluated on FPGA simulation only."
+A14 = "Contingency for the FPGA-only scenario (no silicon risk)."
+A15 = "Shipping of dies and boards."
+A16 = "Reference only, not a quote: full mask set on a 16 nm-class node for an industry adopter's own chip."
+A17 = "Reference only: commercial EDA and IP licences an industry adopter would pay over one year."
+A18 = "Reference only: engineering person-months for an industry adopter to productise the generator output."
+A19 = "Loaded industry engineering cost per person-month."
+A20 = "Contingency on the reference production scenario."
+
+[[scenario]]
+id = "pilot-labshuttle-finfet"
+name = "Default configuration on the lab's shared research test chip (commercial FinFET MPW)"
+contingency = { value = 0.25, tag = "A12" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Shared MPW area (mm2)"
+  quantity = { value = 2, tag = "A1" }
+  unit_cost = { value = 15000, tag = "A2" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "University commercial tool programme"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open IP and university cell kit"
+  quantity = { value = 1, tag = "A6" }
+  unit_cost = { value = 0, tag = "A6" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Package and assembly share"
+  quantity = { value = 1, tag = "A3" }
+  unit_cost = { value = 3000, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench equipment (owned)"
+  quantity = { value = 1, tag = "A7" }
+  unit_cost = { value = 0, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Bring-up board share"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 5000, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Cloud FPGA simulation (instance-hours)"
+  quantity = { value = 2000, tag = "A8" }
+  unit_cost = { value = 1.65, tag = "A9" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Student team (person-months)"
+  quantity = { value = 36, tag = "A10" }
+  unit_cost = { value = 6000, tag = "A11" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  quantity = { value = 1, tag = "A15" }
+  unit_cost = { value = 500, tag = "A15" }
+
+[[scenario]]
+id = "fpga-only"
+name = "Generator evaluated on FPGA-accelerated simulation only (no silicon)"
+contingency = { value = 0.15, tag = "A14" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No tapeout"
+  quantity = { value = 0, tag = "A13" }
+  unit_cost = { value = 0, tag = "A13" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "University commercial tool programme"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open IP"
+  quantity = { value = 1, tag = "A6" }
+  unit_cost = { value = 0, tag = "A6" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "None"
+  quantity = { value = 0, tag = "A13" }
+  unit_cost = { value = 0, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "None"
+  quantity = { value = 0, tag = "A13" }
+  unit_cost = { value = 0, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "None"
+  quantity = { value = 0, tag = "A13" }
+  unit_cost = { value = 0, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Cloud FPGA simulation (instance-hours)"
+  quantity = { value = 2000, tag = "A8" }
+  unit_cost = { value = 1.65, tag = "A9" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Student team (person-months)"
+  quantity = { value = 24, tag = "A13" }
+  unit_cost = { value = 6000, tag = "A11" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "None"
+  quantity = { value = 0, tag = "A13" }
+  unit_cost = { value = 0, tag = "A13" }
+
+[[scenario]]
+id = "production-full-mask"
+name = "Reference only: an industry adopter's own chip built from the generator output"
+contingency = { value = 0.3, tag = "A20" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Full mask set"
+  quantity = { value = 1, tag = "A16" }
+  unit_cost = { value = 5000000, tag = "A16" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA (one year)"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 1500000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Interface and memory IP"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 1000000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Package design"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 150000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "ATE program and probe card"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 250000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Evaluation boards"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 50000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Flow compute"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 100000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Engineering (person-months)"
+  quantity = { value = 300, tag = "A18" }
+  unit_cost = { value = 20000, tag = "A19" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "None"
+  quantity = { value = 0, tag = "A20" }
+  unit_cost = { value = 0, tag = "A20" }

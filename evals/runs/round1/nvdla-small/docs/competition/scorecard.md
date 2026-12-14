@@ -1,0 +1,104 @@
+# Competitor scorecard: Lynx open inference accelerator
+
+Project: lynx · Segment: edge CNN inference IP for low-cost IoT SoCs (MRD) · Revision: r1 · Date: 2026-12-14 (products as of the concept year in the brief) · Owner: competitive-analyst
+
+## Method
+
+- Products: the four `COMP-` IDs in `competitors.md` plus `OURS` (targets from the MRD and workload catalogue).
+- Scores: 0–10 per criterion. No two products share a normalized basis (see `benchmarks.md`), so every criterion is scored with the rubric anchors in `## Assumptions` [A1]; peak claims inform the anchors but are not divided.
+- Weights: the default NPU criteria do not fit an edge CNN IP whose MRD `Must` needs are area, shared DRAM, standard buses and an open licence, so this file uses its own criteria [A2], set from the MRD before scoring. They sum to 1.00.
+- Evidence confidence: each product's weighted total is multiplied by its confidence multiplier [A3]. `OURS` is `Low` until an S4 performance model or FPGA data backs the targets.
+
+## Scorecard
+
+| Criterion | Weight | COMP-cadence-vision-c5 | COMP-synopsys-ev6x-cnn-engine | COMP-imagination-powervr-series2nx | COMP-intel-myriad-x | OURS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Throughput headroom (peak MAC rate) | 0.15 | 7 | 9 | 8 | 6 | 3 |
+| Energy efficiency | 0.10 | 5 | 8 | 6 | 5 | 4 |
+| Area fit for a low-cost IoT SoC | 0.15 | 6 | 4 | 5 | 1 | 8 |
+| Shared-DRAM traffic and bandwidth | 0.10 | 4 | 7 | 7 | 3 | 7 |
+| Numerics and accuracy | 0.10 | 7 | 7 | 8 | 5 | 6 |
+| Software and framework import | 0.10 | 7 | 8 | 4 | 5 | 6 |
+| Integration (standard buses, host scheduling) | 0.10 | 6 | 6 | 6 | 3 | 8 |
+| Licence cost and openness | 0.20 | 2 | 2 | 2 | 3 | 10 |
+
+## Score basis
+
+| Criterion | COMP-cadence-vision-c5 | COMP-synopsys-ev6x-cnn-engine | COMP-imagination-powervr-series2nx | COMP-intel-myriad-x | OURS |
+| --- | --- | --- | --- | --- | --- |
+| Throughput headroom (peak MAC rate) | BM-01: 2.0 TOPS peak | BM-04: 9.0 TOPS peak | BM-06: 2048 MACs/cycle per core | BM-07: above 1 TOPS | MR-001, MR-002; WL sizing about 19.3 GMAC/s sustained, larger configurations parked (IDEA-02) |
+| Energy efficiency | claim only, no number [S1] | BM-05: 4.0 TOPS/W worst case | claim "highest inference/mW", no number [S1] | not stated [S1] | WL-07: 300 inferences/J floor |
+| Area fit for a low-cost IoT SoC | under 1 mm² for 1024 MACs plus DSP [S1] | not stated; largest configuration quoted | not stated | discrete chip, not IP | MR-004 Must; smallest configuration only |
+| Shared-DRAM traffic and bandwidth | not stated | compression of coefficients and feature maps [S1] | claims half the bandwidth of the nearest competitor [S1] | own in-package LPDDR4, not shared | MR-005 Must; WL-08 cap 20 MB per frame |
+| Numerics and accuracy | INT8 and INT16 | 12-bit engine, 8-bit networks | 4-bit to 16-bit | floating point | MR-003; INT8 only, WL-02, WL-04, WL-06 accuracy rows |
+| Software and framework import | Caffe and TensorFlow mapper | Caffe and TensorFlow, MetaWare toolkit | not stated | not stated | MR-010 Should; open compiler and Linux driver (MR-007) |
+| Integration (standard buses, host scheduling) | licensable IP, buses not stated | licensable IP, buses not stated | licensable IP, buses not stated | PCIe or USB to a host | MR-006 Must |
+| Licence cost and openness | licensed, closed | licensed, closed | licensed, closed | closed chip, no royalty | MR-007 Must: free, open, patent grant |
+
+## Evidence confidence
+
+| Product | Confidence | Basis |
+| --- | --- | --- |
+| COMP-cadence-vision-c5 | Medium | competitors.md row: vendor press release without conditions |
+| COMP-synopsys-ev6x-cnn-engine | Medium | competitors.md row: vendor press release, partial conditions |
+| COMP-imagination-powervr-series2nx | Low | competitors.md row: third-party report, key cells missing |
+| COMP-intel-myriad-x | Low | competitors.md row: third-party report, lower bound |
+| OURS | Low | targets from MR- and WL- rows; no performance model or FPGA data yet |
+
+## Confidence multipliers
+
+Default multipliers of the competitor-scorecard skill [A3].
+
+| Confidence | Multiplier |
+| --- | --- |
+| High | 1.00 |
+| Medium | 0.85 |
+| Low | 0.70 |
+
+## Segment weight profiles
+
+Edge is this project's profile; Client and Datacenter columns are kept so the ranking can be checked against other priorities [A2].
+
+| Criterion | Edge weight | Client weight | Datacenter weight |
+| --- | --- | --- | --- |
+| Throughput headroom (peak MAC rate) | 0.15 | 0.25 | 0.35 |
+| Energy efficiency | 0.10 | 0.15 | 0.15 |
+| Area fit for a low-cost IoT SoC | 0.15 | 0.10 | 0.05 |
+| Shared-DRAM traffic and bandwidth | 0.10 | 0.10 | 0.10 |
+| Numerics and accuracy | 0.10 | 0.10 | 0.10 |
+| Software and framework import | 0.10 | 0.15 | 0.15 |
+| Integration (standard buses, host scheduling) | 0.10 | 0.05 | 0.05 |
+| Licence cost and openness | 0.20 | 0.10 | 0.05 |
+
+## Weighted totals
+
+Generated by `scorecard.py totals` from the Scorecard table; do not edit by hand. Raw total = sum of weight x score (0-10). Adjusted total = raw total x the evidence-confidence multiplier (High 1.00, Medium 0.85, Low 0.70). Rank follows the adjusted total.
+
+| Rank | Product | Raw total | Confidence | Multiplier | Adjusted total |
+| --- | --- | --- | --- | --- | --- |
+| 1 | COMP-synopsys-ev6x-cnn-engine | 5.95 | Medium | 0.85 | 5.06 |
+| 2 | OURS | 6.75 | Low | 0.70 | 4.72 |
+| 3 | COMP-cadence-vision-c5 | 5.25 | Medium | 0.85 | 4.46 |
+| 4 | COMP-imagination-powervr-series2nx | 5.45 | Low | 0.70 | 3.81 |
+| 5 | COMP-intel-myriad-x | 3.75 | Low | 0.70 | 2.62 |
+
+### Adjusted totals by segment profile
+
+| Product | Edge | Client | Datacenter |
+| --- | --- | --- | --- |
+| COMP-synopsys-ev6x-cnn-engine | 5.06 | 5.91 | 6.42 |
+| OURS | 4.72 | 4.02 | 3.60 |
+| COMP-cadence-vision-c5 | 4.46 | 4.89 | 5.14 |
+| COMP-imagination-powervr-series2nx | 3.81 | 4.20 | 4.51 |
+| COMP-intel-myriad-x | 2.62 | 3.05 | 3.32 |
+
+## Sources
+
+- [S1] `docs/competition/competitors.md` and `docs/competition/benchmarks.md`, revision r1 (vendor claims and their sources)
+- [S2] `docs/business/mrd.md`, revision r1 (MR- priorities behind the weights)
+
+## Assumptions
+
+- [A1] Rubric anchors (0–10): Throughput 10 = largest published peak in the set, 5 = about a quarter of it, 2 = only the minimum the MRD workloads need; Efficiency 10 = published TOPS/W with conditions, 5 = claim without a number; Area 10 = sized for a small IoT SoC by design, 1 = not IP; DRAM 10 = documented traffic reduction with numbers, 7 = documented features or a capped target, 4 = not stated; Numerics 10 = 4- to 16-bit with accuracy data, 6 = INT8 only; Software 10 = open compiler with Caffe and TensorFlow import, 5 = not stated; Integration 10 = documented standard buses with an open driver, 6 = licensable IP with buses not stated, 3 = discrete chip; Licence 10 = free and open with a patent grant, 2 = licence plus royalty.
+- [A2] Criteria and weights chosen by the competitive analyst from the MRD `Must` needs (MR-004, MR-005, MR-006, MR-007 weigh area, DRAM, integration and licence) before scoring; licence carries the largest single weight because openness is the brief's reason to exist.
+- [A3] Evidence-confidence multipliers High 1.00, Medium 0.85, Low 0.70 are the skill's configurable default, not an industry standard.

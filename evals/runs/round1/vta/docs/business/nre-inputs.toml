@@ -1,0 +1,141 @@
+# NRE inputs for the Otter open accelerator (vta eval run). Base currency USD.
+# FPGA-first: no silicon scenario (ASIC out of scope in the brief).
+
+[meta]
+currency = "USD"
+
+[tags]
+S1 = "CNX Software, 15 Jun 2018: PYNQ-Z1 at USD 199 from Digilent. https://cnx-software.com/2018/06/15/pynq-z1-fpga-python-board"
+A1 = "Vendor FPGA tools (HLS, synthesis, place and route) in the free edition cover the XC7Z020; [unverified] in this run, so the zero cost is an assumption."
+A2 = "No silicon in an FPGA release; zero by definition."
+A3 = "Vendor AXI and DMA IP bundled with the free tools; no licence fee [unverified]."
+A4 = "No packaging or production test for an FPGA release; zero by definition."
+A5 = "Boards for the core team and early users."
+A6 = "Months of CI and FPGA build compute."
+A7 = "Monthly compute cost for CI and FPGA builds."
+A8 = "People-months for the first release: hardware (HLS), compiler back end, runtime and driver, RPC integration."
+A9 = "Loaded academic cost per person-month (graduate student or postdoc stipend plus overhead)."
+A10 = "Workshops, tutorials and travel to present the release."
+A11 = "Contingency on an academic first release."
+A12 = "Larger FPGA boards of a newer family for the retargeting study."
+A13 = "Paid tool licence for devices outside the free edition."
+A14 = "People-months for retargeting, simulator hardening and documentation."
+A15 = "Months of compute for the retargeting work."
+
+[[scenario]]
+id = "pilot-fpga-pynq"
+name = "First release on the PYNQ-Z1 FPGA SoC board"
+contingency = { value = 0.2, tag = "A11" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No silicon (FPGA)"
+  quantity = { value = 0, tag = "A2" }
+  unit_cost = { value = 0, tag = "A2" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Vendor FPGA and HLS tools, free edition"
+  quantity = { value = 1, tag = "A1" }
+  unit_cost = { value = 0, tag = "A1" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Bundled AXI and DMA IP"
+  quantity = { value = 1, tag = "A3" }
+  unit_cost = { value = 0, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "None"
+  quantity = { value = 0, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "None"
+  quantity = { value = 0, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "PYNQ-Z1 boards"
+  quantity = { value = 10, tag = "A5" }
+  unit_cost = { value = 199, tag = "S1" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and FPGA build compute (months)"
+  quantity = { value = 12, tag = "A6" }
+  unit_cost = { value = 100, tag = "A7" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "First-release team (people-months)"
+  quantity = { value = 36, tag = "A8" }
+  unit_cost = { value = 5000, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Workshops and tutorials"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 5000, tag = "A10" }
+
+[[scenario]]
+id = "production-retarget"
+name = "Parameterised release retargeted to a second FPGA family"
+contingency = { value = 0.2, tag = "A11" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No silicon (FPGA)"
+  quantity = { value = 0, tag = "A2" }
+  unit_cost = { value = 0, tag = "A2" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Paid tool licence for larger devices"
+  quantity = { value = 1, tag = "A13" }
+  unit_cost = { value = 3000, tag = "A13" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Bundled AXI and DMA IP"
+  quantity = { value = 1, tag = "A3" }
+  unit_cost = { value = 0, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "None"
+  quantity = { value = 0, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "None"
+  quantity = { value = 0, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Larger FPGA boards"
+  quantity = { value = 4, tag = "A12" }
+  unit_cost = { value = 900, tag = "A12" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and FPGA build compute (months)"
+  quantity = { value = 12, tag = "A15" }
+  unit_cost = { value = 100, tag = "A7" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Retargeting, simulator and documentation (people-months)"
+  quantity = { value = 18, tag = "A14" }
+  unit_cost = { value = 5000, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Workshops and tutorials"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 5000, tag = "A10" }

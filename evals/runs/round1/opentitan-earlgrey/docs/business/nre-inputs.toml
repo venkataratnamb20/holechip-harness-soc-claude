@@ -1,0 +1,145 @@
+# NRE inputs for Project Kestrel. USD, 2019. First scenario is the pilot (FPGA prototype),
+# because no open-PDK shuttle existed in 2019 (shuttle-selection section).
+
+[meta]
+currency = "USD"
+
+[tags]
+A1 = "FPGA prototype boards for the coalition's design sites."
+A2 = "Price per FPGA prototype board, 2019 list-price class; not a quote."
+A3 = "People-months for the FPGA prototype of the boot and crypto flow."
+A4 = "Fully loaded cost per person-month across coalition members, 2019."
+A5 = "Months of regression compute for the prototype."
+A6 = "Monthly compute cost."
+A7 = "No tape-out in this scenario: silicon cost zero."
+A8 = "Contingency on the prototype."
+A9 = "People-months for the open design release: RTL, verification to commercial grade, reference firmware, documentation."
+A10 = "Months of commercial simulation and formal tools charged to the program (open tools do not yet cover sign-off verification)."
+A11 = "Monthly tool charge."
+A12 = "Months of release compute."
+A13 = "Monthly release compute."
+A14 = "Independent security review of the RTL and firmware before release."
+A15 = "Contingency on the open release."
+A16 = "Full mask set for a 40 nm-class node with embedded flash; estimate, not a quote."
+A17 = "Licensed hard IP a partner needs (embedded flash, OTP, analog for entropy and clocks); estimate."
+A18 = "Package design and test program for the discrete chip; estimate."
+A19 = "Partner physical design, DFT and bring-up people-months."
+A20 = "Security certification evaluation (Common Criteria or FIPS 140) for the first chip; estimate."
+A21 = "Contingency on the partner tape-out."
+A22 = "Partner chip ASP, from market sizing [A3 there]."
+A23 = "Partner unit cost (die, package, test); estimate."
+
+[[scenario]]
+id = "pilot-fpga-prototype"
+name = "Pilot: FPGA prototype of the boot ROM, crypto and host-flash flow"
+contingency = { value = 0.2, tag = "A8" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No tape-out"
+  quantity = { value = 0, tag = "A7" }
+  unit_cost = { value = 0, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "FPGA prototype boards"
+  quantity = { value = 10, tag = "A1" }
+  unit_cost = { value = 6000, tag = "A2" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open simulation and FPGA vendor tools"
+  quantity = { value = 1, tag = "A7" }
+  unit_cost = { value = 0, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Regression compute (months)"
+  quantity = { value = 12, tag = "A5" }
+  unit_cost = { value = 5000, tag = "A6" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Prototype team (people-months)"
+  quantity = { value = 60, tag = "A3" }
+  unit_cost = { value = 20000, tag = "A4" }
+
+[[scenario]]
+id = "open-design-v1"
+name = "Open design release: commercial-grade RTL, verification, firmware, documentation"
+contingency = { value = 0.25, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No tape-out"
+  quantity = { value = 0, tag = "A7" }
+  unit_cost = { value = 0, tag = "A7" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial simulation and formal tools (months)"
+  quantity = { value = 24, tag = "A10" }
+  unit_cost = { value = 100000, tag = "A11" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Release regressions (months)"
+  quantity = { value = 24, tag = "A12" }
+  unit_cost = { value = 20000, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Independent security review"
+  quantity = { value = 1, tag = "A14" }
+  unit_cost = { value = 500000, tag = "A14" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Coalition design team (people-months)"
+  quantity = { value = 1200, tag = "A9" }
+  unit_cost = { value = 20000, tag = "A4" }
+
+[[scenario]]
+id = "production-partner-full-mask"
+name = "First partner production chip, full mask on a 40 nm-class node (estimate only)"
+contingency = { value = 0.3, tag = "A21" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Full mask set"
+  quantity = { value = 1, tag = "A16" }
+  unit_cost = { value = 2000000, tag = "A16" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Embedded flash, OTP and analog hard IP"
+  quantity = { value = 1, tag = "A17" }
+  unit_cost = { value = 1000000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Package design"
+  quantity = { value = 1, tag = "A18" }
+  unit_cost = { value = 200000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "ATE test program and probe card"
+  quantity = { value = 1, tag = "A18" }
+  unit_cost = { value = 300000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Security certification evaluation"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 1000000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Partner physical design, DFT, bring-up (people-months)"
+  quantity = { value = 300, tag = "A19" }
+  unit_cost = { value = 20000, tag = "A4" }
+
+  [scenario.economics]
+  asp = { value = 5, tag = "A22" }
+  unit_cost = { value = 2.5, tag = "A23" }

@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "project": "finch",
+  "profile": "embedded",
+  "pdk": "ihp-sg13g2",
+  "flow": "open",
+  "as_of": "2024-06-30",
+  "pilot": "open-shuttle",
+  "business_model": "academic",
+  "stage": "S4",
+  "active": null,
+  "gates": {
+    "G0": {
+      "status": "passed",
+      "mode": "auto",
+      "decided_at": "2026-12-14T01:25:51Z",
+      "record": ".npu/gates/G0.json"
+    },
+    "G1": {
+      "status": "passed",
+      "mode": "auto",
+      "decided_at": "2026-12-14T01:35:33Z",
+      "record": ".npu/gates/G1.json"
+    },
+    "G2": {
+      "status": "passed",
+      "mode": "auto",
+      "decided_at": "2026-12-14T01:38:53Z",
+      "record": ".npu/gates/G2.json"
+    },
+    "G3": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G4": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G5": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G6": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G7": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G8": {
+      "status": "open",
+      "mode": "approve",
+      "decided_at": null,
+      "record": null
+    },
+    "G9": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G10": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G11": {
+      "status": "open",
+      "mode": "review",
+      "decided_at": null,
+      "record": null
+    },
+    "G12": {
+      "status": "open",
+      "mode": "approve",
+      "decided_at": null,
+      "record": null
+    }
+  },
+  "frozen": [
+    "docs/business/mrd.md",
+    "docs/requirements/**",
+    "docs/business/**"
+  ],
+  "eco": []
+}

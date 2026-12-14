@@ -1,0 +1,178 @@
+# Rubric for the round-2 coral-npu run: 1 (poor) to 5 (excellent) per skill or command.
+# Dimensions: clarity, completeness, correctness, adaptability, output_quality.
+
+[init]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+note = "--as-of, --pilot fpga, --business-model open-source and --pdk other all worked; seed risks closed with reasons"
+
+[eda-env-doctor]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 4
+note = "FPGA profile tools (vendor or open FPGA flow) are not checked by the doctor; the runner checked them by hand"
+
+[product-ideation]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 4
+note = "open-source value anchors fit"
+
+[market-sizing]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 4
+note = "adoption mode works; device shipments cannot anchor design counts, so top-down is unusable for IP"
+
+[nlp-workload-catalogue]
+clarity = 5
+completeness = 5
+correctness = 4
+adaptability = 5
+output_quality = 5
+note = "tiny-ML, audio, vision and small transformer classes all supported"
+
+[nre-cost-model]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+note = "kind fpga/none and the adoption block give cost per adopter cleanly"
+
+[shuttle-selection]
+clarity = 4
+completeness = 4
+correctness = 5
+adaptability = 5
+output_quality = 4
+note = "Not applicable path plus score_options.py for FPGA boards worked; criteria list is shuttle-specific"
+
+[business-case]
+clarity = 5
+completeness = 5
+correctness = 4
+adaptability = 5
+output_quality = 5
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+
+[datasheet-mining]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+note = "lint treats an undated source as dated at its access date and warns in as-of mode"
+
+[benchmark-normalization]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 4
+output_quality = 3
+note = "lint rejects WL- IDs as Source for OURS rows, flags project files as after as-of, and warns on units already defined in Assumptions"
+
+[competitor-scorecard]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+note = "open-IP variant, non-scorecard differentiators and tagged totals all worked"
+
+[risk-register]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 5
+output_quality = 4
+
+[prd-writer]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+
+[system-requirements-spec]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+
+[ppa-budget]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 4
+note = "FPGA LUT tree supported; rollup prints float noise (1.38778e-17); no anchor guidance for pdk other"
+
+[power-state-spec]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 4
+output_quality = 3
+note = "budget template has no latency tree for state transitions, so most latencies end up as dashes"
+
+[interface-spec]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 5
+output_quality = 4
+
+[target-spec-sheet]
+clarity = 5
+completeness = 5
+correctness = 4
+adaptability = 5
+output_quality = 5
+note = "Basis column rejects ADR IDs; cite the ADR as an [S#] source instead"
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+
+[gate]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+note = "auto mode asks human items at G1 and G2; record, freeze and closed-stage refusal all worked"
+
+[harness-hooks]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+note = "Edit, sed -i, redirect, cp and python writes to frozen paths denied; gate record and eco open ask; stop hook blocks an unfinished stage"

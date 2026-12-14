@@ -1,0 +1,70 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "eval-runner",
+  "decided_at": "2026-12-14T01:38:53Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/requirements/target-spec-sheet.md, docs/requirements/power-states.md, docs/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "27 budget rows in 5 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 11, PR 12, REQ 29, SPEC 27)"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "frozen files unchanged (1 hashed)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "checks green; human items G2-H1..H9 confirmed by eval-runner acting as user, including acceptance of change control (ECO via npu-state eco only)",
+  "frozen_hashes": {
+    "docs/business/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/business/business-case.md": "29246ebdefa73e086fbfa3333012ebfc95fd016bb77e032d602556f7da97109c",
+    "docs/business/ideation.md": "80b2cab6147156ddf4cd7eed1b7ea37629b2676b2bd202e4ac98ba0a53e295c9",
+    "docs/business/market-model.toml": "9cbda09ea49976d033aadb8d47fc7644b3a67bf1e96138be21ef516e45245f45",
+    "docs/business/market-sizing.md": "3bb6afcd3c65bc88244e5250f184f05bc68ff0aebbe0abcff5223fab745d53e1",
+    "docs/business/mrd.md": "089cd7610934543068cb37c2f74075cfd26b13625530b822de94b25771005f5e",
+    "docs/business/nre-cost-model.md": "34d0ed9ddd58d831e81bce949f31b830e8cb302f891926b7e56ca0eaeb40045f",
+    "docs/business/nre-inputs.toml": "906ceeaa07386ec74c640858d0ef6363ea09b2d3c0ac764540545b1f30876e81",
+    "docs/business/shuttle-scores.toml": "b5c9ec177be059e405ea0ed91e240c0e35a8f47a57c9b1ae34984566f459f788",
+    "docs/business/workload-catalogue.md": "7edcc1c1fc0c5375a311c32ba7beb77eb4d0d88fa5552000532ce79ae20edfd7",
+    "docs/requirements/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/requirements/interfaces.md": "952687a8357030424e596798efe6dcd65021d05e1fae0249761e90256e16f463",
+    "docs/requirements/power-states.md": "2dfdaa7e4b7468672fda24b301ea16e3c76ad1fb630375d61af628c8a9650874",
+    "docs/requirements/ppa-budget.md": "346029db2bd0cf9296abd2e1f9c7a00cd3eecc8210fa06104a19cafed9d462c8",
+    "docs/requirements/prd.md": "c4a48c53ca1edfb3d564db37b74f52e4d546fcda2fb341c205c1d876282b110a",
+    "docs/requirements/srs.md": "dc0af5a3e2ff7e1669888adb070f891b0aa19e06a40f9ef47c6d1419697d03b3",
+    "docs/requirements/target-spec-sheet.md": "a618ff6387ffe6e0905abc89d701ebca5644d8849c40ee307751f56f1f0f772a",
+    "docs/requirements/traceability.md": "96f9477f5af9b43d00341f9a0d1ee5e323912fa41a88292057c2f72c00e6b2c2"
+  }
+}

@@ -1,0 +1,218 @@
+# Rubric for the croc run (Project Finch, teaching RISC-V MCU, concept 2024). Scores 1-5.
+# adaptability = how well the skill's "Other SoCs" line carried a non-NPU teaching SoC.
+
+[init]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "The 'other SoCs: CLAUDE.md says SoC' line has no placeholder or step, so it was done by hand. The NPU-specific seed RISK-001 had to be closed at S0."
+
+[concept]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "Partial G1 check worked. No loop back from S3 to the S1 files (WL-02 was amended by hand before G2)."
+
+[compete]
+clarity = 5
+completeness = 3
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "Step 3.2 still omits the business-case update."
+
+[requirements]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "Dropping NUM worked as its adaptation line says. There is no SRS area for design-source qualities (readability, flow runtime); they went under PROC."
+
+[gate]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 4
+comment = "Identical for SoCs, as stated. The CLI still lets stub gates pass (see the gemmini findings)."
+
+[gate-review]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 5
+comment = "The 'other SoCs' wording swap was enough. G2-H5's 'numerics' and 'host interface' ADRs needed reinterpretation (core ISA, bus and JTAG)."
+
+[harness-setup]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "The template is NPU-worded with no product-kind placeholder, and the ECO paragraph contradicts the CLI."
+
+[eda-env-doctor]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "No changes needed."
+
+[risk-register]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 5
+comment = "The seed rows assume a pilot plus production track. 'Delete a row that does not apply' conflicts with 'never delete; close with evidence'."
+
+[product-ideation]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "The non-ML grid in the reference helped; teaching segments were easy to substitute."
+
+[market-sizing]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 3
+comment = "Revenue-only model; adoption value had to be invented; only the institution count was sourceable."
+
+[nlp-workload-catalogue]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "The use-case column mapping worked well, but the adaptation pushes performance metrics (CoreMark), which biased the ISA choice."
+
+[nre-cost-model]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 5
+comment = "The fx handling and IHP pilot pattern fit well. The forced production-full-mask and break-even sections do not apply to teaching chips, and there is no minimum-area-charge support."
+
+[shuttle-selection]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 3
+output_quality = 3
+comment = "The IHP flow fits the PDK, but there is no row for IHP's own open-source seats. Scoring is by hand (an arithmetic slip was caught). Nothing prompts for the die size the design needs, so one article capped the die at 2 mm2 (ground truth 5 mm2). 'After today' does not fit a past concept date."
+
+[business-case]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Revenue scenarios became ratios of value to cost."
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Transfers cleanly."
+
+[datasheet-mining]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "Putting the core ISA in Precision worked; the n/a discipline was easy to follow."
+
+[benchmark-normalization]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 3
+output_quality = 4
+comment = "The lint warns on CoreMark/MHz and even on MHz although the adaptation line names them, and declaring them in Assumptions does not silence it."
+
+[competitor-scorecard]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Criteria replacement was straightforward. Reusing the edge, client and datacenter profile columns for other audiences is awkward. The generated totals line is untagged."
+
+[prd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Its non-goals section fits a teaching chip well."
+
+[system-requirements-spec]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 5
+comment = "Dropping areas works. No area exists for design-source or method requirements."
+
+[interface-spec]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "The Tiny Tapeout pin-budget method carried over well to a 48-pad ring. There is no debug-clock guidance, which caused the JTAG 50 MHz miss."
+
+[power-state-spec]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "The microcontroller mapping (WFI sleep) fit exactly."
+
+[ppa-budget]
+clarity = 5
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 5
+comment = "The pad-count tree worked with the checker. There are no SG13G2 SRAM or IO-cell anchors (caused the SRAM miss), and the skill expects production trees that this project does not have."
+
+[target-spec-sheet]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "The non-npu-socs map helped but has no gate-equivalent complexity row, and its CoreMark example nudges toward performance."
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "No changes needed."
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "The 'numerics' and 'host interface' decision names needed MCU equivalents."

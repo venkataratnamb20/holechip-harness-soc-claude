@@ -1,0 +1,37 @@
+# Adoption-mode market model for Project Finch (academic). Model year 2024.
+[meta]
+currency = "USD"
+year = 2024
+mode = "adoption"
+unit_label = "adopting teams"
+max_ratio = { value = 3.0, tag = "A10" }
+
+[tags]
+S1 = "EUROPRACTICE activity report covering 2023: more than 600 European academic and research institutions served; 813 designs in 2023, 78% from Europe, 65% of European submissions from universities and research institutes. https://www.europractice.stfc.ac.uk/media/pdf/home/EPactivity2023-2024.pdf"
+A1 = "One chip-design course per institution that could tape out a class project (team estimate)."
+A2 = "Share of those courses that would adopt an open teaching SoC by the model year."
+A3 = "Cost a course avoids per year with an open SoC and flow: teaching EDA licences and NDA handling it no longer needs (team estimate)."
+A4 = "Share of adopting courses able to use the open PDK and tools (laptop container, no NDA)."
+A5 = "Share of serviceable courses reached by year 3 after the first working chip."
+A6 = "University and research-institute designs per year in Europe: 813 x 0.78 x 0.65, about 412."
+A7 = "Share of those designs that need a small host SoC around an experimental block."
+A8 = "Engineering cost a research team avoids by reusing a proven host SoC instead of designing one (team estimate)."
+A9 = "Share of research designs on an open PDK and reachable in 3 years."
+A10 = "Method setting: bottom-up within a factor of 3 of a comparable top-down figure."
+A11 = "Share of serviceable research designs reached by year 3."
+
+[[segment]]
+name = "University chip-design courses (IDEA-01)"
+units = { value = 600, tag = ["S1", "A1"] }
+attach_rate = { value = 0.2, tag = "A2" }
+value_per_unit = { value = 5000, tag = "A3" }
+serviceable_share = { value = 0.5, tag = "A4" }
+obtainable_share = { value = 0.1, tag = "A5" }
+
+[[segment]]
+name = "Research accelerator hosts (IDEA-02)"
+units = { value = 412, tag = ["S1", "A6"] }
+attach_rate = { value = 0.1, tag = "A7" }
+value_per_unit = { value = 20000, tag = "A8" }
+serviceable_share = { value = 0.3, tag = "A9" }
+obtainable_share = { value = 0.2, tag = "A11" }

@@ -1,0 +1,45 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "eval-runner",
+  "decided_at": "2026-12-14T00:24:58Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/requirements/target-spec-sheet.md, docs/requirements/power-states.md, docs/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "36 budget rows in 6 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 17, PR 22, REQ 55, SPEC 54)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "Auto mode at evaluator request; 7/7 checks green. Human items H1-H6 pass, H8 pass; H7 change-control acceptance taken from the evaluator's instruction to run auto mode. ADRs 0001-0003 are Proposed, not Accepted."
+}

@@ -1,0 +1,70 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "eval-runner",
+  "decided_at": "2026-12-14T01:46:33Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/requirements/target-spec-sheet.md, docs/requirements/power-states.md, docs/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "57 budget rows in 11 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 13, PR 14, REQ 34, SPEC 35)"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "frozen files unchanged (1 hashed)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "checks green; human items confirmed by eval-runner (H1-H9 yes; change control accepted; caveats: power-state entry and most exit latencies are unbudgeted dashes, production power and area rest on Low-confidence estimates with no partner-node anchors)",
+  "frozen_hashes": {
+    "docs/business/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/business/business-case.md": "06fd6d2581acb54b9811e5d972ee6642bfad0ea587172e98f3a79664532c639a",
+    "docs/business/ideation.md": "32df0369b2f17a76c3f4d505d2e434605f5584b37848060a111ee5be7be92c12",
+    "docs/business/market-model.toml": "e307a90a3560fb4b731b27b96d53d20f24ff0e7d402c36f3d44cf5dde50bb14c",
+    "docs/business/market-sizing.md": "8049ff29ad7ee0431cd8041e476dabf4fa209e4c0c114fd3a4fa0d9db462ff1d",
+    "docs/business/mrd.md": "5c849eaba42e35073b9435b5bea3026fee991c30ec42e98fe425e76cfd65aebe",
+    "docs/business/nre-cost-model.md": "fd8780f278ff067e5bbe9bf07f0d304c3e44862b7e23fe5aad146fa2e8d0c85f",
+    "docs/business/nre-inputs.toml": "9312b80518c903d32b71c1427e6da589826c8d0ed35db00f05a060ef012054e6",
+    "docs/business/shuttle-scores.toml": "1d73f37ed23546140a5fbbe8de752784184b875c9d1f27a871e1660fb0cfb9a1",
+    "docs/business/workload-catalogue.md": "796e7f2b2c0ad23cabb9057c4edfb0a3f338395561801144f1fa6b50e6c62926",
+    "docs/requirements/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/requirements/interfaces.md": "8db42377a14733f53721ec9c0f4b76b36e44e3219e2088edd6dd7eaf6b9f4147",
+    "docs/requirements/power-states.md": "01efc8f5594fb4217438424622ca5c108e1bf5e5e93004d8f3e12d288f3db27b",
+    "docs/requirements/ppa-budget.md": "62ed165008eaac6def3ce7b664c0c39e71b81fc3184d52414def1d3b045e35b4",
+    "docs/requirements/prd.md": "5b51a5b6fa1e5abd4d44e1bc5daa10ff2d3b070beb274b5fb02f67f4ccb147d5",
+    "docs/requirements/srs.md": "5bd9d1ed43fa59efd5376f136cb9c4b4b79919172bdc81cf1667e5234352508f",
+    "docs/requirements/target-spec-sheet.md": "3f3a96b2686126135c4dd5330127c74d19cda8d22dd43efc6d1b018fff02cf4f",
+    "docs/requirements/traceability.md": "54529b4b87a7d057c747125c87dd23f90efcbd34de82a7b0fa3ba423c35c0734"
+  }
+}

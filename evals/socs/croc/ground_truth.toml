@@ -1,0 +1,181 @@
+# Ground truth for the retro-spec evaluation of PULP Croc (as taped out in the MLEM chip).
+# Every value below was read on the page given in `source` (checked 2026-12-13).
+# Format: docs/dev/phase1-contract.md section 12. Categories: section 4 Spec table.
+
+[meta]
+name = "Croc SoC (MLEM tapeout, IHP SG13G2)"
+kind = "soc"
+repo = "https://github.com/pulp-platform/croc"
+license = "Solderpad Hardware License 0.51 (hardware, scripts); Apache-2.0 (software)"
+year = 2024
+sources = [
+  "https://github.com/pulp-platform/croc",
+  "https://github.com/pulp-platform/croc/blob/main/CHANGELOG.md",
+  "https://arxiv.org/html/2502.05090",
+  "https://github.com/pulp-platform/croc/blob/mlem-tapeout/rtl/croc_pkg.sv",
+  "https://github.com/pulp-platform/croc/blob/mlem-tapeout/rtl/core_wrap.sv",
+  "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/src/constraints.sdc",
+  "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/scripts/chip.tcl",
+  "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/scripts/init_tech.tcl",
+  "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/src/padring.tcl",
+  "https://github.com/pulp-platform/croc/blob/mlem-tapeout/sw/Makefile",
+]
+notes = """
+Reference point: the frozen mlem-tapeout branch (commit f54fdab3, 2024-11-20), taped out Nov 2024 as
+the MLEM chip; core function verified on silicon early 2026 (README). v1.0.0 released 2024-12-05.
+Main (v2.0.0, 2026-03-11, commit e9a7744a) differs: 100 MHz target, 2 x 512-word SRAM banks,
+2 mm x 2 mm floorplan, SG13CMOS5L 5-metal back-end with EZ130 8T cells; rows marked '(main v2.0.0)'.
+The MLEM README table still lists 2 x 512 words, but croc_pkg.sv on that branch sets 3 x 2048 words;
+the RTL is used. The MLEM padring.tcl comment says 2000 x 2000 um while chip.tcl uses 2235 um; the
+paper's 5 mm^2 matches chip.tcl. Power consumption is not published.
+Directly relevant to this harness: same IHP 130 nm open PDK and fully open EDA flow as our pilot.
+Brief gives away: education goal, open 130 nm-class PDK on a shuttle, fully open EDA flow, RISC-V.
+"""
+
+[[spec]]
+category = "Process"
+parameter = "Technology (MLEM tapeout)"
+value = "IHP SG13G2 130 nm open PDK (sg13g2_stdcell, sg13g2_sram)"
+unit = "—"
+source = "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/scripts/init_tech.tcl"
+
+[[spec]]
+category = "Process"
+parameter = "Back-end and standard cells (main v2.0.0)"
+value = "IHP SG13CMOS5L 5-metal back-end, EZ130 8T standard cells"
+unit = "—"
+source = "https://github.com/pulp-platform/croc"
+post_concept = true
+post_concept_note = "Main switched to SG13CMOS5L + EZ130 8T in Aug-Oct 2026 (git history); the 2024 MLEM tapeout used SG13G2 cells."
+
+[[spec]]
+category = "Area"
+parameter = "Die area (MLEM)"
+value = "5"
+unit = "mm²"
+source = "https://arxiv.org/html/2502.05090"
+
+[[spec]]
+category = "Area"
+parameter = "Chip edge length before seal-ring and bond-pad deduction (MLEM chip.tcl)"
+value = "2235"
+unit = "µm"
+source = "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/scripts/chip.tcl"
+
+[[spec]]
+category = "Area"
+parameter = "Design complexity (MLEM)"
+value = "350"
+unit = "kGE"
+source = "https://arxiv.org/html/2502.05090"
+
+[[spec]]
+category = "Area"
+parameter = "Final chip size (main v2.0.0 floorplan)"
+value = "2000 x 2000"
+unit = "µm"
+source = "https://github.com/pulp-platform/croc/blob/main/openroad/scripts/01_floorplan.tcl"
+post_concept = true
+post_concept_note = "Main-branch floorplan from the Jan 2026 flow refactor (git history), not the 2024 MLEM chip."
+
+[[spec]]
+category = "Clock"
+parameter = "System clock, typical conditions at 1.2 V (MLEM)"
+value = "80"
+unit = "MHz"
+source = "https://arxiv.org/html/2502.05090"
+
+[[spec]]
+category = "Clock"
+parameter = "JTAG clock constraint, 20 ns period (MLEM)"
+value = "50"
+unit = "MHz"
+source = "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/src/constraints.sdc"
+
+[[spec]]
+category = "Clock"
+parameter = "System clock target (main v2.0.0)"
+value = "100"
+unit = "MHz"
+source = "https://github.com/pulp-platform/croc/blob/main/openroad/src/constraints.sdc"
+post_concept = true
+post_concept_note = "Main-branch target re-set to 100 MHz in Dec 2025 (git history), after the 80 MHz MLEM tapeout."
+
+[[spec]]
+category = "Power"
+parameter = "Core supply voltage (MLEM)"
+value = "1.2"
+unit = "V"
+source = "https://arxiv.org/html/2502.05090"
+
+[[spec]]
+category = "Compute"
+parameter = "CPU core (MLEM)"
+value = "CVE2 (minimal Ibex fork), RV32I with M and B extensions disabled"
+unit = "—"
+source = "https://github.com/pulp-platform/croc/blob/mlem-tapeout/rtl/core_wrap.sv"
+
+[[spec]]
+category = "Memory"
+parameter = "On-chip SRAM (MLEM croc_pkg.sv)"
+value = "3 banks x 2048 words x 32 bit (24 KiB)"
+unit = "—"
+source = "https://github.com/pulp-platform/croc/blob/mlem-tapeout/rtl/croc_pkg.sv"
+
+[[spec]]
+category = "Memory"
+parameter = "On-chip SRAM (main v2.0.0 default)"
+value = "2 banks x 512 words x 32 bit"
+unit = "—"
+source = "https://github.com/pulp-platform/croc"
+post_concept = true
+post_concept_note = "Main-branch v2.0.0 default (2026-03-11, see meta notes); the 2024 MLEM tapeout row above is the concept-era value."
+
+[[spec]]
+category = "Interfaces"
+parameter = "Main interconnect"
+value = "OBI crossbar"
+unit = "—"
+source = "https://github.com/pulp-platform/croc"
+
+[[spec]]
+category = "Interfaces"
+parameter = "Croc-domain peripherals"
+value = "UART, GPIO, timer, JTAG debug module; user domain for student accelerators"
+unit = "—"
+source = "https://github.com/pulp-platform/croc"
+
+[[spec]]
+category = "Package"
+parameter = "Package (MLEM padring.tcl)"
+value = "QFN48"
+unit = "—"
+source = "https://github.com/pulp-platform/croc/blob/mlem-tapeout/openroad/src/padring.tcl"
+
+[[spec]]
+category = "Package"
+parameter = "I/O pads (MLEM)"
+value = "48 I/O pads, 12 used by the Croc domain"
+unit = "—"
+source = "https://arxiv.org/html/2502.05090"
+
+[[spec]]
+category = "Debug"
+parameter = "Boot and debug"
+value = "boot via JTAG only; RISC-V debug module"
+unit = "—"
+source = "https://github.com/pulp-platform/croc"
+
+[[spec]]
+category = "Software"
+parameter = "Bare-metal toolchain target (MLEM)"
+value = "-march=rv32i -mabi=ilp32"
+unit = "—"
+source = "https://github.com/pulp-platform/croc/blob/mlem-tapeout/sw/Makefile"
+
+[[spec]]
+category = "Software"
+parameter = "Implementation flow (EDA)"
+value = "Bender, Yosys (yosys-slang), OpenROAD, KLayout; Verilator simulation"
+unit = "—"
+source = "https://github.com/pulp-platform/croc"

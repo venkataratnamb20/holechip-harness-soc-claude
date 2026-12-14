@@ -1,0 +1,46 @@
+# Market model inputs for Project Kestrel. Model year 2019, USD.
+# The design is open; partners sell chips (IDEA-01) or integrate IP (IDEA-02).
+# ASP is the partner chip price or the royalty-equivalent value of the IP.
+
+[meta]
+currency = "USD"
+year = 2019
+max_ratio = { value = 3.0, tag = "A12" }
+
+[tags]
+S1 = "Gartner press release 2019-03-18: 3,472,886 servers shipped worldwide in Q4 2018. https://www.gartner.com/en/newsroom/press-releases/2019-03-18-gartner-says-worldwide-server-revenue-grew-17-8-per-c"
+S2 = "Gartner press release 2019-01-10: 259,385 thousand PCs shipped worldwide in 2018. https://www.gartner.com/en/newsroom/press-releases/2019-01-10-gartner-says-worldwide-pc-shipments-declined-4-3-perc"
+A1 = "Servers shipped per year: about 12 million, from the Q4 2018 figure [S1] times four with a seasonal discount."
+A2 = "Share of servers fitted with a dedicated root-of-trust chip in 2019."
+A3 = "Discrete root-of-trust chip ASP to the OEM."
+A4 = "Share of root-of-trust demand open to a multi-vendor open design (hyperscale and OCP-aligned platforms)."
+A5 = "Share of serviceable demand won by year 3 after first silicon."
+A6 = "PC shipments per year held at the 2018 level [S2]."
+A7 = "Share of PCs whose SoC or platform would integrate a root-of-trust block."
+A8 = "Royalty-equivalent value per unit of integrated root-of-trust IP."
+A9 = "Share of client demand serviceable by open IP (vendors able to integrate it)."
+A10 = "Share of serviceable client demand won by year 3."
+A11 = "Top-down anchor: about 2 billion secure-embedded units in 2019 (ABI says shipments double to above 4 billion by 2023) times an assumed USD 0.50 average price; units from ABI, price assumed."
+A12 = "Method setting: bottom-up TAM within a factor of 3 of a comparable top-down figure."
+A13 = "Share of the secure-embedded scope that is platform root-of-trust (servers and PCs) rather than IoT, payment and automotive."
+
+[[segment]]
+name = "Data-centre RoT chip (IDEA-01)"
+units = { value = 12000000, tag = "A1" }
+attach_rate = { value = 0.3, tag = "A2" }
+asp = { value = 5.0, tag = "A3" }
+serviceable_share = { value = 0.5, tag = "A4" }
+obtainable_share = { value = 0.2, tag = "A5" }
+
+[[segment]]
+name = "Client RoT IP royalty-equivalent (IDEA-02)"
+units = { value = 259385000, tag = "S2" }
+attach_rate = { value = 0.5, tag = "A7" }
+asp = { value = 0.10, tag = "A8" }
+serviceable_share = { value = 0.3, tag = "A9" }
+obtainable_share = { value = 0.1, tag = "A10" }
+
+[[top_down]]
+label = "Secure embedded hardware 2019 (ABI units x assumed price)"
+value = { value = 1000000000, tag = "A11" }
+scope_share = { value = 0.03, tag = "A13" }

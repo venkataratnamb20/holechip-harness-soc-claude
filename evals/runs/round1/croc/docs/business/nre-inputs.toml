@@ -1,0 +1,233 @@
+# NRE inputs for Finch (concept year 2024). Run:
+# python3 skills/nre-cost-model/scripts/nre_model.py docs/business/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+S3 = "Hackster.io, IHP free open-source MPW (about 2024): pre-paid seats for non-commercial open-source designs under 2 mm2. https://www.hackster.io/news/ihp-offers-open-source-chip-designs-a-shot-at-a-free-130nm-bicmos-production-run-b88d98620be9"
+S4 = "Europractice schedules and prices 2024: IHP SG13G2 mini@sic EUR 5,110 per mm2 discounted (EU education), EUR 6,205 standard; minimum 0.8 mm2; 2024 registration deadlines May 10, Jul 19, Nov 22. https://europractice-ic.com/schedules-prices-2024/"
+A1 = "Die area booked: 2 mm2, the IHP open-source seat limit, with pads."
+A2 = "Packaging of samples in a low-cost standard package, on request from the run organiser."
+A3 = "Bring-up boards: lab-designed two-layer PCB with socket, fabrication and assembly, per board."
+A4 = "Open flow (Yosys, OpenROAD or LibreLane, KLayout, Verilator) and open IP: zero licence cost."
+A5 = "Bench equipment and laptops already owned: zero incremental cost."
+A6 = "Student person-months: 2 students for about 2 months for the first chip."
+A7 = "Loaded cost per student person-month (stipend or thesis allowance and overhead)."
+A8 = "Supervisor and teaching-assistant person-months."
+A9 = "Loaded cost per supervisor person-month."
+A10 = "Contingency for a first open-flow tapeout by students."
+A11 = "Shipping of dies and boards."
+A12 = "EUR to USD rate, 2024 average."
+A13 = "Course round: 4 student chips per year, each 2 mm2, on the paid mini@sic route."
+A14 = "Teaching-assistant person-months per course round."
+A15 = "Contingency for a repeat course round on a known flow."
+
+[fx]
+EUR = { value = 1.08, tag = "A12" }
+
+[[scenario]]
+id = "pilot-ihpopen-sg13g2"
+name = "First Finch chip on an IHP pre-paid open-source MPW seat (SG13G2)"
+contingency = { value = 0.2, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Open-source MPW seat (mm2)"
+  currency = "EUR"
+  quantity = { value = 2, tag = "A1" }
+  unit_cost = { value = 0, tag = "S3" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open flow"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open core, bus and peripherals"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Sample packaging"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A2" }
+  unit_cost = { value = 1500, tag = "A2" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench equipment (owned)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Bring-up boards"
+  currency = "EUR"
+  quantity = { value = 3, tag = "A3" }
+  unit_cost = { value = 400, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Laptops and lab servers (owned)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Students (person-months)"
+  currency = "EUR"
+  quantity = { value = 4, tag = "A6" }
+  unit_cost = { value = 3500, tag = "A7" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Supervisor and TA (person-months)"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A8" }
+  unit_cost = { value = 7000, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A11" }
+  unit_cost = { value = 200, tag = "A11" }
+
+[[scenario]]
+id = "pilot-europractice-sg13g2"
+name = "First Finch chip on a paid Europractice IHP SG13G2 mini@sic run"
+contingency = { value = 0.2, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "mini@sic area (mm2)"
+  currency = "EUR"
+  quantity = { value = 2, tag = "A1" }
+  unit_cost = { value = 5110, tag = "S4" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open flow"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open core, bus and peripherals"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Sample packaging"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A2" }
+  unit_cost = { value = 1500, tag = "A2" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench equipment (owned)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Bring-up boards"
+  currency = "EUR"
+  quantity = { value = 3, tag = "A3" }
+  unit_cost = { value = 400, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Laptops and lab servers (owned)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Students (person-months)"
+  currency = "EUR"
+  quantity = { value = 4, tag = "A6" }
+  unit_cost = { value = 3500, tag = "A7" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Supervisor and TA (person-months)"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A8" }
+  unit_cost = { value = 7000, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A11" }
+  unit_cost = { value = 200, tag = "A11" }
+
+[[scenario]]
+id = "course-round-europractice"
+name = "Yearly course round: several student chips on paid IHP SG13G2 mini@sic seats (replaces the production track)"
+contingency = { value = 0.1, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "mini@sic area for student chips (mm2)"
+  currency = "EUR"
+  quantity = { value = 8, tag = "A13" }
+  unit_cost = { value = 5110, tag = "S4" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open flow"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open IP"
+  quantity = { value = 1, tag = "A4" }
+  unit_cost = { value = 0, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Sample packaging per chip"
+  currency = "EUR"
+  quantity = { value = 4, tag = "A13" }
+  unit_cost = { value = 1500, tag = "A2" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench equipment (owned)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Reused bring-up boards"
+  currency = "EUR"
+  quantity = { value = 4, tag = "A13" }
+  unit_cost = { value = 400, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Laptops and lab servers (owned)"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Teaching assistants (person-months)"
+  currency = "EUR"
+  quantity = { value = 6, tag = "A14" }
+  unit_cost = { value = 3500, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 4, tag = "A13" }
+  unit_cost = { value = 200, tag = "A11" }

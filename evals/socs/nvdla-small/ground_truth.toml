@@ -1,0 +1,195 @@
+# Ground truth for the retro-spec evaluation of NVDLA, nv_small configuration.
+# Every value below was read on the page given in `source` (checked 2026-12-13).
+# Format: docs/dev/phase1-contract.md section 12. Categories: section 4 Spec table.
+
+[meta]
+name = "NVDLA (nv_small)"
+kind = "npu"
+repo = "https://github.com/nvdla/hw"
+license = "NVIDIA Open NVDLA License and Agreement v1.0 (permissive, FRAND-RF patent grant)"
+year = 2017
+sources = [
+  "https://nvdla.org/primer.html",
+  "https://nvdla.org/hw/v1/hwarch.html",
+  "https://nvdla.org/hw/v1/integration_guide.html",
+  "https://nvdla.org/hw/v2/scalability.html",
+  "https://nvdla.org/hw/v1/ias/precision.html",
+  "https://nvdla.org/updates.html",
+  "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec",
+]
+notes = """
+Reference configuration: nv_small, defined by spec/defs/nv_small.spec on the nvdla/hw master branch
+(last commit 1a65f1f5, 2019-08-12). The large RTL was first released 2017-09-25; the configurable
+release (NVDLA v2) with nv_small, the only tested config, followed on 2018-04-19 (updates page).
+Discrepancies: the scalability page lists nv_small primary-memory burst length 4 and latency 50;
+the nv_small.spec file says burst length 1 and latency 64. The spec file is used here. The
+hwarch page's 'small' example conflicts with itself (8x8 vs 16x4 atomics); nv_small.spec is
+authoritative (8x8). The Area, Power and throughput rows come from the primer's generic sizing
+table (64 MACs, 128 KB conv buffer, ResNet-50 INT8, 1 GHz, no on-chip SRAM, estimated synthesis
+area); that row matches nv_small's MAC count and buffer size but is not labelled nv_small.
+No silicon area, frequency or power has been published for nv_small itself.
+No post_concept rows: nv_small.spec last changed 2018-05-24 (git history), and the primer, hwarch
+and KMD facts date from 2017.
+Brief gives away: IoT/edge inference market, permissive licence, FPGA + ASIC delivery, Linux driver.
+"""
+
+[[spec]]
+category = "Compute"
+parameter = "MAC units (nv_small)"
+value = "64"
+unit = "MACs (INT8)"
+source = "https://nvdla.org/hw/v1/integration_guide.html"
+
+[[spec]]
+category = "Compute"
+parameter = "MAC atomic C x atomic K (nv_small)"
+value = "8 x 8"
+unit = "—"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Compute"
+parameter = "Winograd, batching and weight compression (nv_small)"
+value = "disabled"
+unit = "—"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Compute"
+parameter = "SDP, PDP and CDP throughput (nv_small)"
+value = "1"
+unit = "outputs per cycle (each engine)"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Compute"
+parameter = "BDMA and Rubik engines; SDP LUT and element-wise (nv_small)"
+value = "disabled"
+unit = "—"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Compute"
+parameter = "ResNet-50 INT8 throughput, 64-MAC / 128 KB CBUF sizing point at 1 GHz (primer estimate)"
+value = "7.3"
+unit = "frames/s"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Numerics"
+parameter = "Feature and weight data type (nv_small)"
+value = "INT8"
+unit = "—"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Numerics"
+parameter = "Accumulator output truncation before SDP (INT8/INT16 modes)"
+value = "INT32"
+unit = "—"
+source = "https://nvdla.org/hw/v1/ias/precision.html"
+
+[[spec]]
+category = "Memory"
+parameter = "Convolution buffer (CBUF) size (nv_small)"
+value = "128"
+unit = "KB"
+source = "https://nvdla.org/hw/v2/scalability.html"
+
+[[spec]]
+category = "Memory"
+parameter = "CBUF organisation (nv_small)"
+value = "32 banks x 8 B wide x 512 deep"
+unit = "—"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Memory"
+parameter = "Secondary memory interface to on-chip SRAM (SRAMIF) (nv_small)"
+value = "absent"
+unit = "—"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Memory"
+parameter = "DRAM bandwidth assumed, 64-MAC sizing point (primer estimate)"
+value = "1"
+unit = "GB/s"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Interfaces"
+parameter = "Primary memory interface (DBBIF, AXI-like) data width (nv_small)"
+value = "64"
+unit = "bits"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Interfaces"
+parameter = "Memory address width (nv_small)"
+value = "32"
+unit = "bits"
+source = "https://github.com/nvdla/hw/blob/master/spec/defs/nv_small.spec"
+
+[[spec]]
+category = "Interfaces"
+parameter = "Configuration space bus (CSB)"
+value = "32-bit data, 16-bit address, no bursts"
+unit = "—"
+source = "https://nvdla.org/hw/v1/hwarch.html"
+
+[[spec]]
+category = "Interfaces"
+parameter = "Interrupt"
+value = "single active-high level-driven output"
+unit = "—"
+source = "https://nvdla.org/hw/v1/hwarch.html"
+
+[[spec]]
+category = "Area"
+parameter = "Estimated synthesis area, 64-MAC / 128 KB CBUF sizing point, 28 nm (primer)"
+value = "0.91"
+unit = "mm²"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Area"
+parameter = "Estimated synthesis area, 64-MAC / 128 KB CBUF sizing point, 16 nm (primer)"
+value = "0.55"
+unit = "mm²"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Power"
+parameter = "Peak / average power, 64-MAC sizing point, 16 nm, ResNet-50 INT8 (primer estimate)"
+value = "55 / 21"
+unit = "mW"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Clock"
+parameter = "Clock assumed by the primer sizing table"
+value = "1"
+unit = "GHz"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Clock"
+parameter = "Clock domains in the NVDLA core"
+value = "single clock domain"
+unit = "—"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Process"
+parameter = "Process nodes used for the primer area/power estimates"
+value = "28 nm and 16 nm"
+unit = "—"
+source = "https://nvdla.org/primer.html"
+
+[[spec]]
+category = "Software"
+parameter = "Host driver"
+value = "open-source Linux kernel-mode driver (KMD), first released 2017-10-24"
+unit = "—"
+source = "https://nvdla.org/updates.html"

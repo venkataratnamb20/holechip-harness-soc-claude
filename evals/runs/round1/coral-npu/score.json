@@ -1,0 +1,66 @@
+{
+  "run": "evals/runs/round1/coral-npu",
+  "soc": "Coral NPU (base design)",
+  "kind": "npu",
+  "score": 79.05,
+  "weights": {
+    "gates": 25,
+    "category_coverage": 10,
+    "accuracy": 40,
+    "evidence": 10,
+    "trace": 15
+  },
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 23,
+      "total": 23,
+      "failing": []
+    },
+    "category_coverage": {
+      "ratio": 1.0,
+      "covered": [
+        "Compute",
+        "Numerics",
+        "Memory",
+        "Interfaces",
+        "Power",
+        "Debug",
+        "Software",
+        "Security",
+        "Process",
+        "Clock",
+        "Area"
+      ],
+      "missing": []
+    },
+    "accuracy": {
+      "ratio": 0.5263157894736842,
+      "counts": {
+        "match": 9,
+        "within 2x": 2,
+        "off": 4,
+        "missing": 4,
+        "n/a": 0,
+        "post-concept": 3,
+        "other": 0
+      },
+      "scored_rows": 19,
+      "matching": "name+position"
+    },
+    "evidence": {
+      "ratio": 0.8,
+      "defects": 4,
+      "by_file": {
+        "docs/competition/scorecard.md": 4
+      }
+    },
+    "trace": {
+      "ratio": 1.0,
+      "dangling": 0,
+      "uncovered_mrs": [],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    }
+  }
+}

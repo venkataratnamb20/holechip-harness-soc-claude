@@ -1,0 +1,212 @@
+# Ground truth for the retro-spec evaluation of OpenTitan Earl Grey (discrete root-of-trust chip).
+# Every value below was read on the page given in `source` (checked 2026-12-13).
+# Format: docs/dev/phase1-contract.md section 12. Categories: section 4 Spec table.
+
+[meta]
+name = "OpenTitan Earl Grey (discrete chip, earlgrey_1.0.0)"
+kind = "soc"
+repo = "https://github.com/lowRISC/opentitan"
+license = "Apache-2.0"
+year = 2019
+sources = [
+  "https://opensource.googleblog.com/2019/11/opentitan-open-sourcing-transparent.html",
+  "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html",
+  "https://opentitan.org/history/",
+  "https://opensource.googleblog.com/2025/02/fabrication-begins-for-production-opentitan-silicon.html",
+  "https://www.businesswire.com/news/home/20240212199065/en",
+]
+notes = """
+Announced 2019-11-05 (project started 2018). Earl Grey RTL freeze June 2023, tapeout Nov 2023,
+validated commercial silicon Feb 2024 (zeroRISC/Nuvoton early access), production fabrication by
+Nuvoton from Feb 2025, first production deployment in Chromebooks Mar 2026 (opentitan.org/history).
+Reference point: the earlgrey_1.0.0 datasheet. A non-ML SoC: use it to test that the Phase 1 skills
+adapt (use-case catalogue instead of workload catalogue). NOT verified: process node, package,
+supply voltage, die area and power of the production chip (no official page found that states them).
+post_concept dating: hw/top_earlgrey/data/top_earlgrey.hjson at the last commit of 2019, 2020 and 2021
+(lowRISC/opentitan git history). The end-2019 top had 512 KiB flash, 64 KiB SRAM, 8 KiB ROM, one UART,
+32 MIO pads, AES-ECB and SHA-256/HMAC only. Most memory and I/O sizes reached their final values in 2021.
+Brief gives away: open-source root of trust, transparency, discrete chip plus integrable IP, RISC-V.
+"""
+
+[[spec]]
+category = "Compute"
+parameter = "CPU core"
+value = "Ibex RV32IMCB, 3-stage pipeline, single-cycle multiplier"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "RV32B and single-cycle multiplier first set in top_earlgrey.hjson in 2021; the 2019 and 2020 tops did not configure them."
+
+[[spec]]
+category = "Memory"
+parameter = "Instruction cache"
+value = "4 KiB, 2-way"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "Instruction cache first enabled in top_earlgrey.hjson in 2021."
+
+[[spec]]
+category = "Memory"
+parameter = "Embedded flash"
+value = "2 x 512"
+unit = "KiB"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "The 2019 and 2020 tops had 512 KiB eFlash; doubled (256 pages per bank) in 2021."
+
+[[spec]]
+category = "Memory"
+parameter = "Main SRAM"
+value = "128"
+unit = "KiB"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "The 2019 and 2020 tops had 64 KiB main SRAM; raised to 128 KiB in 2021."
+
+[[spec]]
+category = "Memory"
+parameter = "Always-on retention SRAM"
+value = "4"
+unit = "KiB"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Memory"
+parameter = "ROM"
+value = "32"
+unit = "KiB"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "ROM was 8 KiB in the 2019 top and 16 KiB in 2020; set to 32 KiB in 2021."
+
+[[spec]]
+category = "Memory"
+parameter = "OTP"
+value = "2"
+unit = "KiB (16 kibit)"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Clock"
+parameter = "Core domain clock"
+value = "100"
+unit = "MHz (jittery clock)"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Clock"
+parameter = "Peripheral domain clock"
+value = "24"
+unit = "MHz"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Security"
+parameter = "Symmetric cipher"
+value = "AES-128/192/256 with ECB, CBC, CFB, OFB, CTR modes"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Security"
+parameter = "Hash and MAC engines"
+value = "HMAC/SHA2-256; KMAC/SHA3-224/256/384/512, [c]SHAKE-128/256"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "The KMAC/SHA-3 block was added to the top in 2021; the 2019 top had SHA-256/HMAC only."
+
+[[spec]]
+category = "Security"
+parameter = "Public-key accelerator"
+value = "OTBN programmable big-number accelerator for RSA and ECC"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Security"
+parameter = "Random number generation"
+value = "NIST-compliant CSRNG; entropy source with FIPS and CC-compliant health checks"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Security"
+parameter = "Key management and memory protection"
+value = "key manager with DICE support; alert handler; OTP and flash controllers with access control and scrambling"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Security"
+parameter = "Secure boot of production silicon"
+value = "post-quantum secure boot based on SLH-DSA (SPHINCS+)"
+unit = "—"
+source = "https://opensource.googleblog.com/2025/02/fabrication-begins-for-production-opentitan-silicon.html"
+post_concept = true
+post_concept_note = "Production secure-boot choice announced in Feb 2025, six years after the 2019 concept."
+
+[[spec]]
+category = "Interfaces"
+parameter = "Multiplexable I/O pads"
+value = "47"
+unit = "pads"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "The 2019 and 2020 tops had 32 multiplexable pads; 47 comes from the later chip pinout."
+
+[[spec]]
+category = "Interfaces"
+parameter = "GPIO"
+value = "32"
+unit = "pins"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Interfaces"
+parameter = "UART"
+value = "4"
+unit = "instances"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "The 2019 and 2020 tops had one UART; four by end-2021."
+
+[[spec]]
+category = "Interfaces"
+parameter = "I2C (host and device modes)"
+value = "3"
+unit = "instances"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "Listed as 'coming soon' in the 2019 top; three instances added by end-2021."
+
+[[spec]]
+category = "Interfaces"
+parameter = "SPI"
+value = "2 SPI host; 1 SPI device with TPM, flash and passthrough modes"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+post_concept = true
+post_concept_note = "The 2019 and 2020 tops had the SPI device only; two SPI hosts added by end-2021."
+
+[[spec]]
+category = "Interfaces"
+parameter = "USB"
+value = "USB device, full speed"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Debug"
+parameter = "Debug port"
+value = "RISC-V compliant JTAG debug module"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"
+
+[[spec]]
+category = "Power"
+parameter = "Power domains"
+value = "always-on part (analog sensor top, part of peripheral domain, padring); rest shut off in sleep"
+unit = "—"
+source = "https://opentitan.org/earlgrey_1.0.0/book/hw/top_earlgrey/doc/datasheet.html"

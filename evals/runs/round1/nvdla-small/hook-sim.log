@@ -1,0 +1,27 @@
+### 1. PreToolUse Edit on frozen srs.md -> npu-guard --hook
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "docs/requirements/srs.md is frozen by 'docs/requirements/**' after a passed gate. Changes need an engineering change order: run `npu-state eco open --path docs/requirements/srs.md --reason \"...\"`, then retry, and close the ECO with `npu-state eco close ECO-NNN` when done."}}
+exit=0
+### 1b. PreToolUse Write outside project (control) -> expect silent allow
+exit=0
+### 2. PostToolUse on a temporarily broken prd.md -> npu-trace validate --hook
+{"decision": "block", "reason": "npu-trace: 1 problems in docs/requirements/prd.md:\n- line 44 [placeholder] Priority: placeholder 'TBD' is not allowed in a machine table"}
+exit=0
+### 2b. Stop hook while broken and a stage active (S3 begun) -> expect block
+S3 started with /npu:requirements; stage is now S4.
+begin exit=0
+{"decision": "block", "reason": "npu: /npu:requirements (S3) is not finished. `npu-gate check G2` fails: prd_valid, no_placeholders. Fix these (run the command for details), or run `npu-state end` if you are deliberately stopping (for example while a subagent is still writing)."}
+exit=0
+restored prd.md: identical
+### 3. SessionStart -> npu-state context --hook
+{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "npu chip project 'lynx': stage S4 (running: /npu:requirements).\nNo open gate ahead of this stage.\nFrozen (edit only with an open ECO): docs/business/mrd.md, docs/requirements/**, docs/business/**", "watchPaths": ["/home/claude/holechip-harness-soc-claude/evals/runs/round1/nvdla-small/.npu/state.json", "/home/claude/holechip-harness-soc-claude/evals/runs/round1/nvdla-small/config/gates.toml"]}}
+exit=0
+### 4a. Stop hook, stage active, stop_hook_active=false, files green
+exit=0
+### 4b. Stop hook, stage active, stop_hook_active=true
+exit=0
+No stage command is running now.
+### 4c. Stop hook, no stage active
+exit=0
+### 5. Malformed JSON to guard
+npu-guard --hook: malformed hook JSON: Expecting value: line 1 column 1 (char 0)
+exit=0

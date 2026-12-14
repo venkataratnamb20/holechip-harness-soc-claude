@@ -1,0 +1,218 @@
+# Rubric for the nvdla-small eval run. Scores 1-5 (5 best). adaptability = fit for this
+# non-NLP (CNN soft IP, 2017) brief.
+
+[init]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 5
+comment = "Clear five steps; PDK flag allows only open PDKs, so a no-foundry soft IP has to fake one (finding 1)."
+
+[harness-setup]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Template fills cleanly; adaptation line points at the wrong template line; git check false positive inside a parent repo."
+
+[eda-env-doctor]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "Doctor and lock worked; classification table is useful."
+
+[risk-register]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 3
+output_quality = 4
+comment = "Seed rows are open-PDK centric (RISK-001, RISK-004); adding rows was easy."
+
+[concept]
+clarity = 5
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Good flow; no as-of-date input for a historical concept; business case not refreshed by any later command (finding 5)."
+
+[product-ideation]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "Rubric and grid adapt well; NLP segment rule needs the other-SoC line."
+
+[market-sizing]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Script is solid; method assumes per-unit revenue, so free IP needed a displaced-value improvisation; two anchors per segment unrealistic on a budget."
+
+[nlp-workload-catalogue]
+clarity = 4
+completeness = 4
+correctness = 3
+adaptability = 3
+output_quality = 3
+comment = "Use-case adaptation works for CNNs; MLPerf-first instructions are anachronistic for 2017; no workload-to-feature trade-off step."
+
+[nre-cost-model]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Script fine; forced open-PDK first scenario and break-even logic do not fit soft IP."
+
+[shuttle-selection]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 1
+output_quality = 3
+comment = "No FPGA or no-tape-out outcome; heavy web demands; ADR and risk steps need skills the caller does not preload."
+
+[business-case]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Revenue scenarios meaningless for free IP; recommendation format good."
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "S1 draft and S2 refinement steps are crisp; differentiator test worked."
+
+[compete]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Good delegation split; misses the business-case refresh."
+
+[datasheet-mining]
+clarity = 5
+completeness = 5
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Confidence rules and lint are excellent; configuration-in-Product rule conflicts with ID lint."
+
+[benchmark-normalization]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Honest 'not comparable' handling; unit vocabulary lacks MAC-based units common for 2017 IP."
+
+[competitor-scorecard]
+clarity = 4
+completeness = 4
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "Mechanics strong; default criteria LLM-only; generated totals text creates evidence defects; mandatory three-profile table."
+
+[requirements]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 5
+comment = "Order PRD to SRS to budget to spec to matrix worked in one round."
+
+[prd-writer]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Clear patterns; validator does not enforce 'shall'."
+
+[system-requirements-spec]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 5
+comment = "Owner and area tables are very usable; no configuration-option pattern for IP."
+
+[interface-spec]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "IP-block mode works; no prompt for address width or bus feature details."
+
+[power-state-spec]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 3
+comment = "IP-block mapping thin; FPGA pilot states forced invented power numbers."
+
+[ppa-budget]
+clarity = 5
+completeness = 4
+correctness = 3
+adaptability = 4
+output_quality = 4
+comment = "Roll-up checker is excellent; wrong note that G2 does not run the roll-up; no density anchors for commercial nodes."
+
+[target-spec-sheet]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Clear rules; fourteen-category aim does not fit soft IP."
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Matrix report pinpointed the two gaps."
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Template is short and fit; numbered ADRs easy."
+
+[gate]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 5
+comment = "Auto mode straightforward; weaker-mode confirmation rule clear."
+
+[gate-review]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 4
+output_quality = 4
+comment = "G2 checklist omits budget_valid; human items were easy to judge with citations."

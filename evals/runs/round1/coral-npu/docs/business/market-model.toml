@@ -1,0 +1,44 @@
+# Market model for the Wren open NPU (coral-npu eval run), model year 2025, USD.
+# Royalty-free IP earns no royalty, so the IP segment values each unit at the
+# royalty a partner avoids (a value-equivalent, not revenue). See market-sizing.md.
+
+[meta]
+currency = "USD"
+year = 2025
+max_ratio = { value = 3.0, tag = "A11" }
+
+[tags]
+S1 = "IDC press release, 16 Dec 2024: 538 million wearables shipped worldwide in 2024; 3.9% growth forecast for 2025. https://www.idc.com/resource-center/press-releases/wearables-to-face-continued-growth-while-giving-way-to-new-form-factors-according-to-idc/"
+S2 = "MarketsandMarkets edge AI hardware press release (mid-2025), as listed in the market-sizing skill reference (retrieved 2026-12-13): USD 26.14 B in 2025; CPU, GPU, ASIC in all devices. https://www.marketsandmarkets.com/PressReleases/edge-ai-hardware.asp"
+A1 = "Share of wearables whose SoC carries a dedicated NPU block by launch; team judgement."
+A2 = "Royalty-equivalent value per unit a partner avoids by using royalty-free IP; team judgement for small NPU IP."
+A3 = "Share of wearable SoC vendors open to a RISC-V based NPU block and its toolchain; team judgement."
+A4 = "Share of serviceable units won as partner design wins by year 3 after release; team judgement."
+A5 = "ML developers and SoC evaluation teams per year who evaluate edge NPUs; team judgement."
+A6 = "Share of those developers who buy a hardware kit in a year; team judgement."
+A7 = "Developer kit price at cost (FPGA board image or test-die board); team judgement."
+A8 = "Share of kit buyers reachable through the sponsor's developer channels; team judgement."
+A9 = "Share of reachable kit buyers won by year 3; team judgement."
+A10 = "Share of the S2 edge AI hardware scope that corresponds to NPU IP value in wearable SoCs; team judgement, weak evidence."
+A11 = "Method setting: bottom-up TAM may differ from a comparable top-down figure by up to this factor before the gap must be explained."
+
+[[segment]]
+name = "Wearable SoCs with open NPU IP (royalty-equivalent value)"
+units = { value = 538000000, tag = "S1" }
+attach_rate = { value = 0.25, tag = "A1" }
+asp = { value = 0.10, tag = "A2" }
+serviceable_share = { value = 0.5, tag = "A3" }
+obtainable_share = { value = 0.10, tag = "A4" }
+
+[[segment]]
+name = "Developer kits and test-die boards"
+units = { value = 20000, tag = "A5" }
+attach_rate = { value = 0.10, tag = "A6" }
+asp = { value = 150.0, tag = "A7" }
+serviceable_share = { value = 0.6, tag = "A8" }
+obtainable_share = { value = 0.3, tag = "A9" }
+
+[[top_down]]
+label = "Edge AI hardware 2025 (MarketsandMarkets)"
+value = { value = 26140000000, tag = "S2" }
+scope_share = { value = 0.0005, tag = "A10" }

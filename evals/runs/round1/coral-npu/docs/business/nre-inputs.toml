@@ -1,0 +1,281 @@
+# NRE inputs for the Wren open NPU (coral-npu eval run). Base currency USD.
+# Scenario 1 and 2 are alternative open-PDK pilots; scenario 3 is the sponsor's
+# IP release; scenario 4 is a partner-borne production SoC shown for scale only.
+
+[meta]
+currency = "USD"
+
+[tags]
+S1 = "Tiny Tapeout customer FAQ, last updated 29 Sep 2025, as listed in the shuttle-selection skill reference (retrieved 2026-12-13, not re-fetched): TTIHP25b at EUR 50 per tile, EUR 100 per dev kit, EUR 25 shipping; IHP chips on loan. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
+A1 = "Europractice IHP SG13G2 open-source MPW price per mm2: EUR 2,800 on the 2026 price page (shuttle-selection reference); the 2025 price is [unverified], so the 2026 figure is used as an assumption."
+A2 = "Pilot die area: RV32 core, small vector and matrix datapath and 64 KB SRAM at 130 nm; engineering estimate."
+A3 = "Open-source flow (LibreLane, OpenROAD, Yosys, KLayout, cocotb): zero licence cost."
+A4 = "Months of CI and flow-run compute for a pilot."
+A5 = "Monthly compute cost for CI and flow runs."
+A6 = "People-months for the Europractice pilot die (RTL integration, verification, physical design, bring-up)."
+A7 = "Fully loaded cost per person-month for a large-company research team."
+A8 = "Contingency on a first pilot on a new flow."
+A9 = "Sample packaging on request from the run organiser."
+A10 = "Bring-up boards (design, fabrication, assembly)."
+A11 = "Tiny Tapeout tiles for a matrix-engine slice demonstrator (largest valid shape, 8x4)."
+A12 = "People-months for the Tiny Tapeout slice demonstrator."
+A13 = "IP release team: architecture, RTL, verification, compiler and runtime, documentation; people-months over the release."
+A14 = "FPGA prototyping boards for the IP release and early partners."
+A15 = "Commercial EDA for signoff trials of the IP at a partner-class node, per month."
+A16 = "Licence and export review of the open-source release."
+A17 = "Contingency on the IP release."
+A18 = "Months of CI, regression and compiler-test compute for the IP release."
+A19 = "Monthly compute cost for the IP release."
+A20 = "Open-source RISC-V core, bus and memory IP: no licence fee; integration effort is in People."
+A21 = "EUR to USD rate on the decision date."
+A22 = "ORDER-OF-MAGNITUDE ESTIMATE, not a quote: full mask set at a modern partner node."
+A23 = "ORDER-OF-MAGNITUDE ESTIMATE: partner SoC design team people-months."
+A24 = "ORDER-OF-MAGNITUDE ESTIMATE: partner commercial EDA months."
+A25 = "ORDER-OF-MAGNITUDE ESTIMATE: partner interface and memory IP licences."
+A26 = "ORDER-OF-MAGNITUDE ESTIMATE: partner package design and ATE test program."
+A27 = "Contingency on a partner production estimate without quotes."
+A28 = "Line not applicable to this scenario; zero by definition."
+
+[fx]
+EUR = { value = 1.1, tag = "A21" }
+
+[[scenario]]
+id = "pilot-europractice-ihp"
+name = "Pilot test die on the IHP SG13G2 open-source MPW via Europractice"
+contingency = { value = 0.3, tag = "A8" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "MPW area (mm2)"
+  currency = "EUR"
+  quantity = { value = 4.0, tag = "A2" }
+  unit_cost = { value = 2800, tag = "A1" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A3" }
+  unit_cost = { value = 0, tag = "A3" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open RISC-V core and bus IP"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 0, tag = "A20" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Sample packaging (on request)"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A9" }
+  unit_cost = { value = 2000, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench test only, no ATE"
+  quantity = { value = 0, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Bring-up boards"
+  quantity = { value = 3, tag = "A10" }
+  unit_cost = { value = 1500, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 6, tag = "A4" }
+  unit_cost = { value = 300, tag = "A5" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Design, verification and bring-up (people-months)"
+  quantity = { value = 36, tag = "A6" }
+  unit_cost = { value = 20000, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping and MPW agreement review"
+  quantity = { value = 1, tag = "A16" }
+  unit_cost = { value = 2000, tag = "A16" }
+
+[[scenario]]
+id = "pilot-tt-ihp"
+name = "Matrix-engine slice demonstrator on IHP SG13G2 via Tiny Tapeout"
+contingency = { value = 0.3, tag = "A8" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Tiny Tapeout tiles"
+  currency = "EUR"
+  quantity = { value = 32, tag = "A11" }
+  unit_cost = { value = 50, tag = "S1" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A3" }
+  unit_cost = { value = 0, tag = "A3" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "None"
+  quantity = { value = 0, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Included with the dev kit"
+  quantity = { value = 0, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench test only, no ATE"
+  quantity = { value = 0, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Tiny Tapeout dev kits"
+  currency = "EUR"
+  quantity = { value = 3, tag = "A10" }
+  unit_cost = { value = 100, tag = "S1" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 4, tag = "A4" }
+  unit_cost = { value = 300, tag = "A5" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Slice design, verification and bring-up (people-months)"
+  quantity = { value = 12, tag = "A12" }
+  unit_cost = { value = 20000, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A10" }
+  unit_cost = { value = 25, tag = "S1" }
+
+[[scenario]]
+id = "ip-release"
+name = "Open NPU IP release: RTL, verification, compiler, FPGA platform"
+contingency = { value = 0.2, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No silicon in the IP release (partners build it)"
+  quantity = { value = 0, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA for partner-node signoff trials (months)"
+  quantity = { value = 12, tag = "A15" }
+  unit_cost = { value = 50000, tag = "A15" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Open RISC-V core and bus IP"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 0, tag = "A20" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "None"
+  quantity = { value = 0, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "None"
+  quantity = { value = 0, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "FPGA prototyping boards"
+  quantity = { value = 20, tag = "A14" }
+  unit_cost = { value = 10000, tag = "A14" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI, regression and compiler-test compute (months)"
+  quantity = { value = 24, tag = "A18" }
+  unit_cost = { value = 5000, tag = "A19" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "IP release team (people-months)"
+  quantity = { value = 480, tag = "A13" }
+  unit_cost = { value = 20000, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Licence and export review"
+  quantity = { value = 1, tag = "A16" }
+  unit_cost = { value = 100000, tag = "A16" }
+
+[[scenario]]
+id = "production-full-mask"
+name = "Partner production SoC, full mask at a modern node (partner-borne, ESTIMATE for scale)"
+contingency = { value = 0.3, tag = "A27" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Full mask set"
+  quantity = { value = 1, tag = "A22" }
+  unit_cost = { value = 3000000, tag = "A22" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA licences (months)"
+  quantity = { value = 18, tag = "A24" }
+  unit_cost = { value = 100000, tag = "A24" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Interface and memory IP"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 1000000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Package design and tooling"
+  quantity = { value = 1, tag = "A26" }
+  unit_cost = { value = 150000, tag = "A26" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "ATE program and probe card"
+  quantity = { value = 1, tag = "A26" }
+  unit_cost = { value = 250000, tag = "A26" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Evaluation boards"
+  quantity = { value = 1, tag = "A26" }
+  unit_cost = { value = 100000, tag = "A26" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Signoff compute (months)"
+  quantity = { value = 12, tag = "A24" }
+  unit_cost = { value = 20000, tag = "A24" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Partner SoC team (people-months)"
+  quantity = { value = 600, tag = "A23" }
+  unit_cost = { value = 20000, tag = "A7" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Qualification"
+  quantity = { value = 1, tag = "A26" }
+  unit_cost = { value = 300000, tag = "A26" }

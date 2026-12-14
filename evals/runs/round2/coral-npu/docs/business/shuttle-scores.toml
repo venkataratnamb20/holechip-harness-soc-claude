@@ -1,0 +1,44 @@
+# FPGA board scoring for the Wren pilot (pilot = fpga). Run:
+#   python3 skills/shuttle-selection/scripts/score_options.py docs/business/shuttle-scores.toml
+
+[tags]
+A20 = "Criterion weights agreed by the product-manager and program-manager for an FPGA pilot of the full Wren configuration (scalar core, vector unit, 256-MAC matrix engine, 256 KiB data memory); they sum to one."
+A21 = "Scores of 1 to 5 judged from the board comparison table in nre-cost-model.md; board capacities and prices are recalled, not re-read in this run [unverified]."
+
+[[criterion]]
+name = "Logic capacity"
+weight = { value = 0.30, tag = "A20" }
+
+[[criterion]]
+name = "On-chip memory"
+weight = { value = 0.20, tag = "A20" }
+
+[[criterion]]
+name = "Price"
+weight = { value = 0.20, tag = "A20" }
+
+[[criterion]]
+name = "Tool licence"
+weight = { value = 0.15, tag = "A20" }
+
+[[criterion]]
+name = "Partner reach"
+weight = { value = 0.15, tag = "A20" }
+
+[[option]]
+id = "A"
+name = "Mid-range Kintex UltraScale+ development board"
+tag = "A21"
+scores = { "Logic capacity" = 4, "On-chip memory" = 4, "Price" = 3, "Tool licence" = 3, "Partner reach" = 4 }
+
+[[option]]
+id = "B"
+name = "High-end Virtex UltraScale+ development board"
+tag = "A21"
+scores = { "Logic capacity" = 5, "On-chip memory" = 5, "Price" = 1, "Tool licence" = 2, "Partner reach" = 3 }
+
+[[option]]
+id = "C"
+name = "Low-cost Artix-7 100T board"
+tag = "A21"
+scores = { "Logic capacity" = 2, "On-chip memory" = 2, "Price" = 5, "Tool licence" = 5, "Partner reach" = 5 }

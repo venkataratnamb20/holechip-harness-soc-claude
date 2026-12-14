@@ -1,0 +1,163 @@
+# Ground truth for the retro-spec evaluation of Apache TVM VTA (default Pynq configuration).
+# Every value below was read on the page given in `source` (checked 2026-12-13).
+# Format: docs/dev/phase1-contract.md section 12. Categories: section 4 Spec table.
+
+[meta]
+name = "VTA (Versatile Tensor Accelerator, default Pynq config)"
+kind = "npu"
+repo = "https://github.com/apache/tvm-vta"
+license = "Apache-2.0"
+year = 2018
+sources = [
+  "https://tvm.incubator.apache.org/2018/07/12/vta-release-announcement",
+  "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json",
+  "https://github.com/apache/tvm-vta/blob/main/config/pkg_config.py",
+  "https://github.com/apache/tvm-vta/blob/main/include/vta/hw_spec_const.h",
+  "https://tvm.apache.org/docs/topic/vta/dev/hardware.html",
+  "https://ar5iv.arxiv.org/html/1807.04188",
+]
+notes = """
+Released 2018-07-12 (TVM blog). Reference point: config/vta_config.json and config/pkg_config.py
+on tvm-vta main (last commit d4a15f62, 2022-01-27; repo has been inactive since). Buffer sizes are
+2^LOG_*_BUFF_SIZE bytes from vta_config.json (uop 2^15, inp 2^15, wgt 2^18, acc 2^17).
+VTA is an FPGA-first design: the clock and device are the Pynq (Zynq-7020) defaults in
+pkg_config.py, not an ASIC result. No ASIC area or power was published. The ResNet-18 speedup is
+from the arXiv paper's Pynq-Z1 vs Cortex-A9 comparison.
+Brief gives away: low-cost FPGA SoC board as first target, open source, tight coupling to the
+team's existing open deep-learning compiler.
+"""
+
+[[spec]]
+category = "Compute"
+parameter = "GEMM intrinsic shape per cycle (default: LOG_BATCH=0, LOG_BLOCK=4)"
+value = "(1 x 16) x (16 x 16)"
+unit = "batch x block_in x block_out"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Compute"
+parameter = "Pipeline modules (decoupled access-execute)"
+value = "fetch, load, compute, store"
+unit = "—"
+source = "https://tvm.apache.org/docs/topic/vta/dev/hardware.html"
+
+[[spec]]
+category = "Compute"
+parameter = "Instruction width"
+value = "128"
+unit = "bits"
+source = "https://github.com/apache/tvm-vta/blob/main/include/vta/hw_spec_const.h"
+
+[[spec]]
+category = "Compute"
+parameter = "Micro-op width"
+value = "32"
+unit = "bits"
+source = "https://github.com/apache/tvm-vta/blob/main/include/vta/hw_spec_const.h"
+
+[[spec]]
+category = "Compute"
+parameter = "ResNet-18 speedup over ARM Cortex-A9 (Pynq-Z1, paper)"
+value = "4.4"
+unit = "x"
+source = "https://ar5iv.arxiv.org/html/1807.04188"
+
+[[spec]]
+category = "Numerics"
+parameter = "Input data width (default, LOG_INP_WIDTH=3)"
+value = "8"
+unit = "bits (integer)"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Numerics"
+parameter = "Weight data width (default, LOG_WGT_WIDTH=3)"
+value = "8"
+unit = "bits (integer)"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Numerics"
+parameter = "Accumulator width (default, LOG_ACC_WIDTH=5)"
+value = "32"
+unit = "bits (integer)"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Memory"
+parameter = "Micro-op buffer (default, LOG_UOP_BUFF_SIZE=15)"
+value = "32"
+unit = "KiB"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Memory"
+parameter = "Input buffer (default, LOG_INP_BUFF_SIZE=15)"
+value = "32"
+unit = "KiB"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Memory"
+parameter = "Weight buffer (default, LOG_WGT_BUFF_SIZE=18)"
+value = "256"
+unit = "KiB"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Memory"
+parameter = "Accumulator buffer (default, LOG_ACC_BUFF_SIZE=17)"
+value = "128"
+unit = "KiB"
+source = "https://github.com/apache/tvm-vta/blob/main/config/vta_config.json"
+
+[[spec]]
+category = "Interfaces"
+parameter = "DMA AXI bus width (Pynq default, fpga_log_axi_bus_width=6)"
+value = "64"
+unit = "bits"
+source = "https://github.com/apache/tvm-vta/blob/main/config/pkg_config.py"
+post_concept = true
+post_concept_note = "AXI bus-width parameter added to pkg_config.py in Mar 2020; the 2018 HLS ports carried full vector widths (git history)."
+
+[[spec]]
+category = "Interfaces"
+parameter = "Host and memory interfaces"
+value = "AXI master (m_axi) for DRAM DMA, AXI-Lite slave for control registers, AXI-Stream FIFOs between modules"
+unit = "—"
+source = "https://tvm.apache.org/docs/topic/vta/dev/hardware.html"
+
+[[spec]]
+category = "Clock"
+parameter = "FPGA clock (Pynq default)"
+value = "100"
+unit = "MHz"
+source = "https://github.com/apache/tvm-vta/blob/main/config/pkg_config.py"
+
+[[spec]]
+category = "Process"
+parameter = "FPGA device (Pynq default)"
+value = "Xilinx Zynq-7000 xc7z020clg484-1"
+unit = "—"
+source = "https://github.com/apache/tvm-vta/blob/main/config/pkg_config.py"
+
+[[spec]]
+category = "Process"
+parameter = "FPGA fabric node of the Pynq target"
+value = "28"
+unit = "nm"
+source = "https://tvm.incubator.apache.org/2018/07/12/vta-release-announcement"
+
+[[spec]]
+category = "Software"
+parameter = "Compiler and runtime"
+value = "TVM compiler back end; driver and JIT runtime; RPC deployment"
+unit = "—"
+source = "https://github.com/apache/tvm-vta"
+
+[[spec]]
+category = "Software"
+parameter = "Hardware description / toolchain"
+value = "Vivado HLS C++ (Xilinx toolchain only)"
+unit = "—"
+source = "https://tvm.apache.org/docs/topic/vta/dev/hardware.html"

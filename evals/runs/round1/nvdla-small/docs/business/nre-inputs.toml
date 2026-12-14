@@ -1,0 +1,147 @@
+# NRE inputs for Project Lynx (nre-cost-model skill). USD, 2017 prices.
+# First scenario is the pilot. With no open-PDK shuttle available to the team in 2017
+# (shuttle-selection section of nre-cost-model.md), the pilot is the FPGA reference platform.
+
+[meta]
+currency = "USD"
+
+[tags]
+A1 = "FPGA development boards for the reference platform (two per site at two sites)."
+A2 = "Price of a high-end FPGA development board in 2017; recalled list-price class, not a quote."
+A3 = "FPGA vendor tool seats for the pilot team."
+A4 = "Cost per FPGA tool seat per year; not a quote."
+A5 = "Months of regression and FPGA build compute."
+A6 = "Monthly compute cost for regressions and FPGA builds."
+A7 = "People-months for the FPGA pilot: integration, bring-up, driver, golden model."
+A8 = "Fully loaded cost per person-month at a large US processor company in 2017."
+A9 = "No tape-out in the pilot: silicon cost is zero."
+A10 = "Contingency on the pilot scenario."
+A11 = "People-months for the first open release of the smallest configuration: RTL, verification environment, compiler, Linux driver, documentation."
+A12 = "Months of commercial simulation and synthesis licences charged to the project."
+A13 = "Monthly charge for those licences."
+A14 = "Months of release compute (regressions, nightly synthesis)."
+A15 = "Monthly compute cost for the release."
+A16 = "Legal review of the permissive licence and patent grant, open-source compliance."
+A17 = "Contingency on the release scenario."
+A18 = "Commercial MPW area for an optional validation test chip in a 28 nm-class node."
+A19 = "MPW price per mm2 in a 28 nm-class node; estimate, not a quote."
+A20 = "Package and test for test-chip samples; estimate."
+A21 = "Bring-up boards for the test chip; estimate."
+A22 = "People-months for the optional test chip (physical design, DFT, bring-up)."
+A23 = "Contingency on the test-chip scenario."
+A24 = "Commercial EDA licences for physical design of the test chip; months."
+A25 = "Monthly charge for physical-design licences; estimate."
+
+# --- Scenario 1: FPGA reference platform pilot -------------------------------------
+[[scenario]]
+id = "pilot-fpga-reference"
+name = "Pilot: FPGA reference platform running RTL, driver and compiler end to end"
+contingency = { value = 0.2, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No tape-out in the pilot"
+  quantity = { value = 0, tag = "A9" }
+  unit_cost = { value = 0, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "FPGA development boards"
+  quantity = { value = 4, tag = "A1" }
+  unit_cost = { value = 7000, tag = "A2" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "FPGA tool seats (seat-years)"
+  quantity = { value = 4, tag = "A3" }
+  unit_cost = { value = 3000, tag = "A4" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Regression and FPGA build compute (months)"
+  quantity = { value = 12, tag = "A5" }
+  unit_cost = { value = 5000, tag = "A6" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "FPGA integration, bring-up, driver, golden model (people-months)"
+  quantity = { value = 30, tag = "A7" }
+  unit_cost = { value = 20000, tag = "A8" }
+
+# --- Scenario 2: first open release of the smallest configuration -------------------
+[[scenario]]
+id = "ip-release-v1"
+name = "Open release v1: RTL, verification, compiler, driver, documentation"
+contingency = { value = 0.25, tag = "A17" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No tape-out in the release"
+  quantity = { value = 0, tag = "A9" }
+  unit_cost = { value = 0, tag = "A9" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial simulation and synthesis (months)"
+  quantity = { value = 12, tag = "A12" }
+  unit_cost = { value = 50000, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Release regressions and nightly synthesis (months)"
+  quantity = { value = 12, tag = "A14" }
+  unit_cost = { value = 10000, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Licence, patent-grant and open-source compliance review"
+  quantity = { value = 1, tag = "A16" }
+  unit_cost = { value = 150000, tag = "A16" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Release team (people-months)"
+  quantity = { value = 180, tag = "A11" }
+  unit_cost = { value = 20000, tag = "A8" }
+
+# --- Scenario 3: optional validation test chip (deferred) ---------------------------
+[[scenario]]
+id = "testchip-mpw-28nm"
+name = "Optional validation test chip on a commercial 28 nm-class MPW (estimate only)"
+contingency = { value = 0.3, tag = "A23" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "MPW area (mm2)"
+  quantity = { value = 4, tag = "A18" }
+  unit_cost = { value = 15000, tag = "A19" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Physical-design licences (months)"
+  quantity = { value = 6, tag = "A24" }
+  unit_cost = { value = 60000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Sample packaging"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 20000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Sample test"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 30000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Test-chip bring-up boards"
+  quantity = { value = 4, tag = "A21" }
+  unit_cost = { value = 5000, tag = "A21" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Physical design, DFT and bring-up (people-months)"
+  quantity = { value = 40, tag = "A22" }
+  unit_cost = { value = 20000, tag = "A8" }

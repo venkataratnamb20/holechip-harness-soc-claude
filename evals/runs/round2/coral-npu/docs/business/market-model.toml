@@ -1,0 +1,38 @@
+# Adoption-mode model for Wren (as of 2025-01-01). Run:
+# python3 skills/market-sizing/scripts/market_model.py docs/business/market-model.toml --strict
+
+[meta]
+currency = "USD"
+year = 2025
+mode = "adoption"
+unit_label = "adopting SoC designs"
+max_ratio = { value = 3.0, tag = "A10" }
+
+[tags]
+S2 = "IDC press release 2024-12-16: 538 M wearables shipped in 2024 (+6.1%); hearables +10.3% in 2024; 2025 growth 3.9%. https://www.idc.com/resource-center/press-releases/wearables-to-face-continued-growth-while-giving-way-to-new-form-factors-according-to-idc/"
+A1 = "New wearable and hearable SoC designs started per year worldwide; team estimate from the device volume [S2] and typical vendor counts, Low confidence."
+A2 = "Share of those designs that include an NPU block by 2025."
+A3 = "Displaced NPU IP licence fee per design an adopter avoids (royalty-free); team estimate."
+A4 = "Serviceable share: designs whose vendor accepts a RISC-V control core and an open toolchain."
+A5 = "Obtainable share of serviceable designs by year 3 after release."
+A6 = "New IoT microcontroller and sensor SoC designs started per year; team estimate, Low confidence."
+A7 = "Share of IoT designs adding an NPU block by 2025."
+A8 = "Serviceable share of IoT designs (RISC-V accepted)."
+A9 = "Obtainable share of IoT designs by year 3."
+A10 = "Method setting: allowed factor between bottom-up and top-down."
+
+[[segment]]
+name = "Wearable and hearable SoC designs"
+units = { value = 150, tag = ["S2", "A1"] }
+attach_rate = { value = 0.5, tag = "A2" }
+value_per_unit = { value = 1000000, tag = "A3" }
+serviceable_share = { value = 0.4, tag = "A4" }
+obtainable_share = { value = 0.15, tag = "A5" }
+
+[[segment]]
+name = "IoT microcontroller and sensor SoC designs"
+units = { value = 300, tag = "A6" }
+attach_rate = { value = 0.3, tag = "A7" }
+value_per_unit = { value = 1000000, tag = "A3" }
+serviceable_share = { value = 0.5, tag = "A8" }
+obtainable_share = { value = 0.1, tag = "A9" }

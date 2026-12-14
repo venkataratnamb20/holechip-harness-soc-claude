@@ -1,0 +1,41 @@
+# Bottom-up adoption-value model for Heron (concept year 2019).
+# Run: python3 skills/market-sizing/scripts/market_model.py docs/business/market-model.toml
+# "asp" is a value-equivalent per adopter per year (avoided engineering or
+# sponsorship value), because the permissive licence rules out sales revenue.
+
+[meta]
+currency = "USD"
+year = 2019
+max_ratio = { value = 3.0, tag = "A13" }
+
+[tags]
+S1 = "Project Heron concept brief, 2019: users are architecture researchers, students, instructors; secondary start-ups and industry ML-SoC teams."
+S2 = "Edge AI and Vision Alliance (Tractica data), 2019-05-07: deep learning chipset shipments 164.9 M units in 2018, more than 2.9 B units a year and USD 72.6 B by 2025. https://www.edge-ai-vision.com/2019/05/deep-learning-chipset-shipments-to-increase-to-2-9-billion-units-annually-by-2025/"
+A1 = "Academic groups worldwide doing computer-architecture or VLSI-systems research that could adopt an RTL accelerator platform; team estimate from conference author lists, Low confidence."
+A2 = "Share of those groups working on ML accelerators or ML-SoC questions in 2019; team judgement."
+A3 = "Value per adopting group per year: about 12 student person-months of infrastructure avoided at USD 6,000 per person-month (A12)."
+A4 = "Serviceable share: groups able to use the lab's construction language, RISC-V generators and FPGA cloud simulation."
+A5 = "Obtainable share of serviceable groups by year 3 after release; comparable open platforms reach a minority of groups."
+A6 = "Industry ML-SoC prototyping projects started per year (start-ups and SoC teams); team estimate, Low confidence."
+A7 = "Share of those projects that evaluate an open reference accelerator before committing to IP."
+A8 = "Value per industry adopter per year: sponsorship, collaboration or avoided evaluation effort."
+A9 = "Serviceable share of industry projects that use RISC-V hosts or can integrate the generator's output."
+A10 = "Obtainable share of serviceable industry projects by year 3."
+A13 = "Method setting: bottom-up and top-down may differ by this factor before the gap must be explained."
+A12 = "Loaded cost of one graduate-student person-month (stipend, tuition share, overhead)."
+
+[[segment]]
+name = "Academic research and teaching adoption"
+units = { value = 400, tag = "A1" }
+attach_rate = { value = 0.25, tag = "A2" }
+asp = { value = 72000, tag = "A3" }
+serviceable_share = { value = 0.5, tag = "A4" }
+obtainable_share = { value = 0.2, tag = "A5" }
+
+[[segment]]
+name = "Industry ML-SoC prototyping"
+units = { value = 150, tag = "A6" }
+attach_rate = { value = 0.3, tag = "A7" }
+asp = { value = 50000, tag = "A8" }
+serviceable_share = { value = 0.3, tag = "A9" }
+obtainable_share = { value = 0.1, tag = "A10" }

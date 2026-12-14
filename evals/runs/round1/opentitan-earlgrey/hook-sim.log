@@ -1,0 +1,33 @@
+### 1. PreToolUse Edit on frozen srs.md -> npu-guard --hook
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "docs/requirements/srs.md is frozen by 'docs/requirements/**' after a passed gate. Changes need an engineering change order: run `npu-state eco open --path docs/requirements/srs.md --reason \"...\"`, then retry, and close the ECO with `npu-state eco close ECO-NNN` when done."}}
+exit=0
+### 1b. Same, with an open ECO for srs.md -> expect allow
+ECO-001 open for docs/requirements/srs.md.
+Close it when done: npu-state eco close ECO-001
+exit=0
+ECO-001 closed.
+### 1c. PreToolUse Write on frozen docs/business/mrd.md, relative path
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "docs/business/mrd.md is frozen by 'docs/business/mrd.md' after a passed gate. Changes need an engineering change order: run `npu-state eco open --path docs/business/mrd.md --reason \"...\"`, then retry, and close the ECO with `npu-state eco close ECO-NNN` when done."}}
+exit=0
+### 2. PostToolUse on a temporarily broken srs.md -> npu-trace validate --hook
+{"decision": "block", "reason": "npu-trace: 2 problems in docs/requirements/srs.md:\n- line 56 [shall] Requirement: requirement must contain the word 'shall'\n- line 119 [enum] Priority: 'Mandatory' must be one of: Must, Should, Could"}
+exit=0
+### 2b. PostToolUse on a file outside the validated dirs (CLAUDE.md) -> expect silent
+exit=0
+### 2c. Stop hook with the broken file while S3 is active
+S3 started with /npu:requirements; stage is now S4.
+{"decision": "block", "reason": "npu: /npu:requirements (S3) is not finished. `npu-gate check G2` fails: srs_valid, trace_complete. Fix these (run the command for details), or run `npu-state end` if you are deliberately stopping (for example while a subagent is still writing)."}
+exit=0
+restored srs.md: identical
+### 3. SessionStart -> npu-state context --hook
+{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "npu chip project 'kestrel': stage S4 (running: /npu:requirements).\nNo open gate ahead of this stage.\nFrozen (edit only with an open ECO): docs/business/mrd.md, docs/requirements/**, docs/business/**", "watchPaths": ["/home/claude/holechip-harness-soc-claude/evals/runs/round1/opentitan-earlgrey/.npu/state.json", "/home/claude/holechip-harness-soc-claude/evals/runs/round1/opentitan-earlgrey/config/gates.toml"]}}
+exit=0
+### 4a. Stop hook, stage active, stop_hook_active=false, files green
+exit=0
+### 4b. Stop hook, stage active, stop_hook_active=true
+exit=0
+No stage command is running now.
+### 4c. Stop hook, no stage active
+exit=0
+### 5. Hooks outside an npu project (CLAUDE_PROJECT_DIR=/tmp)
+exit=0

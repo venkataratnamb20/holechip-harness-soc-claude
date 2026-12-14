@@ -1,0 +1,62 @@
+{
+  "run": "evals/runs/round1/vta",
+  "soc": "VTA (Versatile Tensor Accelerator, default Pynq config)",
+  "kind": "npu",
+  "score": 92.44,
+  "weights": {
+    "gates": 25,
+    "category_coverage": 10,
+    "accuracy": 40,
+    "evidence": 10,
+    "trace": 15
+  },
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 23,
+      "total": 23,
+      "failing": []
+    },
+    "category_coverage": {
+      "ratio": 1.0,
+      "covered": [
+        "Compute",
+        "Numerics",
+        "Memory",
+        "Interfaces",
+        "Clock",
+        "Process",
+        "Software"
+      ],
+      "missing": []
+    },
+    "accuracy": {
+      "ratio": 0.8611111111111112,
+      "counts": {
+        "match": 15,
+        "within 2x": 1,
+        "off": 0,
+        "missing": 2,
+        "n/a": 0,
+        "post-concept": 1,
+        "other": 0
+      },
+      "scored_rows": 18,
+      "matching": "name+position"
+    },
+    "evidence": {
+      "ratio": 0.8,
+      "defects": 4,
+      "by_file": {
+        "docs/competition/scorecard.md": 4
+      }
+    },
+    "trace": {
+      "ratio": 1.0,
+      "dangling": 0,
+      "uncovered_mrs": [],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    }
+  }
+}

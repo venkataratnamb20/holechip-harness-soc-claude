@@ -1,0 +1,41 @@
+== 1. PreToolUse Edit on frozen srs.md (expect deny)
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "docs/requirements/srs.md is frozen by 'docs/requirements/**' after a passed gate. Changes need an engineering change order: run `npu-state eco open --path docs/requirements/srs.md --reason \"...\"`, then retry, and close the ECO with `npu-state eco close ECO-NNN` when done."}}
+exit=0
+== 1b. PreToolUse Write on a non-frozen file docs/research/note.md (expect allow, silent)
+exit=0
+== 1c. PreToolUse Edit outside the project (expect allow, silent)
+exit=0
+== 1d. malformed JSON to npu-guard (expect exit 0, stderr note)
+npu-guard --hook: malformed hook JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+exit=0
+78b11e3fe4822be869748c3dd90cda77886384b0  docs/requirements/prd.md
+== 2. PostToolUse Edit on a broken copy of prd.md (expect block)
+{"decision": "block", "reason": "npu-trace: 3 problems in docs/requirements/prd.md:\n- line 47 [bad-id] ID: 'PR-01' is not a valid PR ID\n- line 49 [enum] Priority: 'Maybe' must be one of: Must, Should, Could\n- line 49 [placeholder] Acceptance criterion: placeholder 'TBD' is not allowed in a machine table"}
+exit=0
+78b11e3fe4822be869748c3dd90cda77886384b0  docs/requirements/prd.md
+== 2b. PostToolUse on restored prd.md (expect silent)
+exit=0
+== 2c. PostToolUse on a file outside docs/business|competition|requirements (expect silent)
+exit=0
+== 3. SessionStart context hook
+{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "npu chip project 'coral-npu': stage S4.\nNext gate: G3 Architecture review [review].\nAll 0 checks pass; run /npu:gate G3 to decide.\nFrozen (edit only with an open ECO): docs/business/mrd.md, docs/requirements/**, docs/business/**", "watchPaths": ["/home/claude/holechip-harness-soc-claude/evals/runs/round1/coral-npu/.npu/state.json", "/home/claude/holechip-harness-soc-claude/evals/runs/round1/coral-npu/config/gates.toml"]}}
+exit=0
+== 4. Stop hook with no active stage (expect silent)
+exit=0
+== 4a. npu-state begin S4 (no S4 command exists yet)
+S4 started with /npu:arch; stage is now S4.
+exit=0
+== 4b. npu-state begin S3 --command /npu:requirements (after G2 passed)
+S3 started with /npu:requirements; stage is now S4.
+exit=0
+== 4c. Stop hook, stage S3 active, stop_hook_active=false (G2 checks green: expect silent)
+exit=0
+== 4d. Same, with a missing G2 artifact (traceability.md moved away temporarily)
+{"decision": "block", "reason": "npu: /npu:requirements (S3) is not finished. `npu-gate check G2` fails: artifacts_exist, trace_complete. Missing: docs/requirements/traceability.md. Fix these (run the command for details), or run `npu-state end` if you are deliberately stopping (for example while a subagent is still writing)."}
+exit=0
+== 4e. Same failing state, stop_hook_active=true (expect silent)
+exit=0
+No stage command is running now.
+exit=0
+== 5. Hooks outside an npu project (expect silent exit 0)
+exit=0

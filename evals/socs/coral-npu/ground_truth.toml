@@ -1,0 +1,191 @@
+# Ground truth for the retro-spec evaluation of Google Coral NPU (base design).
+# Every value below was read on the page given in `source` (checked 2026-12-13).
+# Format: docs/dev/phase1-contract.md section 12. Categories: section 4 Spec table.
+
+[meta]
+name = "Coral NPU (base design)"
+kind = "npu"
+repo = "https://github.com/google-coral/coralnpu"
+license = "Apache-2.0"
+year = 2025
+sources = [
+  "https://developers.googleblog.com/en/introducing-coral-npu-a-full-stack-platform-for-edge-ai/",
+  "https://research.google/blog/coral-npu-a-full-stack-platform-for-edge-ai/",
+  "https://developers.google.com/coral/guides/product-brief",
+  "https://developers.google.com/coral/guides/hardware/datasheet",
+  "https://developers.google.com/coral/guides/hardware/arch_ml",
+  "https://github.com/google-coral/coralnpu/blob/main/doc/overview.md",
+  "https://github.com/google-coral/coralnpu/blob/main/synthesis/BUILDING_CORALNPU_WITH_OPENROAD.md",
+]
+notes = """
+Announced 2025-10-15 (Google developers blog); the matrix engine was then 'still under development'.
+Repo main checked at commit d5e3d855 (2026-12-11). No clock frequency, absolute power or silicon
+area has been published for production silicon; the 200 MHz / 441.5 um figures are from the
+repo's open-source OpenROAD flow on the predictive ASAP7 PDK and are marked work in progress.
+'512 GOPS range' and 'a few milliwatts' are the blog's own wording (qualitative class, not a
+datasheet limit). ISA strings differ between pages: product brief rv32imf_zve32x_zicsr_zifencei_zbb,
+datasheet RV32IMF_Zve32f_Zvt; both are RVV 1.0 Zve32 profiles. CHERI is a stated design goal,
+not a shipping feature. First production silicon: Synaptics Astra SL2610 (Torq NPU subsystem).
+Brief gives away: always-on wearables/hearables market, open RISC-V base, open toolchain from
+mainstream ML frameworks, royalty-free licence.
+"""
+
+[[spec]]
+category = "Compute"
+parameter = "Matrix engine MACs per cycle"
+value = "256"
+unit = "MACs/cycle (8-bit multiplies)"
+source = "https://developers.google.com/coral/guides/hardware/arch_ml"
+
+[[spec]]
+category = "Compute"
+parameter = "Matrix engine geometry (typical)"
+value = "N=8, M=8, K=4"
+unit = "—"
+source = "https://developers.google.com/coral/guides/hardware/arch_ml"
+
+[[spec]]
+category = "Compute"
+parameter = "Performance class of the base design"
+value = "512"
+unit = "GOPS (stated as 'the 512 GOPS range')"
+source = "https://developers.googleblog.com/en/introducing-coral-npu-a-full-stack-platform-for-edge-ai/"
+
+[[spec]]
+category = "Compute"
+parameter = "Instruction set"
+value = "RV32IMF + RISC-V Vector 1.0 (Zve32x/Zve32f), Zicsr, Zifencei, Zbb"
+unit = "—"
+source = "https://developers.google.com/coral/guides/product-brief"
+
+[[spec]]
+category = "Compute"
+parameter = "Pipeline and dispatch"
+value = "4-stage pipeline; 4-way scalar dispatch, 2-way vector dispatch"
+unit = "—"
+source = "https://developers.google.com/coral/guides/product-brief"
+
+[[spec]]
+category = "Compute"
+parameter = "Vector length (default, parameterizable up to 1024)"
+value = "128"
+unit = "bits (VLEN)"
+source = "https://developers.google.com/coral/guides/hardware/datasheet"
+
+[[spec]]
+category = "Numerics"
+parameter = "Supported data types"
+value = "int8, int16, FP32, FP16, BF16"
+unit = "—"
+source = "https://developers.google.com/coral/guides/product-brief"
+
+[[spec]]
+category = "Numerics"
+parameter = "Matrix engine accumulator width"
+value = "32"
+unit = "bits"
+source = "https://developers.google.com/coral/guides/hardware/arch_ml"
+
+[[spec]]
+category = "Memory"
+parameter = "Instruction TCM (default)"
+value = "8"
+unit = "KB"
+source = "https://developers.google.com/coral/guides/hardware/datasheet"
+
+[[spec]]
+category = "Memory"
+parameter = "Data TCM (default)"
+value = "32"
+unit = "KB"
+source = "https://developers.google.com/coral/guides/hardware/datasheet"
+
+[[spec]]
+category = "Memory"
+parameter = "TCM 'Highmem' sizing option"
+value = "up to 1 MB ITCM / 1 MB DTCM"
+unit = "—"
+source = "https://github.com/google-coral/coralnpu/blob/main/doc/overview.md"
+
+[[spec]]
+category = "Interfaces"
+parameter = "System interconnect"
+value = "dual AXI4 128-bit (master for DMA/memory, slave for host control)"
+unit = "—"
+source = "https://developers.google.com/coral/guides/product-brief"
+
+[[spec]]
+category = "Interfaces"
+parameter = "Alternative interconnect variant"
+value = "TileLink-UL"
+unit = "—"
+source = "https://github.com/google-coral/coralnpu/blob/main/doc/overview.md"
+
+[[spec]]
+category = "Power"
+parameter = "Power class of the base design"
+value = "a few milliwatts"
+unit = "mW (qualitative)"
+source = "https://developers.googleblog.com/en/introducing-coral-npu-a-full-stack-platform-for-edge-ai/"
+
+[[spec]]
+category = "Power"
+parameter = "Power management feature"
+value = "Wait-For-Interrupt (WFI) clock gating"
+unit = "—"
+source = "https://developers.google.com/coral/guides/product-brief"
+
+[[spec]]
+category = "Debug"
+parameter = "Debug infrastructure"
+value = "JTAG TAP controller with GDB support"
+unit = "—"
+source = "https://developers.google.com/coral/guides/product-brief"
+
+[[spec]]
+category = "Software"
+parameter = "Compilers and frameworks"
+value = "IREE, TFLM and MLIR compilers; TensorFlow, JAX, PyTorch front ends"
+unit = "—"
+source = "https://developers.googleblog.com/en/introducing-coral-npu-a-full-stack-platform-for-edge-ai/"
+
+[[spec]]
+category = "Security"
+parameter = "Memory safety / compartmentalisation"
+value = "CHERI support being designed (design goal, not shipping)"
+unit = "—"
+source = "https://research.google/blog/coral-npu-a-full-stack-platform-for-edge-ai/"
+
+[[spec]]
+category = "Process"
+parameter = "Reference implementation flows"
+value = "validated on GlobalFoundries 22FDX and TSMC advanced nodes"
+unit = "—"
+source = "https://developers.google.com/coral/guides/product-brief"
+
+[[spec]]
+category = "Process"
+parameter = "Open-source physical flow PDK (repo reference flow, WIP)"
+value = "ASAP7 7.5T predictive PDK"
+unit = "—"
+source = "https://github.com/google-coral/coralnpu/blob/main/synthesis/BUILDING_CORALNPU_WITH_OPENROAD.md"
+post_concept = true
+post_concept_note = "Work-in-progress reference flow added to the repo in Oct 2026; not the product's target process."
+
+[[spec]]
+category = "Clock"
+parameter = "Target clock, open-source OpenROAD ASAP7 flow (RvvCoreMiniAxi, WIP)"
+value = "200"
+unit = "MHz"
+source = "https://github.com/google-coral/coralnpu/blob/main/synthesis/BUILDING_CORALNPU_WITH_OPENROAD.md"
+post_concept = true
+post_concept_note = "From the WIP ASAP7 reference flow added in Oct 2026; no product clock has been published."
+
+[[spec]]
+category = "Area"
+parameter = "Die footprint, open-source OpenROAD ASAP7 flow (RvvCoreMiniAxi, WIP)"
+value = "441.5 x 441.5"
+unit = "µm"
+source = "https://github.com/google-coral/coralnpu/blob/main/synthesis/BUILDING_CORALNPU_WITH_OPENROAD.md"
+post_concept = true
+post_concept_note = "From the WIP ASAP7 reference flow added in Oct 2026, on a predictive PDK; not a product die."

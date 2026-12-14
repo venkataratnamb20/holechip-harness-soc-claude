@@ -1,0 +1,112 @@
+# NRE inputs for Project Finch (academic, open-shuttle pilot). USD; as-of 2024-06-30.
+[meta]
+currency = "USD"
+
+[tags]
+S1 = "Efabless chipIgnite launch, Business Wire 2021-05-20: USD 9,750 per project, 10 mm2 SKY130, 100 QFN or 300 WCSP parts and five evaluation boards. https://www.businesswire.com/news/home/20210520005351/en"
+A1 = "IHP Free MPW seats carry no silicon charge for non-commercial open-source designs (programme name and funding statement; the page does not state the charge)."
+A2 = "Packaging of the bare dies from the free MPW into a low-cost standard package by a packaging service, per tape-out."
+A3 = "Lab boards for bring-up per tape-out."
+A4 = "Price per lab board."
+A5 = "Open-source flow (Yosys, OpenROAD, KLayout, Verilator): zero licence cost."
+A6 = "Months of CI compute per course round."
+A7 = "Monthly CI compute cost."
+A8 = "People-months for the first tape-out: two students for six weeks plus supervision."
+A9 = "Funded academic cost per person-month (student assistant or doctoral rate)."
+A10 = "Contingency."
+A11 = "Course rounds funded over the grant."
+A12 = "People-months per course round to prepare the template and support students."
+A13 = "Student teams taping out over all rounds."
+A14 = "Adopting teams for the first chip, from the adoption SOM in market sizing (about 8.5 by year 3)."
+A15 = "Paid backup seat per round if free MPW area is not granted (chipIgnite price of 2021, 2024 price unverified)."
+
+[[scenario]]
+id = "pilot-ihp-freempw"
+kind = "open-shuttle"
+name = "First student chip on the IHP Free MPW (SG13G2)"
+contingency = { value = 0.2, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "IHP Free MPW seat"
+  quantity = { value = 1, tag = "A1" }
+  unit_cost = { value = 0, tag = "A1" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Package bare dies (QFN)"
+  quantity = { value = 1, tag = "A2" }
+  unit_cost = { value = 2000, tag = "A2" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Lab boards"
+  quantity = { value = 5, tag = "A3" }
+  unit_cost = { value = 300, tag = "A4" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI compute (months)"
+  quantity = { value = 3, tag = "A6" }
+  unit_cost = { value = 100, tag = "A7" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Two students and supervision (people-months)"
+  quantity = { value = 4, tag = "A8" }
+  unit_cost = { value = 5000, tag = "A9" }
+
+  [scenario.adoption]
+  label = "adopting team"
+  count = { value = 8, tag = "A14" }
+
+[[scenario]]
+id = "course-rounds-paid-backup"
+kind = "open-shuttle"
+name = "Yearly course tape-outs, costed on the paid backup seat"
+contingency = { value = 0.2, tag = "A10" }
+rounds = { value = 3, tag = "A11" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Paid open-PDK seat with packaged parts"
+  per_round = true
+  quantity = { value = 1, tag = "A15" }
+  unit_cost = { value = 9750, tag = "S1" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Lab boards"
+  per_round = true
+  quantity = { value = 5, tag = "A3" }
+  unit_cost = { value = 300, tag = "A4" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow"
+  quantity = { value = 1, tag = "A5" }
+  unit_cost = { value = 0, tag = "A5" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI compute (months)"
+  per_round = true
+  quantity = { value = 3, tag = "A6" }
+  unit_cost = { value = 100, tag = "A7" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Template and student support (people-months)"
+  per_round = true
+  quantity = { value = 2, tag = "A12" }
+  unit_cost = { value = 5000, tag = "A9" }
+
+  [scenario.adoption]
+  label = "student team"
+  count = { value = 12, tag = "A13" }

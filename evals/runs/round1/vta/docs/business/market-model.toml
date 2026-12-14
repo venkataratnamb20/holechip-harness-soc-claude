@@ -1,0 +1,36 @@
+# Market model for the Otter open accelerator (vta eval run), model year 2018, USD.
+# The accelerator is free open source; the model sizes adoption and the board
+# spend it enables (a value-equivalent, not revenue). See market-sizing.md.
+
+[meta]
+currency = "USD"
+year = 2018
+max_ratio = { value = 3.0, tag = "A7" }
+
+[tags]
+S1 = "CNX Software, 15 Jun 2018: PYNQ-Z1 (XC7Z020) board at USD 199 from Digilent. https://cnx-software.com/2018/06/15/pynq-z1-fpga-python-board"
+A1 = "Researchers and students per year in ML-systems, compiler and computer-architecture courses and labs worldwide who could use an open accelerator; team judgement."
+A2 = "Share of them who run on a physical FPGA board in a year; team judgement."
+A3 = "Share reachable through the compiler project's community and its RPC workflow; team judgement."
+A4 = "Share of reachable users adopting the accelerator by year 3; team judgement."
+A5 = "Lab seats per year in courses that could adopt a teaching kit: about 500 courses with 20 seats each; team judgement."
+A6 = "Share of those seats that use a physical FPGA board rather than the simulator; team judgement."
+A7 = "Method setting: allowed factor between bottom-up and top-down TAM (no top-down anchor is used in this model)."
+A8 = "Share of courses reachable through the community; team judgement."
+A9 = "Share of reachable courses adopting by year 3; team judgement."
+
+[[segment]]
+name = "Research users running on FPGA boards (board spend enabled)"
+units = { value = 20000, tag = "A1" }
+attach_rate = { value = 0.10, tag = "A2" }
+asp = { value = 199.0, tag = "S1" }
+serviceable_share = { value = 0.5, tag = "A3" }
+obtainable_share = { value = 0.2, tag = "A4" }
+
+[[segment]]
+name = "Teaching-kit courses (board seats enabled)"
+units = { value = 10000, tag = "A5" }
+attach_rate = { value = 0.5, tag = "A6" }
+asp = { value = 199.0, tag = "S1" }
+serviceable_share = { value = 0.4, tag = "A8" }
+obtainable_share = { value = 0.1, tag = "A9" }

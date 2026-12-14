@@ -1,0 +1,218 @@
+# Rubric for the gemmini run (Project Heron, concept 2019). Scores 1-5.
+# adaptability = fit for a non-NLP or non-commercial project such as this one.
+
+[init]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Clear five steps. The PDK enum only offers open PDKs, so a lab test chip on a commercial node cannot be recorded (F-06)."
+
+[concept]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 3
+output_quality = 4
+comment = "Good delegation brief and partial G1 check; nothing about an as-of date for retrospective concepts (F-04)."
+
+[compete]
+clarity = 5
+completeness = 3
+correctness = 5
+adaptability = 3
+output_quality = 4
+comment = "Step 3.2 omits the S2 update of business-case.md (F-11)."
+
+[requirements]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 3
+output_quality = 5
+comment = "The PRD, SRS, detail, budget, spec, matrix order gave a complete trace first time."
+
+[gate]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 4
+comment = "Auto, review and approve modes are clear. The CLI does not enforce the G3+ 'not built' rule (F-02)."
+
+[gate-review]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 5
+comment = "Checklists are useful. G1-H3 is LLM-specific and G0-H5 cannot pass with the template (F-17)."
+
+[harness-setup]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "The ECO paragraph contradicts the CLI (F-10). The git check is fooled by nested repos (F-20)."
+
+[eda-env-doctor]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "The doctor and lock worked first time."
+
+[risk-register]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "The seed rows assume an open-PDK pilot, which is only partly relevant here."
+
+[product-ideation]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 2
+output_quality = 4
+comment = "The segment grid is NLP-only and the commercial-buyer framing needed reinterpretation for an academic project."
+
+[market-sizing]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 1
+output_quality = 3
+comment = "Revenue-only model; no open-source or academic path; anchors from 2025 (F-07, F-04)."
+
+[nlp-workload-catalogue]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "No CNN class and no host-relative speedup metric; MLPerf references are from 2026 (F-08)."
+
+[nre-cost-model]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "The script is excellent. The forced open-PDK first scenario and break-even do not fit a grant-funded project (F-06)."
+
+[shuttle-selection]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 1
+output_quality = 3
+comment = "Its 'today' anchoring and 2026 programme list are unusable for a 2019 concept or a commercial MPW (F-04)."
+
+[business-case]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Revenue scenarios had to become value-equivalent ratios."
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "The need-writing and differentiator test transfer to any product."
+
+[datasheet-mining]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Good hygiene rules. The seed list leaks eval targets (F-05) and the lint ID warning contradicts the column guide (F-15)."
+
+[benchmark-normalization]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 3
+output_quality = 4
+comment = "Its 'Not comparable yet' section is valuable. The unit vocabulary lacks frames/s (F-08)."
+
+[competitor-scorecard]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "The default criteria are LLM-only. The generated totals line is untagged (F-09)."
+
+[prd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "The 29148 checklist is practical."
+
+[system-requirements-spec]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 5
+comment = "The patterns assume a Tiny Tapeout pilot. It does not ask for absolute throughput next to relative targets (F-12)."
+
+[interface-spec]
+clarity = 4
+completeness = 4
+correctness = 5
+adaptability = 2
+output_quality = 4
+comment = "PCIe, LPDDR and Tiny Tapeout pin-budget centric; an SoC-internal IP block needed reinterpretation."
+
+[power-state-spec]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "The 'IP block' mapping style fitted."
+
+[ppa-budget]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 5
+comment = "The rollup checker is strong. There are no area or power anchors per MAC or per Mbit (PE area 2.2x off), and the 'same tag' rule is ill-defined (F-18)."
+
+[target-spec-sheet]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "The 'no new numbers' rule kept the derived throughput out (F-12)."
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "It worked first time."
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "The template's {{...}} placeholders were filled by hand."

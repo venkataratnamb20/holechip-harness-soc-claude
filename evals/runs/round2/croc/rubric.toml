@@ -1,0 +1,217 @@
+# Rubric for the round-2 croc eval run. Scores 1-5 (5 best); adaptability = fit for a non-NPU academic teaching SoC.
+
+[init]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "New --as-of/--pilot/--business-model/--kind fit an academic open-shuttle SoC; PDK must be fixed before shuttle selection."
+
+[harness-setup]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "KIND/PILOT/AS_OF placeholders and close-not-delete seed risks work; git check reports the parent repo correctly."
+
+[eda-env-doctor]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Unchanged; fine."
+
+[risk-register]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Closing seed risks with reasons is clear."
+
+[concept]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Academic and as-of guidance explicit; S1 differentiator rule clear."
+
+[product-ideation]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Non-revenue Value anchors fit a teaching chip."
+
+[market-sizing]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Adoption mode and multi-tag inputs work; template example nearly matches this brief."
+
+[nlp-workload-catalogue]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Leads with success criteria, but no step to rank conflicting criteria (readability vs CoreMark) or size program memory."
+
+[nre-cost-model]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Rounds, per_round lines and cost per adopter work."
+
+[shuttle-selection]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Scoring script good; as-of pages unreadable (archive blocked) with no fallback; ranking sensitive to single scores."
+
+[business-case]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Adoption scenarios and S2 section clear."
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Hypothesis then agreed differentiators flowed well."
+
+[compete]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Business-case refresh and risk refresh now explicit."
+
+[datasheet-mining]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Blind runs withhold open-ip-landscape.md yet the procedure tells Claude to read it."
+
+[benchmark-normalization]
+clarity = 4
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "MCU units accepted; 'lines' still outside vocabulary."
+
+[competitor-scorecard]
+clarity = 4
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "Totals text tagged now; profile table must be named after the project profile, not documented in the template."
+
+[requirements]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "New order (budget before power states and interfaces) removed invented numbers."
+
+[prd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Teaching-chip line useful."
+
+[system-requirements-spec]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "Pilot-only products fit awkwardly in [Pilot]/[Prod]/[Both] scope tags."
+
+[ppa-budget]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 5
+output_quality = 4
+comment = "Logic-size and anchors sections good; tag-per-cell rule unclear from the pitfall wording; no density anchor guidance when none is found."
+
+[interface-spec]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Role checklist produced justified instance counts; address widths now prompted."
+
+[power-state-spec]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Reading numbers from the budget avoided guesses."
+
+[target-spec-sheet]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Categories-not-covered section and the often-missed rows list helped."
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Flagged six Must+Test REQs at once."
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 4
+comment = "Three ADRs; checklist G2-H5 wording maps to them."
+
+[gate]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Auto mode now asks the human items for G1 and G2."
+
+[gate-review]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Checklists read against pilot, business model and as-of date."

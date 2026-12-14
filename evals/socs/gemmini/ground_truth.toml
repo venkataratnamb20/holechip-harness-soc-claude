@@ -1,0 +1,184 @@
+# Ground truth for the retro-spec evaluation of Berkeley Gemmini (default configuration).
+# Every value below was read on the page given in `source` (checked 2026-12-13).
+# Format: docs/dev/phase1-contract.md section 12. Categories: section 4 Spec table.
+
+[meta]
+name = "Gemmini (default config)"
+kind = "npu"
+repo = "https://github.com/ucb-bar/gemmini"
+license = "BSD-3-Clause (Regents of the University of California)"
+year = 2019
+sources = [
+  "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala",
+  "https://raw.githubusercontent.com/ucb-bar/gemmini/master/README.md",
+  "https://ar5iv.labs.arxiv.org/html/1911.09925",
+  "https://arxiv.org/abs/1911.09925",
+]
+notes = """
+Gemmini is a generator; the reference point is defaultConfig in Configs.scala (master, commit
+27e74cd9, 2026-12-09). Configs.scala may change on master; re-check if a value no longer matches.
+Year = first public paper (arXiv 1911.09925, Nov 2019; DAC 2021 version); the LICENSE is dated 2018-2019.
+Paper rows (1 GHz, 22.8 FPS, area table) describe the evaluated 16x16 design synthesised in
+Intel 22FFL with one Rocket core; the paper's area table lists a 64 KB accumulator, while its
+'Base config' table lists 256 KB per core (internal conflict; the area-table value matches the
+default config). No absolute power figure is published in the paper.
+Brief gives away: RISC-V SoC host, research/education use, open source, FPGA simulation + tapeout.
+"""
+
+[[spec]]
+category = "Compute"
+parameter = "Systolic array size (default config: 1x1 tiles, 16x16 mesh)"
+value = "16 x 16"
+unit = "PEs"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Compute"
+parameter = "Dataflow (default config)"
+value = "output-stationary and weight-stationary, selectable at run time"
+unit = "—"
+source = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/README.md"
+
+[[spec]]
+category = "Compute"
+parameter = "ResNet50 inference throughput at 1 GHz (paper)"
+value = "22.8"
+unit = "frames/s"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Compute"
+parameter = "ResNet50 speedup over in-order Rocket CPU (paper)"
+value = "2670"
+unit = "x"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Numerics"
+parameter = "Input type (default config)"
+value = "SInt(8) (8-bit integer)"
+unit = "—"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Numerics"
+parameter = "Accumulator type (default config)"
+value = "SInt(32) (32-bit integer)"
+unit = "—"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Numerics"
+parameter = "Spatial-array output type (default config)"
+value = "SInt(20) (20-bit integer)"
+unit = "—"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+post_concept = true
+post_concept_note = "Default changed from SInt(19) (Dec 2019 Configs.scala) to SInt(20) in Nov 2021 (git history)."
+
+[[spec]]
+category = "Numerics"
+parameter = "Accumulator read-out scaling (default config)"
+value = "multiply by a float32 scale, int32 cast down to int8; optional ReLU/ReLU6"
+unit = "—"
+source = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/README.md"
+post_concept = true
+post_concept_note = "Float32 scaling first documented Sep 2021; the 2019 README scaled results by power-of-2 right shifts."
+
+[[spec]]
+category = "Memory"
+parameter = "Scratchpad capacity (default config)"
+value = "256"
+unit = "KiB"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Memory"
+parameter = "Scratchpad banks (default config)"
+value = "4"
+unit = "banks"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Memory"
+parameter = "Accumulator SRAM capacity (default config)"
+value = "64"
+unit = "KiB"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Memory"
+parameter = "Accumulator banks (default config)"
+value = "2"
+unit = "banks"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Memory"
+parameter = "Virtual memory: TLB entries shared by the DMAs (default config)"
+value = "4"
+unit = "entries"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Interfaces"
+parameter = "DMA bus width (default config)"
+value = "128"
+unit = "bits"
+source = "https://github.com/ucb-bar/gemmini/blob/master/src/main/scala/gemmini/Configs.scala"
+
+[[spec]]
+category = "Interfaces"
+parameter = "Host attachment"
+value = "RoCC port of a Rocket or BOOM RISC-V tile"
+unit = "—"
+source = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/README.md"
+
+[[spec]]
+category = "Clock"
+parameter = "Clock of the evaluated design (paper)"
+value = "1"
+unit = "GHz"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Area"
+parameter = "Accelerator plus one Rocket core, 16x16 / 256 KB / 64 KB, Intel 22FFL synthesis (paper)"
+value = "1029000"
+unit = "µm²"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Area"
+parameter = "Spatial array (16x16) area (paper)"
+value = "116000"
+unit = "µm²"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Area"
+parameter = "SRAM share of accelerator area (paper)"
+value = "67.1"
+unit = "%"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Process"
+parameter = "Process used for the paper's synthesis results"
+value = "Intel 22nm FinFET Low Power (22FFL)"
+unit = "—"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Process"
+parameter = "Processes of fabricated Gemmini chips (paper)"
+value = "TSMC 16nm FinFET and Intel 22FFL"
+unit = "—"
+source = "https://ar5iv.labs.arxiv.org/html/1911.09925"
+
+[[spec]]
+category = "Software"
+parameter = "Software stack"
+value = "ONNX Runtime port (onnxruntime-riscv), C library gemmini.h, bare-metal tests"
+unit = "—"
+source = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/README.md"

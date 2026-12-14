@@ -1,0 +1,15 @@
+# --- npu harness (append to the project's .gitignore) ---
+# Commit: .npu/state.json, .npu/gates/, .npu/eco/, config/, docs/, CLAUDE.md, .claude/settings.json
+# Ignore: per-session logs and compaction snapshots
+.npu/logs/
+.npu/compact/
+# Personal Claude Code settings stay local
+.claude/settings.local.json
+# Later stages (Phase 2+): run outputs and waveforms are large and reproducible from run IDs
+runs/
+*.vcd
+*.fst
+*.fsdb
+# Never commit PDK installs or foundry data under NDA
+pdk/
+*.nda.*

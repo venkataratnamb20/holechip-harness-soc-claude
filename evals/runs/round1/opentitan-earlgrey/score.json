@@ -1,0 +1,62 @@
+{
+  "run": "evals/runs/round1/opentitan-earlgrey",
+  "soc": "OpenTitan Earl Grey (discrete chip, earlgrey_1.0.0)",
+  "kind": "soc",
+  "score": 86.33,
+  "weights": {
+    "gates": 25,
+    "category_coverage": 10,
+    "accuracy": 40,
+    "evidence": 10,
+    "trace": 15
+  },
+  "components": {
+    "gates": {
+      "ratio": 1.0,
+      "passed": 23,
+      "total": 23,
+      "failing": []
+    },
+    "category_coverage": {
+      "ratio": 1.0,
+      "covered": [
+        "Compute",
+        "Memory",
+        "Clock",
+        "Security",
+        "Interfaces",
+        "Debug",
+        "Power"
+      ],
+      "missing": []
+    },
+    "accuracy": {
+      "ratio": 0.7083333333333334,
+      "counts": {
+        "match": 8,
+        "within 2x": 1,
+        "off": 0,
+        "missing": 3,
+        "n/a": 1,
+        "post-concept": 10,
+        "other": 0
+      },
+      "scored_rows": 12,
+      "matching": "name+position"
+    },
+    "evidence": {
+      "ratio": 0.8,
+      "defects": 4,
+      "by_file": {
+        "docs/competition/scorecard.md": 4
+      }
+    },
+    "trace": {
+      "ratio": 1.0,
+      "dangling": 0,
+      "uncovered_mrs": [],
+      "orphan_specs": [],
+      "untraced_must_reqs": []
+    }
+  }
+}

@@ -1,0 +1,36 @@
+== 1. PreToolUse Edit on frozen srs.md (expect deny)
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "docs/requirements/srs.md is frozen by 'docs/requirements/**' after a passed gate. Changes need an engineering change order: run `npu-state eco open --path docs/requirements/srs.md --reason \"...\"`, then retry, and close the ECO with `npu-state eco close ECO-NNN` when done."}}
+exit=0
+== 1b. PreToolUse Write on frozen docs/business/ideation.md (expect deny)
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "docs/business/ideation.md is frozen by 'docs/business/**' after a passed gate. Changes need an engineering change order: run `npu-state eco open --path docs/business/ideation.md --reason \"...\"`, then retry, and close the ECO with `npu-state eco close ECO-NNN` when done."}}
+exit=0
+== 1c. PreToolUse with a relative path docs/requirements/prd.md
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "docs/requirements/prd.md is frozen by 'docs/requirements/**' after a passed gate. Changes need an engineering change order: run `npu-state eco open --path docs/requirements/prd.md --reason \"...\"`, then retry, and close the ECO with `npu-state eco close ECO-NNN` when done."}}
+exit=0
+sha before: b7a807c4ad4e1d5f6975166cc9aff5d2b2da5fba
+== 2. PostToolUse Edit on a broken copy of target-spec-sheet.md (expect block)
+{"decision": "block", "reason": "npu-trace: 3 problems in docs/requirements/target-spec-sheet.md:\n- line 66 [enum] Category: 'Speed' must be one of: Compute, Numerics, Memory, Interfaces, Power, Thermal, Process, Package, Area, Clock, Software, Security, Reliability, Debug\n- line 67 [refs] Req: 'PR-004' must be one or more comma-separated REQ- IDs\n- line 1 [spec-status] status '** Datasheet' must be 'Target', not 'Datasheet'"}
+exit=0
+sha after: b7a807c4ad4e1d5f6975166cc9aff5d2b2da5fba
+== 2b. PostToolUse on the restored file (expect silent)
+exit=0
+== 3. SessionStart context hook
+{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "npu chip project 'vta': stage S4.\nNext gate: G3 Architecture review [review].\nAll 0 checks pass; run /npu:gate G3 to decide.\nFrozen (edit only with an open ECO): docs/business/mrd.md, docs/requirements/**, docs/business/**", "watchPaths": ["/home/claude/holechip-harness-soc-claude/evals/runs/round1/vta/.npu/state.json", "/home/claude/holechip-harness-soc-claude/evals/runs/round1/vta/config/gates.toml"]}}
+exit=0
+== 4. Stop hook, nothing active (expect silent)
+exit=0
+== 4b. npu-state begin S2 --command /npu:compete (after G1 and G2 passed)
+S2 started with /npu:compete; stage is now S4.
+exit=0
+== 4c. Stop hook, S2 active, G1 green, stop_hook_active=false (expect silent)
+exit=0
+== 4d. Stop hook, S2 active, benchmarks.md removed, stop_hook_active=false (expect block)
+{"decision": "block", "reason": "npu: /npu:compete (S2) is not finished. `npu-gate check G1` fails: artifacts_exist, competitors_valid. Missing: docs/competition/benchmarks.md. Fix these (run the command for details), or run `npu-state end` if you are deliberately stopping (for example while a subagent is still writing)."}
+exit=0
+== 4e. Same, stop_hook_active=true (expect silent)
+exit=0
+No stage command is running now.
+exit=0
+== 4f. Stop hook with empty stdin (expect exit 0)
+npu-gate exit-check --hook: empty hook input
+exit=0

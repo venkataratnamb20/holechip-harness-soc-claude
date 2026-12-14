@@ -1,0 +1,45 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "eval-runner",
+  "decided_at": "2026-12-14T00:41:10Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/requirements/target-spec-sheet.md, docs/requirements/power-states.md, docs/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "25 budget rows in 5 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 14, PR 17, REQ 43, SPEC 45)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "Auto mode at evaluator request; 7/7 checks green. H1-H6 and H8 pass; H5 ADR-0001 replaces PDK and shuttle with the FPGA platform; H7 taken from the evaluator's instruction only. No production budget trees (parameterised release)."
+}

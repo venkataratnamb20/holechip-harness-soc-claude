@@ -1,0 +1,218 @@
+# Rubric for the coral-npu eval run: one table per skill or command used.
+# Scale 1-5 (5 best). adaptability = fit for a non-LLM / non-NPU product.
+
+[init]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Clean S0 flow; PDK choice limited to three open PDKs, no IP-only or reference-node option (F-08)."
+
+[concept]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Good orchestration and partial G1 check; inherits the NLP-only framing of its preloaded skills."
+
+[compete]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "PM brief omits business-case competition summary and S2 risk refresh (F-16)."
+
+[requirements]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 5
+comment = "Clear PRD-SRS-budget-spec-matrix order; Frozen status step missing (F-17)."
+
+[gate]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 4
+output_quality = 4
+comment = "Auto mode skips every required human item, including G2-H7 change control (F-12)."
+
+[gate-review]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Checklists usable; G1-H3 wording is NLP-specific; no tracker field for G0-H5."
+
+[harness-setup]
+clarity = 4
+completeness = 4
+correctness = 3
+adaptability = 4
+output_quality = 4
+comment = "Git check passes for nested repos (F-18); template lacks product-kind and tracker placeholders (F-19)."
+
+[eda-env-doctor]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 4
+comment = "Doctor output and lock worked as described."
+
+[risk-register]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Scales and cause-event-consequence pattern easy to apply."
+
+[product-ideation]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "Hard-coded NLP segments and no open-source business model (F-09, F-07)."
+
+[market-sizing]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Script is solid; ASP-based model cannot value royalty-free IP; model year and anchors dated 2026 (F-07, F-10)."
+
+[nlp-workload-catalogue]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Sizing formulas useful; no vision, audio or sensing adaptation; MLPerf Tiny unverified (F-05)."
+
+[nre-cost-model]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Explicit-zero rule good; break-even meaningless for royalty-free IP; partner NRE has no home (F-07, F-08)."
+
+[shuttle-selection]
+clarity = 4
+completeness = 4
+correctness = 3
+adaptability = 2
+output_quality = 3
+comment = "Re-verify-everything step exceeds a research budget and has no as-of date (F-10)."
+
+[business-case]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 3
+comment = "Payback arithmetic forced on an open-source product gives about 250 years (F-07)."
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "Need-not-spec guidance and the differentiator test worked well."
+
+[datasheet-mining]
+clarity = 5
+completeness = 4
+correctness = 3
+adaptability = 3
+output_quality = 4
+comment = "Claims hygiene strong; seed list leaks the eval target and lacks wearable NPUs (F-02, F-15)."
+
+[benchmark-normalization]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "LLM-only suites; lint rejects MLPerf Tiny rows without an Inference scenario (F-05, F-06)."
+
+[competitor-scorecard]
+clarity = 4
+completeness = 4
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "LLM default criteria; generated totals line causes evidence defects; forced three profiles (F-03, F-05, F-21)."
+
+[prd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "29148 checklist and pattern produced clean rows."
+
+[system-requirements-spec]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 5
+comment = "Area patterns PCIe and LLM oriented; ECO flag mismatch (F-11)."
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Matrix and warnings exactly as documented."
+
+[interface-spec]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "AXI path for IP blocks covered; pilot guidance assumes Tiny Tapeout pins."
+
+[power-state-spec]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 4
+output_quality = 4
+comment = "IP-block mapping present; no always-on duty-cycle average power."
+
+[ppa-budget]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "Checker clear; energy-per-inference trees worked for a non-LLM NPU."
+
+[target-spec-sheet]
+clarity = 5
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "No IP configuration or average-power rows; led to two misses (F-20)."
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Simple and sufficient."

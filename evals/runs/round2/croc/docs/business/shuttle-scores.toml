@@ -1,0 +1,56 @@
+[tags]
+A30 = "Criterion weights from the shuttle-selection reference, agreed by the product manager; they sum to one."
+A31 = "Scores of 1 to 5 per criterion, judged from the comparison table in nre-cost-model.md."
+
+[[criterion]]
+name = "Deadline fit"
+weight = { value = 0.25, tag = "A30" }
+
+[[criterion]]
+name = "Area fit"
+weight = { value = 0.15, tag = "A30" }
+
+[[criterion]]
+name = "Cost per useful mm2"
+weight = { value = 0.15, tag = "A30" }
+
+[[criterion]]
+name = "Packaging and boards"
+weight = { value = 0.15, tag = "A30" }
+
+[[criterion]]
+name = "Terms"
+weight = { value = 0.10, tag = "A30" }
+
+[[criterion]]
+name = "Programme risk"
+weight = { value = 0.10, tag = "A30" }
+
+[[criterion]]
+name = "PDK fit"
+weight = { value = 0.10, tag = "A30" }
+
+[[option]]
+id = "A"
+name = "IHP Free MPW, SG13G2 (IHP-Open-DesignLib)"
+tag = "A31"
+scores = { "Deadline fit" = 3, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 2, "Terms" = 4, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "B"
+name = "Efabless chipIgnite, SKY130"
+tag = "A31"
+scores = { "Deadline fit" = 4, "Area fit" = 3, "Cost per useful mm2" = 3, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 2 }
+
+[[option]]
+id = "C"
+name = "Europractice IHP SG13G2 mini@sic (paid)"
+tag = "A31"
+scores = { "Deadline fit" = 3, "Area fit" = 4, "Cost per useful mm2" = 2, "Packaging and boards" = 3, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+
+[[option]]
+id = "D"
+name = "Tiny Tapeout tiles (SKY130 in 2024)"
+tag = "A31"
+excluded = "Tile area cannot hold the core and SRAM macros of the die estimate"
+scores = { "Deadline fit" = 4, "Area fit" = 1, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 2 }

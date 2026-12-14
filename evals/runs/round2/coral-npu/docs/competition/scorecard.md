@@ -1,0 +1,115 @@
+# Competitor scorecard: Wren open NPU IP
+
+Project: wren · Segment: always-on edge NPU IP for wearable, hearable and IoT SoCs (MRD) · Revision: r1 · Date: 2026-12-14 · As of: 2025-01-01 · Owner: competitive-analyst
+
+## Method
+
+- Products: every `COMP-` IP block in `competitors.md` that sells into the segment, plus `OURS`. COMP-syntiant-ndp120 is a chip sold to device makers, not IP for SoC teams, so it is left out of the scorecard and kept as an energy reference in benchmarks.md.
+- Scores on a 0–10 scale. No competitor has a Normalized energy or latency value on the MLPerf Tiny basis in benchmarks.md, so every criterion is scored qualitatively on the anchors in `## Assumptions` [A1]; latency uses peak INT8 TOPS at 256 MACs as a proxy where the source gives it [A4].
+- Weights: the embedded column of the always-on tiny ML set, adapted for licensable or open IP: "Integration" becomes "IP deliverables and configurability" and the 0.05 for cost and area becomes "Licence terms and openness" [A2].
+- Evidence confidence multiplies each product's total [A3]. `OURS` is Low: targets only.
+
+## Criteria set
+
+Always-on tiny ML set, licensable or open IP variant [A2].
+
+## Scorecard
+
+| Criterion | Weight | COMP-arm-ethos-u85 | COMP-ceva-neupro-nano-npn64 | COMP-cadence-neo-npu | COMP-sifive-intelligence-x390 | COMP-nvidia-nvdla | OURS |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Latency per inference (MLPerf Tiny tasks) | 0.20 | 8 | 4 | 10 | 5 | 3 | 8 |
+| Energy per inference (uJ) | 0.25 | 7 | 7 | 6 | 4 | 3 | 7 |
+| Always-on and sleep power | 0.15 | 6 | 8 | 5 | 4 | 3 | 8 |
+| Memory footprint (on-chip SRAM, flash) | 0.10 | 7 | 8 | 6 | 5 | 4 | 6 |
+| Accuracy at the deployed precision | 0.10 | 7 | 7 | 8 | 7 | 6 | 7 |
+| Software (tiny ML runtimes, model coverage) | 0.10 | 8 | 6 | 6 | 6 | 3 | 8 |
+| IP deliverables and configurability | 0.05 | 8 | 7 | 9 | 7 | 6 | 7 |
+| Licence terms and openness | 0.05 | 3 | 3 | 3 | 3 | 9 | 10 |
+
+## Score basis
+
+| Criterion | COMP-arm-ethos-u85 | COMP-ceva-neupro-nano-npn64 | COMP-cadence-neo-npu | COMP-sifive-intelligence-x390 | COMP-nvidia-nvdla | OURS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Latency per inference (MLPerf Tiny tasks) | BM-01: 0.512 TOPS at 256 MACs | 64 MACs, no clock (competitors.md) | BM-03: 0.64 TOPS, optimistic | vector core, no MAC count | small open configuration, no values read | BM-08, WL-04 |
+| Energy per inference (uJ) | BM-02 relative claim only | tiny-ML-optimised, no value | BM-04 relative claim only | general vector core | no published value read | WL-01, MR-002 (target) |
+| Always-on and sleep power | needs a Cortex-M host | runs without a companion MCU [S2] | needs a host | needs a host core | needs a host | WL-15, MR-001, MR-007 |
+| Memory footprint (on-chip SRAM, flash) | 29 to 267 KB internal RAM [S1] | compression claim BM-05 | n/a | n/a | n/a | 256 KiB data memory target |
+| Accuracy at the deployed precision | INT8 and INT16 activations [S1] | 4 to 32-bit integer [S2] | INT4, INT8, INT16, FP16 [S3] | vector integer and float (judgement) | INT8 (judgement) | WL-02, WL-05, MR-003 |
+| Software (tiny ML runtimes, model coverage) | proprietary compiler, TFLite Micro | TFLite Micro, microTVM [S2] | NeuroWeave SDK [S3] | vendor vector libraries (judgement) | no framework compiler confirmed | MR-006, WL-16 (target) |
+| IP deliverables and configurability | 128 to 2048 MACs [S1] | NPN32 or NPN64 [S2] | 256 to 32K MACs [S3] | one core size read | open RTL, configurable | MR-011 |
+| Licence terms and openness | licensed IP [A5] | licensed IP [A5] | licensed IP [A5] | licensed IP [A5] | open-source RTL [S4] | MR-008 |
+
+## Evidence confidence
+
+| Product | Confidence | Basis |
+| --- | --- | --- |
+| COMP-arm-ethos-u85 | Low | competitors.md row: third-party report of the announcement |
+| COMP-ceva-neupro-nano-npn64 | Medium | competitors.md row: vendor press release without conditions |
+| COMP-cadence-neo-npu | Low | competitors.md row: third-party report, conflicting clock |
+| COMP-sifive-intelligence-x390 | Low | competitors.md row: third-party article, URL not retained |
+| COMP-nvidia-nvdla | Low | competitors.md row: project page title only |
+| OURS | Low | targets from MR-001 to MR-013 and WL-01 to WL-17; no performance model or silicon yet |
+
+## Confidence multipliers
+
+Default multipliers of the competitor-scorecard skill [A3].
+
+| Confidence | Multiplier |
+| --- | --- |
+| High | 1.00 |
+| Medium | 0.85 |
+| Low | 0.70 |
+
+## Segment weight profiles
+
+Embedded column only (profile `embedded`) [A2].
+
+| Criterion | Embedded weight |
+| --- | --- |
+| Latency per inference (MLPerf Tiny tasks) | 0.20 |
+| Energy per inference (uJ) | 0.25 |
+| Always-on and sleep power | 0.15 |
+| Memory footprint (on-chip SRAM, flash) | 0.10 |
+| Accuracy at the deployed precision | 0.10 |
+| Software (tiny ML runtimes, model coverage) | 0.10 |
+| IP deliverables and configurability | 0.05 |
+| Licence terms and openness | 0.05 |
+
+## Weighted totals
+
+Generated by `scorecard.py totals` from the Scorecard table; do not edit by hand. Raw total is the sum of weight times score; adjusted total is the raw total times the evidence-confidence multiplier of the product's confidence level [A3]; rank follows the adjusted total.
+
+| Rank | Product | Raw total | Confidence | Multiplier | Adjusted total |
+| --- | --- | --- | --- | --- | --- |
+| 1 | COMP-ceva-neupro-nano-npn64 | 6.35 | Medium | 0.85 | 5.40 |
+| 2 | OURS | 7.50 | Low | 0.70 | 5.25 |
+| 3 | COMP-arm-ethos-u85 | 7.00 | Low | 0.70 | 4.90 |
+| 4 | COMP-cadence-neo-npu | 6.85 | Low | 0.70 | 4.79 |
+| 5 | COMP-sifive-intelligence-x390 | 4.90 | Low | 0.70 | 3.43 |
+| 6 | COMP-nvidia-nvdla | 3.85 | Low | 0.70 | 2.69 |
+
+### Adjusted totals by segment profile
+
+| Product | Embedded |
+| --- | --- |
+| COMP-ceva-neupro-nano-npn64 | 5.40 |
+| OURS | 5.25 |
+| COMP-arm-ethos-u85 | 4.90 |
+| COMP-cadence-neo-npu | 4.79 |
+| COMP-sifive-intelligence-x390 | 3.43 |
+| COMP-nvidia-nvdla | 2.69 |
+
+## Sources
+
+- [S1] CNX Software, "Arm Ethos-U85 NPU delivers up to 4 TOPS for edge AI applications in Cortex-M7 to Cortex-A520 SoCs", 2024-04-09, https://www.cnx-software.com/2024/04/09/arm-ethos-u85-npu-delivers-up-to-4-tops-for-edge-ai-applications-in-cortex-m7-to-cortex-a520-socs/ (accessed 2026-12-14)
+- [S2] Ceva press release via Edge AI and Vision Alliance, NeuPro-Nano, 2024-06-24, https://www.edge-ai-vision.com/2024/06/ceva-extends-its-smart-edge-ip-leadership-adding-new-tinyml-optimized-npus-for-aiot-devices-to-enable-edge-ai-everywhere/ (accessed 2026-12-14)
+- [S3] CNX Software, "Cadence Neo NPU IP scales from 8 GOPS to 80 TOPS", 2023-09-15, https://www.cnx-software.com/2023/09/15/cadence-neo-npu-ip-scales-from-8-gops-to-80-tops/ (accessed 2026-12-14)
+- [S4] NVDLA, "NVDLA Primer", https://nvdla.org/primer.html (search result title only, 2026-12-14)
+
+## Assumptions
+
+- [A1] Qualitative anchors: 0 = nothing published or no support; 5 = vendor claim or tool that covers the common case; 10 = measured or upstream open support that covers the full catalogue. Scores are the analyst's judgement on those anchors.
+- [A2] Always-on tiny ML criteria set and embedded weights of the competitor-scorecard skill, with its licensable or open IP variant; weights sum to 1.00.
+- [A3] Default evidence-confidence multipliers of the competitor-scorecard skill: High 1.00, Medium 0.85, Low 0.70.
+- [A4] Latency proxy: score = 10 × peak ÷ best peak at 256 MACs where a peak exists; otherwise judgement.
+- [A5] Judgement: Arm, Ceva, Cadence and SiFive sell their IP under commercial licences; terms are not published.

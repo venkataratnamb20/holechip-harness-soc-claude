@@ -1,0 +1,98 @@
+# NRE inputs for Wren (pilot = fpga, business_model = open-source).
+# Run: python3 skills/nre-cost-model/scripts/nre_model.py docs/business/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+S1 = "Project file docs/business/market-sizing.md, revision r1: adoption SOM of 9 adopting SoC designs a year by year 3; the model divides the NRE by one year of SOM, which is conservative."
+A1 = "Mid-range Kintex UltraScale+ development boards: two for the pilot, one per compiler and RTL team for CI, plus one spare (four in all); primary from the shuttle-scores.toml ranking."
+A2 = "Price of one mid-range Kintex UltraScale+ development board, recalled list price, not re-read [unverified]."
+A3 = "Low-cost Artix-7 100T boards for partner bring-up kits of the scalar-plus-vector subset (backup option C)."
+A4 = "Price of one Artix-7 100T board, recalled, not re-read [unverified]."
+A5 = "Vendor FPGA tool licences (seats a year) needed for the Kintex UltraScale+ device; Artix-7 is covered by the free edition."
+A6 = "Price of one node-locked vendor FPGA tool seat a year, recalled, not re-read [unverified]."
+A7 = "Months of CI compute for RTL simulation, FPGA builds and compiler regression."
+A8 = "Monthly CI compute cost."
+A9 = "People-months to bring the full configuration up on FPGA, run the WL-17 bit-exact suite and publish the FPGA flow."
+A10 = "Fully loaded cost per person-month at a large technology company's research arm."
+A11 = "Contingency on both scenarios."
+A12 = "People-months to design and verify the RTL (scalar, vector, matrix, memory, security) to release quality."
+A13 = "People-months for the open compiler, runtime, simulator and model zoo to release quality."
+A14 = "People-months for documentation, integration guide and partner support until the first partner tape-out."
+
+# --- Scenario 1: FPGA pilot ------------------------------------------------------------
+[[scenario]]
+id = "pilot-fpga"
+kind = "fpga"
+name = "FPGA prototype of the full Wren configuration"
+contingency = { value = 0.2, tag = "A11" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Kintex UltraScale+ development boards"
+  quantity = { value = 4, tag = "A1" }
+  unit_cost = { value = 3500, tag = "A2" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Artix-7 100T partner bring-up boards"
+  quantity = { value = 6, tag = "A3" }
+  unit_cost = { value = 300, tag = "A4" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Vendor FPGA tool seats (seat-years)"
+  quantity = { value = 4, tag = "A5" }
+  unit_cost = { value = 3000, tag = "A6" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI compute (months)"
+  quantity = { value = 12, tag = "A7" }
+  unit_cost = { value = 2000, tag = "A8" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "FPGA bring-up, bit-exact suite and flow publication (people-months)"
+  quantity = { value = 24, tag = "A9" }
+  unit_cost = { value = 20000, tag = "A10" }
+
+  [scenario.adoption]
+  label = "adopting SoC design"
+  count = { value = 9, tag = "S1" }
+
+# --- Scenario 2: open IP release (no tape-out by this project) ---------------------------
+[[scenario]]
+id = "ip-release"
+kind = "none"
+name = "Release-quality open RTL, compiler and documentation"
+contingency = { value = 0.2, tag = "A11" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "RTL design and verification (people-months)"
+  quantity = { value = 180, tag = "A12" }
+  unit_cost = { value = 20000, tag = "A10" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Compiler, runtime, simulator and model zoo (people-months)"
+  quantity = { value = 150, tag = "A13" }
+  unit_cost = { value = 20000, tag = "A10" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Documentation, integration guide and partner support (people-months)"
+  quantity = { value = 30, tag = "A14" }
+  unit_cost = { value = 20000, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI compute (months)"
+  quantity = { value = 24, tag = "A7" }
+  unit_cost = { value = 2000, tag = "A8" }
+
+  [scenario.adoption]
+  label = "adopting SoC design"
+  count = { value = 9, tag = "S1" }

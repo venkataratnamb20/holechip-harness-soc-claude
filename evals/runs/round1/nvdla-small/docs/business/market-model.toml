@@ -1,0 +1,44 @@
+# Market model inputs for Project Lynx (market-sizing skill). Model year 2017, USD.
+# The IP is free; ASP is the royalty or licence fee the integrator would otherwise pay
+# (value the open IP displaces), so TAM/SAM/SOM measure ecosystem value, not revenue.
+
+[meta]
+currency = "USD"
+year = 2017
+max_ratio = { value = 3.0, tag = "A12" }
+
+[tags]
+S1 = "Tractica via Edge AI and Vision Alliance, 2018-08-20: deep-learning chipset market USD 1.6 B in 2017 (CPU, GPU, FPGA, ASIC, SoC accelerators; training and inference; cloud and edge). https://www.edge-ai-vision.com/2018/08/deep-learning-chipset-market-to-reach-66-3-billion-by-2025/"
+A1 = "Consumer and IoT SoCs shipped per year into smart cameras, home assistants, drones, small robots and similar edge devices (team estimate; Gartner counts 8.4 B connected things in use in 2017, an installed base, not shipments)."
+A2 = "Share of those SoCs that need on-device CNN inference in 2017."
+A3 = "Royalty-equivalent value per unit of a licensed accelerator IP displaced by the free IP."
+A4 = "Share of TAM serviceable by a process-agnostic open soft IP with an AXI/APB host interface and a Linux driver."
+A5 = "Share of SAM adopting the open IP by year 3 after release."
+A6 = "Edge and IoT SoC design starts per year (team estimate)."
+A7 = "Share of design starts that add a CNN inference block."
+A8 = "Licence-fee equivalent per design start displaced by the free IP."
+A9 = "Share of those design starts able to use open RTL (legal acceptance of the licence, team capability)."
+A10 = "Share of serviceable design starts adopting the IP by year 3 after release."
+A11 = "Share of the S1 chipset scope that corresponds to licence and royalty value of edge inference accelerator IP (the rest is chip revenue)."
+A12 = "Method setting: bottom-up TAM may differ from a comparable top-down figure by up to this factor before the gap must be explained."
+
+[[segment]]
+name = "IoT vision SoC royalty-equivalent (IDEA-01)"
+units = { value = 400000000, tag = "A1" }
+attach_rate = { value = 0.10, tag = "A2" }
+asp = { value = 0.25, tag = "A3" }
+serviceable_share = { value = 0.5, tag = "A4" }
+obtainable_share = { value = 0.1, tag = "A5" }
+
+[[segment]]
+name = "Design-start licence-equivalent (IDEA-01, IDEA-05)"
+units = { value = 600, tag = "A6" }
+attach_rate = { value = 0.5, tag = "A7" }
+asp = { value = 250000, tag = "A8" }
+serviceable_share = { value = 0.6, tag = "A9" }
+obtainable_share = { value = 0.15, tag = "A10" }
+
+[[top_down]]
+label = "Deep-learning chipsets 2017 (Tractica)"
+value = { value = 1600000000, tag = "S1" }
+scope_share = { value = 0.05, tag = "A11" }

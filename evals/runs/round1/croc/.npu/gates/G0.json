@@ -1,0 +1,25 @@
+{
+  "gate": "G0",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "eval-runner",
+  "decided_at": "2026-12-14T00:28:36Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "3 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema"
+    },
+    {
+      "id": "toolchain_lock",
+      "passed": true,
+      "detail": "toolchain.lock OK: python 3.13.18, git found"
+    }
+  ],
+  "notes": "auto mode per eval instruction; human items judged in the eval report"
+}

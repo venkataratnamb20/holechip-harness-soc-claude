@@ -1,0 +1,218 @@
+# Rubric for the vta eval run: one table per skill or command used.
+# Scale 1-5 (5 best). adaptability = fit for a non-LLM / FPGA-first product.
+
+[init]
+clarity = 5
+completeness = 3
+correctness = 3
+adaptability = 1
+output_quality = 4
+comment = "PDK flag mandatory for an FPGA-first project; ihp-sg13g2 recorded with no meaning (two-track model hard-wired)."
+
+[concept]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Orchestration fine; preloaded skills assume NLP silicon with revenue."
+
+[compete]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Same PM-brief gap as coral-npu (business-case summary, S2 risks not asked for)."
+
+[requirements]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Pilot/production scopes had to be remapped to first board build vs parameterised release."
+
+[gate]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 3
+output_quality = 4
+comment = "Auto mode skips required human items; G1-H4 and G2-H5 assume a shuttle and a PDK."
+
+[gate-review]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "Checklist items G1-H3, G1-H4 and G2-H5 do not fit an FPGA research accelerator."
+
+[harness-setup]
+clarity = 4
+completeness = 4
+correctness = 3
+adaptability = 3
+output_quality = 4
+comment = "Says to delete inapplicable seed risks, which the risk-register skill forbids."
+
+[eda-env-doctor]
+clarity = 5
+completeness = 2
+correctness = 4
+adaptability = 1
+output_quality = 3
+comment = "Checks only open ASIC tools; vendor FPGA and HLS tools are invisible to doctor and lock."
+
+[risk-register]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "Closing inapplicable seed risks with evidence worked; seed rows are ASIC-specific."
+
+[product-ideation]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "Mandatory on-device LLM, speech, translation, NLP segments are anachronistic for a 2018 CNN accelerator."
+
+[market-sizing]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 1
+output_quality = 3
+comment = "No model for free research tools; no concept-year anchors; ran with no top-down figure."
+
+[nlp-workload-catalogue]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 2
+output_quality = 4
+comment = "Worked as a use-case catalogue; no CNN column semantics; no CPU-speedup metric; MLPerf did not exist yet."
+
+[nre-cost-model]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "First-scenario-is-open-PDK rule contradicted the brief; script itself handled an FPGA-only scenario set."
+
+[shuttle-selection]
+clarity = 3
+completeness = 2
+correctness = 2
+adaptability = 1
+output_quality = 1
+comment = "Not applicable to an FPGA-first release and to a 2018 concept date."
+
+[business-case]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 3
+comment = "Revenue and payback framing replaced by cost per active user."
+
+[mrd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Need-not-spec guidance fit a research product well."
+
+[datasheet-mining]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Claims hygiene good; seed list all post-2024 and contains eval-corpus designs."
+
+[benchmark-normalization]
+clarity = 4
+completeness = 3
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "No baseline concept for speedup over a host CPU; ResNet basis had to be invented."
+
+[competitor-scorecard]
+clarity = 4
+completeness = 4
+correctness = 3
+adaptability = 2
+output_quality = 4
+comment = "Criteria replaced; forced client and datacenter profiles; totals line adds evidence defects."
+
+[prd-writer]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "Clean; non-goals section handled the dropped security area."
+
+[system-requirements-spec]
+clarity = 5
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Area patterns are Tiny Tapeout and PCIe oriented; dropping SEC worked as the skill allows."
+
+[traceability-matrix]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Exactly as documented."
+
+[interface-spec]
+clarity = 4
+completeness = 4
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "Pilot section assumes a shuttle pin budget; on-chip ports fit fine."
+
+[power-state-spec]
+clarity = 4
+completeness = 3
+correctness = 4
+adaptability = 2
+output_quality = 3
+comment = "No FPGA states (unconfigured, bitstream load) in the reference."
+
+[ppa-budget]
+clarity = 5
+completeness = 4
+correctness = 5
+adaptability = 4
+output_quality = 5
+comment = "Additive FPGA resources (DSP, LUT, BRAM) fit the tree checker well; production-tree rule unenforced."
+
+[target-spec-sheet]
+clarity = 5
+completeness = 3
+correctness = 4
+adaptability = 3
+output_quality = 4
+comment = "No ISA or encoding rows for a compiler-visible accelerator; no FPGA-resource category."
+
+[decision-record]
+clarity = 5
+completeness = 5
+correctness = 5
+adaptability = 5
+output_quality = 5
+comment = "Platform ADR replaced the PDK and shuttle ADR cleanly."
