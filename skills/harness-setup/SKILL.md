@@ -1,6 +1,6 @@
 ---
 name: harness-setup
-description: Use when setting up a new chip project for the npu harness in S0 (called from /npu:init by the cad-engineer), when a project's CLAUDE.md, docs/product-research folders, risk-register seed, GitHub Actions workflow or .gitignore are missing or out of date, or when the user asks how the project is laid out for Claude Code. Scaffolds for Claude Code only.
+description: Use when setting up a new chip project for the npu harness in S0 (called from /npu:init by the cad-engineer), when a project's CLAUDE.md, docs/product-research folders, risk-register seed, GitHub Actions workflow or .gitignore are missing or out of date, or when the user asks how the project is laid out for Claude Code. Scaffolds CLAUDE.md for Claude Code and a short AGENTS.md for Codex, Cursor and Antigravity.
 ---
 
 # Harness setup (S0)
@@ -9,7 +9,7 @@ description: Use when setting up a new chip project for the npu harness in S0 (c
 
 Turn an empty or existing folder into a chip project that Claude Code can drive through the npu stages: a project `CLAUDE.md` that records the project settings (product kind, segment, pilot, PDK, shuttle, tile, business model, automotive, EDA vendor preference, as-of date, tracker, CI) and explains stages, commands, artifact paths (layout v2), document versioning, evidence rules and the gate and ECO process; the folders; a seeded, versioned risk register; the GitHub Actions workflow when CI is `github`; and `.gitignore` advice. This is the scaffold half of S0; the tool half is the `eda-env-doctor` skill.
 
-The setup is for Claude Code only, the tool this project uses. Do not create configuration for other agent tools or IDEs.
+`CLAUDE.md` is for Claude Code; a short `AGENTS.md` points Codex, Cursor and Antigravity at it. Do not create other tools' configuration folders (`.cursor/`, `.codex/`, `.agents/`): the plugin's installer writes those when the user asks for them.
 
 **Other SoCs:** the scaffold is the same; the `{{KIND}}` placeholder (`SoC` or `IP block` instead of `NLP inference NPU`) carries the difference into the title and settings.
 
@@ -17,7 +17,7 @@ The setup is for Claude Code only, the tool this project uses. Do not create con
 
 - `npu-state show --json` (after `npu-state init`): `project`, `profile` (segment), `pdk`, `shuttle`, `tile`, `pilot`, `business_model`, `automotive`, `eda_vendor`, `tracker`, `ci`, `flow`, `as_of`, `layout_version`.
 - From the calling brief: the product kind (`NLP inference NPU`, `SoC` or `IP block`).
-- Templates in `${CLAUDE_SKILL_DIR}/templates/`: `CLAUDE.md`, `gitignore`, `npu-product-research.yaml`.
+- Templates in `${CLAUDE_SKILL_DIR}/templates/`: `CLAUDE.md`, `AGENTS.md`, `gitignore`, `npu-product-research.yaml`.
 - `${CLAUDE_PLUGIN_ROOT}/skills/risk-register/templates/risk-register.md`: the risk-register seed.
 - Any existing `CLAUDE.md`, `.gitignore`, `.github/workflows/` and `docs/` in the project.
 
@@ -26,6 +26,7 @@ The setup is for Claude Code only, the tool this project uses. Do not create con
 | Path | Content |
 | --- | --- |
 | `CLAUDE.md` | Filled template, or the template merged under an `## npu harness` heading if a `CLAUDE.md` already exists |
+| `AGENTS.md` | Short instructions for Codex, Cursor and Antigravity that defer to `CLAUDE.md`; merged the same way |
 | `docs/product-research/concept/`, `docs/product-research/competition/`, `docs/product-research/requirements/`, `docs/program/`, `docs/decisions/`, `docs/research/` | Folders, each with an empty `.gitkeep` |
 | `docs/program/risk-register.md` | Control table, Risk table (contract §4), revision history |
 | `.github/workflows/npu-product-research.yaml` | Only when `ci` is `github` |
@@ -56,11 +57,12 @@ The setup is for Claude Code only, the tool this project uses. Do not create con
    3. If no `CLAUDE.md` exists, write the filled template.
    4. If one exists and has no `## npu harness` heading, keep every existing line, then append `## npu harness` followed by the filled template with each heading pushed one level down. Never delete the user's content.
    5. If one exists and already has `## npu harness`, replace only that section.
-   6. Check that no placeholder is left: `grep -n '{{' CLAUDE.md` must print nothing.
+   6. Check that no placeholder is left: `grep -n '{{' CLAUDE.md AGENTS.md` must print nothing.
+   7. **Write `AGENTS.md`** the same way from `${CLAUDE_SKILL_DIR}/templates/AGENTS.md` (same placeholders; merge under `## npu harness` if the file exists). Codex, Cursor and Antigravity read `AGENTS.md`, not `CLAUDE.md`; it defers to `CLAUDE.md`, which stays the source of truth, so never copy the settings table into it.
 3. **Create the folders.** `mkdir -p docs/product-research/concept docs/product-research/competition docs/product-research/requirements docs/program docs/decisions docs/research`, then `touch` a `.gitkeep` in each.
 4. **Seed the risk register.** If `docs/program/risk-register.md` does not exist, copy the risk-register template there and fill `{{PROJECT}}`, `{{DOC_PREFIX}}` and `{{CREATED}}` (control table at version `0.1`, status `Draft`, with a matching revision row). Close, never delete, a seed risk that does not apply (for example the shuttle-deadline risk when the pilot is `fpga` or `none`): set its Status to `Closed`, move the row under `## Closed risks` (same table header) and add "RISK-NNN closed at S0: does not apply because <reason>." Add a seed risk when the settings call for one: a fixed tile size smaller than a credible estimate (owner `chief-architect`), or automotive on (safety-case effort, owner `program-manager`). If the file exists, leave it alone.
 5. **CI workflow** (only when `ci` is `github`). Copy `${CLAUDE_SKILL_DIR}/templates/npu-product-research.yaml` to `.github/workflows/npu-product-research.yaml` (create the folder). GitHub runs only the workflows at the repository root, so in a nested project the copy documents the checks but never runs; the parent repository's workflow must run `npu-gate ci --project-dir <project path>` (the plugin repository's `ci.yaml` does this for `examples/`). Do not change the plugin repository or the job steps. Tell the caller that the user can pin the plugin version with the repository variable `NPU_PLUGIN_REF` (a tag or commit; default `main`), and that the workflow runs `npu-gate ci` on every push and pull request once the project is pushed to GitHub. If a workflow with that name exists, leave it and report the difference.
-6. **Advise on `.gitignore`.** If `.gitignore` lacks the line `.npu/logs/`, append the contents of `${CLAUDE_SKILL_DIR}/templates/gitignore`. Explain what is committed (`.npu/state.json`, `.npu/gates/`, `.npu/eco/`, `config/`, `docs/`, `CLAUDE.md`, `.github/`) and what is not (logs, compaction snapshots, local settings, the CI's plugin checkout, PDK installs, NDA data).
+6. **Advise on `.gitignore`.** If `.gitignore` lacks the line `.npu/logs/`, append the contents of `${CLAUDE_SKILL_DIR}/templates/gitignore`. Explain what is committed (`.npu/state.json`, `.npu/gates/`, `.npu/eco/`, `config/`, `docs/`, `CLAUDE.md`, `AGENTS.md`, `.github/`) and what is not (logs, compaction snapshots, local settings, the CI's plugin checkout, PDK installs, NDA data).
 7. **Check git.** Run `git rev-parse --is-inside-work-tree`, then `git rev-parse --show-toplevel` and compare it with the project root (`pwd -P`).
    - Same path: the project is its own repository.
    - Different path: the project is nested in another repository (for example `examples/<name>` in the plugin repository, or a monorepo). Gate commits still work: they are limited to the project path, and the tag goes on the latest commit that touched it. A CI workflow in the project's own `.github/` does not run there (step 5); report that.
@@ -78,7 +80,7 @@ The setup is for Claude Code only, the tool this project uses. Do not create con
 ## Quality checks
 
 ```bash
-grep -n '{{' CLAUDE.md docs/program/risk-register.md   # must print nothing
+grep -n '{{' CLAUDE.md AGENTS.md docs/program/risk-register.md   # must print nothing
 ls docs/product-research/concept docs/product-research/competition docs/product-research/requirements docs/program docs/decisions docs/research
 git rev-parse --show-toplevel; pwd -P                    # equal when the project is its own repository
 test -f .github/workflows/npu-product-research.yaml && echo "CI workflow present"   # when ci = github
@@ -93,7 +95,7 @@ npu-gate ci
 
 - A `CLAUDE.md` at the plugin root is not loaded by Claude Code; this skill writes the project's own `CLAUDE.md`, which is.
 - Overwriting a user's `CLAUDE.md` or workflow loses their work. Always merge or report.
-- Creating `AGENTS.md`, `.cursor/` or other tools' files is out of scope and confuses the source of truth.
+- `AGENTS.md` only points other tools at `CLAUDE.md` and repeats the never-break rules. Copying settings into it makes two sources of truth. Tool folders such as `.cursor/` come from the plugin's installer, not from this skill.
 - v1 folders (`docs/business/`, `docs/competition/`, `docs/requirements/`) belong to old projects only; new projects use `docs/product-research/`.
 - `git rev-parse --is-inside-work-tree` prints `true` inside a parent repository too; compare the top level with the project root instead.
 - Deleting a seed risk erases the record that it was considered; close it with the reason.

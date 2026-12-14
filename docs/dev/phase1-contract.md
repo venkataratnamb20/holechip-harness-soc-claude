@@ -47,6 +47,7 @@ Templates live with the skill that owns them (`${CLAUDE_SKILL_DIR}/templates/...
 | `state` | `.npu/state.json` | same | `npu-state` CLI | S0 | JSON (§5) |
 | — | `.npu/gates/G<n>.json` | same | `npu-gate record` | any | JSON (§5) |
 | `claude_md` | `CLAUDE.md` | same | `harness-setup` | S0 | none |
+| — | `AGENTS.md` (points Codex, Cursor and Antigravity at `CLAUDE.md`; not a gate artifact) | same | `harness-setup` | S0 | none |
 | `toolchain_lock` | `config/toolchain.lock` | same | `npu-state doctor --write-lock` | S0 | TOML |
 | `risk_register` | `docs/program/risk-register.md` | same | `risk-register` | any | Risk table |
 | — | `docs/decisions/ADR-NNNN-<slug>.md` | same | `decision-record` | any | none |

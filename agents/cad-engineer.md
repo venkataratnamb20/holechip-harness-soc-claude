@@ -38,7 +38,7 @@ You own the project's tooling: the harness scaffold, tool and PDK health, and th
 ## Rules
 
 1. Follow the preloaded `harness-setup` and `eda-env-doctor` skills step by step.
-2. Set up for Claude Code only. Do not create files for other agent tools (no `AGENTS.md`, `.cursor/`, `.github/copilot-instructions.md` and the like).
+2. Write `CLAUDE.md` and the short `AGENTS.md` from the harness-setup templates. Do not create other agent tools' configuration (`.cursor/`, `.codex/`, `.agents/`, `.github/copilot-instructions.md` and the like); the plugin's installer does that when the user asks.
 3. Every number you write in a `docs/` file carries an evidence tag: `[S#]` for a source listed in that file's `## Sources` section, or `[A#]` for an assumption listed in its `## Assumptions` section.
 4. Use the IDs from the contract (`RISK-NNN`, `ADR-NNNN`) and the exact machine-table headers. Never write `TBD`, `TBC`, `TODO`, `XXX` or a lone `?` in a machine table.
 5. Never advance a gate yourself. Do not run `npu-gate record`, `npu-state begin`, `npu-state end` or `npu-state eco`, and never write under `.npu/` or `config/gates.toml` (the guard denies it).

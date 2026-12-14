@@ -56,3 +56,34 @@ def test_git_check_accepts_a_nested_project():
     step = SKILL.split("**Check git.**", 1)[1].split("\n8. ", 1)[0]
     assert "--is-inside-work-tree" in step
     assert "limited to the project path" in step
+
+
+AGENTS_TEMPLATE = DIR / "templates" / "AGENTS.md"
+
+
+def test_agents_template_points_other_tools_at_claude_md():
+    """Codex, Cursor and Antigravity read AGENTS.md; it defers to CLAUDE.md for the details."""
+    text = AGENTS_TEMPLATE.read_text(encoding="utf-8")
+    assert "CLAUDE.md" in text
+    for tool in ("Codex", "Cursor", "Antigravity"):
+        assert tool in text
+    for rule in (".npu/", "config/gates.toml", "frozen", "npu-gate record", "eco open"):
+        assert rule in text
+
+
+def test_agents_template_placeholders_are_explained_in_the_skill():
+    """Every placeholder the AGENTS.md template uses is filled by the skill's table."""
+    text = AGENTS_TEMPLATE.read_text(encoding="utf-8")
+    placeholders = set(re.findall(r"\{\{[A-Z_]+\}\}", text))
+    assert placeholders
+    table = SKILL.split("| Placeholder | Value |", 1)[1].split("\n\n", 1)[0]
+    assert sorted(p for p in placeholders if p not in table) == []
+
+
+def test_skill_writes_agents_md_and_no_longer_calls_it_out_of_scope():
+    """AGENTS.md is an output with its own step, and the old pitfall is gone."""
+    outputs = SKILL.split("## Outputs", 1)[1].split("\n## ", 1)[0]
+    assert "| `AGENTS.md` |" in outputs
+    assert "templates/AGENTS.md" in SKILL
+    assert "Creating `AGENTS.md`" not in SKILL
+    assert "grep -n '{{' CLAUDE.md AGENTS.md" in SKILL

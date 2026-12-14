@@ -1,6 +1,6 @@
 ---
 name: init
-description: Use when the user runs /npu:init to start S0, harness and program setup, for a new chip project - ask for the open project settings (segment, PDK and shuttle, tile size, tracker, automotive, EDA vendor), create the .npu state, check tools and write the toolchain lock, write the project CLAUDE.md and CI workflow, create the docs folders, seed the risk register, then check gate G0. User-invoked only.
+description: Use when the user runs /npu:init to start S0, harness and program setup, for a new chip project - ask for the open project settings (segment, PDK and shuttle, tile size, tracker, automotive, EDA vendor), create the .npu state, check tools and write the toolchain lock, write the project CLAUDE.md, AGENTS.md and CI workflow, create the docs folders, seed the risk register, then check gate G0. User-invoked only.
 argument-hint: "[--project NAME] [--kind npu|soc|ip] [--segment edge|client|datacenter|embedded] [--pdk sky130|ihp-sg13g2|gf180mcu|other|none] [--shuttle NAME] [--pilot open-shuttle|fpga|commercial-shuttle|none] [--tile estimate|WxH|Nmm2] [--slots N] [--tracker markdown|linear|github] [--automotive on|off] [--eda-vendor synopsys|cadence|siemens|undecided] [--ci github|none] [--business-model commercial|ip-licensing|open-source|academic|internal] [--as-of YYYY-MM-DD] [--force]"
 disable-model-invocation: true
 allowed-tools: Bash(npu-state show *) Bash(npu-state init *) Bash(npu-state begin *) Bash(npu-state end *) Bash(npu-state doctor *) Bash(npu-trace validate *) Bash(npu-gate check *)
@@ -10,7 +10,7 @@ allowed-tools: Bash(npu-state show *) Bash(npu-state init *) Bash(npu-state begi
 
 ## Purpose
 
-Create a chip project that the npu harness can drive: project state in `.npu/` with the project's settings, a checked toolchain with its lock file, a project `CLAUDE.md`, the GitHub Actions workflow, the layout-v2 `docs/` folders and a seeded risk register. Settings the user did not pass are asked with Claude Code's question tool, defaults first. S0 ends at gate G0 Kickoff. Lead subagent: `npu:cad-engineer`; accountable: program manager.
+Create a chip project that the npu harness can drive: project state in `.npu/` with the project's settings, a checked toolchain with its lock file, a project `CLAUDE.md` (and an `AGENTS.md` that points Codex, Cursor and Antigravity at it), the GitHub Actions workflow, the layout-v2 `docs/` folders and a seeded risk register. Settings the user did not pass are asked with Claude Code's question tool (in plain text in tools without one), defaults first. S0 ends at gate G0 Kickoff. Lead subagent: `npu:cad-engineer`; accountable: program manager.
 
 **Other SoCs:** pass `--kind soc` (or `--kind ip` for a licensable block); the same questions apply, and the stage skills use their "Other SoCs" lines.
 
@@ -48,6 +48,7 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
 | `.npu/state.json` (settings above, `layout_version` 2), `.npu/gates/`, `.npu/eco/`, `.npu/logs/` | `npu-state init` |
 | `config/toolchain.lock` | `npu-state doctor --write-lock` |
 | `CLAUDE.md` | `harness-setup` (template `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/CLAUDE.md`) |
+| `AGENTS.md` | `harness-setup` (template `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/AGENTS.md`) |
 | `.github/workflows/npu-product-research.yaml` (when `ci` is `github`) | `harness-setup` (template `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/npu-product-research.yaml`) |
 | `docs/product-research/concept/`, `docs/product-research/competition/`, `docs/product-research/requirements/`, `docs/program/`, `docs/decisions/`, `docs/research/` | `harness-setup` |
 | `docs/program/risk-register.md` (control table, Risk table, revision history) | `harness-setup` from `${CLAUDE_PLUGIN_ROOT}/skills/risk-register/templates/risk-register.md` |
@@ -89,13 +90,13 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
    - Project root: the current folder; the settings from step 3, including the product kind (`NLP inference NPU`, `SoC` or `IP block`).
    - Tasks, in order (harness-setup and eda-env-doctor skills):
      1. `npu-state doctor --write-lock` and a summary of required and optional tools for this pilot kind (the FPGA profile when the pilot is `fpga`); note the EDA vendor preference as deferred-track only.
-     2. Write `CLAUDE.md` from `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/CLAUDE.md`, filling every placeholder, merging with any existing `CLAUDE.md`.
+     2. Write `CLAUDE.md` from `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/CLAUDE.md` and `AGENTS.md` from `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/AGENTS.md`, filling every placeholder, merging with any existing file.
      3. Create `docs/product-research/concept`, `docs/product-research/competition`, `docs/product-research/requirements`, `docs/program`, `docs/decisions`, `docs/research`, each with a `.gitkeep`.
      4. Seed `docs/program/risk-register.md` from `${CLAUDE_PLUGIN_ROOT}/skills/risk-register/templates/risk-register.md` (control table at `0.1` with its revision row); close, never delete, seed risks that do not apply; add the tile and automotive seed risks when the settings call for them.
      5. When `ci` is `github`: write `.github/workflows/npu-product-research.yaml` from `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/npu-product-research.yaml`.
      6. Append the harness lines to `.gitignore` from `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/gitignore` if missing.
      7. Check whether the project is inside a git work tree (`git rev-parse --is-inside-work-tree`) and whether it is its own repository or nested in another (compare `git rev-parse --show-toplevel` with the root); for `linear` say whether a Linear MCP connector is available, for `github` whether `gh` is signed in.
-   - Rules: Claude Code only; no installs, image pulls, `git init`, commits or tracker setup (list the commands instead); never write under `.npu/`; never run `npu-gate record`, `npu-state begin`/`end`/`set`; every number in `docs/` tagged `[S#]` or `[A#]`.
+   - Rules: no other tools' configuration folders (`.cursor/`, `.codex/`, `.agents/`); no installs, image pulls, `git init`, commits or tracker setup (list the commands instead); never write under `.npu/`; never run `npu-gate record`, `npu-state begin`/`end`/`set`; every number in `docs/` tagged `[S#]` or `[A#]`.
    - Report: files written or merged, doctor summary, closed or added seed risks, git and tracker results, `npu-gate check G0` lines, commands needing the user's go-ahead.
 
 6. **Validate.**
@@ -103,7 +104,7 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
    ```bash
    npu-trace validate docs/program/risk-register.md
    npu-gate check G0
-   grep -n '{{' CLAUDE.md docs/program/risk-register.md
+   grep -n '{{' CLAUDE.md AGENTS.md docs/program/risk-register.md
    ```
 
    If a check fails or a placeholder is left, send the failing lines back to `npu:cad-engineer` to fix and re-run, at most three rounds; then report what is still red and why. A missing required tool (Python 3.11 or newer, git) is the user's to fix; explain it with the eda-env-doctor guidance.
@@ -118,7 +119,7 @@ npu-state show --json        # profile, pdk, shuttle, tile, tracker, automotive,
 npu-state doctor
 npu-trace validate docs/program/risk-register.md
 npu-gate check G0
-grep -n '{{' CLAUDE.md docs/program/risk-register.md    # must print nothing
+grep -n '{{' CLAUDE.md AGENTS.md docs/program/risk-register.md    # must print nothing
 ```
 
 ## Pitfalls
