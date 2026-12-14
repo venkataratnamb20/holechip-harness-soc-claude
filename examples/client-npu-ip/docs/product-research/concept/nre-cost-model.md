@@ -329,7 +329,7 @@ Each row reruns `nre_model.py` on a copy of `nre-inputs.toml` with one input cha
 
 - **Pilot:** USD 195 K to 382 K, base USD 270 K [S3][S4][S9][A11][A12][A13][A14][A15][A16][A28], inside the USD 400 K cap [A30]; people are 97% of it, silicon under USD 1 K [S3][S9][A11]. Confidence Medium: shuttle prices are published, people-months are estimates.
 - **Production IP release:** USD 8.53 M to 14.38 M, base USD 11.19 M, plus an optional USD 2.30 M test chip [A13][A17][A18][A19][A20][A21][A22][A24][A25][A26][A28]. Confidence Low: no quotes for EDA or the MPW, and the people plan is a team estimate.
-- **For the business case:** royalties alone do not recover the release within a product generation; the case closes only with licence fees (about 4.5 years in the base case) or with licensees in adjacent segments using the same IP.
+- **For the business case:** royalties alone do not recover the release within a product generation; the case closes only with licence fees (about 4.5 years in the base case [S11][A23]) or with licensees in adjacent segments using the same IP.
 
 ## Sources
 

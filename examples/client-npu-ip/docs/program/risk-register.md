@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PRG-RISK-REGISTER | 0.2 | Draft | 2026-12-14 | program-manager |
+| CLIENTNPUIP-PRG-RISK-REGISTER | 0.3 | Draft | 2026-12-14 | program-manager |
 
 Created 2026-12-14 by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
@@ -34,8 +34,10 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-008 | Because the chosen pilot fills about 93% of the usable 4x2 area [A3], placement or routing may fail or miss the 50 MHz pilot clock, which would force a late cut | 3 | 3 | chief-architect | Harden an early netlist in S6; keep the INT4-mode removal and control trimming as pre-ranked fallbacks (ADR-0001) | First LibreLane run reports routing congestion or negative slack at 50 MHz [A4] | Open |
 | RISK-009 | Because the primary and backup pilot runs (TTSKY27a, TTSKY27b) are both Tiny Tapeout, which cancelled TT10 after Efabless closed [S3], one programme failure could leave the pilot without a run | 2 | 4 | program-manager | Keep ChipFoundry chipIgnite CI2705 (commitment 2027-03-20 [S4]) costed as the different-programme fallback (ADR-0002) | Tiny Tapeout moves TTSKY27a past June 2027 or cancels a Sky130 run | Open |
 | RISK-010 | Because the leading PC processor vendors design their NPUs in-house, the licensable client market is small (base SOM about USD 2.6 M a year [S5]) and royalties alone take about 16 years to recover the release NRE [S6], so the IP may not pay back on client PCs alone | 4 | 4 | product-manager | Make production spend conditional on signed licensee interest; price licence fees to carry the release; plan adjacent segments for the same IP | Fewer than two evaluation licences or letters of intent by G3 | Open |
-| RISK-011 | Because Windows exposes NPUs through vendor drivers and runtimes (MLPerf Client lists only Intel, AMD and Qualcomm NPU drivers [S7]), a new licensor's NPU may lack a supported runtime path, so licensees' PCs could not run Windows AI features on it | 3 | 5 | requirements-engineer | Budget the Windows driver and ONNX Runtime provider in the release plan (72 people-months [S6]); engage Microsoft's NPU driver programme in S4 | No working ONNX Runtime path on an FPGA prototype by the end of S7 | Open |
+| RISK-011 | Because Windows exposes NPUs through vendor drivers and runtimes (MLPerf Client lists only Intel, AMD and Qualcomm NPU drivers [S7]), a new licensor's NPU may lack a supported runtime path, so licensees' PCs could not run Windows AI features on it | 4 | 5 | requirements-engineer | Budget the Windows driver and ONNX Runtime provider in the release plan (72 people-months [S6]); engage Microsoft's NPU driver programme in S4 | No working ONNX Runtime path on an FPGA prototype by the end of S7 | Open |
 | RISK-012 | Because much of the licensable remainder is Chinese domestic and new Arm PC SoC vendors [S5], export controls may bar some licences, so the serviceable share may fall below the market model's base | 3 | 3 | program-manager | Classify the IP for export early; keep the sensitivity low case (4% serviceable share [S5]) in the business case | An export classification or a rule change restricts NPU IP licences to a target country | Open |
+| RISK-013 | Because Quadric's licensee laptops ship in 2026 and MIPS, Cadence and Ceva offer wider configuration ranges [S8], the second-tier client SoC designs may be licensed before the CN-4K release in 2028, leaving too few design wins for the base SOM | 4 | 4 | product-manager | Sign evaluation licences before G3 (business-case condition 2); lead with the Windows path and terms sized for small volumes | Fewer than two evaluation licences or letters of intent by G3, or a target licensee announces another NPU IP | Open |
+| RISK-014 | Because competitor efficiency figures carry no conditions (30, 350 and 18 TOPS/W [S8]) and no client NPU publishes power, the S3 power and efficiency targets may be set against misleading numbers | 3 | 3 | competitive-analyst | Set S3 power targets from the PPA budget and the workload energy rows, not from competitor claims; refresh S2 with `/npu:compete --refresh` before G2 | A competitor publishes measured NPU power on a client workload | Open |
 
 ## Closed risks
 
@@ -47,6 +49,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | cad-engineer | Seeded by /npu:init; RISK-004 names the TTSKY27a shuttle; RISK-007 added for the fixed 4x2 tile |
 | 0.2 | 2026-12-14 | program-manager | S1 refresh: RISK-007 to Mitigating (ADR-0001); added RISK-008 to RISK-012 (routing margin, single programme, small licensable market, Windows runtime path, export controls) |
+| 0.3 | 2026-12-14 | program-manager | S2 refresh: RISK-011 likelihood raised to 4 (the Windows path is now the main differentiator); added RISK-013 (licensors reach laptops first) and RISK-014 (unconditioned competitor efficiency claims) |
 
 ## Assumptions
 
@@ -66,3 +69,4 @@ Add further `[A#]` entries here for any number used in a risk, mitigation or tri
 - [S5] Project file `docs/product-research/concept/market-sizing.md`, version 0.1: base SOM USD 2.56 M in 2029; licensable share 8% base, 4% low.
 - [S6] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.2: release NRE USD 11.19 M; royalties alone about 16 years; 72 people-months for runtime and drivers.
 - [S7] MLCommons, MLPerf Client page (version 2.5; Intel, AMD and Qualcomm NPU drivers listed), accessed 2026-12-14: https://mlcommons.org/benchmarks/client/
+- [S8] Project files `docs/product-research/competition/competitors.md` and `competitive-brief.md`, version 0.1: Quadric licensee laptops in 2026; configuration ranges of MIPS (1K to 96K MACs), Cadence (to 80 TOPS) and Ceva (4 to 256 TOPS per core); unconditioned efficiency claims of 30, 350 and 18 TOPS/W.

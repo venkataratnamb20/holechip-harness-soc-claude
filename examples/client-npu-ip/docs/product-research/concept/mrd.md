@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-MRD | 0.1 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-MRD | 0.2 | Draft | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (current project); every source is dated on or before it.
 
@@ -47,15 +47,20 @@ A licensable NPU IP core that lets client SoC vendors without an NPU team ship W
 | MR-015 | Show silicon evidence of the datapath and numerics before licensing | All | Should | WL-13, WL-14, IDEA-01 |
 | MR-016 | Offer licence terms (upfront fee plus royalty) a second-tier SoC vendor can afford | Basic AI PC SoCs | Should | [S9], [S10] |
 | MR-017 | Fit cost-sensitive entry laptop SoCs without dominating their die area | Basic AI PC SoCs | Should | [S11], IDEA-01 |
+| MR-018 | State NPU energy on the catalogue workloads at stated conditions, so licensees can budget battery life before tape-out | All | Should | COMP-intel-npu-4, COMP-amd-xdna-2, [S16] |
+| MR-019 | Reach licensees before or alongside the first licensed NPUs shipping in laptops | Basic AI PC SoCs | Should | COMP-quadric-chimera-qc-perform, [S9] |
 
 ## Differentiators
 
-- **Scalability with one software stack (hypothesis, S2 to confirm against COMP- rows):** one core serves basic AI PCs and four cores reach 40.96 TOPS for Copilot+ [S1][S5], with the same compiler and driver; the largest Arm Ethos-U85 stops at 4 TOPS [S12], so microcontroller-class NPU IP cannot cover the Copilot+ tier (IDEA-01).
-- **Transformer operations in hardware (hypothesis):** softmax, normalisation and activations run in a fixed-function unit, and 4-bit weights with 16-bit activations run natively, the scheme Windows uses for Phi Silica [S3]; S2 checks which licensable competitors document the same (WL-01, WL-04).
-- **Silicon-proven datapath at pilot cost (hypothesis; non-scorecard axis: availability and openness):** the 4x2 Sky130 pilot proves the MAC datapath, INT4 mode and fixed-point non-GEMM operators bit-exact, with published test vectors (WL-13, WL-14).
-- **Terms aimed at second-tier client SoC vendors (hypothesis; non-scorecard axis: licensing):** licence fee and royalty sized for vendors shipping a few million units, where incumbent licensors focus elsewhere [S9][S10]; S2 checks competitors' published terms.
+S2 result first: `OURS` ranks eighth of nine on adjusted totals (3.44) and on raw totals (4.92) and leads the best competitor on one criterion only, licence terms, by one point [S15]. The S1 hypotheses are therefore rewritten; each bullet says whether it rests on a scorecard lead, a lead over a named subset, or an axis outside the scorecard.
 
-Hypotheses dated 2026-12-14 by the product manager; S2 confirms, sharpens or replaces each with scorecard evidence.
+- **Windows-ready client NPU IP (axis outside the scorecard: ecosystem; a target, not yet a lead).** MLPerf Client lists NPU drivers only for Intel, AMD and Qualcomm [S4], and no licensable NPU IP competitor (COMP-arm-ethos-u85, COMP-cadence-neo-npu, COMP-mips-arc-npx6, COMP-ceva-neupro-m, COMP-quadric-chimera-qc-perform) documents a Windows NPU driver [S16]. CN-4K ships Windows and Linux drivers and an ONNX Runtime provider in the deliverable (MR-011); on the scorecard its software score (6) is level with MIPS, Quadric and Ceva and behind the integrated NPUs [S15].
+- **Native 4-bit weights with 16-bit activations (lead over a named subset).** Numerics 8 against COMP-arm-ethos-u85 4, COMP-ceva-neupro-m 5, COMP-intel-npu-4 6, COMP-amd-xdna-2 7 and COMP-mips-arc-npx6 7; level with COMP-quadric-chimera-qc-perform and COMP-qualcomm-snapdragon-x2-elite; one point behind COMP-cadence-neo-npu [S15]. It is the scheme Windows uses for Phi Silica [S3] (WL-01, WL-04).
+- **Licence terms for second-tier client SoC vendors (scorecard lead, +1 over every licensable competitor).** Terms sized for vendors shipping a few million units, with published pilot test vectors (WL-13, MR-016), where no competitor publishes terms [S15]; Quadric's licensing revenue came from a handful of customers [S9].
+- **Entry-tier core that tiles to Copilot+ (lead over a named subset: COMP-arm-ethos-u85, +2 on IP deliverables).** One core for basic AI PCs and four for 40.96 TOPS [S1][S5]; MIPS, Cadence, Ceva and Quadric scale further, so the lead holds only against Arm's 4 TOPS ceiling [S12][S15].
+- **Dropped from S1:** "transformer operations in hardware" is not a scorecard criterion and no competitor documents an equivalent comparison; it stays an S4 design choice to be proven on the pilot (WL-14), not a market claim.
+
+Agreed by product-manager on 2026-12-14 from docs/product-research/competition/competitive-brief.md.
 
 ## MVP scope
 
@@ -85,10 +90,14 @@ The first product is a minimum viable, scaled-down configuration of the scalable
 
 ## Questions for S2
 
-- Which licensable NPU IP cores (Cadence, Synopsys, Ceva, VeriSilicon, Quadric, Expedera, Arm) document hardware softmax and normalisation, 4-bit weights and a Windows runtime path?
-- What peak TOPS, TOPS per watt and area do they publish per configuration, and on which node?
-- Which client SoCs ship a licensed NPU, and whose?
-- What ResNet-50 or LLM results do they publish that can be normalised to WL-02 and WL-11?
+Answered in S2 (`docs/product-research/competition/competitive-brief.md`):
+
+- Hardware softmax and normalisation, 4-bit weights and a Windows path: Cadence and Quadric document 4-bit weights; Arm lists INT8 weights only; none of the licensable competitors documents a Windows NPU driver or a softmax and normalisation comparison [S16].
+- Published peaks and efficiency: peaks are published per largest configuration; efficiency claims (30, 350 and 18 TOPS/W) carry no conditions; no area is published [S16].
+- Client SoCs with a licensed NPU: Quadric's licensees ship in laptops in 2026 [S9]; the CIX P1's NPU vendor is not named [S6].
+- Normalisable results: only the integrated NPUs publish LLM and ResNet-50 results (BM-01 to BM-06) [S17].
+
+Carried into S3: the power and area targets of CN-4K, which no competitor publishes and which S3 must set from the PPA budget.
 
 ## Sources
 
@@ -106,6 +115,9 @@ The first product is a minimum viable, scaled-down configuration of the scalable
 - [S12] Arm, Ethos-U85 product page, retrieved 2026-12-14: 128 to 2,048 MACs, up to 4 TOPS at 1 GHz, native transformer support. https://www.arm.com/products/silicon-ip-cpu/ethos/ethos-u85
 - [S13] Intel, Hot Chips 2024 Lunar Lake presentation (NPU 4: 6 engines, 48 TOPS, 2x performance at iso power over NPU 3) and TechPowerUp's Lunar Lake deep dive (2,048 INT8 MACs per cycle per engine, INT8 and FP16, SHAVE DSPs), retrieved 2026-12-14. https://www.hc2024.hotchips.org/assets/program/conference/day1/56_HC2024.Intel.AGihon.final.pdf and https://techpowerup.com/review/intel-lunar-lake-technical-deep-dive/6.html
 - [S14] Tom's Hardware, AMD XDNA 2 deep dive, 2024, retrieved 2026-12-14: 50 TOPS INT8, 32 AI Engine tiles, block floating point, twice XDNA 1's power efficiency. https://www.tomshardware.com/pc-components/cpus/amd-deep-dives-zen-5-ryzen-9000-and-strix-point-cpu-rdna-35-gpu-and-xdna-2-architectures/5
+- [S15] Project file `docs/product-research/competition/scorecard.md`, version 0.1: adjusted totals (OURS 3.44, eighth of nine; Intel NPU 4 5.32 first), raw totals (OURS 4.92), gaps (licence terms +1 the only lead) and per-criterion scores.
+- [S16] Project file `docs/product-research/competition/competitors.md`, version 0.1: 15 competitor rows; no NPU power or area published; no Windows driver documented by a licensable IP vendor.
+- [S17] Project file `docs/product-research/competition/benchmarks.md`, version 0.1: BM-01 to BM-16.
 
 ## Assumptions
 
@@ -117,3 +129,4 @@ The first product is a minimum viable, scaled-down configuration of the scalable
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: 17 market requirements, four hypothesis differentiators, MVP scope against Intel NPU 4, AMD XDNA 2 and Arm Ethos-U85 |
+| 0.2 | 2026-12-14 | product-manager | S2 refinement: differentiators rewritten from the scorecard (one scorecard lead, two subset leads, one ecosystem axis; hardware non-GEMM claim dropped) and agreed; MR-018 and MR-019 added; questions for S2 answered |

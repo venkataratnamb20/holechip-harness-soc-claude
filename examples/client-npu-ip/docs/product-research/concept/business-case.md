@@ -2,11 +2,11 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-BUSINESS-CASE | 0.1 | Draft | 2026-12-14 | product-manager |
+| CLIENTNPUIP-PR-BUSINESS-CASE | 0.2 | Draft | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (current project); every source is dated on or before it.
 **Decision requested at:** G1 Concept approval.
-**Inputs read:** ideation 0.1 [S1], market sizing 0.1 [S2], workload catalogue 0.1 [S3], NRE cost model 0.2 [S4], risk register 0.2 [S16]; all pass `npu-trace validate`.
+**Inputs read:** ideation 0.1 [S1], market sizing 0.1 [S2], workload catalogue 0.1 [S3], NRE cost model 0.2 [S4], risk register 0.3 [S16], competitive brief 0.1 [S18], scorecard 0.1 [S19]; all pass `npu-trace validate`.
 
 ## Problem
 
@@ -41,10 +41,11 @@ Model year 2029, USD: TAM USD 115.12 M, SAM USD 19.61 M, SOM USD 1.66 M to 3.46 
 
 ## Competition summary
 
-S1 draft, from the S1 evidence only; S2 replaces it with `docs/product-research/competition/competitive-brief.md` and the weighted totals in `docs/product-research/competition/scorecard.md`.
+From the S2 competitive brief [S18] and scorecard [S19]:
 
-- Integrated NPUs set the performance bar the licensee's SoC is compared with: Intel NPU 4 at 48 TOPS [S13] and AMD XDNA 2 at 50 TOPS [S14].
-- Licensable NPU IP is the direct competition: Arm Ethos-U85 tops out at 4 TOPS [S15]; Quadric already licenses into laptops [S10]; Ceva signed 10 NPU deals in 2025 [S17]. S2 must add Cadence, Synopsys, VeriSilicon and Expedera, and check which of them document hardware softmax and normalisation and a Windows runtime path.
+- Integrated client NPUs set the bar: Intel NPU 4 leads the adjusted totals (5.32) and Snapdragon X2 Elite is second (4.83); they publish LLM results that our MVP target does not match in absolute terms (for example 22.196 tokens/s on an 8B model on X2 Elite against our 12 tokens/s on a 3.8B model) [S19][S20].
+- Licensable NPU IP is the direct competition: MIPS ARC NPX6 and Quadric Chimera tie at 4.76, Cadence Neo 3.85, Ceva NeuPro-M 3.64 and Arm Ethos-U85 3.31; `OURS` scores 3.44, eighth of nine, ahead only of Arm [S19]. Quadric's licensee laptops ship in 2026, two years before our release [S10][S18].
+- No licensable competitor publishes a Windows NPU driver, NPU power or area, or results on our workloads [S18].
 
 ## Costs
 
@@ -78,22 +79,26 @@ Top risks, kept in `docs/program/risk-register.md` [S16]:
 - RISK-007: the fixed 4x2 tile limits the pilot to one compute element; mitigated by ADR-0001 (chief-architect).
 - RISK-004 and RISK-009: the TTSKY27a date and dependence on one shuttle programme (program-manager).
 - RISK-012: export controls may bar licences to part of the licensable market (program-manager).
+- RISK-013: Quadric and other licensors win the same client SoC designs before our 2028 release (product-manager).
 - RISK-003: unsourced numbers entering the documents (program-manager).
 
 ## S2 refresh
 
-Not yet written: `/npu:compete` adds the competitive brief link, the weighted totals of `OURS` and the leading `COMP-` products, a positioning statement and what changed, before G1.
+- **Refreshed** on 2026-12-14 from the competitive brief `docs/product-research/competition/competitive-brief.md` [S18] and the scorecard `docs/product-research/competition/scorecard.md` [S19].
+- **Weighted totals (client profile, adjusted):** COMP-intel-npu-4 5.32, COMP-qualcomm-snapdragon-x2-elite 4.83, COMP-mips-arc-npx6 4.76, COMP-quadric-chimera-qc-perform 4.76, COMP-amd-xdna-2 3.99, COMP-cadence-neo-npu 3.85, COMP-ceva-neupro-m 3.64, OURS 3.44, COMP-arm-ethos-u85 3.31; on raw totals OURS is also eighth (4.92) [S19].
+- **Positioning:** the entry client NPU IP for second-tier and new client SoC vendors, with the Windows driver and ONNX Runtime path in the deliverable, native 4-bit weights, and licence terms sized for small volumes. It trails on absolute performance by MVP design and on configuration range and software maturity for real [S18].
+- **What changed:** S2 weakens the case. The S1 hypothesis "transformer operations in hardware" did not survive as a market claim; the scorecard shows one lead over the best competitor (licence terms, +1) and two leads over named subsets (numerics, IP deliverables) [S19]. Competitive risk rises: Quadric reaches laptops first (RISK-013), and our only distinctive axis, the Windows path, is a plan (RISK-011). Market size, costs and value scenarios are unchanged.
 
 ## Recommendation
 
-**Go** for the pilot and **Go with conditions** for the production track.
+**Go** for the pilot and **Go with conditions** for the production track; S2 keeps this recommendation but tightens the conditions.
 
-- **Pilot (TTSKY27a, 4x2 tiles): Go.** It costs about USD 270 K, inside the USD 400 K cap [S1][S4], and proves the MAC datapath, INT4-weight mode and fixed-point softmax and RMSNorm bit-exact [S3].
+- **Pilot (TTSKY27a, 4x2 tiles): Go.** It costs about USD 270 K, inside the USD 400 K cap [S1][S4], and proves the MAC datapath, INT4-weight mode and fixed-point softmax and RMSNorm bit-exact [S3]; it is also the evidence behind the published-test-vector part of the licensing differentiator [S18].
 - **Production IP release: Go with conditions**, each checked at the gate named:
-  1. At G1: the S2 scorecard shows `OURS` ahead of every licensable NPU IP competitor on at least one weighted criterion that a differentiator rests on, or the MRD states the non-scorecard axis instead.
-  2. At G3: at least two client SoC vendors have signed evaluation licences or letters of intent, because the base SOM needs about one design win a year [S2].
+  1. At G1 (checked in S2): `OURS` leads every licensable NPU IP competitor on at least one weighted criterion, or the MRD states the non-scorecard axis. Met, narrowly: licence terms lead by one point, and the Windows path is stated as an ecosystem axis [S19].
+  2. At G3: at least two client SoC vendors have signed evaluation licences or letters of intent, because the base SOM needs about one design win a year [S2] and Quadric is already in laptops [S10].
   3. At G3: EDA and FPGA-board quotes keep the release NRE at or below the high case of USD 14.38 M [S4].
-  4. At G3: a working ONNX Runtime path on an FPGA prototype is planned with a dated milestone (RISK-011) [S16].
+  4. At G3: a working ONNX Runtime path and a Windows driver prototype on an FPGA board, with dated milestones, because the Windows path is the main differentiator and is not yet built (RISK-011) [S16][S18].
 
 ## Sources
 
@@ -112,8 +117,11 @@ Not yet written: `/npu:compete` adds the competitive brief link, the weighted to
 - [S13] Intel, Hot Chips 2024 Lunar Lake presentation, retrieved 2026-12-14: NPU 4, 48 TOPS, 6 neural compute engines; and TechPowerUp's Lunar Lake deep dive: INT8 and FP16 MAC arrays, SHAVE DSPs. https://www.hc2024.hotchips.org/assets/program/conference/day1/56_HC2024.Intel.AGihon.final.pdf and https://techpowerup.com/review/intel-lunar-lake-technical-deep-dive/6.html
 - [S14] Tom's Hardware, AMD XDNA 2 deep dive, 2024, retrieved 2026-12-14: 50 TOPS INT8, block floating point. https://www.tomshardware.com/pc-components/cpus/amd-deep-dives-zen-5-ryzen-9000-and-strix-point-cpu-rdna-35-gpu-and-xdna-2-architectures/5
 - [S15] Arm, Ethos-U85 product page, retrieved 2026-12-14: 128 to 2,048 MACs, up to 4 TOPS at 1 GHz. https://www.arm.com/products/silicon-ip-cpu/ethos/ethos-u85
-- [S16] Project file `docs/program/risk-register.md`, version 0.2: RISK-001 to RISK-012.
+- [S16] Project file `docs/program/risk-register.md`, version 0.3: RISK-001 to RISK-014.
 - [S17] Ceva, full-year 2025 results, 2026-02-17, retrieved 2026-12-14: 10 NPU deals in 2025; 3 PC licensing agreements. https://www.placera.se/telegram/avanza/39_a3d89603-932f-491e-9f7d-c0328105a60b.html
+- [S18] Project file `docs/product-research/competition/competitive-brief.md`, version 0.1: landscape, threats, positioning and differentiators.
+- [S19] Project file `docs/product-research/competition/scorecard.md`, version 0.1: weighted totals (raw and adjusted), gaps and scores.
+- [S20] Project file `docs/product-research/competition/benchmarks.md`, version 0.1: BM-04 (22.196 tokens/s, Llama 3 8B, X2 Elite) and BM-13 (our 12 tokens/s target).
 
 ## Assumptions
 
@@ -124,3 +132,4 @@ Not yet written: `/npu:compete` adds the competitive brief link, the weighted to
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: S1 case with value scenarios on licence fees and royalties; Go for the pilot, Go with conditions for production |
+| 0.2 | 2026-12-14 | product-manager | S2 refresh: competition summary from the brief, weighted totals, positioning, what changed; recommendation kept with condition 1 met narrowly and condition 4 tightened |

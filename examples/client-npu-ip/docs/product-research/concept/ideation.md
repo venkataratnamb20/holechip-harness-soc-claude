@@ -40,13 +40,13 @@ Decision rule: `Pursue` the best one or two ideas with no criterion below 3; `Pa
 
 ## Ideas
 
-Derived segments within the `client` profile: (a) basic AI PC laptops and desktops (below 40 TOPS); (b) Copilot+ class laptops (40+ TOPS); (c) always-on camera and audio sensing in PCs; (d) local small-LLM acceleration. Business models the brief allows: IP licence plus royalty (primary); open-source release and module sales are scored only to test the choice.
+Derived segments within the `client` profile: (a) basic AI PC laptops and desktops (below 40 TOPS [S3]); (b) Copilot+ class laptops (40+ TOPS [S4]); (c) always-on camera and audio sensing in PCs; (d) local small-LLM acceleration. Business models the brief allows: IP licence plus royalty (primary); open-source release and module sales are scored only to test the choice.
 
 | ID | Idea | Problem | Target user | Value | Feasibility | Differentiation | Score | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | IDEA-01 | Scalable client NPU IP core: an MVP single-core configuration for basic AI PCs that tiles to four cores for Copilot+ PCs, with hardware softmax, normalisation and activation units and INT4-weight support | Client SoC vendors without an in-house NPU cannot ship Windows NPU features or local small LLMs at a known area and power | SoC architects at second-tier and new client SoC vendors | 4 | 4 | 3 | 48 | Pursue |
-| IDEA-02 | One large monolithic 48+ TOPS NPU IP aimed only at Copilot+ SoCs | Premium SoCs need 40+ TOPS for Copilot+ certification | Premium client SoC vendors | 4 | 2 | 2 | 16 | Drop |
-| IDEA-03 | Always-on sensing NPU IP below 1 TOPS for presence detection, wake word and camera privacy in the PC's low-power island | Waking the main NPU or CPU for always-on sensing costs standby power | Client SoC vendors' low-power island teams | 3 | 5 | 2 | 30 | Park |
+| IDEA-02 | One large monolithic 48+ TOPS [S7] NPU IP aimed only at Copilot+ SoCs | Premium SoCs need 40+ TOPS [S4] for Copilot+ certification | Premium client SoC vendors | 4 | 2 | 2 | 16 | Drop |
+| IDEA-03 | Always-on sensing NPU IP below 1 TOPS [A8] for presence detection, wake word and camera privacy in the PC's low-power island | Waking the main NPU or CPU for always-on sensing costs standby power | Client SoC vendors' low-power island teams | 3 | 5 | 2 | 30 | Park |
 | IDEA-04 | LLM decode co-processor IP with on-the-fly 4-bit and 3-bit weight decompression, attached beside another vendor's NPU | Decode of small LLMs is memory-bound on shared laptop memory | Client SoC vendors that already licensed an NPU | 3 | 2 | 4 | 24 | Park |
 | IDEA-05 | M.2 NPU accelerator module for laptops and desktops without an NPU | Older and entry PCs lack an NPU | PC OEMs and upgrade buyers | 2 | 2 | 2 | 8 | Drop |
 | IDEA-06 | Open-source client NPU RTL with paid compiler, support and certification services (open core) | Licensees fear lock-in and high licence fees | SoC vendors and academic tape-out teams | 2 | 4 | 3 | 24 | Park |
@@ -113,6 +113,7 @@ IDEA-01 is a minimum viable, scaled-down configuration of a scalable client NPU 
 - [A5] Pilot budget cap of USD 400 K including people, set by the product owner for this example.
 - [A6] Timeline set by the product owner: licensable MVP RTL and software release in 2028, licensee tape-out in 2028, first royalty-bearing PCs in 2029.
 - [A7] Team judgement: the compiler, runtime and Windows driver are the largest share of the production effort for a client NPU IP; a co-processor inside another vendor's NPU depends on that vendor's licence terms.
+- [A8] Size class of the always-on idea, chosen by the product manager to fit a PC's low-power island; not a market figure.
 
 ## Revision history
 
