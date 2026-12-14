@@ -1,0 +1,64 @@
+# EXAMPLE assumptions file for scripts/market_model.py: an IP licensor
+# (business_model = ip-licensing in npu-state show --json).
+#
+# Copy to docs/product-research/concept/market-model.toml and replace every
+# value; every [S#] and [A#] below is an illustrative EXAMPLE, not a forecast.
+#
+# What this file shows:
+#   - two revenue streams, each its own segment: stream = "royalty" (units are
+#     the licensees' shipped devices, asp is the royalty per unit) and
+#     stream = "licence-fee" (units are design projects, asp is the upfront
+#     fee per licensed design); the script adds a Revenue streams table
+#   - unit_label per segment: the two segments count different things, so the
+#     script totals money across them but counts per unit, never across units
+#   - number the [tags] as market-sizing.md numbers its Sources and
+#     Assumptions, so the generated block's tags resolve there; a tag cited
+#     only in that document's prose, or inside another tag's text, counts as
+#     used (the script reads market-sizing.md beside this file, or --host)
+#
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/market_model.py" docs/product-research/concept/market-model.toml
+
+[meta]
+currency = "USD"
+year = 2029
+max_ratio = { value = 3.0, tag = "A11" }
+
+[tags]
+S1 = "EXAMPLE: analyst forecast of NPU-equipped PCs shipped in the model year."
+S2 = "EXAMPLE: design IP market value from an IP market report."
+A1 = "EXAMPLE: one licensable NPU block per NPU-equipped SoC."
+A2 = "EXAMPLE: royalty per unit, bracketed by published CPU-IP royalties (see S2 for the market)."
+A3 = "EXAMPLE: share of NPU-equipped PCs whose SoC vendor licenses third-party NPU IP."
+A4 = "EXAMPLE: share of the royalty SAM won in the model year."
+A5 = "EXAMPLE: client SoC design projects started per year."
+A6 = "EXAMPLE: share of those projects that license a third-party NPU."
+A7 = "EXAMPLE: upfront licence fee per licensed design."
+A8 = "EXAMPLE: share of licensing projects the IP can serve (nodes, buses, export rules)."
+A9 = "EXAMPLE: share of the licence-fee SAM won per year."
+A10 = "EXAMPLE: share of the design IP market that is client NPU IP."
+A11 = "EXAMPLE: allowed factor between bottom-up and top-down TAM."
+
+[[segment]]
+name = "EXAMPLE: NPU IP royalties"
+stream = "royalty"
+unit_label = "PCs"
+units = { value = 200000000, tag = "S1" }
+attach_rate = { value = 1.0, tag = "A1" }
+asp = { value = 0.40, tag = "A2" }
+serviceable_share = { value = 0.08, tag = "A3" }
+obtainable_share = { value = 0.10, tag = "A4" }
+
+[[segment]]
+name = "EXAMPLE: NPU IP licence fees"
+stream = "licence-fee"
+unit_label = "design projects"
+units = { value = 40, tag = "A5" }
+attach_rate = { value = 0.25, tag = "A6" }
+asp = { value = 2000000.0, tag = "A7" }
+serviceable_share = { value = 0.6, tag = "A8" }
+obtainable_share = { value = 0.15, tag = "A9" }
+
+[[top_down]]
+label = "EXAMPLE: design IP market times the client NPU share"
+value = { value = 9000000000, tag = "S2" }
+scope_share = { value = 0.01, tag = "A10" }

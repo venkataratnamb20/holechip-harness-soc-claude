@@ -10,7 +10,8 @@
 #     described in [tags]; copy the descriptions into the ## Sources and
 #     ## Assumptions sections of docs/product-research/concept/nre-cost-model.md
 #   - category is one of: Silicon, EDA tools, IP licences, Packaging, Test,
-#     Boards, Compute, People, Other
+#     Qualification (AEC-Q100 or similar stress tests; automotive), Boards,
+#     Compute, People, Other
 #   - a line priced in another currency names it (currency = "EUR") and [fx]
 #     gives the tagged rate to meta.currency
 #   - the first scenario follows the project's pilot kind (npu-state show --json:
@@ -19,7 +20,11 @@
 #   - optional per line: minimum (minimum billable quantity) and per_round = true
 #     with a scenario-level rounds value for recurring shuttle rounds
 #   - see nre-inputs-open-source.toml for an FPGA pilot, recurring rounds and a
-#     cost per adopter when there is no unit revenue
+#     cost per adopter when there is no unit revenue, and
+#     nre-inputs-ip-licensing.toml for licence fees and royalties (ip-licensing)
+#   - number the [tags] as nre-cost-model.md numbers its Sources and
+#     Assumptions; a tag cited only in that document's prose, or inside
+#     another tag's text, counts as used
 #
 # Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/nre_model.py" docs/product-research/concept/nre-inputs.toml
 

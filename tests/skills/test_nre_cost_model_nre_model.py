@@ -673,3 +673,139 @@ def test_break_even_ignores_floating_point_noise():
     # 0.07 / 0.01 evaluates to 7.000000000000001, so a bare ceil gives 8.
     economics = nre.Economics(nre.Tagged(0.01, ("A4",)), nre.Tagged(0.0, ("A5",)))
     assert nre.break_even_units(0.07, economics)[0] == 7
+
+
+# --- examples-findings N9, I15, A7: IP licensing, cited tags, the Qualification header ------
+
+IP_EXAMPLE = SKILL_DIR / "templates" / "nre-inputs-ip-licensing.toml"
+
+
+def licensing_model(**licensing):
+    """Scenario total USD 2,400 (subtotal 2,000 plus 20%); licensing block from kwargs."""
+    return nre.parse_model(model_data(scenario=[scenario(kind="none", licensing=licensing)]))
+
+
+def test_licence_fees_and_royalties_recover_the_nre():
+    model = licensing_model(
+        licence_fee=tagged(1000.0, "A4"), licensees=tagged(2, "A1"), royalty=tagged(0.5, "A5")
+    )
+    result = nre.evaluate_scenario(model, model.scenarios[0])
+    lic = result.licensing
+    assert lic.fee_licensees == 3
+    assert lic.fees == pytest.approx(2000.0)
+    assert lic.remaining == pytest.approx(400.0)
+    assert lic.royalty_units == 800
+    text = nre.render_markdown(model, nre.evaluate(model), "nre.toml")
+    assert (
+        "Licence fees: USD 1.00 K [A4] per licensee; fees alone recover the NRE at 3 licensees"
+        in text
+    )
+    assert "With 2 [A1] licensees, fees bring USD 2.00 K [A1][A4]" in text
+    assert "NRE left to recover is USD 400.00" in text
+    assert (
+        "Royalties: USD 0.50 [A5] per licensee unit; the NRE left is recovered after "
+        "800 royalty-bearing units" in text
+    )
+    assert "| 800 royalty units [S1][A1][A2][A4][A5] |" in text
+    payload = nre.results_to_dict(model, nre.evaluate(model))
+    assert payload["scenarios"][0]["licensing"]["royalty_units"] == 800
+
+
+def test_fees_that_cover_the_nre_leave_royalties_as_margin():
+    model = licensing_model(
+        licence_fee=tagged(2000.0, "A4"), licensees=tagged(2, "A1"), royalty=tagged(0.5, "A5")
+    )
+    result = nre.evaluate_scenario(model, model.scenarios[0])
+    assert result.licensing.remaining == 0.0
+    assert result.licensing.royalty_units == 0
+    text = nre.render_markdown(model, nre.evaluate(model), "nre.toml")
+    assert "the licence fees already cover the NRE" in text
+
+
+def test_royalty_only_and_fee_only_licensing():
+    royalty = licensing_model(royalty=tagged(0.5, "A5"))
+    result = nre.evaluate_scenario(royalty, royalty.scenarios[0])
+    assert result.licensing.royalty_units == 4800
+    assert result.licensing.fee_licensees is None and result.licensing.fees is None
+    text = nre.render_markdown(royalty, nre.evaluate(royalty), "nre.toml")
+    assert "Licence fees:" not in text
+    assert "recovered after 4,800 royalty-bearing units [S1][A1][A2][A5]" in text
+    fee = licensing_model(licence_fee=tagged(1000.0, "A4"))
+    result = nre.evaluate_scenario(fee, fee.scenarios[0])
+    assert result.licensing.fee_licensees == 3
+    assert result.licensing.royalty_units is None
+    text = nre.render_markdown(fee, nre.evaluate(fee), "nre.toml")
+    assert "| 3 licensees [S1][A1][A2][A4] |" in text
+
+
+@pytest.mark.parametrize(
+    ("licensing", "fragment"),
+    [
+        ("x", "scenario[1].licensing must be a table"),
+        ({}, "needs licence_fee, royalty or both"),
+        ({"licensees": tagged(2, "A1"), "royalty": tagged(1, "A5")}, "licensees needs licence_fee"),
+        ({"licence_fee": tagged(0, "A4")}, "licence_fee.value must be > 0"),
+        ({"royalty": tagged(0, "A5")}, "royalty.value must be > 0"),
+        ({"licence_fee": tagged(1, "A4"), "licensees": tagged(1.5, "A1")}, "whole number"),
+    ],
+)
+def test_licensing_rules_are_enforced(licensing, fragment):
+    data = model_data(scenario=[scenario(licensing=licensing)])
+    assert fragment in _errors(data)
+
+
+def test_tags_cited_inside_other_tags_or_host_prose_count_as_used():
+    data = model_data()
+    data["tags"]["A4"] = "ASP, bracketed by the price list (S1) and [A6]"
+    data["tags"]["A6"] = "Cited only inside another tag"
+    data["tags"]["A7"] = "Cited in prose only"
+    model = nre.parse_model(data)
+    assert nre.unused_tags(model) == ("A4", "A5", "A7")
+    host = "The fee follows [A7].\n\n## Assumptions\n\n- [A5] Unit cost, see [A4].\n"
+    assert nre.unused_tags(model, host) == ("A5",)
+
+
+def test_main_reads_the_host_document(tmp_path, capsys):
+    path = tmp_path / "nre-inputs.toml"
+    path.write_text(MINIMAL_TOML.replace('A5 = "Unit cost"', 'A5 = "Unit cost"\nA6 = "Prose"'))
+    host = tmp_path / "nre-cost-model.md"
+    host.write_text("Prose cites [A6].\n", encoding="utf-8")
+    assert nre.main([str(path)]) == 0
+    assert "unused tag A6" not in capsys.readouterr().err
+    assert nre.main([str(path), "--host", str(tmp_path / "other.md")]) == 2
+    assert "cannot read" in capsys.readouterr().err
+
+
+def test_template_header_lists_every_category():
+    header = EXAMPLE.read_text(encoding="utf-8").split("[meta]", 1)[0]
+    for category in nre.CATEGORIES:
+        assert category in header, category
+
+
+def test_shipped_ip_licensing_example_runs_clean():
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), str(IP_EXAMPLE)], capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stderr == ""
+    assert "Licence fees:" in proc.stdout and "Royalties:" in proc.stdout
+    assert nre.read_model(IP_EXAMPLE).scenarios[0].kind == "none"
+
+
+@given(
+    st.floats(min_value=1.0, max_value=1e7),
+    st.floats(min_value=1.0, max_value=1e6),
+    st.integers(min_value=0, max_value=20),
+    st.floats(min_value=0.01, max_value=100.0),
+)
+def test_property_fees_plus_royalties_cover_the_nre(total, fee, licensees, royalty):
+    licensing = nre.Licensing(
+        nre.Tagged(fee, ("A4",)),
+        nre.Tagged(float(licensees), ("A1",)),
+        nre.Tagged(royalty, ("A5",)),
+    )
+    result = nre.evaluate_licensing(total, licensing)
+    assert result.fees + result.royalty_units * royalty >= total - 1e-6
+    if result.royalty_units:
+        assert result.fees + (result.royalty_units - 1) * royalty < total
+    assert result.fee_licensees * fee >= total - 1e-6

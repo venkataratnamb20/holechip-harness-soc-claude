@@ -50,6 +50,7 @@ The setup is for Claude Code only, the tool this project uses. Do not create con
       | `{{TRACKER}}` | one line for the tracker in use: "Linear (via the Linear MCP connector; team and project chosen with the user)", "GitHub Issues in this repository (via `gh`)" or "Markdown in `docs/program/` (status reports and risk register)" |
       | `{{KIND}}` | product kind from the brief |
       | `{{DOC_PREFIX}}` | the project name upper-cased with every character that is not a letter or digit removed (for `edge-llm-m2`: `EDGELLMM2`) |
+      | `{{FIXED_SETTINGS}}` | the settings the owner fixed before S1 (passed to `/npu:init` rather than taken as defaults, or preset for an example build), for example `tile 2x2 (owner), EDA vendor cadence (owner)`; `none` when every setting is a default or an answer to init's questions |
       | `{{CREATED}}` | today, `YYYY-MM-DD` |
 
    3. If no `CLAUDE.md` exists, write the filled template.
@@ -58,13 +59,12 @@ The setup is for Claude Code only, the tool this project uses. Do not create con
    6. Check that no placeholder is left: `grep -n '{{' CLAUDE.md` must print nothing.
 3. **Create the folders.** `mkdir -p docs/product-research/concept docs/product-research/competition docs/product-research/requirements docs/program docs/decisions docs/research`, then `touch` a `.gitkeep` in each.
 4. **Seed the risk register.** If `docs/program/risk-register.md` does not exist, copy the risk-register template there and fill `{{PROJECT}}`, `{{DOC_PREFIX}}` and `{{CREATED}}` (control table at version `0.1`, status `Draft`, with a matching revision row). Close, never delete, a seed risk that does not apply (for example the shuttle-deadline risk when the pilot is `fpga` or `none`): set its Status to `Closed`, move the row under `## Closed risks` (same table header) and add "RISK-NNN closed at S0: does not apply because <reason>." Add a seed risk when the settings call for one: a fixed tile size smaller than a credible estimate (owner `chief-architect`), or automotive on (safety-case effort, owner `program-manager`). If the file exists, leave it alone.
-5. **CI workflow** (only when `ci` is `github`). Copy `${CLAUDE_SKILL_DIR}/templates/npu-product-research.yaml` to `.github/workflows/npu-product-research.yaml` (create the folder). Do not change the plugin repository or the job steps. Tell the caller that the user can pin the plugin version with the repository variable `NPU_PLUGIN_REF` (a tag or commit; default `main`), and that the workflow runs `npu-gate ci` on every push and pull request once the project is pushed to GitHub. If a workflow with that name exists, leave it and report the difference.
+5. **CI workflow** (only when `ci` is `github`). Copy `${CLAUDE_SKILL_DIR}/templates/npu-product-research.yaml` to `.github/workflows/npu-product-research.yaml` (create the folder). GitHub runs only the workflows at the repository root, so in a nested project the copy documents the checks but never runs; the parent repository's workflow must run `npu-gate ci --project-dir <project path>` (the plugin repository's `ci.yaml` does this for `examples/`). Do not change the plugin repository or the job steps. Tell the caller that the user can pin the plugin version with the repository variable `NPU_PLUGIN_REF` (a tag or commit; default `main`), and that the workflow runs `npu-gate ci` on every push and pull request once the project is pushed to GitHub. If a workflow with that name exists, leave it and report the difference.
 6. **Advise on `.gitignore`.** If `.gitignore` lacks the line `.npu/logs/`, append the contents of `${CLAUDE_SKILL_DIR}/templates/gitignore`. Explain what is committed (`.npu/state.json`, `.npu/gates/`, `.npu/eco/`, `config/`, `docs/`, `CLAUDE.md`, `.github/`) and what is not (logs, compaction snapshots, local settings, the CI's plugin checkout, PDK installs, NDA data).
-7. **Check git.** Run `git rev-parse --show-toplevel` and compare it with the project root (`pwd -P`).
-   - Same path: the project is its own repository; gate commits and tags will work.
-   - Different path: the project sits inside another repository (for example a plugin or monorepo checkout); gate commits and tags would land in that parent. Report it.
-   - Error: not a repository; gates still record, without commits or tags.
-   In the last two cases do not run `git init`; report the command so the main session can ask the user.
+7. **Check git.** Run `git rev-parse --is-inside-work-tree`, then `git rev-parse --show-toplevel` and compare it with the project root (`pwd -P`).
+   - Same path: the project is its own repository.
+   - Different path: the project is nested in another repository (for example `examples/<name>` in the plugin repository, or a monorepo). Gate commits still work: they are limited to the project path, and the tag goes on the latest commit that touched it. A CI workflow in the project's own `.github/` does not run there (step 5); report that.
+   - Error: not a work tree; gates still record, without commits or tags. Do not run `git init`; report the command so the main session can ask the user.
 8. **Optional permission rules.** Suggest, but do not write, a project `.claude/settings.json` allow list for the read-only harness commands, so stage commands prompt less:
 
    ```json

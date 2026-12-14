@@ -144,3 +144,14 @@ def test_automotive_workloads_are_covered():
     assert "`automotive`" in text and "AEC-Q100" in text
     reference = lint.reference_text(SKILL, "mlperf-and-reference-models.md")
     assert "Automotive" in reference and "Grade 1" in reference
+
+
+def test_vision_workload_guidance():
+    """examples-findings A9, C11: vision rows reinterpret the NLP-centric columns."""
+    text = lint.skill_text(SKILL)
+    for needle in ("frames/s", "resolution", "MP/s", "encoder", "pixel-rate", "streams"):
+        assert needle in text, needle
+    reference = lint.reference_text(SKILL, "mlperf-and-reference-models.md")
+    assert "Vision and camera workloads" in reference
+    for needle in ("MP/s", "4KP30", "248.8", "encoder", "Seq in"):
+        assert needle in reference, needle

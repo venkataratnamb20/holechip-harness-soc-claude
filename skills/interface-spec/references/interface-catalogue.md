@@ -36,7 +36,7 @@ Facts for `interface-spec`, with sources. Source tags [S#] refer to the list at 
 | IO count | 26 IO pins: clk, rst_n, 8 inputs, 8 outputs, 8 bidirectional | [S5] |
 | Pad limits | Maximum output frequency 33 MHz, maximum input frequency 66 MHz, 4 mA drive, IO supply 1.71 V to 5.5 V, inputs not 5 V tolerant; these figures are for the sky130 pad | [S5] |
 | Clock | From outside the chip; the demo board's RP2040 generates it; estimated project limit around 66 MHz from the sky130 pad rating | [S6] |
-| Tile size and shapes | Sky130 (default PDK): a single tile is about 167 × 108 µm, valid shapes 1x1 to 8x2 [S7]; IHP: about 202 × 155 µm, shapes up to 8x4 [S11] | [S7], [S11] |
+| Tile size and shapes | Sky130 (default PDK): a single tile is about 167 × 108 µm, valid shapes 1x1 to 8x2 [S7]; IHP: about 202 × 155 µm, shapes up to 8x4 [S11]; GF180MCU: about 340 × 160 µm, shapes up to 4x4 (block outlines for every shape: section 5 of the `ppa-budget` skill's `references/pdk-anchors.md`) | [S7], [S11] |
 | Analog | Up to 6 analog pins `ua[0]`–`ua[5]`, used in order; analog projects are two tiles high | [S8] |
 | Peripherals | SPI, UART, I2C and QSPI Pmod pinouts use `uio[0]`–`uio[7]` | [S9] |
 | External memory | QSPI Pmod with a 16 MB flash and two 8 MB PSRAM chips; SPI RAM through the RP2040 (64 kB, slowest option) | [S10] |

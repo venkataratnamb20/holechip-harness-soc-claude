@@ -313,11 +313,22 @@ def test_lint_accepts_baselines_tiny_ml_and_microcontroller_rows():
 
 
 def test_lint_flags_template_markers_in_cells():
-    for marker in ("(EXAMPLE)", "(example row)", "<model>", "(placeholder)", "{{x}}"):
+    for marker in ("(EXAMPLE)", "(pilot, EXAMPLE)", "<model>", "(placeholder)", "{{x}}"):
         row = GOOD_ROW.replace("| Vendor claim |", f"| Vendor claim {marker} |")
         assert "template sample or placeholder" in messages(nz.lint(doc(row)), "error"), marker
     row = GOOD_ROW.replace("| Vendor claim |", "| example |")
     assert "template sample or placeholder" in messages(nz.lint(doc(row)), "error")
+
+
+def test_lower_case_example_prose_and_quoted_vendor_wording_are_not_markers():
+    """Aligned with lib/npu_harness/validators.py (examples-findings E3, C8)."""
+    for text in ("product owner (example)", "an example workload", 'datasheet says "TBD"'):
+        row = GOOD_ROW.replace("| Vendor claim |", f"| Vendor claim, {text} |")
+        assert not [f for f in nz.lint(doc(row)) if f.severity == "error"], text
+    row = GOOD_ROW.replace("| Vendor claim |", "| Vendor claim, \u201cTBD\u201d in the brief |")
+    assert not [f for f in nz.lint(doc(row)) if f.severity == "error"]
+    row = GOOD_ROW.replace("| Vendor claim |", "| Vendor claim TBD |")
+    assert "placeholder" in messages(nz.lint(doc(row)), "error")
 
 
 def test_lint_as_of_flags_late_sources():
@@ -570,3 +581,106 @@ def test_lint_ignores_document_control_and_revision_tables():
         "| 0.1 | 2026-12-14 | competitive-analyst | First draft |\n"
     )
     assert nz.lint(control + doc(GOOD_ROW) + history) == ()
+
+
+# --- examples-findings E8, I12, C11, E11: undated marker, vision units, scaling -------------
+
+
+def test_an_explicit_undated_marker_silences_the_undated_warning():
+    sources = AS_OF_SOURCES.replace(
+        "- [S3] Vendor, brief, retrieved on", "- [S3] Vendor, brief, undated, retrieved on"
+    )
+    rows = "".join(
+        GOOD_ROW.replace("BM-01", f"BM-0{n}").replace("[S1]", tag)
+        for n, tag in enumerate(("[S2]", "[S3]"), start=1)
+    )
+    warnings = [f for f in nz.lint(HEADER + rows + sources, as_of="2026-12-14") if f.row_id == "-"]
+    assert len(warnings) == 1 and "[S2]" in warnings[0].message
+    assert "[S3]" not in warnings[0].message and "write undated" in warnings[0].message
+    assert nz.source_status("- [S9] x, undated, https://e.com/2030", "2017-12-31") == "declared"
+
+
+@pytest.mark.parametrize(
+    ("unit", "dimension"),
+    [
+        ("MP/s", "pixel_rate"),
+        ("MPixel/s", "pixel_rate"),
+        ("Mpixel/s", "pixel_rate"),
+        ("Mpx/s", "pixel_rate"),
+        ("streams", "stream_count"),
+        ("MP/s/W", "pixel_efficiency"),
+    ],
+)
+def test_vision_and_encoder_units(unit, dimension):
+    assert nz.dimension(unit) == dimension
+
+
+def test_pixel_rate_from_resolution_frame_rate_and_streams():
+    assert nz.pixel_rate(3840, 2160, 30) == pytest.approx(248.832)
+    assert nz.pixel_rate(1920, 1080, 30, streams=2) == pytest.approx(124.416)
+    with pytest.raises(nz.NormalizationError):
+        nz.pixel_rate(0, 1080, 30)
+    with pytest.raises(nz.NormalizationError):
+        nz.pixel_rate(1920, 1080, 30, streams=0)
+
+
+def test_derive_pixel_rate_per_watt_and_area():
+    derived = {d.name: d for d in nz.derive(248.832, "MP/s", watts=2.0, area_mm2=10.0)}
+    assert derived["MP/s/W"].value == pytest.approx(124.416)
+    assert derived["MP/s/mm2"].value == pytest.approx(24.8832)
+    assert nz.derive(248.832, "MP/s") == ()
+
+
+def test_scale_to_a_reference_model_size():
+    value, formula = nz.scale_result(20.0, from_size=8.0, to_size=3.0)
+    assert value == pytest.approx(53.333, rel=1e-4)
+    assert "8 / 3" in formula
+    value, formula = nz.scale_result(20.0, from_size=8.0, to_size=3.0, from_bits=4, to_bits=8)
+    assert value == pytest.approx(26.667, rel=1e-4)
+    assert "bits" in formula
+    with pytest.raises(nz.NormalizationError):
+        nz.scale_result(20.0, from_size=0, to_size=3.0)
+    with pytest.raises(nz.NormalizationError):
+        nz.scale_result(20.0, from_size=8.0, to_size=3.0, from_bits=4)
+
+
+def test_cli_pixel_rate_and_scale(capsys):
+    assert nz.main(["pixel-rate", "--width", "3840", "--height", "2160", "--fps", "30"]) == 0
+    assert "248.8 MP/s" in capsys.readouterr().out
+    assert (
+        nz.main(
+            ["scale", "--result", "20", "--unit", "tokens/s", "--from-size", "8", "--to-size", "3"]
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "53.33 tokens/s" in out and "3-equivalent" in out
+    assert (
+        nz.main(
+            [
+                "scale",
+                "--result",
+                "20",
+                "--unit",
+                "tokens/s",
+                "--from-size",
+                "8",
+                "--to-size",
+                "3",
+                "--from-bits",
+                "4",
+            ]
+        )
+        == 2
+    )
+
+
+@given(
+    st.floats(min_value=0.01, max_value=1e4),
+    st.floats(min_value=0.1, max_value=100),
+    st.floats(min_value=0.1, max_value=100),
+)
+def test_property_scaling_there_and_back_is_the_identity(result, a, b):
+    there, _ = nz.scale_result(result, from_size=a, to_size=b)
+    back, _ = nz.scale_result(there, from_size=b, to_size=a)
+    assert back == pytest.approx(result, rel=1e-9)

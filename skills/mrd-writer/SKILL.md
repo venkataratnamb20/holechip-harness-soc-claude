@@ -64,6 +64,7 @@ The MRD is written twice: a draft in S1 from ideation, market and workload evide
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/concept/mrd.md   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate docs/product-research/concept/mrd.md
 npu-gate check G1 --partial S1     # S1: mrd_valid, mrd_differentiators, no_placeholders
 npu-gate check G1                  # S2: the full gate, after the competition files exist
@@ -80,6 +81,7 @@ Then check by reading:
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - **Specs instead of needs.** Peak TOPS, bus widths and process nodes are S3 decisions; the MRD states what the buyer needs.
 - **Everything is Must.** Then nothing is; S3 cannot trade off.
 - **Assumption as evidence.** An `[A#]` alone does not satisfy the Evidence column.

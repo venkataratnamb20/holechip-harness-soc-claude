@@ -118,11 +118,12 @@ def test_tile_fit_steps_follow_the_state():
 def test_pilot_area_root_equals_the_fixed_tile_area():
     """The template's pilot area root equals the tile area its tile-fit note states."""
     pilot = "\n".join(chk.section(SPEC.template_text, "2. Pilot tile budgets"))
-    width, height, area = re.search(r"(\d+) × (\d+) µm = (\d+) µm²", pilot).groups()
-    assert int(width) * int(height) == int(area)
+    number = r"(\d+(?:\.\d+)?)"
+    width, height, area = re.search(rf"{number} × {number} µm = {number} µm²", pilot).groups()
+    assert abs(float(width) * float(height) - float(area)) < 0.01
     roots = [r for r in br.analyse(SPEC.template_text).rows if r.metric == "Area (pilot)"]
     root = next(r for r in roots if r.parent is None)
-    assert root.budget == int(area)
+    assert root.budget == float(area)
 
 
 def test_roots_cite_the_req_and_relist_the_source():

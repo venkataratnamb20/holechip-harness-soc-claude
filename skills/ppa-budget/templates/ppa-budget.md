@@ -20,13 +20,13 @@
 
 ## 2. Pilot tile budgets
 
-**Tile fit.** EXAMPLE: The pilot is a SkyWater SKY130 design on a Tiny Tapeout shuttle, and the state's `tile` is fixed at 2x2 [A1]. A 2x2 Sky130 project is about 334 × 225 µm = 75150 µm² [S2], so the pilot area root is that outline and the leaves must fit under it after the 30% margin; `budget_valid` fails at G2 if they do not. One tile is about 167 × 108 µm [S1].
+**Tile fit.** EXAMPLE: The pilot is a SkyWater SKY130 design on a Tiny Tapeout shuttle, and the state's `tile` is fixed at 2x2 [A1]. A 2x2 Sky130 digital block is 334.88 × 225.76 µm = 75602.5 µm² [S2], so the pilot area root is that outline and the leaves must fit under it after the 30% margin; `budget_valid` fails at G2 if they do not. One tile is about 167 × 108 µm [S1]; four of them (72144 µm²) understate the block, which also spans the channels between tiles [S1][S2].
 
 ### Area (pilot)
 
 | Block | Metric | Budget | Unit | Margin | Parent | Req |
 | --- | --- | --- | --- | --- | --- | --- |
-| EXAMPLE: Pilot tile | Area (pilot) | 75150 [S2] [A1] | µm² | 30% [A2] | — | REQ-AREA-002 |
+| EXAMPLE: Pilot tile | Area (pilot) | 75602.5 [S2] [A1] | µm² | 30% [A2] | — | REQ-AREA-002 |
 | EXAMPLE: Latch memory, 512 bits | Area (pilot) | 18036 [S1] [S3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002, REQ-MEM-003 |
 | EXAMPLE: MAC array | Area (pilot) | 15000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002 |
 | EXAMPLE: Softmax, norm and GELU units | Area (pilot) | 8000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002 |
@@ -170,7 +170,7 @@ Densities and sizes behind the leaf estimates, researched as of the project's co
 | Anchor | Value | Used for | Source |
 | --- | --- | --- | --- |
 | EXAMPLE: Tiny Tapeout Sky130 tile | about 167 × 108 µm [S1] | Latch-memory leaf; tile count in estimate mode | Shuttle template |
-| EXAMPLE: Tiny Tapeout Sky130 2x2 outline | about 334 × 225 µm [S2] | Pilot area root | Shuttle specification |
+| EXAMPLE: Tiny Tapeout Sky130 2x2 digital block | 334.88 × 225.76 µm [S2] | Pilot area root | Shuttle tools' block outlines |
 | EXAMPLE: Latch storage per tile | up to 512 bits [S3] | Pilot memory leaf | Shuttle memory page |
 | EXAMPLE: Sky130 RAM32 macro, 32 × 32 bits | 401 × 136 µm, needs a 3x2 tile project [S3] | Larger on-chip memories | Shuttle memory page |
 | EXAMPLE: sky130_fd_sc_hd core supply | 1.8 V [S4] | Pilot power leaves | PDK documentation |
@@ -184,13 +184,13 @@ Paste the text output of `budget_rollup.py` here after every change, so reviewer
 ## Sources
 
 - [S1] Tiny Tapeout Sky130 Verilog template, `info.yaml`: "A single tile is about 167x108 uM", https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml
-- [S2] Tiny Tapeout analog specification (2x2 tiles about 334 × 225 µm), https://tinytapeout.com/specs/analog/
+- [S2] Tiny Tapeout tt-support-tools, Sky130 block outlines `tech/sky130A/tile_sizes.yaml` (2x2: 334.88 × 225.76 µm, the DIEAREA of the 2x2 digital template; the analog specification rounds the same block to about 334 × 225 µm), https://github.com/TinyTapeout/tt-support-tools/blob/main/tech/sky130A/tile_sizes.yaml
 - [S3] Tiny Tapeout memory specification (up to 512 latch bits per tile; RAM32 macro 401 × 136 µm in a 3x2 project), https://tinytapeout.com/specs/memory/
 - [S4] SkyWater PDK documentation, foundry-provided standard cell libraries (sky130_fd_sc_hd at 1.8 V), https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html
 
 ## Assumptions
 
-- [A1] EXAMPLE: The pilot books a 2x2 tile project (state `tile` fixed at 2x2), recorded in the shuttle-selection ADR. The outline is the one the shuttle states for analog templates; confirm the usable digital area in the shuttle's template before G2.
+- [A1] EXAMPLE: The pilot books a 2x2 tile project (state `tile` fixed at 2x2), recorded in the shuttle-selection ADR. The outline is the digital block template's; re-read it in the chosen run's template before G2.
 - [A2] EXAMPLE: Margins: 30% of pilot area reserved for routing congestion and late changes; 10% at other pilot roots and at the idle and retention roots; 5% at production power, area and bandwidth parents. Set by the chief-architect.
 - [A3] EXAMPLE: Pilot block areas estimated from the standard-cell density anchor; Low confidence until S4. The latch-memory leaf takes one whole tile, the area the shuttle gives for 512 latch bits.
 - [A4] EXAMPLE: Pilot power at the 1.8 V core supply and the pilot clock, typical corner, from a spreadsheet estimate; Low confidence.

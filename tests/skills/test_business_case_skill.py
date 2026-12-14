@@ -105,3 +105,13 @@ def test_business_case_justifies_the_mvp_scale():
         lint.section(lint.template_text(SKILL, "business-case.md"), "MVP scope"), MVP_HEADER
     )
     assert rows
+
+
+def test_skill_states_what_business_case_refreshed_checks():
+    """The G1 check needs competitive-brief.md or scorecard.md and a number under the heading."""
+    procedure = lint.section(lint.skill_text(SKILL), "Procedure")
+    assert "business_case_refreshed" in procedure
+    assert "competitive-brief.md" in procedure and "at least one number" in procedure
+    refresh = lint.section(lint.template_text(SKILL, "business-case.md"), "S2 refresh")
+    assert "competitive-brief.md" in refresh
+    assert any(ch.isdigit() for ch in refresh)

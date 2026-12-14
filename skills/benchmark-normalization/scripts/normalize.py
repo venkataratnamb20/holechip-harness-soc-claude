@@ -12,6 +12,10 @@ Puts MLPerf results and vendor claims on one basis so that
 * the decode ceiling: tokens/s <= memory bandwidth / weight bytes per token;
 * vision, tiny ML and microcontroller units (frames/s, uJ/inference,
   CoreMark/MHz, uA, MHz) and speedup (``x``) over a ``BASELINE`` row;
+* camera units: pixel rate (MP/s, also written Mpixel/s or MPixel/s) from
+  width x height x frames/s x streams, encoder ``streams``, MP/s/W;
+* model-size scaling: a result on one model size restated at a reference
+  size (for example 3B-equivalent tokens/s), first order;
 * in ``lint``, template sample text and (with an as-of date) sources dated
   after the project's concept date;
 * MLPerf scenario names normalised to SingleStream, MultiStream, Offline,
@@ -26,6 +30,8 @@ Example:
     python3 normalize.py convert 2500 mW W
     python3 normalize.py derive --result 14 --unit tokens/s --watts 6.5
     python3 normalize.py ceiling --bandwidth-gb-s 100 --params-b 8 --bits 4
+    python3 normalize.py pixel-rate --width 3840 --height 2160 --fps 30 --streams 1
+    python3 normalize.py scale --result 20 --unit tokens/s --from-size 8 --to-size 3
     python3 normalize.py lint docs/product-research/competition/benchmarks.md
 """
 
@@ -95,9 +101,12 @@ UNITS: Mapping[str, tuple[str, float]] = MappingProxyType(
         "ratio": ("ratio", 1.0),
         "%": ("ratio", 0.01),
         "x": ("speedup", 1.0),
-        # camera and ISP throughput (automotive and vision SoCs)
+        # camera, ISP and video-encoder throughput (vision SoCs)
         "MP/s": ("pixel_rate", 1e6),
         "GP/s": ("pixel_rate", 1e9),
+        "MP/s/W": ("pixel_efficiency", 1.0),
+        "MP/s/mm2": ("pixel_density", 1.0),
+        "streams": ("stream_count", 1.0),
         # vision and tiny ML
         "frames/s": ("sample_rate", 1.0),
         "uJ/inference": ("energy_per_inference", 1e-6),
@@ -141,7 +150,12 @@ ALIASES: Mapping[str, str] = MappingProxyType(
         "$": "USD",
         "fps": "frames/s",
         "Mpixel/s": "MP/s",
+        "MPixel/s": "MP/s",
+        "Mpx/s": "MP/s",
+        "MPix/s": "MP/s",
         "Gpixel/s": "GP/s",
+        "GPixel/s": "GP/s",
+        "stream": "streams",
         "FPS": "frames/s",
         "µA": "uA",
         "μA": "uA",
@@ -183,9 +197,10 @@ BENCHMARK_HEADER = (
 _BM_ID = re.compile(r"^BM-\d{2,}$")
 _PRODUCT = re.compile(r"^(?:(?:COMP|BASELINE)-[a-z0-9]+(?:-[a-z0-9]+)*|OURS|BASELINE)$")
 #: Template sample and placeholder markers that must not survive into a project file.
+#: Upper-case EXAMPLE only (as in lib/npu_harness/validators.py): lower-case
+#: "(example)" is prose, such as an author cell "product owner (example)".
 _MARKERS = (
-    re.compile(r"\bEXAMPLE\b"),
-    re.compile(r"\(example", re.IGNORECASE),
+    re.compile(r"(?<![\w])EXAMPLE(?![\w])"),
     re.compile(r"\(placeholder\)", re.IGNORECASE),
     re.compile(r"\{\{"),
     re.compile(r"<[A-Za-z][^<>\n]*>"),
@@ -197,11 +212,16 @@ _ACCESSED = re.compile(
     re.IGNORECASE,
 )
 _LOCAL_PATH = re.compile(r"(?:^|[\s`(\[])(?:\.{1,2}/|docs/)[\w./-]+")
+#: Explicit marker for a page that carries no publication date.
+_UNDATED = re.compile(r"\bundated\b", re.IGNORECASE)
 _PROJECT_REF = re.compile(r"\b(?:WL|MR|ADR)-\d+\b")
 _RESULT = re.compile(r"^\s*(<=|>=|≤|≥|<|>|~|≈)?\s*(\d+(?:\.\d+)?)\s*((?:\[[SA]\d+\][,\s]*)*)$")
 _TAG = re.compile(r"\[([SA]\d+)\]")
 _URL = re.compile(r"https?://\S+")
 _PLACEHOLDER = re.compile(r"\b(?:TBD|TBC|TODO|XXX)\b|^\s*\?\s*$", re.IGNORECASE)
+#: Quoted text (vendor wording such as a datasheet's "TBD") is not our placeholder; a
+#: straight quote opens only after a non-word character (mirrors lib/npu_harness/validators.py).
+_QUOTED = re.compile(r"(?<![\w\"])\"(?=\S)[^\"\n]*?(?<=\S)\"(?!\w)|\u201c[^\u201d\n]*\u201d")
 _LIST_TAG = re.compile(r"^\s*(?:[-*+]|\d+\.)?\s*\[([SA]\d+)\]")
 _ALIGN = re.compile(r"^:?-+:?$")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -393,6 +413,73 @@ def speedup(value: float, baseline: float, higher_is_better: bool = True) -> flo
     return ratio(value, baseline) if higher_is_better else ratio(baseline, value)
 
 
+def pixel_rate(width: int, height: int, fps: float, streams: int = 1) -> float:
+    """Return a camera, ISP or encoder throughput in MP/s.
+
+    ``4KP30`` is 3840 x 2160 x 30 = 248.8 MP/s; two 1080p30 streams are
+    124.4 MP/s. Use it to put "4K30", "5MP@30" and "2 x 1080p30" on one basis.
+
+    Args:
+        width: Pixels per line, > 0.
+        height: Lines per frame, > 0.
+        fps: Frames per second per stream, > 0.
+        streams: Number of concurrent streams, >= 1.
+
+    Returns:
+        Megapixels per second (1e6 pixels/s).
+
+    Raises:
+        NormalizationError: On a non-positive dimension, rate or stream count.
+    """
+    if min(width, height, fps) <= 0 or streams < 1:
+        raise NormalizationError("width, height and fps must be > 0 and streams >= 1")
+    return width * height * fps * streams / 1e6
+
+
+def scale_result(
+    result: float,
+    *,
+    from_size: float,
+    to_size: float,
+    from_bits: float | None = None,
+    to_bits: float | None = None,
+) -> tuple[float, str]:
+    """Restate a rate measured on one model size at a reference size (first order).
+
+    Work per token (about 2 x parameters) and bytes per token (parameters x
+    bits / 8) both scale linearly with model size, so a rate scales by
+    ``from_size / to_size``; for vision, use GOPs per frame as the size. When
+    the stored precision differs too (memory-bound decode), the rate also
+    scales by ``from_bits / to_bits``. Attention over long contexts, KV-cache
+    traffic, batch effects and fixed overheads are ignored, so the result is
+    an estimate: tag it with an ``[A#]`` that states the method.
+
+    Args:
+        result: The measured rate (tokens/s, frames/s).
+        from_size: Size of the measured model (billions of parameters, or
+            GOPs per frame), > 0.
+        to_size: Reference size in the same unit, > 0.
+        from_bits: Stored bits per weight of the measured run (optional).
+        to_bits: Stored bits per weight at the reference (with ``from_bits``).
+
+    Returns:
+        ``(scaled rate, formula)``.
+
+    Raises:
+        NormalizationError: On a non-positive size or only one of the bit widths.
+    """
+    if min(from_size, to_size) <= 0:
+        raise NormalizationError("model sizes must be > 0")
+    if (from_bits is None) != (to_bits is None):
+        raise NormalizationError("give both from_bits and to_bits, or neither")
+    factor = ratio(from_size, to_size)
+    formula = f"result x {from_size:g} / {to_size:g} (model size)"
+    if from_bits is not None and to_bits is not None:
+        factor *= ratio(from_bits, to_bits)
+        formula += f" x {from_bits:g} / {to_bits:g} (bits per weight)"
+    return result * factor, formula
+
+
 def tokens_per_s_from_tpot(tpot_ms: float) -> float:
     """Return per-user decode tokens/s from time per output token (ms)."""
     return ratio(1000.0, tpot_ms)
@@ -502,8 +589,8 @@ def derive(
 
     Args:
         result: The measured or claimed value.
-        unit: Its unit (token, sample or frame rate, compute rate, time or
-            CoreMark score).
+        unit: Its unit (token, sample or frame rate, compute rate, pixel
+            rate, time or CoreMark score).
         watts: Power at that workload, if known.
         area_mm2: Die area, if known.
         price_usd: Unit price, if known.
@@ -574,6 +661,12 @@ def derive(
         if watts is not None:
             energy = ratio(watts * seconds * 1e6, batch)
             add("uJ/inference", energy, "uJ/inference", "watts x latency / batch")
+    elif dim == "pixel_rate":
+        mps = convert(result, name, "MP/s")
+        if watts is not None:
+            add("MP/s/W", ratio(mps, watts), "MP/s/W", "MP/s / watts")
+        if area_mm2 is not None:
+            add("MP/s/mm2", per_mm2(mps, area_mm2), "MP/s/mm2", "MP/s / area")
     elif dim == "coremark":
         if clock_mhz is not None:
             add("CoreMark/MHz", ratio(result, clock_mhz), "CoreMark/MHz", "result / clock")
@@ -704,7 +797,8 @@ def source_status(item: str, as_of: str) -> str:
 
     Returns:
         ``project``, ``after`` (an ISO date after ``as_of`` or a year after
-        its year), ``ok`` (dated on or before), or ``undated``.
+        its year), ``ok`` (dated on or before), ``declared`` (no date, but
+        the item says ``undated``, so the author checked) or ``undated``.
     """
     if not _URL.search(item) and _LOCAL_PATH.search(item):
         return "project"
@@ -713,7 +807,9 @@ def source_status(item: str, as_of: str) -> str:
     years = _YEAR.findall(_ISO_DATE.sub(" ", text))
     if any(date > as_of for date in dates) or any(year > as_of[:4] for year in years):
         return "after"
-    return "ok" if dates or years else "undated"
+    if dates or years:
+        return "ok"
+    return "declared" if _UNDATED.search(text) else "undated"
 
 
 def source_dated_after(item: str, as_of: str) -> bool:
@@ -751,7 +847,8 @@ def undated_finding(
     listed = ", ".join(f"[{tag}]" for tag in undated)
     message = (
         f"undated sources cannot be checked against the as-of date {as_of}: {listed}; "
-        "add their publication dates"
+        "add their publication dates, or write undated in the source item when the page "
+        "carries none"
     )
     return (Finding("warning", "-", message),)
 
@@ -824,7 +921,9 @@ def _row_findings(row: tuple[str, ...], ctx: _Context) -> list[Finding]:
         f"blank cell in column {c!r} (write n/a)" for c in BENCHMARK_HEADER if not cell[c]
     )
     errors.extend(
-        f"placeholder in column {c!r}" for c in BENCHMARK_HEADER if _PLACEHOLDER.search(cell[c])
+        f"placeholder in column {c!r}"
+        for c in BENCHMARK_HEADER
+        if _PLACEHOLDER.search(_QUOTED.sub(" ", cell[c]))
     )
     errors.extend(
         f"template sample or placeholder text in column {c!r}: replace it"
@@ -948,6 +1047,18 @@ def _parser() -> argparse.ArgumentParser:
     ceil.add_argument("--bandwidth-gb-s", type=float, required=True)
     ceil.add_argument("--params-b", type=float, required=True)
     ceil.add_argument("--bits", type=float, required=True, help="stored bits per weight")
+    pix = sub.add_parser("pixel-rate", help="MP/s from width x height x fps x streams")
+    pix.add_argument("--width", type=int, required=True)
+    pix.add_argument("--height", type=int, required=True)
+    pix.add_argument("--fps", type=float, required=True)
+    pix.add_argument("--streams", type=int, default=1)
+    scl = sub.add_parser("scale", help="restate a rate at a reference model size")
+    scl.add_argument("--result", type=float, required=True)
+    scl.add_argument("--unit", required=True, help="unit of the rate, e.g. tokens/s or frames/s")
+    scl.add_argument("--from-size", type=float, required=True, help="measured model size")
+    scl.add_argument("--to-size", type=float, required=True, help="reference model size")
+    scl.add_argument("--from-bits", type=float, help="stored bits per weight, measured run")
+    scl.add_argument("--to-bits", type=float, help="stored bits per weight, reference")
     lnt = sub.add_parser("lint", help="check the Benchmark table of benchmarks.md")
     lnt.add_argument("path")
     lnt.add_argument("--as-of", help="concept date YYYY-MM-DD (default: as_of in .npu/state.json)")
@@ -991,6 +1102,21 @@ def _run(args: argparse.Namespace) -> int:
         bound = decode_ceiling(args.bandwidth_gb_s, args.params_b, args.bits)
         note = "upper bound: bandwidth / weight bytes per token; KV cache ignored"
         print(f"{bound:.4g} tokens/s ({note})")
+        return 0
+    if args.command == "pixel-rate":
+        rate = pixel_rate(args.width, args.height, args.fps, args.streams)
+        print(f"{rate:.4g} MP/s (width x height x fps x streams / 1e6)")
+        return 0
+    if args.command == "scale":
+        value, formula = scale_result(
+            args.result,
+            from_size=args.from_size,
+            to_size=args.to_size,
+            from_bits=args.from_bits,
+            to_bits=args.to_bits,
+        )
+        unit = canonical_unit(args.unit)
+        print(f"{value:.4g} {unit}, {args.to_size:g}-equivalent ({formula}; first order)")
         return 0
     findings = lint(_read(args.path), _as_of(args))
     for f in findings:

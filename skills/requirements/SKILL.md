@@ -69,6 +69,7 @@ Every Markdown file above except the generated `traceability.md` also carries th
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/requirements   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate
 npu-trace matrix
 npu-trace matrix --write
@@ -78,6 +79,7 @@ grep -n 'Status' docs/product-research/requirements/target-spec-sheet.md | head 
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - Writing power states or interfaces before the budget forces invented power and memory numbers; keep the order PRD → SRS → budget → power states and interfaces → spec sheet → matrix.
 - Pilot numbers (open PDK, FPGA board) and production targets differ a lot; mixing them in one row makes both wrong. Put the scope in Conditions.
 - Acceptance criteria like "fast enough" fail the SRS check; each needs a number, a comparison or "pass".

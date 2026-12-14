@@ -16,7 +16,7 @@ Combine the S1 evidence into one decision document: is the pursued product worth
 
 ## Inputs
 
-- `npu-state show --json`: `business_model` (`commercial`, `open-source`, `academic` or `internal`) selects the value scenarios; `pilot`, `pdk`, `shuttle`, `profile`, `automotive` and `as_of` (the concept date) frame the case.
+- `npu-state show --json`: `business_model` (`commercial`, `ip-licensing`, `open-source`, `academic` or `internal`) selects the value scenarios; `pilot`, `pdk`, `shuttle`, `profile`, `automotive` and `as_of` (the concept date) frame the case.
 - `docs/product-research/concept/ideation.md`: pursued `IDEA-` IDs, problem framing, jobs-to-be-done.
 - `docs/product-research/concept/market-sizing.md`: TAM, SAM and SOM ranges (money or adopters) and the sensitivity table.
 - `docs/product-research/concept/workload-catalogue.md`: the `WL-` workloads that define the product's value.
@@ -45,11 +45,12 @@ If any S1 input above is missing, stop and run its skill first (`product-ideatio
 9. **Costs.** Copy pilot and production NRE ranges and the unit economics or cost per adopter from the NRE model.
 10. **Value scenarios.** Low, base and high cases from the market sensitivity table, in the form that fits `business_model`:
    - `commercial`: SOM, units a year (SOM ÷ ASP), gross profit a year (units × unit margin), and years to recover the production NRE (NRE ÷ gross profit). Show the arithmetic once and state what it ignores (cost of capital, price erosion, ramp).
+   - `ip-licensing`: licence fees a year (licensees × fee) and royalties a year (licensee units × royalty) from the market-sizing streams, and the licensees and royalty-bearing units the NRE model says recover the NRE; state the licensee ramp the case assumes.
    - `open-source`, `academic` or `internal`: adopters a year (designs, tape-outs, users or courses), the displaced licence or royalty value where market sizing argued one, cost per adopter from the NRE model, and the strategic value (supply security, research or teaching output, ecosystem control) in tagged prose; payback does not apply, so never invent a price to compute one.
    - With `automotive` true, run the scenarios over the longer automotive product lifetime the market sizing assumes, and start revenue after the design-in cycle.
 11. **Risks.** Use the `risk-register` skill to add or update the top risks (market or adoption, cost, schedule, technical, terms) with likelihood, impact, owner, mitigation and trigger; list them here by `RISK-NNN` with one line each.
 12. **Recommend.** Write exactly one of `Go`, `No-go` or `Go with conditions`, separately for the pilot and for the production track if they differ. Every condition is measurable and names the gate or evidence that will check it. Do not record a gate decision.
-13. **S2 refresh** (from `/npu:compete`, after the scorecard exists). Fill `## S2 refresh`: the date, a link to `docs/product-research/competition/competitive-brief.md`, the weighted totals of `OURS` and the leading `COMP-` products from `docs/product-research/competition/scorecard.md` (cited as a project source), a one-paragraph positioning statement, and what changed in the market, costs, risks or recommendation. Replace the S1 competition summary with the brief's findings, and revise the recommendation if the evidence moved it.
+13. **S2 refresh** (from `/npu:compete`, after the scorecard exists). Fill `## S2 refresh`: the date, a link to `docs/product-research/competition/competitive-brief.md`, the weighted totals of `OURS` and the leading `COMP-` products from `docs/product-research/competition/scorecard.md` (cited as a project source), a one-paragraph positioning statement, and what changed in the market, costs, risks or recommendation. Replace the S1 competition summary with the brief's findings, and revise the recommendation if the evidence moved it. The G1 check `business_case_refreshed` reads this section: it needs the file name `competitive-brief.md` (or `scorecard.md`) and at least one number, so write the path and the weighted totals there, not only in the competition summary.
 14. **Clean up.** Delete every `EXAMPLE` line; list every tag in `## Sources` or `## Assumptions`.
 
 ## Quality checks

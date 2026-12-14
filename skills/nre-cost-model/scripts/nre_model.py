@@ -12,15 +12,18 @@ contract (§4) requires.
 The script converts currencies with tagged rates, applies minimum charges
 (for example a minimum billable MPW area), repeats per-round lines for
 recurring shuttle rounds (for example a yearly course run), rolls costs up by
-category, adds a tagged contingency, and computes either the break-even volume
-(commercial products with unit revenue) or the cost per adopter (open-source,
-academic or internal projects)::
+category, adds a tagged contingency, and computes the break-even volume
+(commercial products with unit revenue), the cost per adopter (open-source,
+academic or internal projects), or how licence fees and royalties recover the
+NRE (an ``ip-licensing`` business)::
 
     charged quantity = max(quantity, minimum)
     line cost        = charged quantity x unit cost x fx rate x rounds (per-round lines)
     total NRE        = subtotal x (1 + contingency)
     break-even       = ceil(total NRE / (ASP - unit cost))
     cost per adopter = total NRE / adopters
+    fee licensees    = ceil(total NRE / licence fee)
+    royalty units    = ceil(max(0, total NRE - licence fee x licensees) / royalty)
 
 Derived numbers are printed with the union of their input tags, so the output
 can be pasted into ``docs/product-research/concept/nre-cost-model.md``.
@@ -28,6 +31,11 @@ can be pasted into ``docs/product-research/concept/nre-cost-model.md``.
 Usage::
 
     python3 nre_model.py docs/product-research/concept/nre-inputs.toml [--json]
+        [--host docs/product-research/concept/nre-cost-model.md]
+
+A tag defined in ``[tags]`` counts as used when a number carries it, when
+another tag's text cites it, or when the host document (``--host``, default
+``nre-cost-model.md`` next to the inputs) cites it outside its own definition.
 
 Exit codes follow contract §7: 0 success, 1 invalid inputs, 2 usage error
 (unreadable file or invalid TOML).
@@ -74,6 +82,13 @@ KINDS: tuple[str, ...] = ("open-shuttle", "commercial-shuttle", "fpga", "none", 
 NO_SILICON_KINDS = frozenset({"fpga", "none"})
 
 _SCALES: tuple[tuple[float, str], ...] = ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K"))
+#: A tag mentioned in free text, bracketed or not: S1, [A2], (S3).
+TAG_MENTION_RE = re.compile(r"(?<![A-Za-z0-9])([SA][1-9][0-9]*)(?![0-9])")
+#: A bracketed citation in a markdown document.
+CITATION_RE = re.compile(r"\[([SA][1-9][0-9]*)\]")
+#: The leading tag of a Sources or Assumptions list item, which defines it.
+DEFINITION_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s*\[[SA][1-9][0-9]*\]")
+HOST_NAME = "nre-cost-model.md"
 
 Errors = tuple[str, ...]
 Tags = tuple[str, ...]
@@ -163,6 +178,40 @@ class Adoption:
 
 
 @dataclass(frozen=True)
+class Licensing:
+    """Licence fees and royalties that recover the NRE (``ip-licensing``).
+
+    Attributes:
+        licence_fee: Upfront fee per licensee (per licensed design), or ``None``.
+        licensees: Expected licensees over the scenario, or ``None``.
+        royalty: Royalty per unit the licensees ship, or ``None``.
+    """
+
+    licence_fee: Tagged | None
+    licensees: Tagged | None
+    royalty: Tagged | None
+
+
+@dataclass(frozen=True)
+class LicensingResult:
+    """How licence fees and royalties recover one scenario's NRE.
+
+    Attributes:
+        licensing: The inputs.
+        fee_licensees: Licensees whose fees alone cover the NRE, or ``None``.
+        fees: Fee income from the expected licensees, or ``None``.
+        remaining: NRE left after that fee income (the whole NRE without it).
+        royalty_units: Royalty-bearing units that recover ``remaining``, or ``None``.
+    """
+
+    licensing: Licensing
+    fee_licensees: int | None
+    fees: float | None
+    remaining: float
+    royalty_units: int | None
+
+
+@dataclass(frozen=True)
 class Scenario:
     """One NRE scenario (pilot, recurring rounds, production, ...).
 
@@ -175,6 +224,7 @@ class Scenario:
         kind: One of :data:`KINDS`, or ``None`` when not declared.
         rounds: Number of rounds that per-round lines repeat, or ``None``.
         adoption: Optional adoption count for a cost per adopter.
+        licensing: Optional licence fees and royalties (``ip-licensing``).
     """
 
     id: str
@@ -185,6 +235,7 @@ class Scenario:
     kind: str | None = None
     rounds: Tagged | None = None
     adoption: Adoption | None = None
+    licensing: Licensing | None = None
 
 
 @dataclass(frozen=True)
@@ -238,6 +289,7 @@ class ScenarioResult:
         margin: Unit margin (ASP minus unit cost), or ``None`` without economics.
         notes: Findings worth a sentence in the document.
         cost_per_adopter: Total divided by the adoption count, or ``None``.
+        licensing: How licence fees and royalties recover the total, or ``None``.
     """
 
     scenario: Scenario
@@ -251,6 +303,7 @@ class ScenarioResult:
     margin: float | None
     notes: tuple[str, ...]
     cost_per_adopter: float | None = None
+    licensing: LicensingResult | None = None
 
 
 # --- tags and formatting -----------------------------------------------------------
@@ -639,6 +692,42 @@ def _parse_adoption(
     return Adoption(label, count), ()  # type: ignore[arg-type]
 
 
+def _parse_licensing(
+    raw: object, where: str, defined: frozenset[str]
+) -> tuple[Licensing | None, Errors]:
+    """Parse the optional ``[scenario.licensing]`` table.
+
+    Args:
+        raw: The raw table (``None`` when absent).
+        where: Location prefix for error messages.
+        defined: Tags defined in ``[tags]``.
+
+    Returns:
+        ``(Licensing or None, errors)``.
+    """
+    if raw is None:
+        return None, ()
+    if not isinstance(raw, Mapping):
+        return None, (f"{where} must be a table",)
+    if "licence_fee" not in raw and "royalty" not in raw:
+        return None, (f"{where} needs licence_fee, royalty or both",)
+    if "licensees" in raw and "licence_fee" not in raw:
+        return None, (f"{where}.licensees needs licence_fee",)
+    parsed = {
+        key: parse_tagged(raw[key], f"{where}.{key}", defined, positive=key != "licensees")
+        if key in raw
+        else (None, ())
+        for key in ("licence_fee", "licensees", "royalty")
+    }
+    errors = tuple(error for _, field_errors in parsed.values() for error in field_errors)
+    licensees = parsed["licensees"][0]
+    if licensees is not None and not licensees.value.is_integer():
+        errors += (f"{where}.licensees.value must be a whole number",)
+    if errors:
+        return None, errors
+    return Licensing(parsed["licence_fee"][0], licensees, parsed["royalty"][0]), ()
+
+
 def _parse_rounds(raw: object, where: str, defined: frozenset[str]) -> tuple[Tagged | None, Errors]:
     """Parse the optional ``rounds`` of a scenario: a whole number of at least one.
 
@@ -720,10 +809,16 @@ def _parse_scenario(
         raw.get("economics"), f"{where}.economics", defined
     )
     adoption, adoption_errors = _parse_adoption(raw.get("adoption"), f"{where}.adoption", defined)
-    errors += economics_errors + adoption_errors
+    licensing, licensing_errors = _parse_licensing(
+        raw.get("licensing"), f"{where}.licensing", defined
+    )
+    errors += economics_errors + adoption_errors + licensing_errors
     if errors or contingency is None:
         return None, errors
-    return Scenario(ident, name, contingency, lines, economics, kind, rounds, adoption), ()
+    return (
+        Scenario(ident, name, contingency, lines, economics, kind, rounds, adoption, licensing),
+        (),
+    )
 
 
 def parse_model(data: Mapping[str, Any]) -> Model:
@@ -838,6 +933,43 @@ def break_even_units(total: float, economics: Economics) -> tuple[int | None, fl
     return units, margin
 
 
+def _cover(amount: float, per_unit: float) -> int:
+    """Return the smallest whole count whose ``count x per_unit`` covers ``amount``.
+
+    Args:
+        amount: What must be covered, >= 0.
+        per_unit: Value of one unit, > 0.
+
+    Returns:
+        The count; one is taken back when ``ceil`` overshoots on floating-point noise.
+    """
+    count = math.ceil(amount / per_unit)
+    return count - 1 if count > 0 and (count - 1) * per_unit >= amount else count
+
+
+def evaluate_licensing(total: float, licensing: Licensing) -> LicensingResult:
+    """Work out how licence fees and royalties recover a total NRE.
+
+    Args:
+        total: Total NRE in the base currency.
+        licensing: Fee per licensee, expected licensees and royalty per unit.
+
+    Returns:
+        Licensees that fees alone need, the fee income, the NRE left after it
+        and the royalty-bearing units that recover the rest.
+    """
+    fee, count, royalty = licensing.licence_fee, licensing.licensees, licensing.royalty
+    fees = fee.value * count.value if fee is not None and count is not None else None
+    remaining = max(0.0, total - fees) if fees is not None else total
+    return LicensingResult(
+        licensing,
+        _cover(total, fee.value) if fee is not None else None,
+        fees,
+        remaining,
+        _cover(remaining, royalty.value) if royalty is not None else None,
+    )
+
+
 def _scenario_notes(scenario: Scenario, lines: Sequence[LineResult], units: int | None) -> Tags:
     """Collect the findings a scenario's numbers imply.
 
@@ -883,6 +1015,9 @@ def evaluate_scenario(model: Model, scenario: Scenario) -> ScenarioResult:
         else (None, None)
     )
     per_adopter = total / scenario.adoption.count.value if scenario.adoption is not None else None
+    licensing = (
+        evaluate_licensing(total, scenario.licensing) if scenario.licensing is not None else None
+    )
     return ScenarioResult(
         scenario,
         lines,
@@ -895,6 +1030,7 @@ def evaluate_scenario(model: Model, scenario: Scenario) -> ScenarioResult:
         margin,
         _scenario_notes(scenario, lines, units),
         per_adopter,
+        licensing,
     )
 
 
@@ -910,11 +1046,31 @@ def evaluate(model: Model) -> tuple[ScenarioResult, ...]:
     return tuple(evaluate_scenario(model, scenario) for scenario in model.scenarios)
 
 
-def unused_tags(model: Model) -> Tags:
-    """List tags defined in ``[tags]`` that no number uses.
+def host_citations(text: str) -> frozenset[str]:
+    """Return the tags a host document cites, outside their own definition lines.
+
+    Args:
+        text: The host markdown document.
+
+    Returns:
+        Cited tags such as ``S3``.
+    """
+    return frozenset(
+        tag
+        for line in text.splitlines()
+        for tag in CITATION_RE.findall(DEFINITION_RE.sub("", line))
+    )
+
+
+def unused_tags(model: Model, host_text: str | None = None) -> Tags:
+    """List tags defined in ``[tags]`` that nothing uses.
+
+    A tag is used when a number carries it, when another tag's text cites it,
+    or when the host document cites it outside its own definition line.
 
     Args:
         model: The validated model.
+        host_text: The host document (``nre-cost-model.md``), if read.
 
     Returns:
         Unused tags, sorted.
@@ -930,7 +1086,14 @@ def unused_tags(model: Model) -> Tags:
             values += [scenario.economics.asp, scenario.economics.unit_cost]
         if scenario.adoption is not None:
             values.append(scenario.adoption.count)
+        if scenario.licensing is not None:
+            lic = scenario.licensing
+            values += [v for v in (lic.licence_fee, lic.licensees, lic.royalty) if v is not None]
     used = {tag for value in values for tag in value.tags}
+    used |= {
+        cited for tag, text in model.tags for cited in TAG_MENTION_RE.findall(text) if cited != tag
+    }
+    used |= host_citations(host_text) if host_text is not None else frozenset()
     return merge_tags(tag for tag, _ in model.tags if tag not in used)
 
 
@@ -1006,6 +1169,79 @@ def _adoption_tags(result: ScenarioResult) -> Tags:
     return merge_tags(result.tags, adoption.count.tags if adoption is not None else ())
 
 
+def _licensing_tags(result: ScenarioResult) -> tuple[Tags, Tags, Tags]:
+    """Tags behind the fee-licensee count, the NRE left and the royalty-unit count.
+
+    Args:
+        result: A scenario result with a licensing block.
+
+    Returns:
+        ``(fee tags, remaining tags, royalty tags)``.
+    """
+    lic = result.licensing.licensing  # type: ignore[union-attr]
+    fee = merge_tags(result.tags, lic.licence_fee.tags if lic.licence_fee else ())
+    income = merge_tags(*(v.tags for v in (lic.licence_fee, lic.licensees) if v is not None))
+    remaining = merge_tags(result.tags, income)
+    royalty = merge_tags(remaining, lic.royalty.tags if lic.royalty else ())
+    return fee, remaining, royalty
+
+
+def _licensing_lines(result: ScenarioResult, currency: str) -> list[str]:
+    """Render how licence fees and royalties recover the scenario's NRE.
+
+    Args:
+        result: The scenario result.
+        currency: Base currency code.
+
+    Returns:
+        Markdown lines; none without a licensing block.
+    """
+    outcome = result.licensing
+    if outcome is None:
+        return []
+    lic = outcome.licensing
+    fee_tags, remaining_tags, royalty_tags = _licensing_tags(result)
+    lines: list[str] = []
+    if lic.licence_fee is not None:
+        lines += [
+            "",
+            f"Licence fees: {money(lic.licence_fee.value, currency)} "
+            f"{format_tags(lic.licence_fee.tags)} per licensee; fees alone recover the NRE at "
+            f"{outcome.fee_licensees:,} licensees {format_tags(fee_tags)}.",
+        ]
+    if lic.licensees is not None and lic.licence_fee is not None:
+        income = merge_tags(lic.licence_fee.tags, lic.licensees.tags)
+        lines += [
+            "",
+            f"With {tagged_text(lic.licensees)} licensees, fees bring "
+            f"{money(outcome.fees or 0.0, currency)} {format_tags(income)}; the NRE left to "
+            f"recover is {money(outcome.remaining, currency)} {format_tags(remaining_tags)}.",
+        ]
+    if lic.royalty is not None:
+        head = f"Royalties: {tagged_text_money(lic.royalty, currency)} per licensee unit; "
+        body = (
+            "the licence fees already cover the NRE, so every royalty is margin."
+            if outcome.remaining <= 0
+            else f"the NRE left is recovered after {outcome.royalty_units:,} royalty-bearing units "
+            f"{format_tags(royalty_tags)}."
+        )
+        lines += ["", head + body]
+    return lines
+
+
+def tagged_text_money(tagged: Tagged, currency: str) -> str:
+    """Render a tagged money value, for example ``USD 0.40 [A2]``.
+
+    Args:
+        tagged: An amount with tags.
+        currency: Its currency code.
+
+    Returns:
+        The amount and its tags.
+    """
+    return f"{money(tagged.value, currency)} {format_tags(tagged.tags)}"
+
+
 def _outcome_lines(result: ScenarioResult, currency: str) -> list[str]:
     """Render the break-even, cost-per-adopter and note lines of a scenario.
 
@@ -1037,6 +1273,7 @@ def _outcome_lines(result: ScenarioResult, currency: str) -> list[str]:
             f"{format_tags(_adoption_tags(result))} (total NRE ÷ "
             f"{tagged_text(adoption.count)} {adoption.label}s).",
         ]
+    lines += _licensing_lines(result, currency)
     lines += [f"\nNote: {note}." for note in result.notes]
     return lines
 
@@ -1096,6 +1333,14 @@ def _comparison_row(result: ScenarioResult, currency: str) -> str:
         if result.break_even is None
         else f"{result.break_even:,} {format_tags(_economics_tags(result))}"
     )
+    outcome = result.licensing
+    if result.break_even is None and outcome is not None:
+        fee_tags, _, royalty_tags = _licensing_tags(result)
+        break_even = (
+            f"{outcome.royalty_units:,} royalty units {format_tags(royalty_tags)}"
+            if outcome.royalty_units is not None
+            else f"{outcome.fee_licensees:,} licensees {format_tags(fee_tags)}"
+        )
     adoption = result.scenario.adoption
     per_adopter = (
         "n/a"
@@ -1143,12 +1388,15 @@ def render_markdown(model: Model, results: Sequence[ScenarioResult], source_name
     return "\n".join(lines) + "\n"
 
 
-def results_to_dict(model: Model, results: Sequence[ScenarioResult]) -> dict[str, Any]:
+def results_to_dict(
+    model: Model, results: Sequence[ScenarioResult], host_text: str | None = None
+) -> dict[str, Any]:
     """Convert the results to a JSON-ready dictionary.
 
     Args:
         model: The validated model.
         results: One result per scenario.
+        host_text: The host document, for the unused-tag list.
 
     Returns:
         Plain dictionaries, lists, strings, numbers and ``None``.
@@ -1180,11 +1428,35 @@ def results_to_dict(model: Model, results: Sequence[ScenarioResult]) -> dict[str
                 "margin": r.margin,
                 "cost_per_adopter": r.cost_per_adopter,
                 "adoption_label": r.scenario.adoption.label if r.scenario.adoption else None,
+                "licensing": _licensing_dict(r.licensing),
                 "notes": list(r.notes),
             }
             for r in results
         ],
-        "unused_tags": list(unused_tags(model)),
+        "unused_tags": list(unused_tags(model, host_text)),
+    }
+
+
+def _licensing_dict(outcome: LicensingResult | None) -> dict[str, Any] | None:
+    """Convert a licensing outcome to plain values.
+
+    Args:
+        outcome: The outcome, or ``None``.
+
+    Returns:
+        A dictionary, or ``None`` without a licensing block.
+    """
+    if outcome is None:
+        return None
+    lic = outcome.licensing
+    return {
+        "licence_fee": lic.licence_fee.value if lic.licence_fee else None,
+        "licensees": lic.licensees.value if lic.licensees else None,
+        "royalty": lic.royalty.value if lic.royalty else None,
+        "fee_licensees": outcome.fee_licensees,
+        "fees": outcome.fees,
+        "remaining": outcome.remaining,
+        "royalty_units": outcome.royalty_units,
     }
 
 
@@ -1215,6 +1487,28 @@ def read_model(path: Path) -> Model:
     return parse_model(data)
 
 
+def read_host(path: Path | None, inputs: Path) -> str | None:
+    """Read the host document named by ``--host``, else ``nre-cost-model.md`` beside the inputs.
+
+    Args:
+        path: The ``--host`` path, or ``None``.
+        inputs: The inputs file, whose folder holds the default host.
+
+    Returns:
+        The host text, or ``None`` when no host was named and none sits beside the inputs.
+
+    Raises:
+        InputError: When the named host cannot be read.
+    """
+    target = path if path is not None else inputs.with_name(HOST_NAME)
+    if path is None and not target.is_file():
+        return None
+    try:
+        return target.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise InputError(f"cannot read {target}: {exc.strerror or exc}") from exc
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser.
 
@@ -1228,6 +1522,12 @@ def build_parser() -> argparse.ArgumentParser:
         "inputs", help="inputs file, e.g. docs/product-research/concept/nre-inputs.toml"
     )
     parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
+    parser.add_argument(
+        "--host",
+        type=Path,
+        help="host document whose prose citations count as tag uses "
+        f"(default: {HOST_NAME} beside the inputs)",
+    )
     return parser
 
 
@@ -1244,6 +1544,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     path = Path(args.inputs)
     try:
         model = read_model(path)
+        host_text = read_host(args.host, path)
     except InputError as exc:
         print(f"nre_model: {exc}", file=sys.stderr)
         return 2
@@ -1252,10 +1553,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"nre_model: error: {error}", file=sys.stderr)
         return 1
     results = evaluate(model)
-    for tag in unused_tags(model):
+    for tag in unused_tags(model, host_text):
         print(f"nre_model: warning: unused tag {tag} in [tags]", file=sys.stderr)
     if args.json:
-        print(json.dumps(results_to_dict(model, results), indent=2))
+        print(json.dumps(results_to_dict(model, results, host_text), indent=2))
     else:
         print(render_markdown(model, results, path.name), end="")
     return 0

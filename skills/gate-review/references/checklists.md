@@ -8,7 +8,11 @@ Used by the `gate-review` skill, `/npu:gate` and `npu:gate-reviewer`. Kinds:
 
 Read every item against the project facts in `npu-state show --json` and `CLAUDE.md`: product kind (NPU, SoC, IP block), `pilot` (`open-shuttle`, `fpga`, `commercial-shuttle`, `none`), `pdk`, `shuttle`, `tile`, `automotive`, `business_model` and `as_of`. Items marked **automotive** apply only when `automotive` is true (otherwise `n/a`, which counts as pass); items marked **tile fit** apply only to a shuttle pilot.
 
-**Versioning.** Every product-research document carries a control table and a revision history; `docs_versioned` checks them. At a pass, `/npu:gate` sets the stage's documents to `Approved` at the next major version, commits them and records the gate, which tags the commit. The reviewer checks the documents as they stand (normally `Draft` or `Review`); approval comes after the verdict.
+**Versioning.** Every product-research document and the risk register carry a control table and a revision history; `docs_versioned` checks them. At a pass, `/npu:gate` runs `npu-gate approve-docs`, which sets the gate's versioned documents to `Approved` at the next major version with a revision row: the risk register at every gate (from G0), the stage's documents, and at G2 any concept or competition document edited after G1, which it re-approves (for example `1.0` → `2.0`). The gate then commits the project path, records the gate (which tags the commit) and commits the record. The reviewer checks the documents as they stand (normally `Draft` or `Review`); approval comes after the verdict.
+
+**Unattended runs.** A gate recorded with a reviewer ending in `(unattended)` passed on the automated checks only; its notes list the human-judgement items as "pending human confirmation". Treat those items as not yet judged: an attended run confirms them or reopens the gate.
+
+**Evidence.** `npu-trace evidence` lists numbers in prose and tables that carry neither an evidence tag (`[S#]`, `[A#]`) nor a trace ID. One tag in a table row covers every number repeated in that row. Documents cite each other by document ID (`EDGELLMM2-PR-SRS`) or row ID (`REQ-PERF-001`), never by version, because versions change at every approval.
 
 **As-of mode.** When `as_of` is in the past, evidence dated on or before `as_of` satisfies a source item; a source dated after it does not, and using one is a finding. "Not available at the time" (for example no benchmark suite or open shuttle existed yet) is an acceptable, sourced or assumed, answer.
 
@@ -21,8 +25,8 @@ Read every item against the project facts in `npu-state show --json` and `CLAUDE
 | G0-A3 `toolchain_lock` | automated | Lock exists and parses |
 | G0-H1 Project guide | required | `CLAUDE.md` records the project settings (product kind, segment, pilot, PDK, shuttle, tile, business model, automotive, EDA vendor preference, as-of date, tracker, CI), lists the stage commands and layout-v2 artifact paths, and states the versioning, evidence and ECO rules |
 | G0-H2 Required tools | required | `npu-state doctor` shows Python 3.11 or newer and git; optional-tool warnings have a plan for this pilot kind (container, FPGA flow, or later stage) |
-| G0-H3 Risk register seeded | required | `docs/program/risk-register.md` validates; every open risk has an owner; seed risks that do not apply are closed with a reason, not deleted |
-| G0-H4 Version control | advisory | `git rev-parse --show-toplevel` equals the project root, and `.gitignore` keeps logs and NDA data out |
+| G0-H3 Risk register seeded | required | `docs/program/risk-register.md` validates and carries a control table and revision history (`approve-docs` approves it at this gate and every later one); every open risk has an owner; seed risks that do not apply are closed with a reason, not deleted |
+| G0-H4 Version control | advisory | The project is inside a git work tree (`git rev-parse --is-inside-work-tree`), as its own repository or nested in another one (for example `examples/<name>`; gate commits are limited to the project path), and `.gitignore` keeps logs and NDA data out |
 | G0-H5 Tracker decision | advisory | `CLAUDE.md` has a tracker line (Linear, GitHub Issues or markdown) matching state `tracker` |
 | G0-H6 Claude Code only | advisory | No configuration for other agent tools was created |
 | G0-H7 CI workflow | advisory | When state `ci` is `github`: `.github/workflows/npu-product-research.yaml` exists and runs `npu-gate ci` |
@@ -45,7 +49,7 @@ Read every item against the project facts in `npu-state show --json` and `CLAUDE
 | G1-A10 `state_valid` | automated | State matches its schema; every passed or waived gate has a matching record and frozen-file digest |
 | G1-A11 `business_case_refreshed` | automated, advisory | `business-case.md` has a `## S2 refresh` heading (a warning only; G1-H9 is the binding item) |
 | G1-H1 Idea choice | required | The `Pursue` idea's scores match its rationale, and the dropped ideas say why |
-| G1-H2 Market or value numbers | required | For a commercial model: TAM, SAM and SOM each carry `[S#]` or `[A#]`, SOM ≤ SAM ≤ TAM, units and years stated. For open-source, academic or internal models: the adoption or cost-avoidance measure that replaces revenue is stated, tagged and sized the same way |
+| G1-H2 Market or value numbers | required | For a commercial or `ip-licensing` model: TAM, SAM and SOM each carry `[S#]` or `[A#]`, SOM ≤ SAM ≤ TAM, units and years stated (`ip-licensing`: per revenue stream, licence fees and royalties, with unit counts never added across different units). For open-source, academic or internal models: the adoption or cost-avoidance measure that replaces revenue is stated, tagged and sized the same way |
 | G1-H3 Workload coverage | required | Workloads cover the segment's reference workloads, each with a metric and a target: LLM prefill and decode when the segment runs decoder models; otherwise the segment's own reference workloads (encoder NLP, speech, vision, sensing) or, for a non-ML SoC, its use cases |
 | G1-H4 Cost and pilot | required | The NRE model matches the pilot kind: `open-shuttle` or `commercial-shuttle` names the shuttle (state `shuttle` set, or chosen in the NRE model) with a dated source and prices the tile count (the fixed size, or the current estimate with its basis); `fpga` names the board or device and its cost; `none` states why no build is planned. The business case either closes on the business model's own measure or states the gap and what would close it |
 | G1-H5 Competitor evidence | required | Spot-checked numbers resolve to sources; `Low` confidence rows do not drive a differentiator on their own |
@@ -54,7 +58,7 @@ Read every item against the project facts in `npu-state show --json` and `CLAUDE
 | G1-H8 Differentiators agreed | required | Each bullet traces to a scorecard gap, a `COMP-` row or a source; a bullet that rests on an axis outside the scorecard (openness, licensing, ecosystem, availability) or a lead over a named subset says so; the line after the bullets records the product manager's dated agreement |
 | G1-H9 Business case refreshed | required | `business-case.md` has an S2 section linking the competitive brief and the weighted totals |
 | G1-H10 Risks updated | advisory | Business and competitive risks found in S1–S2 are in the risk register |
-| G1-H11 Evidence tags | required | Spot checks find no untagged numbers in the ten files; in as-of mode, no cited source is dated after `as_of` |
+| G1-H11 Evidence tags | required | `npu-trace evidence` on the ten files reports no number without a tag or trace ID, or each one it reports is justified (a list index, a date, a model name); one tag per table row covers the numbers repeated in that row; spot checks confirm that tags resolve; cross-document citations use document or row IDs, not versions; in as-of mode, no cited source is dated after `as_of` |
 | G1-H12 Automotive market needs | required, automotive | The MRD has market requirements for the target ASIL and AEC-Q100 temperature grade, each with evidence (customer, segment norm or source) |
 
 ## G2 Spec freeze (closes S3, next S4, freeze: `docs/product-research/**`)
@@ -85,3 +89,4 @@ Read every item against the project facts in `npu-state show --json` and `CLAUDE
 | G2-H11 ISO 26262 safety requirements | required, automotive | `REQ-SAF-NNN` rows state the safety goals, the ASIL of each goal, SPFM and LFM targets for that ASIL, and the fault-tolerant time interval (FTTI), each with a measurable acceptance criterion and a verification method |
 | G2-H12 AEC-Q100 grade | required, automotive | A spec row names the AEC-Q100 temperature grade, justified by the mission profile in the SRS or an ADR, and the thermal and reliability rows agree with it |
 | G2-H13 Cybersecurity | advisory, automotive | ISO/SAE 21434 cybersecurity goals were considered (`REQ-SEC-` rows or a stated reason why not) |
+| G2-H14 Evidence tags | required | `npu-trace evidence docs/product-research/requirements` reports no number without a tag or trace ID, or each one is justified; one tag per table row covers the numbers repeated in that row; documents cite each other by document or row ID, not by version; concept documents edited after G1 are listed for re-approval by `approve-docs` |

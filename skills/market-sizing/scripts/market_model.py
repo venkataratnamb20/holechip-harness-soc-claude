@@ -21,6 +21,13 @@ Two modes cover the project's business model:
   licence or royalty value, or cost avoided per adopter) adds a money figure
   next to each count.
 
+A segment may name its own ``unit_label`` (PCs, design projects) and, in
+revenue mode, its revenue ``stream``: ``product`` (unit sales, the default),
+``royalty`` (a royalty per licensee unit) or ``licence-fee`` (an upfront fee
+per licensed design), which together size an ``ip-licensing`` business.
+Money totals add across segments; unit counts are totalled per unit label,
+never across different units.
+
 The bottom-up TAM is cross-checked against published top-down anchors. Every
 derived number is printed with the union of its input tags, so the generated
 tables can be pasted into ``docs/product-research/concept/market-sizing.md`` without breaking
@@ -29,6 +36,12 @@ the tag rule.
 Usage::
 
     python3 market_model.py docs/product-research/concept/market-model.toml [--json] [--strict]
+        [--host docs/product-research/concept/market-sizing.md]
+
+A tag defined in ``[tags]`` counts as used when a number carries it, when
+another tag's text cites it, or when the host document (``--host``, default
+``market-sizing.md`` next to the TOML file) cites it outside its own
+definition line.
 
 Exit codes follow contract §7: 0 success, 1 failed check (invalid model, or an
 anchor outside tolerance with ``--strict``), 2 usage error (unreadable file or
@@ -56,6 +69,17 @@ DEFAULT_MAX_RATIO = 3.0
 YEAR_RANGE = (2000, 2100)
 MODES = ("revenue", "adoption")
 DEFAULT_UNIT_LABELS = {"revenue": "units", "adoption": "adopters"}
+#: Revenue streams of a segment (revenue mode), in report order.
+STREAMS: tuple[str, ...] = ("product", "royalty", "licence-fee")
+STREAM_NAMES = {"product": "Product sales", "royalty": "Royalty", "licence-fee": "Licence fee"}
+PER_UNIT_NAMES = {"royalty": "royalty per unit", "licence-fee": "licence fee per design"}
+#: A tag mentioned in free text, bracketed or not: S1, [A2], (S3).
+TAG_MENTION_RE = re.compile(r"(?<![A-Za-z0-9])([SA][1-9][0-9]*)(?![0-9])")
+#: A bracketed citation in a markdown document.
+CITATION_RE = re.compile(r"\[([SA][1-9][0-9]*)\]")
+#: The leading tag of a Sources or Assumptions list item, which defines it.
+DEFINITION_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s*\[[SA][1-9][0-9]*\]")
+HOST_NAME = "market-sizing.md"
 
 # Count fields of a segment in table order; the flag marks fractions (<= 1).
 COUNT_FIELDS: tuple[tuple[str, bool], ...] = (
@@ -121,6 +145,9 @@ class Segment:
             ``None`` in adoption mode when no money value is modelled.
         serviceable_share: Fraction of TAM we can serve.
         obtainable_share: Fraction of SAM we can realistically win.
+        unit_label: What one counted unit is for this segment, or ``None``
+            for the model's ``meta.unit_label``.
+        stream: Revenue stream (``product``, ``royalty`` or ``licence-fee``).
     """
 
     name: str
@@ -129,6 +156,8 @@ class Segment:
     per_unit: Tagged | None
     serviceable_share: Tagged
     obtainable_share: Tagged
+    unit_label: str | None = None
+    stream: str = "product"
 
 
 @dataclass(frozen=True)
@@ -249,9 +278,14 @@ class ModelResult:
         som: Sum of segment SOMs.
         tags: Every tag behind the totals.
         anchors: One check per top-down anchor.
-        tam_count: Sum of segment TAM counts.
-        sam_count: Sum of segment SAM counts.
-        som_count: Sum of segment SOM counts.
+        tam_count: Sum of segment TAM counts, or ``None`` when the segments
+            count different units.
+        sam_count: Sum of segment SAM counts, or ``None`` (as above).
+        som_count: Sum of segment SOM counts, or ``None`` (as above).
+        counts_by_unit: ``(unit label, TAM, SAM, SOM)`` counts per unit, in
+            first-appearance order.
+        streams: ``(stream, TAM, SAM, SOM)`` money per revenue stream, in
+            first-appearance order.
     """
 
     segments: tuple[SegmentResult, ...]
@@ -260,9 +294,11 @@ class ModelResult:
     som: float
     tags: Tags
     anchors: tuple[AnchorCheck, ...]
-    tam_count: float = 0.0
-    sam_count: float = 0.0
-    som_count: float = 0.0
+    tam_count: float | None = 0.0
+    sam_count: float | None = 0.0
+    som_count: float | None = 0.0
+    counts_by_unit: tuple[tuple[str, float, float, float], ...] = ()
+    streams: tuple[tuple[str, float, float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -616,7 +652,8 @@ def _parse_segment(
     }
     errors += tuple(error for _, field_errors in parsed.values() for error in field_errors)
     per_unit, per_unit_errors = _parse_per_unit(raw, where, defined, mode)
-    errors += per_unit_errors
+    label, stream, extra_errors = _parse_unit_and_stream(raw, where, mode)
+    errors += per_unit_errors + extra_errors
     if errors:
         return None, errors
     values = {field: value for field, (value, _) in parsed.items()}
@@ -627,8 +664,36 @@ def _parse_segment(
         per_unit,
         values["serviceable_share"],  # type: ignore[arg-type]
         values["obtainable_share"],  # type: ignore[arg-type]
+        label,
+        stream,
     )
     return segment, ()
+
+
+def _parse_unit_and_stream(
+    raw: Mapping[str, Any], where: str, mode: str
+) -> tuple[str | None, str, Errors]:
+    """Parse a segment's optional ``unit_label`` and ``stream``.
+
+    Args:
+        raw: The segment table.
+        where: Location prefix for error messages.
+        mode: ``revenue`` or ``adoption``.
+
+    Returns:
+        ``(unit label or None, stream, errors)``.
+    """
+    errors: Errors = ()
+    label = raw.get("unit_label")
+    if "unit_label" in raw and (not isinstance(label, str) or not label.strip()):
+        errors += (f"{where}.unit_label must be a non-empty string such as PCs or designs",)
+        label = None
+    stream = raw.get("stream", "product")
+    if "stream" in raw and mode != "revenue":
+        errors += (f"{where}.stream is only used in revenue mode",)
+    elif stream not in STREAMS:
+        errors += (f"{where}.stream must be one of {', '.join(STREAMS)}; got {stream!r}",)
+    return label, stream, errors
 
 
 def _parse_segments(
@@ -790,8 +855,52 @@ def check_anchor(anchor: Anchor, tam: float, max_ratio: float) -> AnchorCheck:
     return AnchorCheck(anchor, comparable, ratio, 1 / max_ratio <= ratio <= max_ratio, tags)
 
 
+def unit_of(model: Model, segment: Segment) -> str:
+    """Return what one counted unit of a segment is.
+
+    Args:
+        model: The validated model.
+        segment: One of its segments.
+
+    Returns:
+        The segment's ``unit_label``, else the model's.
+    """
+    return segment.unit_label or model.unit_label
+
+
+def _grouped(
+    keys: Sequence[str], results: Sequence[SegmentResult], money: bool
+) -> tuple[tuple[str, float, float, float], ...]:
+    """Total TAM, SAM and SOM per key, keys in first-appearance order.
+
+    Args:
+        keys: One key per segment result (unit label or stream).
+        results: The segment results.
+        money: Total money (``tam``) rather than counts (``tam_count``).
+
+    Returns:
+        ``(key, TAM, SAM, SOM)`` tuples.
+    """
+    fields = ("tam", "sam", "som") if money else ("tam_count", "sam_count", "som_count")
+    order = list(dict.fromkeys(keys))
+    return tuple(
+        (
+            key,
+            *(
+                math.fsum(getattr(r, f) for r, k in zip(results, keys, strict=True) if k == key)
+                for f in fields
+            ),
+        )
+        for key in order
+    )
+
+
 def evaluate(model: Model) -> ModelResult:
     """Evaluate every segment, the totals and the top-down checks.
+
+    Money adds across segments (one currency). Counts add only within one
+    unit label: when segments count different units, the totals carry
+    ``None`` and ``counts_by_unit`` holds the per-unit totals.
 
     Args:
         model: The validated model.
@@ -802,6 +911,9 @@ def evaluate(model: Model) -> ModelResult:
     segments = tuple(evaluate_segment(segment) for segment in model.segments)
     tam = sum(result.tam for result in segments)
     anchors = tuple(check_anchor(anchor, tam, model.max_ratio) for anchor in model.anchors)
+    by_unit = _grouped([unit_of(model, s) for s in model.segments], segments, money=False)
+    one_unit = len(by_unit) == 1
+    streams = _grouped([s.stream for s in model.segments], segments, money=True)
     return ModelResult(
         segments,
         tam,
@@ -809,17 +921,42 @@ def evaluate(model: Model) -> ModelResult:
         sum(result.som for result in segments),
         merge_tags(*(result.som_tags for result in segments)),
         anchors,
-        sum(result.tam_count for result in segments),
-        sum(result.sam_count for result in segments),
-        sum(result.som_count for result in segments),
+        by_unit[0][1] if one_unit else None,
+        by_unit[0][2] if one_unit else None,
+        by_unit[0][3] if one_unit else None,
+        by_unit,
+        streams,
     )
 
 
-def unused_tags(model: Model) -> Tags:
-    """List tags defined in ``[tags]`` that no number uses.
+def host_citations(text: str) -> frozenset[str]:
+    """Return the tags a host document cites, outside their own definition lines.
+
+    A ``## Sources`` or ``## Assumptions`` item defines its leading tag; that
+    tag is not a citation, but tags cited later on the same line are.
+
+    Args:
+        text: The host markdown document.
+
+    Returns:
+        Cited tags such as ``S3``.
+    """
+    return frozenset(
+        tag
+        for line in text.splitlines()
+        for tag in CITATION_RE.findall(DEFINITION_RE.sub("", line))
+    )
+
+
+def unused_tags(model: Model, host_text: str | None = None) -> Tags:
+    """List tags defined in ``[tags]`` that nothing uses.
+
+    A tag is used when a number carries it, when another tag's text cites it
+    (``bracketed by the filing (S3)``), or when the host document cites it.
 
     Args:
         model: The validated model.
+        host_text: The host document (``market-sizing.md``), if read.
 
     Returns:
         Unused tags, sorted.
@@ -828,29 +965,39 @@ def unused_tags(model: Model) -> Tags:
     values += [seg.per_unit for seg in model.segments if seg.per_unit is not None]
     values += [item for anchor in model.anchors for item in (anchor.value, anchor.scope_share)]
     used = {tag for value in values for tag in value.tags} | set(model.max_ratio_tags)
+    used |= {
+        cited for tag, text in model.tags for cited in TAG_MENTION_RE.findall(text) if cited != tag
+    }
+    used |= host_citations(host_text) if host_text is not None else frozenset()
     return merge_tags(tag for tag, _ in model.tags if tag not in used)
 
 
 # --- rendering ---------------------------------------------------------------------
 
 
-def _figure(model: Model, count: float, count_tags: Tags, value: float, tags: Tags) -> str:
+def _figure(
+    model: Model,
+    counts: Sequence[tuple[str, float, Tags]],
+    value: float,
+    tags: Tags,
+) -> str:
     """Render one TAM, SAM or SOM figure for the model's mode.
 
     Args:
         model: The validated model.
-        count: Units or adopters.
-        count_tags: Tags behind ``count``.
-        value: Money when priced (equal to ``count`` otherwise).
+        counts: ``(unit label, count, tags)`` per unit; one entry for a
+            segment, one per unit label for a total.
+        value: Money when priced (equal to the count otherwise).
         tags: Tags behind ``value``.
 
     Returns:
-        ``USD 1.20 M [..]`` (revenue), ``12.00 K designs [..]`` (adoption), or
-        both separated by a semicolon (adoption with a value per adopter).
+        ``USD 1.20 M [..]`` (revenue), ``12.00 K designs [..]`` (adoption, with
+        one figure per unit when units differ), or counts and money separated
+        by a semicolon (adoption with a value per adopter).
     """
     if model.mode == "revenue":
         return f"{money(value, model.currency)} {format_tags(tags)}"
-    counted = f"{count_text(count)} {model.unit_label} {format_tags(count_tags)}"
+    counted = "; ".join(f"{count_text(c)} {label} {format_tags(t)}" for label, c, t in counts)
     if not model.priced:
         return counted
     return f"{counted}; {money(value, model.currency)} {format_tags(tags)}"
@@ -896,21 +1043,30 @@ def _segment_row(model: Model, result: SegmentResult) -> str:
         One pipe-table row.
     """
     seg = result.segment
+    stream = f" ({PER_UNIT_NAMES[seg.stream]})" if seg.stream in PER_UNIT_NAMES else ""
     per_unit = (
         "n/a"
         if seg.per_unit is None
-        else f"{money(seg.per_unit.value, model.currency)} {format_tags(seg.per_unit.tags)}"
+        else f"{money(seg.per_unit.value, model.currency)} {format_tags(seg.per_unit.tags)}{stream}"
     )
+    label = unit_of(model, seg)
+    own_label = f" {seg.unit_label}" if seg.unit_label else ""
     cells = (
         seg.name,
-        f"{count_text(seg.units.value)} {format_tags(seg.units.tags)}",
+        f"{count_text(seg.units.value)}{own_label} {format_tags(seg.units.tags)}",
         _tagged_percent(seg.attach_rate),
         per_unit,
         _tagged_percent(seg.serviceable_share),
         _tagged_percent(seg.obtainable_share),
-        _figure(model, result.tam_count, result.tam_count_tags, result.tam, result.tam_tags),
-        _figure(model, result.sam_count, result.sam_count_tags, result.sam, result.sam_tags),
-        _figure(model, result.som_count, result.som_count_tags, result.som, result.som_tags),
+        _figure(
+            model, ((label, result.tam_count, result.tam_count_tags),), result.tam, result.tam_tags
+        ),
+        _figure(
+            model, ((label, result.sam_count, result.sam_count_tags),), result.sam, result.sam_tags
+        ),
+        _figure(
+            model, ((label, result.som_count, result.som_count_tags),), result.som, result.som_tags
+        ),
     )
     return "| " + " | ".join(cells) + " |"
 
@@ -926,22 +1082,66 @@ def _total_row(model: Model, result: ModelResult) -> str:
         One pipe-table row.
     """
     segs = result.segments
+    labels = [unit_of(model, s.segment) for s in segs]
     totals = (
-        (result.tam_count, "tam_count_tags", result.tam, "tam_tags"),
-        (result.sam_count, "sam_count_tags", result.sam, "sam_tags"),
-        (result.som_count, "som_count_tags", result.som, "som_tags"),
+        (1, "tam_count_tags", result.tam, "tam_tags"),
+        (2, "sam_count_tags", result.sam, "sam_tags"),
+        (3, "som_count_tags", result.som, "som_tags"),
     )
     figures = tuple(
         _figure(
             model,
-            count,
-            merge_tags(*(getattr(s, count_field) for s in segs)),
+            tuple(
+                (
+                    group[0],
+                    group[index],
+                    merge_tags(
+                        *(
+                            getattr(s, count_field)
+                            for s, label in zip(segs, labels, strict=True)
+                            if label == group[0]
+                        )
+                    ),
+                )
+                for group in result.counts_by_unit
+            ),
             value,
             merge_tags(*(getattr(s, value_field) for s in segs)),
         )
-        for count, count_field, value, value_field in totals
+        for index, count_field, value, value_field in totals
     )
     return "| **Total** |  |  |  |  |  | " + " | ".join(f"**{f}**" for f in figures) + " |"
+
+
+def _stream_lines(model: Model, result: ModelResult) -> list[str]:
+    """Render the revenue-stream table (royalties, licence fees, product sales).
+
+    Args:
+        model: The validated model.
+        result: The model results.
+
+    Returns:
+        Markdown lines; none unless a segment is a royalty or licence-fee stream.
+    """
+    if model.mode != "revenue" or all(s.stream == "product" for s in model.segments):
+        return []
+    lines = [
+        "",
+        "### Revenue streams",
+        "",
+        "| Stream | TAM | SAM | SOM |",
+        "| --- | --- | --- | --- |",
+    ]
+    for stream, tam, sam, som in result.streams:
+        members = [r for r in result.segments if r.segment.stream == stream]
+
+        def cell(value: float, field: str, members: list[SegmentResult] = members) -> str:
+            tags = merge_tags(*(getattr(r, field) for r in members))
+            return f"{money(value, model.currency)} {format_tags(tags)}"
+
+        cells = (cell(tam, "tam_tags"), cell(sam, "sam_tags"), cell(som, "som_tags"))
+        lines.append(f"| {STREAM_NAMES[stream]} | " + " | ".join(cells) + " |")
+    return lines
 
 
 def _anchor_row(model: Model, check: AnchorCheck) -> str:
@@ -1010,6 +1210,7 @@ def render_markdown(model: Model, result: ModelResult, source_name: str) -> str:
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         *(_segment_row(model, seg) for seg in result.segments),
         _total_row(model, result),
+        *_stream_lines(model, result),
     ]
     if result.anchors:
         ratio_note = (
@@ -1032,16 +1233,27 @@ def render_markdown(model: Model, result: ModelResult, source_name: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def result_to_dict(model: Model, result: ModelResult) -> dict[str, Any]:
+def result_to_dict(
+    model: Model, result: ModelResult, host_text: str | None = None
+) -> dict[str, Any]:
     """Convert the results to a JSON-ready dictionary.
+
+    ``totals.counts`` is ``None`` when the segments count different units;
+    ``totals.counts_by_unit`` always holds the per-unit totals.
 
     Args:
         model: The validated model.
         result: Its results.
+        host_text: The host document, for the unused-tag list.
 
     Returns:
-        Plain dictionaries, lists, strings, numbers and booleans.
+        Plain dictionaries, lists, strings, numbers, booleans and ``None``.
     """
+    counts = (
+        None
+        if result.tam_count is None
+        else {"tam": result.tam_count, "sam": result.sam_count, "som": result.som_count}
+    )
     return {
         "currency": model.currency,
         "year": model.year,
@@ -1052,6 +1264,8 @@ def result_to_dict(model: Model, result: ModelResult) -> dict[str, Any]:
         "segments": [
             {
                 "name": seg.segment.name,
+                "unit_label": unit_of(model, seg.segment),
+                "stream": seg.segment.stream,
                 "tam": seg.tam,
                 "sam": seg.sam,
                 "som": seg.som,
@@ -1068,8 +1282,15 @@ def result_to_dict(model: Model, result: ModelResult) -> dict[str, Any]:
             "tam": result.tam,
             "sam": result.sam,
             "som": result.som,
-            "counts": {"tam": result.tam_count, "sam": result.sam_count, "som": result.som_count},
+            "counts": counts,
+            "counts_by_unit": {
+                label: {"tam": tam, "sam": sam, "som": som}
+                for label, tam, sam, som in result.counts_by_unit
+            },
             "tags": list(result.tags),
+        },
+        "streams": {
+            stream: {"tam": tam, "sam": sam, "som": som} for stream, tam, sam, som in result.streams
         },
         "anchors": [
             {
@@ -1081,16 +1302,19 @@ def result_to_dict(model: Model, result: ModelResult) -> dict[str, Any]:
             }
             for check in result.anchors
         ],
-        "unused_tags": list(unused_tags(model)),
+        "unused_tags": list(unused_tags(model, host_text)),
     }
 
 
-def warnings_for(model: Model, result: ModelResult) -> tuple[str, ...]:
+def warnings_for(
+    model: Model, result: ModelResult, host_text: str | None = None
+) -> tuple[str, ...]:
     """List non-fatal findings: anchors outside tolerance and unused tags.
 
     Args:
         model: The validated model.
         result: Its results.
+        host_text: The host document, so tags cited only in its prose count.
 
     Returns:
         Human-readable warnings.
@@ -1101,7 +1325,7 @@ def warnings_for(model: Model, result: ModelResult) -> tuple[str, ...]:
         for check in result.anchors
         if not check.within
     )
-    tag_warnings = tuple(f"unused tag {tag} in [tags]" for tag in unused_tags(model))
+    tag_warnings = tuple(f"unused tag {tag} in [tags]" for tag in unused_tags(model, host_text))
     return anchor_warnings + tag_warnings
 
 
@@ -1132,6 +1356,28 @@ def read_model(path: Path) -> Model:
     return parse_model(data)
 
 
+def read_host(path: Path | None, model_path: Path) -> str | None:
+    """Read the host document named by ``--host``, else ``market-sizing.md`` beside the model.
+
+    Args:
+        path: The ``--host`` path, or ``None``.
+        model_path: The model file, whose folder holds the default host.
+
+    Returns:
+        The host text, or ``None`` when no host was named and none sits beside the model.
+
+    Raises:
+        InputError: When the named host cannot be read.
+    """
+    target = path if path is not None else model_path.with_name(HOST_NAME)
+    if path is None and not target.is_file():
+        return None
+    try:
+        return target.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise InputError(f"cannot read {target}: {exc.strerror or exc}") from exc
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser.
 
@@ -1149,6 +1395,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--strict", action="store_true", help="exit 1 when a top-down anchor is out of tolerance"
     )
+    parser.add_argument(
+        "--host",
+        type=Path,
+        help="host document whose prose citations count as tag uses "
+        f"(default: {HOST_NAME} beside the model)",
+    )
     return parser
 
 
@@ -1165,6 +1417,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     path = Path(args.model)
     try:
         model = read_model(path)
+        host_text = read_host(args.host, path)
     except InputError as exc:
         print(f"market_model: {exc}", file=sys.stderr)
         return 2
@@ -1173,10 +1426,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"market_model: error: {error}", file=sys.stderr)
         return 1
     result = evaluate(model)
-    for warning in warnings_for(model, result):
+    for warning in warnings_for(model, result, host_text):
         print(f"market_model: warning: {warning}", file=sys.stderr)
     if args.json:
-        print(json.dumps(result_to_dict(model, result), indent=2))
+        print(json.dumps(result_to_dict(model, result, host_text), indent=2))
     else:
         print(render_markdown(model, result, path.name), end="")
     outside = any(not check.within for check in result.anchors)

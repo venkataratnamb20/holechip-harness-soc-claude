@@ -1,6 +1,6 @@
 # Scoring method: criteria sets, weights, scores, confidence, sensitivity
 
-Reference for the `competitor-scorecard` skill. Written 2026-12-13, revised 2026-12-14 (criteria sets beyond LLMs, project-profile rule). The LLM decoder weights follow the plugin's landscape research (`${CLAUDE_PLUGIN_ROOT}/docs/research/competition/nlp-inference-silicon.md`, "Suggested scorecard"); the other sets, the multipliers and the rubric anchors are this skill's configurable defaults, chosen by judgement, not industry standards. Cite them in the project as an `[A#]`, never as an `[S#]`.
+Reference for the `competitor-scorecard` skill. Written 2026-12-13, revised 2026-12-14 (criteria sets beyond LLMs, project-profile rule; edge LLM + vision module, wireless MCU and camera SoC sets; neutral scores and lower-is-better axes). The LLM decoder weights follow the plugin's landscape research (`${CLAUDE_PLUGIN_ROOT}/docs/research/competition/nlp-inference-silicon.md`, "Suggested scorecard"); the other sets, the multipliers and the rubric anchors are this skill's configurable defaults, chosen by judgement, not industry standards. Cite them in the project as an `[A#]`, never as an `[S#]`.
 
 ## 1. Pick the criteria set, then the profile column
 
@@ -34,6 +34,59 @@ For encoder-only or small NLU products (keyword, intent, translation encoders) r
 | Cost, area and availability | 0.05 | 0.10 | 0.10 |
 
 Basis models: the MLPerf Inference edge vision tasks (ResNet50-v1.5, YOLO11l) or the catalogue's own models; see the benchmark-normalization skill's `references/mlperf-suites.md`.
+
+### Edge LLM + vision module set
+
+For an accelerator chip or module (M.2, mPCIe, PCIe card) that runs a small LLM and vision models side by side.
+
+| Criterion | Edge weight | Client weight |
+| --- | --- | --- |
+| LLM performance (decode tokens/s at one model size, TTFT) | 0.20 | 0.20 |
+| Vision throughput (frames/s on the basis model) | 0.15 | 0.10 |
+| Energy efficiency (tokens/J and inferences/s/W) | 0.15 | 0.15 |
+| Memory system (on-module DRAM capacity and bandwidth, KV cache) | 0.15 | 0.15 |
+| Numerics (INT4/INT8, accuracy retention) | 0.05 | 0.05 |
+| Software and model coverage (LLM and vision runtimes, model zoo) | 0.15 | 0.20 |
+| Integration (form factor, host interface, module power budget) | 0.10 | 0.10 |
+| Cost and availability | 0.05 | 0.05 |
+
+Vendors quote tokens/s on different model sizes; bring every row to the catalogue's reference size first (`normalize.py scale`, for example 3B-equivalent tokens/s) and score that, never a 1B result against an 8B one.
+
+### Wireless MCU set
+
+For a Bluetooth LE, Thread, Zigbee or Matter SoC, with or without an NPU.
+
+| Criterion | Embedded weight | Edge weight |
+| --- | --- | --- |
+| Radio current (RX and TX at 0 dBm, mA) | 0.15 | 0.15 |
+| RX sensitivity (dBm at the protocol's reference rate) | 0.10 | 0.10 |
+| TX power (maximum output, dBm) | 0.05 | 0.05 |
+| Sleep current (RTC on, RAM retained, µA) | 0.10 | 0.05 |
+| Security certification (PSA Certified level, SESIP or the scheme the market asks) | 0.15 | 0.15 |
+| Security functions (secure boot, key storage, crypto accelerators, tamper response) | 0.10 | 0.10 |
+| ML capability (inferences/s or energy per inference on the basis model) | 0.10 | 0.15 |
+| Memory (flash and RAM) | 0.10 | 0.10 |
+| Protocols and software stack | 0.10 | 0.10 |
+| Cost and availability | 0.05 | 0.05 |
+
+Radio and sleep current are lower-is-better (`score --lower-is-better`). Sensitivity and TX power are in dBm, where a ratio is meaningless: score 10 at the best value and one point less per dB worse, floor 0, and state the rule as an `[A#]`. Compare radio current at the same supply voltage, or as power (mW), and say which. A certification counts only when the certificate is published (the PSA Certified product database, a SESIP certificate); a "target" certification is in progress.
+
+### Camera SoC set
+
+For an IP-camera, doorbell or smart-camera SoC with ISP, video encoder and NPU.
+
+| Criterion | Edge weight | Embedded weight |
+| --- | --- | --- |
+| ISP throughput (input MP/s, HDR modes, sensors supported) | 0.15 | 0.15 |
+| Video encoder (encode MP/s, codecs, streams) | 0.15 | 0.15 |
+| NPU throughput (frames/s on the basis model) | 0.15 | 0.10 |
+| Whole-SoC power (typical at the reference use case, W) | 0.15 | 0.20 |
+| Memory (DRAM in package or interface width, bandwidth) | 0.10 | 0.10 |
+| Software (SDK, NPU toolchain, model zoo) | 0.10 | 0.10 |
+| Integration and security (PHYs and DRAM in package, secure boot, certification) | 0.10 | 0.10 |
+| Cost and supply eligibility | 0.10 | 0.10 |
+
+Put ISP and encoder figures on one basis with `normalize.py pixel-rate` (width × height × frames/s × streams, in MP/s): "4KP30" is 248.8 MP/s, "5MP@30" about 159 MP/s depending on the sensor's aspect ratio. Whole-SoC power is lower-is-better.
 
 ### Always-on tiny ML set
 
@@ -103,6 +156,10 @@ Replace "Integration" with "IP deliverables and configurability" and move 0.05 f
 | 10 | Upstream support in the main open runtimes, model zoo | Standard interface and form factor, drivers for every target OS | Highest level the market asks for, certificate published |
 
 **OURS** is scored from the MRD and workload-catalogue targets, with the `MR-`/`WL-` row named in `## Score basis`.
+
+**Missing values.** When a competitor publishes no figure for a quantitative criterion, give it a neutral score (5 unless the rubric says otherwise) and write "neutral" or "not published" in its `## Score basis` cell, so a reader sees the score is not evidence. `scorecard.py gaps` reads those cells: on a tied best score it names a competitor with a published value, and when the only best score is neutral it prints "(no published value)" next to the competitor. A lead that rests on competitors not publishing is not a differentiator on its own.
+
+**Lower-is-better axes.** The score is always "higher is better", so a power, latency, energy-per-inference or price axis in the positioning chart runs from high to low: pass `--x-lower-is-better` or `--y-lower-is-better` to `scorecard.py quadrant` and the axis reads, for example, "High whole-SoC power --> Low whole-SoC power".
 
 ## 3. Evidence confidence
 

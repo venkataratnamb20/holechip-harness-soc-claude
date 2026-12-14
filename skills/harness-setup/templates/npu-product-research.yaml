@@ -13,6 +13,14 @@
 #
 # Pin the plugin: set the repository variable NPU_PLUGIN_REF (Settings > Secrets and
 # variables > Actions > Variables) to a plugin tag or commit. Default: main.
+#
+# Where it runs: GitHub runs workflows only from .github/workflows/ at the root of
+# the repository. A copy under a nested project (for example
+# examples/<name>/.github/workflows/ in the plugin repository, or a project kept in
+# a monorepo) never runs on GitHub. The plugin repository's own
+# .github/workflows/ci.yaml runs `npu-gate ci` for every project under examples/;
+# in a monorepo, call `npu-gate ci --project-dir <project path>` from the root
+# workflow instead.
 
 name: npu-product-research
 

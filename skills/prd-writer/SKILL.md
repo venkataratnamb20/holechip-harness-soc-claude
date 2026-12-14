@@ -77,6 +77,7 @@ Section 4 holds the PRD machine table with this exact header (contract §4):
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/requirements/prd.md   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate docs/product-research/requirements/prd.md
 npu-trace matrix
 npu-gate check G2
@@ -91,6 +92,7 @@ npu-gate check G2
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - **Copying the MRD.** A PR that repeats an MR word for word adds nothing; the PR states the product behaviour that meets the need, with a number.
 - **Design in the PRD.** "Systolic array", "RISC-V control core" or "8 MB SRAM" in a PR fixes S4 decisions too early; write the user-visible effect instead.
 - **Unconditioned performance.** Tokens/s without model, precision, sequence lengths and batch cannot be verified; point at a `WL-` ID.

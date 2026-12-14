@@ -21,7 +21,7 @@ Project: <project> · Segment: <primary segment from the MRD> · Profile: <profi
 
 ## Criteria set
 
-LLM decoder set (EXAMPLE). The skill's `references/scoring-method.md` also defines vision/CNN, always-on tiny ML and MCU/root-of-trust sets; pick the one that matches the workload catalogue before scoring [A2].
+LLM decoder set (EXAMPLE). The skill's `references/scoring-method.md` also defines edge LLM + vision module, vision/CNN, camera SoC, always-on tiny ML, wireless MCU, MCU/root-of-trust and automotive ADAS sets; pick the one that matches the workload catalogue before scoring [A2].
 
 ## Scorecard
 

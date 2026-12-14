@@ -77,6 +77,7 @@ Every Markdown file above also carries the document control table and a revision
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/competition   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate docs/product-research/competition/competitors.md docs/product-research/competition/benchmarks.md docs/product-research/competition/scorecard.md docs/product-research/concept/mrd.md docs/program/risk-register.md
 npu-gate check G1
 grep -n -A6 '^## Differentiators' docs/product-research/concept/mrd.md
@@ -84,6 +85,7 @@ grep -n -A6 '^## Differentiators' docs/product-research/concept/mrd.md
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - Vendor marketing numbers (sparse TOPS, "equivalent" TOPS, best-case power) inflate competitors; record them as reported, flag them, and lower confidence.
 - A scorecard where `OURS` wins every row is a sign of wishful scoring; the gate reviewer checks that `OURS` cites targets.
 - Product data ages quickly; every source needs a date, and `--refresh` should run again before G2 if months have passed.

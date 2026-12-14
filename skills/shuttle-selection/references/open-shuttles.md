@@ -32,7 +32,7 @@ Prices and terms:
 - Terms for Sky130 chips (ownership, resale): not re-read `[unverified]`; the "on loan" rule above is stated for IHP chips.
 - Home page (retrieved 2026-12-13): early-bird prices are limited per shuttle and only available to individuals. https://tinytapeout.com/
 
-Tile geometry (Sky130): the `ttsky-verilog-template` `info.yaml` (read 2026-12-14, copy dated 2026-11-04) says a single tile is about 167 x 108 µm, and lists the valid tile values `1x1`, `1x2`, `2x2`, `3x2`, `4x2`, `6x2` or `8x2`. https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml. One tile is about 0.018 mm²; `8x2` (16 tiles) is about 0.29 mm². Other PDKs' templates (ttihp-, ttgf-) define their own tile sizes; read the template of the chosen run. Sizing tiles from the cell area: section 12.
+Tile geometry: single-tile size, valid shapes and block outlines for each Tiny Tapeout PDK (Sky130 `ttsky-`, IHP `ttihp-`, GF180MCU `ttgf-` templates; https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml and its IHP and GF siblings) are kept in one place: section 5 of the `ppa-budget` skill's `references/pdk-anchors.md` (`${CLAUDE_PLUGIN_ROOT}/skills/ppa-budget/references/pdk-anchors.md`). Copy them from there into `tile-fit.toml` and re-read the chosen run's template before you cite them; the shapes differ by PDK (the GF180 and IHP templates add 3x4 and larger shapes, and GF180 has no 6x2 or 8x2). Sizing tiles from the cell area: section 12.
 
 ## 2. IHP Free MPW (IHP's own open-source seats)
 
@@ -102,6 +102,7 @@ Use these criteria with `score_options.py`; set weights per project as `[A#]` ju
 | Criterion | What scores well |
 | --- | --- |
 | Deadline fit | Deadline after the planned GDS-ready date (relative to `as_of`) with schedule margin |
+| Time to silicon | An earlier chips-in-hand date (estimated delivery or shipping, relative to `as_of`); score 5 for the earliest feasible run and lower by how many months later each other run delivers |
 | Area fit | Slot or tile area covers the die estimate with little waste; minimum charge not dominant |
 | Cost per useful mm² | Lowest price for the area actually used, packaging included |
 | Dies delivered | Enough dies for bring-up, characterisation and demos |
@@ -109,6 +110,8 @@ Use these criteria with `score_options.py`; set weights per project as `[A#]` ju
 | Terms | Publication, non-commercial, ownership and resale terms acceptable for the project's `business_model` |
 | Programme risk | Stable organiser, track record of delivered runs, a planned next run as fallback |
 | PDK fit | Matches the project PDK, so no flow re-targeting |
+
+Deadline fit and time to silicon pull in opposite directions: a later run always has more margin before its deadline, so scored on deadline fit alone it would outrank an earlier run that the design can still make. Score both, and give time to silicon at least as much weight as deadline fit unless the project says why the date does not matter. An option whose deadline leaves no margin is excluded (step 7 of the skill), not scored low on time to silicon.
 
 For an FPGA pilot, score boards on logic and memory capacity for the pilot workload, DSP blocks, price, availability and tool licence instead.
 
@@ -136,8 +139,10 @@ Efabless, which aggregated the earlier open SKY130 shuttles, closed in 2025 and 
 
 State `tile` in `npu-state show --json` selects the mode; the script reads `docs/product-research/concept/tile-fit.toml` (examples in `templates/tile-fit.toml` and `templates/tile-fit-fixed.toml`).
 
-- **Inputs.** Tile width and height (section 1, tagged `[S#]`), the valid configurations, the planned placement utilisation `[A#]`, and the cell area from the die-size estimate (section 7) without placement margin.
+- **Inputs.** Tile width and height and the valid configurations of the chosen PDK (from `pdk-anchors.md` section 5, tagged `[S#]`), optional `[tile.outlines]` with the exact block outline of each shape (all three PDKs, from the shuttle tools' `tile_sizes.yaml`, in the same section), the planned placement utilisation `[A#]`, and the cell area from the die-size estimate (section 7) without placement margin. Without an outline, a WxH shape counts as W x H single tiles, a little smaller than the real block, so the fit stays on the safe side.
 - **Estimate mode** (`{"mode": "estimate"}`). The script lists every configuration with its area and usable area (area × utilisation) and recommends the smallest that holds the cell area, with fill and headroom. If even `8x2` is too small, it recommends `8x2` and the number of slots (one slot per tiled design) needed, and states the shortfall of a single slot. Example: a 0.05 mm² cell area at 60% utilisation needs `3x2` in one slot (fill about 77%).
-- **Fixed mode** (`{"mode": "fixed", "tiles": "2x2"}` or `{"mode": "fixed", "area_mm2": 0.5}`, optional `"slots": N`). The capacity is the fixed area × utilisation × slots; the script prints the gap and ranks the `[[option]]` entries by saving, with the cumulative saving and the option at which the gap closes ("Yes", "No" or "Not needed"). Example: the same design in a fixed `2x2` has a gap of about 0.0067 mm², and a bit-serial MAC array alone closes it.
+- **Fixed mode** (`{"mode": "fixed", "tiles": "2x2"}` or `{"mode": "fixed", "area_mm2": 0.5}`, optional `"slots": N`). The capacity is the fixed area × utilisation × slots; the script prints the gap and ranks the `[[option]]` entries by saving, with the cumulative saving and the option at which the gap closes ("Yes", "No" or "Not needed"). Example: the same design in a fixed Sky130 `2x2` block has a gap of about 0.0046 mm², and a bit-serial MAC array alone closes it.
+- **Alternatives.** Options that cannot be combined (two sizes of one array, two precisions) share an `exclusive_group = "<name>"`: the table lists them all, but only the largest saving of the group counts towards the cumulative saving; the others show "Alternative (group <name>)".
+- **The chosen fit, in one file.** Mark the options you choose by impact with `selected = true` and rerun the same file: the script subtracts their savings from the cell area and prints the "Selected fit" line (fits with headroom, or the gap left). At most one option per exclusive group may be selected. `--strict` uses the selected fit. Record the choice as an ADR.
 - **Fit options to list** (each with a tagged saving and its impact): scale the array or datapath; cut SRAM (registers instead of macros, or external memory); lower precision; bit-serial or time-multiplexed compute; move blocks to an FPGA companion; split across tiles or slots; pilot only the critical block. The largest saving is not always the right choice: weigh the impact on the pilot's purpose, record the choice as an ADR, update the cell area and rerun until it fits.
 - **Exit codes.** 0 success; 1 invalid inputs, or with `--strict` a design that does not fit in one slot; 2 usage error.

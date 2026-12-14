@@ -23,7 +23,7 @@ The skill ships a checker, `scripts/budget_rollup.py`, that parses the Budget ta
 - `docs/product-research/concept/nre-cost-model.md` and the `shuttle-selection` output: shuttle, tile count and die-size targets.
 - `docs/product-research/competition/benchmarks.md` and `docs/product-research/competition/scorecard.md`: sanity checks against normalized competitor figures.
 - `${CLAUDE_SKILL_DIR}/templates/ppa-budget.md`: the template with pilot and production example trees and a technology-anchor table.
-- `${CLAUDE_SKILL_DIR}/references/pdk-anchors.md`: dated, cited standard-cell, SRAM-macro and IO-cell dimensions for sky130 (the default PDK), IHP SG13G2 and GF180MCU, the Tiny Tapeout tile outlines, and the die-area method.
+- `${CLAUDE_SKILL_DIR}/references/pdk-anchors.md`: dated, cited standard-cell, SRAM-macro and IO-cell dimensions for sky130 (the default PDK), IHP SG13G2 and GF180MCU, the Tiny Tapeout tile geometry for every PDK (the plugin's one source), the die-area method, and Low-confidence anchors for 16/12 nm and 5/4 nm class commercial nodes.
 
 ## Outputs
 
@@ -87,8 +87,8 @@ Trees the later S3 skills consume:
    - **IO cells:** pad width (the pitch when pads abut), pad height and corner size;
    - then estimate the die with the reference's method: core-limited edge versus pad-limited edge, take the larger, and say which limit decided it. Check the anchors existed at the concept date (`as_of`); if the PDK added a macro later, use what existed then.
 
-   **PDK other or none.** For a PDK or commercial node not in the reference, research the same three anchors for that node as of `as_of`, cite them with dates and give the leaves Medium or Low confidence; never reuse open-PDK numbers for another node. For no PDK (process-agnostic soft IP), budget logic in kGE and memory in KiB, and give area only at a named reference node with its source. Where no anchor can be found, say so in an assumption, give the leaf Low confidence and open a `RISK-`; never let an unsourced density cut a memory or the die below what the requirements need.
-7. **Fit the pilot into its tiles** (shuttle pilots; phase1-update-1 §7). Read the state's `tile` and the Tiny Tapeout tile section of `pdk-anchors.md` (Sky130 tile about 167 × 108 µm, shapes `1x1` to `8x2`; IHP tile about 202 × 155 µm, shapes up to `8x4`; confirm for the chosen shuttle).
+   **PDK other or none.** For a 16/12 nm or 5/4 nm class commercial node, start from section 8 of `pdk-anchors.md` (public logic-density and SRAM-bitcell anchors, all Low confidence). For any PDK or node not in the reference, research the same three anchors for that node as of `as_of`, cite them with dates and give the leaves Medium or Low confidence; never reuse open-PDK numbers for another node. For no PDK (process-agnostic soft IP), budget logic in kGE and memory in KiB, and give area only at a named reference node with its source. Where no anchor can be found, say so in an assumption, give the leaf Low confidence and open a `RISK-`; never let an unsourced density cut a memory or the die below what the requirements need.
+7. **Fit the pilot into its tiles** (shuttle pilots; phase1-update-1 §7). Read the state's `tile` and section 5 of `pdk-anchors.md`, the one source of tile geometry (Sky130 tile about 167 × 108 µm, shapes `1x1` to `8x2`, exact digital block outlines; IHP about 202 × 155 µm and GF180 about 340 × 160 µm, with their own shapes; confirm for the chosen shuttle). For a multi-tile project, the area is the block outline (Sky130 2x2: 334.88 × 225.76 µm), not W × H single tiles.
    - **fixed** (`tiles` such as `2x2`, or `area_mm2`): the `Area (pilot)` root's Budget is the fixed outline in µm², tagged with its source, and the tile-fit note states `<w> × <h> µm = <area> µm²`. `budget_valid` then fails at G2 whenever the leaves plus the root margin exceed the booked tiles. If the estimate does not fit, compute the gap and propose ranked options with estimated savings: scale the array or datapath, cut on-tile memory (registers or external memory), lower precision, bit-serial or time-multiplexed compute, move blocks to an FPGA companion, split across tiles or slots, or pilot only the critical block. Record the user's choice as an ADR (`decision-record`) and update the SRS rows it changes.
    - **estimate**: sum the leaves, divide by the planned utilisation, and suggest the smallest tile configuration whose outline covers it, plus the number of shuttle `slots` when one project is not enough. Record the suggestion in an assumption and an ADR, and set the root to that outline so the fit is checked from then on.
 8. **Set the margins.** Put a margin on every parent and record why as an `[A#]` assumption: larger where the estimate has no silicon or synthesis data behind it, smaller where a number comes from a PDK or shuttle document. Pilot area margins must also cover routing and placement density. Margins are a chief-architect decision; this skill gives no default percentage.
@@ -101,6 +101,7 @@ Trees the later S3 skills consume:
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/requirements/ppa-budget.md   # numbers without a tag or trace ID (G1-H11, G2-H14)
 python3 "${CLAUDE_SKILL_DIR}/scripts/budget_rollup.py" docs/product-research/requirements/ppa-budget.md --srs docs/product-research/requirements/srs.md
 python3 "${CLAUDE_SKILL_DIR}/scripts/budget_rollup.py" docs/product-research/requirements/ppa-budget.md --strict --json
 npu-trace validate docs/product-research/requirements/ppa-budget.md
@@ -118,6 +119,7 @@ npu-gate check G2
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - **Budgeting non-additive metrics.** TOPS, TOPS/W and tokens/s do not sum over blocks; convert to time, cycles or energy per token first.
 - **Summing overlapped stages.** Weight streaming overlaps compute during decode; adding them double-counts. Budget the serial critical path, or budget bandwidth and compute in separate trees.
 - **Hidden margin stacking.** A margin on every level compounds. Keep each margin visible in the `Margin` column and explain it once in the assumptions.
@@ -134,6 +136,6 @@ npu-gate check G2
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` §2, §4 (Budget table), §6 (G2 `budget_valid`), §8 (owners).
 - Plan: `${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, "Target chip envelope" (pilot target; production envelope) and the S3 row of "Stage-by-stage plan"; amendment `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-update-1.md` §2 (state `pdk`, `tile`), §4 (versioning), §7 (tile size and fit).
 - Tiny Tapeout Sky130 template (`info.yaml`, single tile about 167 × 108 µm; valid tile shapes `1x1` to `8x2`): https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml ; IHP template (about 202 × 155 µm): https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
-- Tiny Tapeout memory specification (latch and flip-flop capacity per Sky130 tile, RAM32 macro, IHP SG13G2 SRAM macro areas): https://tinytapeout.com/specs/memory/ ; analog specification (2x2 Sky130 outline about 334 × 225 µm): https://tinytapeout.com/specs/analog/
+- Tiny Tapeout memory specification (latch and flip-flop capacity per Sky130 tile, RAM32 macro, IHP SG13G2 SRAM macro areas): https://tinytapeout.com/specs/memory/ ; block outlines for every PDK (Sky130 2x2: 334.88 × 225.76 µm): https://github.com/TinyTapeout/tt-support-tools/tree/main/tech ; GF180 template (about 340 × 160 µm): https://github.com/TinyTapeout/ttgf-verilog-template/blob/main/info.yaml
 - SkyWater SKY130 PDK (default; sky130_fd_sc_hd at 1.8 V): https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html ; IHP Open PDK (SG13G2: 0.13 µm BiCMOS, 1.2 V thin-oxide logic): https://github.com/IHP-GmbH/IHP-Open-PDK
 - Decode is bandwidth-bound (tokens/s ≈ bandwidth ÷ bytes read per token): `${CLAUDE_PLUGIN_ROOT}/docs/research/competition/nlp-inference-silicon.md`.

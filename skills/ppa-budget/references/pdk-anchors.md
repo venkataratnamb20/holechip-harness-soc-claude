@@ -1,6 +1,6 @@
 # PDK anchors for area budgets (open PDKs)
 
-Dimensions and densities that the `ppa-budget` skill uses to turn logic size, on-chip memory and pad count into area budgets for the open PDKs the harness supports: SkyWater sky130 (the default PDK), IHP SG13G2 and GF180MCU, plus the Tiny Tapeout tile outlines used by the pilot's tile-fit step. Every number below comes from a PDK file or document listed under Sources, with the date it was read. Derived values (areas, densities, per-bit figures) are computed from those numbers and labelled as derived. Source tags [S#] refer to the list at the end of this file; in a project's `ppa-budget.md`, list the original source again under that file's own `## Sources`.
+Dimensions and densities that the `ppa-budget` skill uses to turn logic size, on-chip memory and pad count into area budgets for the open PDKs the harness supports: SkyWater sky130 (the default PDK), IHP SG13G2 and GF180MCU, plus the Tiny Tapeout tile outlines used by the pilot's tile-fit step. Every number below comes from a PDK file or document listed under Sources, with the date it was read. Derived values (areas, densities, per-bit figures) are computed from those numbers and labelled as derived. Section 5 is the plugin's one source of Tiny Tapeout tile geometry; section 8 holds public, Low-confidence anchors for commercial nodes. Source tags [S#] refer to the list at the end of this file; in a project's `ppa-budget.md`, list the original source again under that file's own `## Sources`.
 
 **Dates matter.** These values were read in December 2026. A project with an earlier concept date (`as_of` in the state) must check the PDK's release history: a macro or cell library that did not exist at the concept date is not an anchor for that project.
 
@@ -64,16 +64,44 @@ Whether the sky130 and IHP cell outlines include the bond pad is unverified here
 
 ## 5. Tiny Tapeout tiles
 
+This section is the one source of Tiny Tapeout tile geometry for the plugin: the `shuttle-selection` skill's `tile-fit.toml` and this skill's pilot area root both take their numbers from here. Re-read the chosen run's template before G2, because shapes and sizes can change between runs.
+
 | Shuttle | Tile shape | Size (µm) | Note | Source |
 | --- | --- | --- | --- | --- |
-| Tiny Tapeout Sky130 | 1x1 | about 167 × 108 | single tile | [S16] |
-| Tiny Tapeout Sky130 | 1x2 | about 160 × 225 | stated for analog templates | [S17] |
-| Tiny Tapeout Sky130 | 2x2 | about 334 × 225 | stated for analog templates | [S17] |
+| Tiny Tapeout Sky130 | 1x1 | about 167 × 108 | single tile, as the template states it | [S16] |
 | Tiny Tapeout Sky130 | valid shapes | 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2 | template `info.yaml` | [S16] |
+| Tiny Tapeout Sky130 | 1x1 block | 161.00 × 111.52 | block outline | [S21] |
+| Tiny Tapeout Sky130 | 1x2 block | 161.00 × 225.76 | block outline | [S21] |
+| Tiny Tapeout Sky130 | 2x2 block | 334.88 × 225.76 | block outline | [S21] |
+| Tiny Tapeout Sky130 | 3x2 block | 508.76 × 225.76 | block outline | [S21] |
+| Tiny Tapeout Sky130 | 4x2 block | 682.64 × 225.76 | block outline | [S21] |
+| Tiny Tapeout Sky130 | 6x2 block | 1030.40 × 225.76 | block outline | [S21] |
+| Tiny Tapeout Sky130 | 8x2 block | 1378.16 × 225.76 | block outline | [S21] |
 | Tiny Tapeout IHP | 1x1 | about 202 × 155 | single tile | [S18] |
 | Tiny Tapeout IHP | valid shapes | 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4, 8x4 | template `info.yaml` | [S18] |
+| Tiny Tapeout IHP | 1x1 block | 202.08 × 154.98 | block outline | [S21] |
+| Tiny Tapeout IHP | 1x2 block | 202.08 × 313.74 | block outline | [S21] |
+| Tiny Tapeout IHP | 2x2 block | 419.52 × 313.74 | block outline | [S21] |
+| Tiny Tapeout IHP | 3x2 block | 636.96 × 313.74 | block outline | [S21] |
+| Tiny Tapeout IHP | 4x2 block | 854.40 × 313.74 | block outline | [S21] |
+| Tiny Tapeout IHP | 6x2 block | 1289.28 × 313.74 | block outline | [S21] |
+| Tiny Tapeout IHP | 8x2 block | 1724.16 × 313.74 | block outline | [S21] |
+| Tiny Tapeout IHP | 3x4 block | 636.96 × 710.64 | block outline | [S21] |
+| Tiny Tapeout IHP | 4x4 block | 854.40 × 710.64 | block outline | [S21] |
+| Tiny Tapeout IHP | 5x4 block | 1071.84 × 710.64 | block outline | [S21] |
+| Tiny Tapeout IHP | 6x4 block | 1289.28 × 710.64 | block outline | [S21] |
+| Tiny Tapeout IHP | 8x4 block | 1724.16 × 710.64 | block outline | [S21] |
+| Tiny Tapeout GF180MCU | 1x1 | about 340 × 160 | single tile | [S22] |
+| Tiny Tapeout GF180MCU | valid shapes | 1x1, 1x2, 2x2, 3x2, 4x2, 3x4, 4x4 | template `info.yaml`; no 6x2 or 8x2 | [S22] |
+| Tiny Tapeout GF180MCU | 1x1 block | 346.64 × 160.72 | block outline | [S21] |
+| Tiny Tapeout GF180MCU | 1x2 block | 346.64 × 325.36 | block outline | [S21] |
+| Tiny Tapeout GF180MCU | 2x2 block | 711.20 × 325.36 | block outline | [S21] |
+| Tiny Tapeout GF180MCU | 3x2 block | 1075.76 × 325.36 | block outline | [S21] |
+| Tiny Tapeout GF180MCU | 4x2 block | 1440.32 × 325.36 | block outline | [S21] |
+| Tiny Tapeout GF180MCU | 3x4 block | 1075.76 × 736.96 | block outline | [S21] |
+| Tiny Tapeout GF180MCU | 4x4 block | 1440.32 × 736.96 | block outline | [S21] |
 
-A multi-tile outline is larger than the sum of single tiles because it includes the spacing between them; that digital multi-tile projects get the same outlines as the analog templates is unverified here, so confirm the outline in the chosen shuttle's tile template before G2.
+**Which 2x2 area applies to a digital project.** The block outline: a Sky130 2x2 digital project is 334.88 × 225.76 µm = 75,602.5 µm² (about 0.0756 mm²) [S21]. The analog specification's "about 334 × 225 µm" for 2x2 and "160 × 225 µm" for 1x2 are the same blocks, rounded [S17]. Four single tiles, 4 × 167 × 108 µm = 72,144 µm² [S16], understate the 2x2 block by about 4.6%, because a multi-tile block also spans the channels between its tiles. So: book the pilot area root (fixed mode) at the block outline, and give `tile_fit.py` the outlines in `[tile.outlines]`. The block outlines come from the shuttle tools' `tile_sizes.yaml` for each PDK [S21]; for Sky130 they agree with the `DIEAREA` of the digital template DEF files. The tools list a few more shapes than the templates offer (for example GF180 4x8); only the offered shapes are in the table. Without an outline, W × H single tiles is a slight underestimate and therefore a safe fit. The tinytapeout.com specification pages give no digital tile dimensions for IHP or GF180; the FAQ gives about 160 × 100 µm for the Sky130 runs TT04 to TT10 [S23].
 
 **Estimate mode** (state `tile` `{"mode": "estimate"}`): compute the core area (section 6, steps 1 to 3) and suggest the smallest tile configuration whose outline area × planned utilisation covers it; if the design must be split, count the shuttle slots (one project per slot). Record the suggestion and its assumption.
 
@@ -92,9 +120,27 @@ A multi-tile outline is larger than the sum of single tiles because it includes 
 
 ## 7. When the project's PDK is not in this table
 
-- **Other PDK or a commercial node** (`pdk` `other`): find the same three anchors for that node as of the concept date: standard-cell NAND2 area or published logic density, SRAM bitcell or macro density from the foundry, an IP vendor or a paper, and the IO cell size. Cite each with its date and give the leaves Medium or Low confidence; a published die area of a comparable chip is a sanity check, not an anchor. Never reuse the open-PDK numbers for a different node.
+- **Other PDK or a commercial node** (`pdk` `other`): start from section 8 for a 16/12 nm or 5/4 nm class node, then find the same three anchors for that node as of the concept date: standard-cell NAND2 area or published logic density, SRAM bitcell or macro density from the foundry, an IP vendor or a paper, and the IO cell size. Cite each with its date and give the leaves Medium or Low confidence; a published die area of a comparable chip is a sanity check, not an anchor. Never reuse the open-PDK numbers for a different node.
 - **No PDK** (`pdk` `none`, for example process-agnostic soft IP or an FPGA-only pilot): budget logic in kGE and memory in KiB, which do not depend on the node, and give area only at a named reference node with its source, or leave area out and list it under the spec sheet's categories not covered.
 - **No anchor found:** say so in an assumption, give the leaf Low confidence and open a `RISK-`; do not let an unsourced density cut memory or die area.
+
+## 8. Commercial-node anchors (16/12 nm and 5/4 nm class)
+
+For `pdk` `other` or a production scenario on a commercial node, these public anchors replace a guess. Every source found is secondary (press or analyst reporting of a foundry paper, an estimate from pitches, or a die analysis), so every row is Low confidence: cite the row's source, keep the leaf Low, and replace it with the foundry's PDK data once the project has it. Transistor densities (MTr/mm²) describe the densest standard cells on a test structure or product, not the placed density of a whole design; a shipping chip's die-level density is lower because of SRAM periphery, IO, analog and routing.
+
+| Node class | Anchor | Value | Confidence | Source |
+| --- | --- | --- | --- | --- |
+| 16/12 nm (TSMC 16 nm FinFET) | SRAM bitcell, high-density 128 Mbit test array | 0.07 µm² per bit | Low | [S24] |
+| 16/12 nm (TSMC 16 nm FinFET) | Logic density | about 2× TSMC 28 nm HKMG (foundry claim at IEDM 2013); no absolute figure verified | Low | [S24] |
+| 16/12 nm (TSMC 16FFC libraries) | Logic density | more than 2× the area benefit of 28 nm (library vendor claim); 7.5-, 9- and 10.5-track libraries | Low | [S25] |
+| 7 nm (TSMC N7), bridge between the two classes | Logic density, high-density cells | about 91.2 MTr/mm² (calculated by WikiChip) | Low | [S26] |
+| 7 nm (TSMC N7), bridge between the two classes | SRAM bitcell, high density | 0.027 µm² | Low | [S26] |
+| 5/4 nm (TSMC N5) | SRAM bitcell, high density | 0.021 µm² (ISSCC 2020 paper as reported) | Low | [S27][S28] |
+| 5/4 nm (TSMC N5) | Logic density | 1.84× N7 (foundry claim at IEDM 2019); about 171.3 MTr/mm² (WikiChip estimate from pitches) | Low | [S27] |
+| 5/4 nm (TSMC N5) | Logic density, measured | about 137.6 MTr/mm² for 2-fin high-density cells on a shipping SoC (die analysis) | Low | [S29] |
+| 5/4 nm (TSMC N4) | Logic density | 143.7 MTr/mm² (comparison table entry without a cited source) | Low | [S30] |
+
+How to use them: logic area = transistor count ÷ density only for a first estimate, with the density, the transistor count per gate and the utilisation each stated as an `[A#]`; prefer the lower, measured density over the foundry's peak claim; SRAM area = bits × bitcell area ÷ array efficiency (an `[A#]`; macros add periphery, so small arrays are far less dense than the bitcell suggests). IO and analog blocks have no public density; take them from an IP vendor quote or a comparable die, or leave them out and say so.
 
 ## Sources
 
@@ -114,7 +160,17 @@ A multi-tile outline is larger than the sum of single tiles because it includes 
 - [S14] sky130 MPW-002 slot 004 commit "changed FP_CORE_UTIL to 20 to solve routing congestion issue", accessed 2026-12-14, https://foss-eda-tools.googlesource.com/third_party/shuttle/sky130/mpw-002/slot-004/+/4ad3dbf9e92f42fc9425b74fb8c57aabc209e0a4
 - [S15] Wikipedia, "Gate equivalent" (two-input, drive-strength-one NAND as the unit area), accessed 2026-12-14, https://en.wikipedia.org/wiki/Gate_equivalent
 - [S16] Tiny Tapeout Sky130 template, `info.yaml` ("A single tile is about 167x108 uM"; valid shapes 1x1 to 8x2), accessed 2026-12-14, https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml
-- [S17] Tiny Tapeout analog specification (1x2 tiles about 160 × 225 µm, 2x2 tiles about 334 × 225 µm), accessed 2026-12-13, https://tinytapeout.com/specs/analog/
-- [S18] Tiny Tapeout IHP template, `info.yaml` ("A single tile is about 202x155 uM"; valid shapes 1x1 to 8x4), accessed 2026-12-14, https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
+- [S17] Tiny Tapeout analog specification ("Area - sky130A": 1x2 tiles = 160 × 225 µm, 2x2 tiles = 334 × 225 µm, approximate; analog projects are 1x2 or 2x2), accessed 2026-12-14, https://tinytapeout.com/specs/analog/
+- [S18] Tiny Tapeout IHP template, `info.yaml` ("A single tile is about 202x155 uM"; valid values 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4), accessed 2026-12-14, https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
 - [S19] SkyWater PDK documentation, foundry-provided digital standard cell libraries (sky130_fd_sc_hd at VDD 1.8 V), accessed 2026-12-14, https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html
 - [S20] SkyWater PDK README ("SKY130 is a mature 180nm-130nm hybrid technology"; not intended for production use), accessed 2026-12-14, https://github.com/google/skywater-pdk
+- [S21] Tiny Tapeout tt-support-tools, block outlines per shape in `tech/sky130A/tile_sizes.yaml`, `tech/ihp-sg13g2/tile_sizes.yaml` and `tech/gf180mcuD/tile_sizes.yaml` (`"0 0 width height"` in µm; Sky130 1x1 161.00 × 111.52 and 2x2 334.88 × 225.76, matching the `DIEAREA` of `tech/sky130A/def/tt_block_WxH_pg.def`; IHP 1x1 202.08 × 154.98; GF180 1x1 346.64 × 160.72), accessed 2026-12-14, https://github.com/TinyTapeout/tt-support-tools/tree/main/tech
+- [S22] Tiny Tapeout GF180MCU template, `info.yaml` ("A single tile is about 340x160 uM"; valid values 1x1, 1x2, 2x2, 3x2, 4x2, 3x4 or 4x4), accessed 2026-12-14, https://github.com/TinyTapeout/ttgf-verilog-template/blob/main/info.yaml
+- [S23] Tiny Tapeout FAQ, "How big can my design be?" ("For TT04 to TT10, the standard tile size is about 160x100 um"; no IHP or GF180 dimensions), accessed 2026-12-14, https://tinytapeout.com/faq/
+- [S24] Tech Design Forums, "TSMC 16nm finFET, Ge 20nm p-finFET set for IEDM", 2013-10-01 (preview of TSMC's IEDM 2013 paper: twice the transistor density of its 28 nm HKMG process; 128 Mbit SRAM at 0.07 µm² per bit), secondary, accessed 2026-12-14, https://www.techdesignforums.com/?p=4199
+- [S25] Synopsys Foundation IP team, "Get Optimal PPA for 16FFC SoCs with Synopsys Logic Libraries & Embedded Memories", 2016-10-24 (more than two times the area benefit of 28 nm; 7.5T, 9T and 10.5T libraries; no absolute density), secondary, accessed 2026-12-14, https://www.synopsys.com/articles/optimal-ppa-16ff.html
+- [S26] WikiChip Fuse, "TSMC 7nm HD and HP Cells, 2nd Gen 7nm, And The Snapdragon 855 DTCO", undated (N7 high-density cells calculated at about 91.2 MTr/mm²; high-density SRAM bitcell 0.027 µm²), secondary, accessed 2026-12-14, https://fuse.wikichip.org/?p=2408
+- [S27] WikiChip Fuse, "TSMC Details 5 nm", undated (TSMC reported 1.84× density over N7 at IEDM; estimated device density 171.3 MTr/mm²; high-density SRAM cell 0.021 µm²), secondary, accessed 2026-12-14, https://fuse.wikichip.org/?p=3398
+- [S28] SemiWiki (Don Draper), "TSMC's 5nm 0.021um2 SRAM Cell Using EUV and High Mobility Channel with Write Assist at ISSCC2020", 2020-03-06 (reports Chang et al., ISSCC 2020), secondary, accessed 2026-12-14, https://semiwiki.com/semiconductor-manufacturers/tsmc/283487-tsmcs-5nm-0-021um2-sram-cell-using-euv-and-high-mobility-channel-with-write-assist-at-isscc2020/
+- [S29] Angstronomics (SkyJuice), "The TRUTH of TSMC 5nm", 2022-06-25 (die analysis of an Apple A15: 2-fin high-density N5 cells about 137.6 MTr/mm², contacted poly pitch about 51 nm), secondary, accessed 2026-12-14, https://www.angstronomics.com/p/the-truth-of-tsmc-5nm
+- [S30] Wikipedia, "5 nm process", comparison table (TSMC N5 138.2 MTr/mm² and 0.021 µm² bitcell; N4 143.7 MTr/mm²; no inline citation for these cells), secondary, accessed 2026-12-14, https://en.wikipedia.org/wiki/5_nm_process

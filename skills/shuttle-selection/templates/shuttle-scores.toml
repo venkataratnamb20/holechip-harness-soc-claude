@@ -5,7 +5,9 @@
 # with a whole number on the scale (1 to 5 by default) and names the tag behind
 # its scores. An option that fails a hard constraint (for example its deadline
 # is before the GDS-ready date, relative to as_of) gets excluded = "reason":
-# it is scored but not ranked. For an FPGA pilot, score FPGA boards the same way.
+# it is scored but not ranked. Score "Time to silicon" (earlier chips in hand)
+# next to "Deadline fit", so a later run does not win on deadline margin alone.
+# For an FPGA pilot, score FPGA boards the same way.
 #
 # Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/score_options.py" docs/product-research/concept/shuttle-scores.toml
 
@@ -15,11 +17,15 @@ A3 = "EXAMPLE: scores of 1 to 5 per criterion, judged from the comparison table.
 
 [[criterion]]
 name = "Deadline fit"
-weight = { value = 0.25, tag = "A2" }
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Time to silicon"
+weight = { value = 0.15, tag = "A2" }
 
 [[criterion]]
 name = "Area fit"
-weight = { value = 0.15, tag = "A2" }
+weight = { value = 0.10, tag = "A2" }
 
 [[criterion]]
 name = "Cost per useful mm2"
@@ -45,24 +51,24 @@ weight = { value = 0.10, tag = "A2" }
 id = "A"
 name = "EXAMPLE: Tiny Tapeout TTSKY27a (Sky130)"
 tag = "A3"
-scores = { "Deadline fit" = 4, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+scores = { "Deadline fit" = 4, "Time to silicon" = 4, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
 
 [[option]]
 id = "B"
 name = "EXAMPLE: ChipFoundry chipIgnite CI2705 (Sky130)"
 tag = "A3"
-scores = { "Deadline fit" = 4, "Area fit" = 2, "Cost per useful mm2" = 1, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+scores = { "Deadline fit" = 4, "Time to silicon" = 4, "Area fit" = 2, "Cost per useful mm2" = 1, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
 
 [[option]]
 id = "C"
 name = "EXAMPLE: Tiny Tapeout TTIHP27a (IHP SG13G2)"
 tag = "A3"
-scores = { "Deadline fit" = 1, "Area fit" = 3, "Cost per useful mm2" = 4, "Packaging and boards" = 5, "Terms" = 2, "Programme risk" = 4, "PDK fit" = 1 }
+scores = { "Deadline fit" = 1, "Time to silicon" = 5, "Area fit" = 3, "Cost per useful mm2" = 4, "Packaging and boards" = 5, "Terms" = 2, "Programme risk" = 4, "PDK fit" = 1 }
 excluded = "closes 2027-03-08, before the GDS-ready date, and a different PDK from the project"
 
 [[option]]
 id = "D"
 name = "EXAMPLE: wafer.space GF180MCU Run 3"
 tag = "A3"
-scores = { "Deadline fit" = 1, "Area fit" = 2, "Cost per useful mm2" = 3, "Packaging and boards" = 2, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 1 }
+scores = { "Deadline fit" = 1, "Time to silicon" = 2, "Area fit" = 2, "Cost per useful mm2" = 3, "Packaging and boards" = 2, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 1 }
 excluded = "different PDK from the project and no published dates"

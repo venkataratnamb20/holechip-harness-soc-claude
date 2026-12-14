@@ -142,3 +142,12 @@ def test_templates_carry_control_table_and_revision_history():
 def test_skill_says_to_fill_and_bump_the_version(skill_text):
     for phrase in ("document control table", "## Revision history", "0.1", "bump"):
         assert phrase in skill_text, phrase
+
+
+def test_skill_covers_vision_units_scaling_and_the_undated_marker(skill_text):
+    """examples-findings C11, E11, E8: pixel rates, model-size scaling, undated pages."""
+    for needle in ("pixel-rate", "MP/s", "streams", "scale", "3B-equivalent", "undated"):
+        assert needle in skill_text, needle
+    metrics = (DIR / "references" / "metrics.md").read_text(encoding="utf-8")
+    for needle in ("Pixel rate", "Encoder throughput", "Model-size scaling", "MP/s/W"):
+        assert needle in metrics, needle

@@ -67,6 +67,12 @@ With unit revenue (`business_model` `commercial`):
 - Years of SOM volume = break-even volume ÷ (SOM value ÷ ASP). A result longer than the product's life is a finding for the business case, not a rounding detail.
 - Break-even ignores the time value of money and the cost of capital; say so when the result is used for a go/no-go.
 
+For an IP licensor (`ip-licensing`):
+
+- Fee licensees = ceil(total NRE ÷ licence fee): how many licensees the fees alone need.
+- NRE left = max(0, total NRE − licence fee × expected licensees); royalty-bearing units = ceil(NRE left ÷ royalty per unit), as the script computes from `[scenario.licensing]`.
+- Compare the licensees with the licence-fee SOM and the units with the royalty SOM (licensee shipments) from market sizing; royalties arrive only after licensees ship, so state the lag.
+
 Without unit revenue (`open-source`, `academic`, `internal`):
 
 - **Cost per adopter** = total NRE ÷ adopters (designs, tape-outs, users, student teams, internal product lines), from an `[scenario.adoption]` block with the adoption SOM as the count.
@@ -100,10 +106,11 @@ python3 nre_model.py INPUTS.toml [--json]
 | `[[scenario.line]]` | `category` (one of the categories in section 2), `item`, tagged `quantity`, tagged `unit_cost`, optional `currency`, optional tagged `minimum`, optional `per_round = true` (needs `rounds`) |
 | `[scenario.economics]` (optional) | tagged `asp`, tagged `unit_cost` (both in meta.currency) |
 | `[scenario.adoption]` (optional) | `label` (one adopter, such as `tape-out`), tagged `count` (above zero) |
+| `[scenario.licensing]` (optional, `ip-licensing`) | tagged `licence_fee` (per licensed design, above zero), tagged `licensees` (whole number; needs `licence_fee`), tagged `royalty` (per licensee unit, above zero); at least one of `licence_fee` and `royalty` |
 
 A tagged value is `{ value = 1.0, tag = "A1" }`, or `{ value = 1.0, tag = ["S1", "A1"] }` when a source and an assumption both stand behind it.
 
-Output: per scenario a cost table (line cost = charged quantity × unit cost × rate × rounds for per-round lines, with the tags behind it), subtotal, contingency and total; a category roll-up with shares; break-even when economics are given; cost per adopter when an adoption block is given; notes (for example Silicon lines in an `fpga` scenario); and a comparison table across scenarios with their kinds.
+Output: per scenario a cost table (line cost = charged quantity × unit cost × rate × rounds for per-round lines, with the tags behind it), subtotal, contingency and total; a category roll-up with shares; break-even when economics are given; cost per adopter when an adoption block is given; with a licensing block, the licensees whose fees alone recover the NRE, the NRE left after the expected fees and the royalty-bearing units that recover it; notes (for example Silicon lines in an `fpga` scenario); and a comparison table across scenarios with their kinds.
 
 ## 9. Adapting to a non-ML SoC
 

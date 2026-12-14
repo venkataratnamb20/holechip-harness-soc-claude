@@ -114,3 +114,17 @@ def test_automotive_qualification_and_sky130_default():
         assert needle in text, needle
     reference = lint.reference_text(SKILL, "nre-cost-elements.md")
     assert "**Qualification**" in reference and "AEC-Q100" in reference
+
+
+def test_skill_covers_ip_licensing_and_tag_numbering():
+    """examples-findings N9, I15, A7."""
+    text = lint.skill_text(SKILL)
+    for needle in (
+        "ip-licensing",
+        "[scenario.licensing]",
+        "nre-inputs-ip-licensing.toml",
+        "--host",
+        "Qualification",
+    ):
+        assert needle in text, needle
+    assert "numbers its Sources" in text

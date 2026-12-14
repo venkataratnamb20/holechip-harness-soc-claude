@@ -105,6 +105,7 @@ Every SRS table uses this exact header (contract §4); the validator concatenate
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/requirements/srs.md   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate docs/product-research/requirements/srs.md
 npu-trace matrix --write
 npu-gate check G2
@@ -118,6 +119,7 @@ npu-gate check G2
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - **Unmeasurable criteria.** "Fast enough" or "works" fails the validator; "pass" alone passes it but says nothing, so always say what passes.
 - **Hidden conditions.** A tokens/s number without the `WL-` ID, precision and batch is incomplete.
 - **Mixing scopes.** A row that says "the device" but gives a pilot-only number confuses the spec sheet and the trace matrix. Mark the scope.

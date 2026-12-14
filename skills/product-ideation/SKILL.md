@@ -17,7 +17,7 @@ Turn a loose chip brief into a short, scored list of product ideas and a clear c
 ## Inputs
 
 - The brief and `$ARGUMENTS` (theme, segment focus or constraint) from `/npu:concept` or the user.
-- `npu-state show --json`: `profile` (`edge`, `client`, `datacenter` or `embedded`; the primary segment, chosen when `/npu:init` asked, so do not ask again), `pdk` (default `sky130`), `pilot` (`open-shuttle`, `fpga`, `commercial-shuttle` or `none`), `business_model` (`commercial`, `open-source`, `academic` or `internal`) and `as_of` (the concept date). The profile bounds what is feasible; the business model sets what Value means.
+- `npu-state show --json`: `profile` (`edge`, `client`, `datacenter` or `embedded`; the primary segment, chosen when `/npu:init` asked, so do not ask again), `pdk` (default `sky130`), `pilot` (`open-shuttle`, `fpga`, `commercial-shuttle` or `none`), `business_model` (`commercial`, `ip-licensing`, `open-source`, `academic` or `internal`) and `as_of` (the concept date). The profile bounds what is feasible; the business model sets what Value means.
 - Evidence already in the project: `docs/research/*.md` (the team's own notes); `docs/product-research/competition/*.md` if S2 has run before (re-ideation after a failed G1).
 - Method, anchored rubric and idea grid: [references/ideation-method.md](references/ideation-method.md).
 - Output skeleton: [templates/ideation.md](templates/ideation.md) (`${CLAUDE_SKILL_DIR}/templates/ideation.md`).

@@ -89,7 +89,9 @@ EVAL_TARGETS = ("Coral", "NVDLA", "Gemmini", "VTA", "OpenTitan", "Croc")
 
 def test_open_ip_is_kept_out_of_the_seed_list():
     seed = (DIR / "references" / "seed-landscape.md").read_text(encoding="utf-8")
-    assert not [name for name in EVAL_TARGETS if name.casefold() in seed.casefold()]
+    # Whole words only: "microcontrollers" in a vendor URL is not the Croc SoC.
+    found = [name for name in EVAL_TARGETS if re.search(rf"\b{name}\b", seed, re.IGNORECASE)]
+    assert not found
     open_ip = (DIR / "references" / "open-ip-landscape.md").read_text(encoding="utf-8")
     assert all(name.casefold() in open_ip.casefold() for name in EVAL_TARGETS)
 
@@ -160,3 +162,32 @@ def test_templates_carry_control_table_and_revision_history():
 def test_skill_says_to_fill_and_bump_the_version(skill_text):
     for phrase in ("document control table", "## Revision history", "0.1", "bump"):
         assert phrase in skill_text, phrase
+
+
+SEED_ADDITIONS = {
+    "nRF54L15": "https://www.nordicsemi.com/Products/nRF54L15",
+    "EFR32MG24": "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+    "STM32WBA55": "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+    "ESP32-H2": "https://documentation.espressif.com/esp32-h2_datasheet_en.html",
+    "RV1106": "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+    "CV25": "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+    "AM62A": "https://www.ti.com/product/AM62A7",
+    "SSC37": "https://products.psacertified.org/products/sigmastar-sav5xx-sav6xx-ssc37x-ssu939x-product-family",
+    "NT98530": "https://products.psacertified.org/products/nt98530pg",
+}
+
+
+def test_seed_landscape_has_wireless_mcus_and_camera_socs():
+    """examples-findings I7, C7: wireless MCU and camera SoC seeds with verified URLs."""
+    seed = (DIR / "references" / "seed-landscape.md").read_text(encoding="utf-8")
+    assert "## Secure wireless MCUs" in seed and "## Camera and vision SoCs" in seed
+    for product, url in SEED_ADDITIONS.items():
+        line = next(
+            (row for row in seed.splitlines() if product in row and row.startswith("|")), ""
+        )
+        assert url in line, product
+
+
+def test_skill_explains_the_undated_marker_and_id_normalisation(skill_text):
+    assert "write `undated`" in skill_text
+    assert "-Q1" in skill_text

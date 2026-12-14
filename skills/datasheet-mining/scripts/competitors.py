@@ -13,8 +13,11 @@ table of ``docs/product-research/competition/competitors.md`` (contract section 
   placeholders, numeric columns, Source and ``[S#]``/``[A#]`` resolution,
   Confidence, template sample text, and claims hygiene (TOPS/W consistent
   with Peak TOPS / Power, a precision for every peak, sparse or "equivalent"
-  TOPS never High, an ID that may carry a configuration suffix) and, with
-  an as-of date, sources dated after the project's concept date.
+  TOPS never High, an ID that matches Vendor + Product after normalising
+  case, punctuation, qualification suffixes such as ``-Q1`` and short vendor
+  names, and may carry a configuration suffix) and, with an as-of date,
+  sources dated after the project's concept date (a source item that says
+  ``undated`` is accepted without a date).
 
 Standard library only (Python >= 3.11). Pure functions do the work; ``main``
 and ``_read`` are the only I/O.
@@ -71,15 +74,47 @@ _LEADING = re.compile(r"^\s*(\d+(?:\.\d+)?)(?=\s|$|\[|,|;)")
 _TAG = re.compile(r"\[([SA]\d+)\]")
 _URL = re.compile(r"https?://\S+")
 _PLACEHOLDER = re.compile(r"\b(?:TBD|TBC|TODO|XXX)\b|^\s*\?\s*$", re.IGNORECASE)
+#: Quoted text (vendor wording such as a datasheet's "TBD") is not our placeholder; a
+#: straight quote opens only after a non-word character (mirrors lib/npu_harness/validators.py).
+_QUOTED = re.compile(r"(?<![\w\"])\"(?=\S)[^\"\n]*?(?<=\S)\"(?!\w)|\u201c[^\u201d\n]*\u201d")
 _LIST_TAG = re.compile(r"^\s*(?:[-*+]|\d+\.)?\s*\[([SA]\d+)\]")
 _ALIGN = re.compile(r"^:?-+:?$")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 _CONFIGURATION = re.compile(r"\([^()]*\)")
+#: Qualification or grade suffixes that name a variant, not a product (``TDA4VM-Q1``).
+_QUALIFICATION = re.compile(r"(?:-(?:q\d{1,3}|aec-q\d{3}|auto(?:motive)?))+$")
+#: Company-form words a short vendor name may leave out (``Nordic Semiconductor`` -> ``nordic``).
+_CORPORATE = frozenset(
+    {
+        "ag",
+        "ai",
+        "bv",
+        "co",
+        "company",
+        "corp",
+        "corporation",
+        "electronics",
+        "gmbh",
+        "inc",
+        "incorporated",
+        "limited",
+        "llc",
+        "ltd",
+        "nv",
+        "plc",
+        "sa",
+        "semiconductor",
+        "semiconductors",
+        "technologies",
+        "technology",
+    }
+)
 #: Template sample and placeholder markers that must not survive into a project file.
+#: Upper-case EXAMPLE only (as in lib/npu_harness/validators.py): lower-case
+#: "(example)" is prose, such as an author cell "product owner (example)".
 _MARKERS = (
-    re.compile(r"\bEXAMPLE\b"),
-    re.compile(r"\(example", re.IGNORECASE),
+    re.compile(r"(?<![\w])EXAMPLE(?![\w])"),
     re.compile(r"\(placeholder\)", re.IGNORECASE),
     re.compile(r"\{\{"),
     re.compile(r"<[A-Za-z][^<>\n]*>"),
@@ -91,6 +126,8 @@ _ACCESSED = re.compile(
     re.IGNORECASE,
 )
 _LOCAL_PATH = re.compile(r"(?:^|[\s`(\[])(?:\.{1,2}/|docs/)[\w./-]+")
+#: Explicit marker for a page that carries no publication date.
+_UNDATED = re.compile(r"\bundated\b", re.IGNORECASE)
 
 
 class MiningError(ValueError):
@@ -156,6 +193,77 @@ def comp_id(vendor: str, product: str, keep_configuration: bool = False) -> str:
     if not v or p == v or p.startswith(f"{v}-"):
         return f"COMP-{p}"
     return f"COMP-{v}-{p}" if p else f"COMP-{v}"
+
+
+def _vendor_forms(vendor: str) -> frozenset[str]:
+    """Slugs a row ID may use for a vendor: full, without company-form words, initials.
+
+    Args:
+        vendor: Vendor name from the Competitor table.
+
+    Returns:
+        Non-empty slugs, for example ``texas-instruments`` and ``ti``.
+    """
+    words = slug(vendor).split("-")
+    short = "-".join(word for word in words if word not in _CORPORATE)
+    initials = "".join(word[0] for word in words if word) if len(words) > 1 else ""
+    return frozenset(form for form in ("-".join(words), short, initials) if form)
+
+
+def _product_forms(product: str) -> frozenset[str]:
+    """Slugs a row ID may use for a product: with and without a qualification suffix.
+
+    Args:
+        product: Product name from the Competitor table.
+
+    Returns:
+        Non-empty slugs without any parenthesised configuration.
+    """
+    base = slug(_CONFIGURATION.sub(" ", product))
+    return frozenset(form for form in (base, _QUALIFICATION.sub("", base)) if form)
+
+
+def id_matches(cell_id: str, vendor: str, product: str) -> bool:
+    """Tell whether a row ID names its Vendor and Product, after normalisation.
+
+    Case and punctuation are ignored (``R-Car V3M`` matches ``rcar-v3m``), a
+    qualification suffix may be dropped (``TDA4VM-Q1`` matches ``tda4vm``),
+    the vendor may be shortened (``Nordic Semiconductor`` to ``nordic``, or
+    initials such as ``ti``), and the ID may add a configuration suffix after
+    a hyphen (``COMP-hailo-10h-m2``).
+
+    Args:
+        cell_id: The row's ID, for example ``COMP-ti-tda4vm``.
+        vendor: Vendor name.
+        product: Product name.
+
+    Returns:
+        True when some normalised Vendor + Product form is a prefix of the ID
+        that ends at a hyphen.
+    """
+    tokens = cell_id.removeprefix("COMP-").split("-")
+    prefixes = {"".join(tokens[:end]) for end in range(1, len(tokens) + 1)}
+    names = (
+        _join(v, p)
+        for v in _vendor_forms(vendor) | {""}
+        for p in _product_forms(product) or frozenset({""})
+    )
+    return any(name and name.replace("-", "") in prefixes for name in names)
+
+
+def _join(vendor: str, product: str) -> str:
+    """Join vendor and product slugs as :func:`comp_id` does (no repeated vendor).
+
+    Args:
+        vendor: A vendor slug, possibly empty.
+        product: A product slug, possibly empty.
+
+    Returns:
+        The joined slug, possibly empty.
+    """
+    if not vendor or product == vendor or product.startswith(f"{vendor}-"):
+        return product or vendor
+    return f"{vendor}-{product}" if product else vendor
 
 
 def peak_tops(macs_per_cycle: float, clock_ghz: float, ops_per_mac: int = 2) -> float:
@@ -333,7 +441,8 @@ def source_status(item: str, as_of: str) -> str:
 
     Returns:
         ``project``, ``after`` (an ISO date after ``as_of`` or a year after
-        its year), ``ok`` (dated on or before), or ``undated``.
+        its year), ``ok`` (dated on or before), ``declared`` (no date, but
+        the item says ``undated``, so the author checked) or ``undated``.
     """
     if not _URL.search(item) and _LOCAL_PATH.search(item):
         return "project"
@@ -342,7 +451,9 @@ def source_status(item: str, as_of: str) -> str:
     years = _YEAR.findall(_ISO_DATE.sub(" ", text))
     if any(date > as_of for date in dates) or any(year > as_of[:4] for year in years):
         return "after"
-    return "ok" if dates or years else "undated"
+    if dates or years:
+        return "ok"
+    return "declared" if _UNDATED.search(text) else "undated"
 
 
 def source_dated_after(item: str, as_of: str) -> bool:
@@ -398,7 +509,7 @@ def _hygiene(cell: Mapping[str, str]) -> list[str]:
         expected = comp_id(cell["Vendor"], cell["Product"])
     except MiningError:
         expected = ""
-    matches = cell["ID"] == expected or cell["ID"].startswith(f"{expected}-")
+    matches = id_matches(cell["ID"], cell["Vendor"], cell["Product"])
     if expected and _COMP_ID.match(cell["ID"]) and not matches:
         warnings.append(
             f"ID {cell['ID']!r} does not match Vendor + Product (expected {expected}, "
@@ -422,7 +533,9 @@ def _row_errors(
     """Blocking errors for one row (no cross-row checks)."""
     errors = [f"blank cell in column {c!r} (write n/a)" for c in COMPETITOR_HEADER if not cell[c]]
     errors += [
-        f"placeholder in column {c!r}" for c in COMPETITOR_HEADER if _PLACEHOLDER.search(cell[c])
+        f"placeholder in column {c!r}"
+        for c in COMPETITOR_HEADER
+        if _PLACEHOLDER.search(_QUOTED.sub(" ", cell[c]))
     ]
     if not _COMP_ID.match(cell["ID"]):
         errors.append(f"ID {cell['ID']!r} must look like COMP-<vendor>-<product> (lower case)")
@@ -476,7 +589,8 @@ def undated_finding(
     listed = ", ".join(f"[{tag}]" for tag in undated)
     message = (
         f"undated sources cannot be checked against the as-of date {as_of}: {listed}; "
-        "add their publication dates"
+        "add their publication dates, or write undated in the source item when the page "
+        "carries none"
     )
     return (Finding("warning", "-", message),)
 

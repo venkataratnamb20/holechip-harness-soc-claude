@@ -1,6 +1,6 @@
 # Seed landscape: products and primary sources by segment
 
-Reference for the `datasheet-mining` skill. Compiled 2026-12-13 from the plugin's landscape research (`${CLAUDE_PLUGIN_ROOT}/docs/research/competition/nlp-inference-silicon.md`) and the vendor pages it cites. It lists **commercial products only, names and URLs only, no figures**: fetch each page again and extract the numbers in your own run, because vendor pages change. Ownership notes come from that research. Open-source IP competitors are in `open-ip-landscape.md`.
+Reference for the `datasheet-mining` skill. Compiled 2026-12-13 (wireless MCUs and camera SoCs added 2026-12-14) from the plugin's landscape research (`${CLAUDE_PLUGIN_ROOT}/docs/research/competition/nlp-inference-silicon.md`) and the vendor pages it cites. It lists **commercial products only, names and URLs only, no figures**: fetch each page again and extract the numbers in your own run, because vendor pages change. Ownership notes come from that research. Open-source IP competitors are in `open-ip-landscape.md`.
 
 **As-of projects.** These are 2024–2026 products. When the project's `as_of` date (`npu-state show --json`) is earlier, keep only products announced on or before it, and look for that era's products with the channels in `finding-competitors.md`.
 
@@ -41,6 +41,34 @@ Reference for the `datasheet-mining` skill. Compiled 2026-12-13 from the plugin'
 | d-Matrix | Corsair | https://www.servethehome.com/d-matrix-corsair-in-memory-computing-for-ai-inference-at-hot-chips-2025/ (third party) |
 | SambaNova | SN50 RDU | https://sambanova.ai/products/rdu-ai-chips |
 | Cerebras | WSE-3 | https://www.cerebras.ai/press-release/cerebras-announces-third-generation-wafer-scale-engine |
+
+## Secure wireless MCUs (embedded profile)
+
+Bluetooth LE, Thread, Zigbee and Matter SoCs, the competitors of a secure IoT MCU with a small NPU. Each page was opened on 2026-12-14 and names the product; re-read it for figures (radio current, sensitivity, TX power, sleep current, security certification).
+
+| Vendor | Product | Kind | Primary source |
+| --- | --- | --- | --- |
+| Nordic Semiconductor | nRF54L15 | Wireless SoC (Bluetooth LE, Matter, Thread, Zigbee) | https://www.nordicsemi.com/Products/nRF54L15 |
+| Silicon Labs | EFR32MG24 | Multiprotocol wireless SoC with an ML accelerator and Secure Vault | https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs |
+| STMicroelectronics | STM32WBA55 (STM32WBA55CG) | Wireless MCU (Bluetooth LE and 802.15.4); the page states a SESIP level 3 target | https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html |
+| Espressif | ESP32-H2 | Bluetooth LE and 802.15.4 SoC, RISC-V core (datasheet v1.3) | https://documentation.espressif.com/esp32-h2_datasheet_en.html |
+
+Security certificates are published by the certification bodies, not only by vendors: search the PSA Certified product database (https://products.psacertified.org/) for each product before scoring certification.
+
+## Camera and vision SoCs (edge or embedded profile)
+
+IP-camera, doorbell and smart-camera SoCs with ISP, video encoder and NPU. Each page was opened on 2026-12-14. Some vendors publish no product page that could be reached; for those the row cites a datasheet copy hosted by a distributor or the vendor's PSA Certified listing, which confirms the product and its target market but carries no performance figures.
+
+| Vendor | Product | Kind | Primary or best available source |
+| --- | --- | --- | --- |
+| Rockchip | RV1106 | Vision processor SoC for IP cameras (NPU, ISP, H.265/H.264 encoder); datasheet Rev 1.8, hosted by a distributor | https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf |
+| Rockchip | RV11xx series (RV1103, RV1106, RV1109, RV1126) | PSA Certified Level 1 listing, "AI vision processor SoC for IPC/CVR" | https://products.psacertified.org/products/rv11xx-series |
+| Ambarella | CV25 (CV25S) | Computer-vision SoC for IP cameras (CVflow, ISP, 4KP30 encode); product brief dated November 2022 | https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf |
+| Texas Instruments | AM62A (AM62A7) | Vision SoC with deep-learning accelerator and RGB-IR ISP for one or two cameras | https://www.ti.com/product/AM62A7 |
+| SigmaStar | SSC37x family (with SAV5xx, SAV6xx, SSU939x) | PSA Certified Level 1 listing, "AI vision processor for IPC" | https://products.psacertified.org/products/sigmastar-sav5xx-sav6xx-ssc37x-ssu939x-product-family |
+| Novatek | NT98530 (NT98530PG) | PSA Certified Level 1 listing, "CV/AI platform IP camera SoC" | https://products.psacertified.org/products/nt98530pg |
+
+The PSA Certified listings and the distributor-hosted datasheet are not the vendor's own product pages: give figures taken only from them Medium confidence at most, and look for the vendor's datasheet before G1.
 
 ## Open-source IP
 

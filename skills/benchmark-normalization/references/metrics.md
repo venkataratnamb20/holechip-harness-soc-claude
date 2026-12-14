@@ -1,6 +1,6 @@
 # Metrics, formulas and worked examples
 
-Reference for the `benchmark-normalization` skill. Written 2026-12-13, revised 2026-12-14 (vision, tiny ML, microcontroller and baseline metrics). Worked examples use vendor claims checked on 2026-12-13; they illustrate the method and are not data for your project.
+Reference for the `benchmark-normalization` skill. Written 2026-12-13, revised 2026-12-14 (vision, tiny ML, microcontroller and baseline metrics; pixel rates, encoder streams and model-size scaling). Worked examples use vendor claims checked on 2026-12-13; they illustrate the method and are not data for your project.
 
 ## Definitions: LLM products
 
@@ -25,6 +25,9 @@ Reference for the `benchmark-normalization` skill. Written 2026-12-13, revised 2
 | CoreMark/mW | CoreMark score ÷ power in mW | CoreMark/mW | `derive --unit CoreMark --watts` |
 | Crypto throughput | Bytes per second for a named algorithm and key size | MB/s | `convert` |
 | Sleep current | Supply current in the named low-power state, at a stated voltage and temperature | uA | `convert` |
+| Pixel rate | Width × height × frames/s × streams ÷ 10^6; puts "4K30", "5MP@30" and "2 × 1080p30" on one basis (4KP30 is 248.8 MP/s) | MP/s (also written Mpixel/s or MPixel/s) | `pixel-rate` |
+| Encoder throughput | Encoded pixel rate for a named codec, or the number of streams at a stated resolution and frame rate | MP/s or streams | `pixel-rate`, unit `streams` |
+| Pixel efficiency | MP/s ÷ W at the reference use case | MP/s/W | `derive --unit MP/s --watts` |
 
 ## Definitions: any product
 
@@ -35,6 +38,7 @@ Reference for the `benchmark-normalization` skill. Written 2026-12-13, revised 2
 | Per dollar | Value ÷ unit price | value/USD | `derive --price-usd` |
 | Utilisation | Achieved ÷ peak at the same precision | ratio | `derive --peak-tops` |
 | Speedup | Result ÷ baseline for rates; baseline ÷ result for latency; the baseline is a `BASELINE` row on the same model, precision and scenario | x | `derive --baseline` |
+| Model-size scaling | A rate restated at a reference size: result × measured size ÷ reference size (× measured bits ÷ reference bits when precisions differ); size is parameters for LLMs, GOPs per frame for vision. First order: attention, KV-cache traffic, batching and fixed overheads are ignored, so the result is an `[A#]` estimate with Low confidence (for example "3B-equivalent tokens/s") | the rate's unit | `scale` |
 
 All scripts: `python3 "${CLAUDE_SKILL_DIR}/scripts/normalize.py" <command> ...`.
 
@@ -70,6 +74,8 @@ For 100 GB/s of memory bandwidth and an 8B-parameter model stored at 4 bits per 
 | Latency per inference with power | W × latency | uJ/inference |
 | TOPS | TOPS ÷ W | TOPS/W |
 | CoreMark | score ÷ clock | CoreMark/MHz |
+| ISP or encoder claim ("4K30", "8MP@15") | width × height × frames/s × streams | MP/s |
+| tokens/s or frames/s on another model size | `scale` to the catalogue's reference size, tagged `[A#]` | tokens/s or frames/s |
 | Any rate or latency with a `BASELINE` row | speedup | x |
 
 ## Sources

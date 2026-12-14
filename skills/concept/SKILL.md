@@ -68,12 +68,14 @@ Every Markdown file above also carries the document control table and a revision
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/concept   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate docs/product-research/concept/ideation.md docs/product-research/concept/workload-catalogue.md docs/product-research/concept/mrd.md
 npu-gate check G1 --partial S1
 ```
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - The partial check covers only S1 files; G1 also needs the S2 files. The MRD's `## Differentiators` must already hold three bullets in S1, or the validate hook blocks MRD edits and the partial check fails.
 - Market numbers without sources are the most common defect; an assumption with its reasoning is better than an untraceable figure.
 - Do not let the subagent pick a competitor-based target here; competitor numbers belong to S2. S1 differentiators are hypotheses until S2 evidence backs them.

@@ -226,7 +226,7 @@ def test_cli_lint_flags_template_samples_and_passes_once_replaced(tmp_path, caps
 
 
 def test_lint_flags_every_marker_kind_in_table_cells():
-    for marker in ("(EXAMPLE)", "(example row)", "<vendor>", "(placeholder)", "{{x}}"):
+    for marker in ("(EXAMPLE)", "(pilot, EXAMPLE)", "<vendor>", "(placeholder)", "{{x}}"):
         row = GOOD.replace("| Edge |", f"| Edge {marker} |")
         assert "template sample or placeholder" in messages(cm.lint(doc(row)), "error"), marker
     row = GOOD.replace("| Edge |", "| example |")
@@ -392,3 +392,82 @@ def test_lint_ignores_document_control_and_revision_tables():
         "| 0.1 | 2026-12-14 | competitive-analyst | First draft |\n"
     )
     assert cm.lint(control + doc(GOOD) + history) == ()
+
+
+# --- examples-findings A8, E8, I12: undated marker and normalised IDs ---------------------
+
+
+def test_an_explicit_undated_marker_silences_the_undated_warning():
+    tail = (
+        "\n## Sources\n\n"
+        "- [S1] Acme, product page, undated, https://e.com/x (accessed 2026-12-14)\n"
+        "- [S2] Acme, brief, retrieved 2026-12-14\n"
+        "\n## Assumptions\n\n- [A1] TOPS/W = Peak TOPS / typical power.\n"
+    )
+    rows = GOOD + GOOD.replace("COMP-acme-n1", "COMP-acme-n2").replace("| N1 |", "| N2 |").replace(
+        "[S1]", "[S2]"
+    )
+    warnings = [f for f in cm.lint(HEADER + rows + tail, as_of="2026-12-14") if f.row_id == "-"]
+    assert len(warnings) == 1
+    assert "[S2]" in warnings[0].message and "[S1]" not in warnings[0].message
+    assert "write undated" in warnings[0].message
+    assert cm.source_status("- [S1] x, Undated, https://e.com/2030", "2017-06-30") == "declared"
+    assert cm.source_status("- [S1] x, undated (2016 footer)", "2017-06-30") == "ok"
+    assert cm.source_status("- [S1] x, undated (2019 footer)", "2017-06-30") == "after"
+
+
+@pytest.mark.parametrize(
+    ("cell_id", "vendor", "product"),
+    [
+        ("COMP-texas-instruments-tda4vm", "Texas Instruments", "TDA4VM-Q1"),
+        ("COMP-texas-instruments-tda4vm-q1", "Texas Instruments", "TDA4VM-Q1"),
+        ("COMP-renesas-rcar-v3m", "Renesas", "R-Car V3M"),
+        ("COMP-renesas-r-car-v3m", "Renesas", "RCar V3M"),
+        ("COMP-ti-tda4vm", "Texas Instruments", "TDA4VM"),
+        ("COMP-nordic-nrf54l15", "Nordic Semiconductor", "nRF54L15"),
+        ("COMP-axelera-metis", "Axelera AI", "Metis (M.2 module)"),
+        ("COMP-hailo-10h-m2", "Hailo", "Hailo-10H"),
+        ("COMP-st-stm32wba55", "ST", "STM32WBA55CG"[:10]),
+    ],
+)
+def test_id_matches_after_normalising_case_punctuation_and_suffixes(cell_id, vendor, product):
+    assert cm.id_matches(cell_id, vendor, product)
+
+
+@pytest.mark.parametrize(
+    ("cell_id", "vendor", "product"),
+    [
+        ("COMP-hailo-8", "Hailo", "Hailo-10H"),
+        ("COMP-hailo-10", "Hailo", "Hailo-1"),
+        ("COMP-ambarella-cv22fs", "Ambarella", "CV2FS"),
+        ("COMP-acme-other", "Acme", "N9"),
+    ],
+)
+def test_id_mismatches_are_still_caught(cell_id, vendor, product):
+    assert not cm.id_matches(cell_id, vendor, product)
+
+
+def test_lint_no_longer_warns_on_a_qualification_suffix():
+    row = (
+        "| COMP-texas-instruments-tda4vm | Texas Instruments | TDA4VM-Q1 | Auto | 16 nm | 8 | INT8 "
+        "| n/a | n/a | LPDDR4 | CSI-2 | TIDL | [S1] | Medium |\n"
+    )
+    assert not [f for f in cm.lint(doc(row)) if "does not match" in f.message]
+
+
+@given(st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh0123456789 -.", min_size=1, max_size=20))
+def test_property_the_canonical_id_always_matches(product):
+    try:
+        expected = cm.comp_id("Acme Labs Inc", product)
+    except cm.MiningError:
+        return
+    assert cm.id_matches(expected, "Acme Labs Inc", product)
+
+
+def test_lower_case_example_prose_and_quoted_vendor_wording_are_not_markers():
+    """Aligned with lib/npu_harness/validators.py (examples-findings E3, C8)."""
+    for text in ("(example row)", "an example board", 'datasheet says "TBD"', "\u201cTBC\u201d"):
+        row = GOOD.replace("| SDK |", f"| SDK, {text} |")
+        assert not [f for f in cm.lint(doc(row)) if f.severity == "error"], text
+    row = GOOD.replace("| SDK |", "| SDK TBD |")
+    assert "placeholder" in messages(cm.lint(doc(row)), "error")

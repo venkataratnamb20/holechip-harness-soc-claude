@@ -3,10 +3,24 @@
 #
 # Copy to docs/product-research/concept/tile-fit.toml and replace the EXAMPLE
 # values; number the [tags] as the host file numbers them. The [tile] values
-# are the Tiny Tapeout Sky130 template's published figures (S3); re-verify
-# them for the chosen shuttle. cell_area_mm2 comes from the die-size estimate
-# (reference section 7): standard cells plus macros, without placement
-# margin, which utilisation covers.
+# are the Tiny Tapeout Sky130 template's published figures (S3) and the
+# block outlines of the shuttle tools (S8); re-verify them for the chosen
+# shuttle. cell_area_mm2 comes from the die-size estimate (reference
+# section 7): standard cells plus macros, without placement margin, which
+# utilisation covers.
+#
+# Tile geometry per PDK (pdk-anchors.md section 5 of the ppa-budget skill is
+# the single source; re-verify it for the chosen run's template):
+#   Sky130 (ttsky-verilog-template): single tile about 167 x 108 um; shapes
+#     1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2.
+#   IHP SG13G2 (ttihp-verilog-template): about 202 x 155 um; shapes 1x1, 1x2,
+#     2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4, 8x4.
+#   GF180MCU (ttgf-verilog-template): about 340 x 160 um; shapes 1x1, 1x2,
+#     2x2, 3x2, 4x2, 3x4, 4x4.
+# Block outlines of every shape (from the shuttle tools' tile_sizes.yaml) are
+# in that section too; copy the PDK's into [tile.outlines]. Without them, a
+# WxH shape counts as W x H single tiles, slightly smaller than the real
+# block (it also covers the channels between tiles), so the fit stays safe.
 #
 # Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/tile_fit.py" docs/product-research/concept/tile-fit.toml
 
@@ -15,7 +29,8 @@ mode = "estimate"
 utilisation = { value = 0.6, tag = "A6" }
 
 [tags]
-S3 = "Tiny Tapeout ttsky-verilog-template info.yaml, read 2026-12-14 (copy dated 2026-11-04): a single tile is about 167 x 108 um; valid tile values 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2. https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml"
+S3 = "Tiny Tapeout ttsky-verilog-template info.yaml, read 2026-12-14: a single tile is about 167 x 108 um; valid tile values 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2. https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml"
+S8 = "Tiny Tapeout tt-support-tools, tech/sky130A/tile_sizes.yaml (block outline of every Sky130 shape, the DIEAREA of the digital templates), read 2026-12-14: for example 1x1 161.00 x 111.52 um and 2x2 334.88 x 225.76 um. https://github.com/TinyTapeout/tt-support-tools/blob/main/tech/sky130A/tile_sizes.yaml"
 A4 = "EXAMPLE: logic cell area of the pilot (MAC slice, softmax and norm units) from the die-size estimate."
 A5 = "EXAMPLE: cell area of the flip-flop register-file buffer from the die-size estimate."
 A6 = "EXAMPLE: planned placement utilisation of a tile, covering routing, power-grid and clock-tree margin."
@@ -24,6 +39,15 @@ A6 = "EXAMPLE: planned placement utilisation of a tile, covering routing, power-
 width_um = { value = 167, tag = "S3" }
 height_um = { value = 108, tag = "S3" }
 configs = ["1x1", "1x2", "2x2", "3x2", "4x2", "6x2", "8x2"]
+
+[tile.outlines]
+"1x1" = { width_um = { value = 161, tag = "S8" }, height_um = { value = 111.52, tag = "S8" } }
+"1x2" = { width_um = { value = 161, tag = "S8" }, height_um = { value = 225.76, tag = "S8" } }
+"2x2" = { width_um = { value = 334.88, tag = "S8" }, height_um = { value = 225.76, tag = "S8" } }
+"3x2" = { width_um = { value = 508.76, tag = "S8" }, height_um = { value = 225.76, tag = "S8" } }
+"4x2" = { width_um = { value = 682.64, tag = "S8" }, height_um = { value = 225.76, tag = "S8" } }
+"6x2" = { width_um = { value = 1030.4, tag = "S8" }, height_um = { value = 225.76, tag = "S8" } }
+"8x2" = { width_um = { value = 1378.16, tag = "S8" }, height_um = { value = 225.76, tag = "S8" } }
 
 [design]
 cell_area_mm2 = { value = 0.05, tag = ["A4", "A5"] }

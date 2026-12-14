@@ -7,12 +7,14 @@ Created {{CREATED}} by `/npu:init`. This project uses the `npu` Claude Code plug
 | Setting | Value | Meaning |
 | --- | --- | --- |
 | Product kind | {{KIND}} | Skills written for an NLP inference NPU apply their "Other SoCs" line when the product is not an NPU |
+| Document ID prefix | {{DOC_PREFIX}} | First part of every document ID (`{{DOC_PREFIX}}-PR-MRD`); the project name upper-cased with only letters and digits |
+| Preset or owner-fixed settings | {{FIXED_SETTINGS}} | Settings the owner fixed before S1 (passed to `/npu:init` or preset for an example); research may question them in an ADR but does not change them silently |
 | Segment | {{SEGMENT}} | `edge`, `client`, `datacenter` or `embedded` (state `profile`) |
 | Pilot | {{PILOT}} | `open-shuttle`, `fpga`, `commercial-shuttle` or `none` |
 | PDK | {{PDK}} | `sky130`, `ihp-sg13g2`, `gf180mcu`, `other` (node chosen elsewhere, see its ADR) or `none` |
 | Shuttle | {{SHUTTLE}} | Chosen in S1 by the shuttle-selection skill unless set at init |
 | Tile | {{TILE}} | `estimate` (sized from the PPA budget in S3) or a fixed size such as `2x2` tiles or an area in mm² (fit plan and ADR required) |
-| Business model | {{BUSINESS_MODEL}} | Non-commercial projects measure value by adoption or cost avoided, not unit revenue |
+| Business model | {{BUSINESS_MODEL}} | `commercial` (unit revenue), `ip-licensing` (licence fees and royalties), or `open-source`, `academic`, `internal` (value by adoption or cost avoided, not unit revenue) |
 | Automotive | {{AUTOMOTIVE}} | When on: SRS area `SAF`, spec category `Safety`, ISO 26262 and AEC-Q100 items at G2 |
 | EDA vendor (deferred track) | {{EDA_VENDOR}} | Preference for the deferred commercial track only (Synopsys, Cadence, Siemens EDA, or undecided); nothing commercial runs in Phase 1 |
 | Research as-of date | {{AS_OF}} | If in the past, as-of mode: only sources dated on or before it count, and what did not exist yet is recorded as not available |
@@ -103,7 +105,7 @@ Every Phase 1 markdown document (not the generated `traceability.md`, not the `.
 - **Document ID:** `{{DOC_PREFIX}}-<AREA>-<FILE>`, with AREA `PR` for `docs/product-research/` and `PRG` for `docs/program/`, and FILE the file name upper-cased without its extension, for example `{{DOC_PREFIX}}-PR-TARGET-SPEC-SHEET` or `{{DOC_PREFIX}}-PRG-RISK-REGISTER`.
 - **Version:** `0.x` while drafting (raise the minor number on every substantive change), `1.0` at first approval, then `1.1`, `2.0` and so on. The control table's version always has a matching revision-history row.
 - **Status:** `Draft` while written, `Review` while a gate reviews it, `Approved` once `/npu:gate` passes it, `Frozen` only if the team marks frozen documents explicitly.
-- **At a gate:** `/npu:gate` sets each document of the stage to `Approved` with the next major version, adds a revision row, commits the documents (`git add` + `git commit -m "docs(product-research): approve for G<n>"`), then runs `npu-gate record`, which stores the document versions and the commit and creates the tag `npu/{{PROJECT}}/G<n>`. The `docs_versioned` check enforces the tables. Pushing commits and tags is the user's decision.
+- **At a gate:** `/npu:gate` runs `npu-gate approve-docs`, which sets each of the gate's versioned documents (the stage's documents and the risk register; at G2 also any concept document edited after G1) to `Approved` with the next major version and a revision row. In any git work tree it then commits the project path (`git add -- .` and `git commit -m "docs({{PROJECT}}): approve for G<n>" -- .` from the project root), runs `npu-gate record`, which stores the document versions and the commit and tags the latest commit that touched the project path `npu/{{PROJECT}}/G<n>`, and commits the files the record wrote (`chore({{PROJECT}}): record G<n>`). The `docs_versioned` check enforces the tables. Pushing commits and tags is the user's decision.
 
 ## IDs and the trace chain
 
@@ -112,6 +114,9 @@ Every Phase 1 markdown document (not the generated `traceability.md`, not the `.
 ## Evidence rules
 
 - Every number in a `docs/` file carries a tag: `[S#]` for a source listed in that file's `## Sources` section, or `[A#]` for an assumption listed in its `## Assumptions` section. An untagged number is a defect. Tags are file-local: re-list a source you reuse. Control-table and revision-history versions and dates are document metadata, not claims.
+- One tag in a table row covers every number repeated in that row; do not copy the same tag into every cell. A trace ID (`WL-`, `MR-`, `REQ-`, `SPEC-`, `ADR-`) is evidence for a number it carries over from that row.
+- Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval and the citation goes stale.
+- `npu-trace evidence [PATH ...]` lists numbers that carry neither a tag nor a trace ID; run it before G1 and G2 (checklist items G1-H11 and G2-H14).
 - Sources are documents a reader can open (URLs, standards, datasheets, the project's own files). Plugin files are guidance, not sources.
 - In as-of mode, a source dated after the as-of date does not count as evidence.
 - Competitor and spec rows carry a confidence: `High`, `Medium` or `Low`.
@@ -123,7 +128,8 @@ Every Phase 1 markdown document (not the generated `traceability.md`, not the `.
 - Default mode is `auto` for every gate. `auto`: checks green → recorded; for G1 and G2, which freeze files, the user first answers the human-judgement items. `review`: an independent `npu:gate-reviewer` scores the evidence. `approve`: review plus the user's explicit approval.
 - Run gates with `/npu:gate`. Claude never records a gate decision outside that command. Recording asks the user for permission every time; that prompt is intended.
 - `npu-gate record` refuses a pass while any automated check fails. A waiver needs a written reason and the user's decision. Re-deciding a gate that is not open needs `--reopen --notes "<why>"` and the user's explicit request; its tag gets an `-r<N>` suffix.
-- Gate records live in `.npu/gates/G<n>.json`; each pass also has a git tag when the project is a git repository.
+- Gate records live in `.npu/gates/G<n>.json`; each pass also has a git tag when the project is inside a git work tree (its own repository or nested in another).
+- When no user can answer (a scheduled run, an example build), a gate runs unattended: auto mode passes on the automated checks only, the reviewer is recorded as `"<role> (unattended)"` and the human-judgement items are listed as "pending human confirmation" until an attended run confirms them.
 
 ## Freeze and change control (ECO)
 

@@ -209,3 +209,40 @@ def test_automotive_and_datacenter_sets_and_mvp_comparison(skill_text):
     assert "| Criterion | MVP scaled | Normalised basis |" in template
     brief = (DIR / "templates" / "competitive-brief.md").read_text(encoding="utf-8")
     assert "deliberate MVP scaling" in brief
+
+
+def _set_weights(text, heading):
+    """Weight columns of the first table under a ``### <heading>`` criteria set."""
+    block = text.split(f"### {heading}\n", 1)[1].split("\n### ", 1)[0]
+    rows = [line for line in block.splitlines() if line.startswith("|")][2:]
+    cells = [[c.strip() for c in row.strip().strip("|").split("|")] for row in rows]
+    columns = len(cells[0]) - 1
+    return [c[0] for c in cells], [[float(c[i + 1]) for c in cells] for i in range(columns)]
+
+
+@pytest.mark.parametrize(
+    ("heading", "needles"),
+    [
+        ("Edge LLM + vision module set", ("tokens/s", "frames/s")),
+        (
+            "Wireless MCU set",
+            ("Radio current", "sensitivity", "TX power", "Security certification"),
+        ),
+        ("Camera SoC set", ("ISP", "encoder", "NPU", "power")),
+    ],
+)
+def test_new_criteria_sets_have_weights_that_sum_to_one(heading, needles):
+    """examples-findings E5, I4, C2: criteria sets for three more product classes."""
+    text = (DIR / "references" / "scoring-method.md").read_text(encoding="utf-8")
+    names, columns = _set_weights(text, heading)
+    joined = " ".join(names)
+    for needle in needles:
+        assert needle in joined, needle
+    for weights in columns:
+        assert abs(sum(weights) - 1.0) < 1e-9, (heading, weights)
+
+
+def test_skill_explains_ties_and_lower_is_better_axes(skill_text):
+    procedure = skill_text.split("## Procedure", 1)[1].split("## Quality checks", 1)[0]
+    assert "--x-lower-is-better" in procedure
+    assert "neutral" in procedure and "published" in procedure

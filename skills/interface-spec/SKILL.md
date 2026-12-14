@@ -63,6 +63,7 @@ Interface tables use this exact header (contract §4):
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/requirements/interfaces.md   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate docs/product-research/requirements/interfaces.md
 npu-trace matrix --write
 npu-gate check G2
@@ -79,6 +80,7 @@ npu-gate check G2
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - **One of each.** "The usual microcontroller IO" turned into one UART, one I2C and one SPI misses the console, manufacturing, management and expansion roles; count instances per role.
 - **Data width only.** A bus port without address width leaves the memory map and register space undefined.
 - **Peak equals sustained.** DRAM and PCIe peak rates are never reached in practice; state the efficiency assumption.

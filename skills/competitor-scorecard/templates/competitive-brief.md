@@ -24,7 +24,7 @@ Generated with `scorecard.py quadrant --x Energy --y LLM` from the scorecard (sc
 ```mermaid
 quadrantChart
     title Positioning edge segment example scores
-    x-axis Low Energy efficiency --> High Energy efficiency
+    x-axis Low energy efficiency --> High energy efficiency
     y-axis Low LLM performance --> High LLM performance
     quadrant-1 Strong on both
     quadrant-2 LLM performance only

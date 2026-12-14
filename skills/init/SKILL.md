@@ -1,7 +1,7 @@
 ---
 name: init
 description: Use when the user runs /npu:init to start S0, harness and program setup, for a new chip project - ask for the open project settings (segment, PDK and shuttle, tile size, tracker, automotive, EDA vendor), create the .npu state, check tools and write the toolchain lock, write the project CLAUDE.md and CI workflow, create the docs folders, seed the risk register, then check gate G0. User-invoked only.
-argument-hint: "[--project NAME] [--kind npu|soc|ip] [--segment edge|client|datacenter|embedded] [--pdk sky130|ihp-sg13g2|gf180mcu|other|none] [--shuttle NAME] [--pilot open-shuttle|fpga|commercial-shuttle|none] [--tile estimate|WxH|Nmm2] [--slots N] [--tracker markdown|linear|github] [--automotive on|off] [--eda-vendor synopsys|cadence|siemens|undecided] [--ci github|none] [--business-model commercial|open-source|academic|internal] [--as-of YYYY-MM-DD] [--force]"
+argument-hint: "[--project NAME] [--kind npu|soc|ip] [--segment edge|client|datacenter|embedded] [--pdk sky130|ihp-sg13g2|gf180mcu|other|none] [--shuttle NAME] [--pilot open-shuttle|fpga|commercial-shuttle|none] [--tile estimate|WxH|Nmm2] [--slots N] [--tracker markdown|linear|github] [--automotive on|off] [--eda-vendor synopsys|cadence|siemens|undecided] [--ci github|none] [--business-model commercial|ip-licensing|open-source|academic|internal] [--as-of YYYY-MM-DD] [--force]"
 disable-model-invocation: true
 allowed-tools: Bash(npu-state show *) Bash(npu-state init *) Bash(npu-state begin *) Bash(npu-state end *) Bash(npu-state doctor *) Bash(npu-trace validate *) Bash(npu-gate check *)
 ---
@@ -26,13 +26,13 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
   | `--pdk` | `sky130`, `ihp-sg13g2`, `gf180mcu`, `other`, `none` | `sky130` | yes (with the pilot) |
   | `--shuttle` | free text, for example `tinytapeout-sky130`, `chipfoundry-sky130`, `tinytapeout-ihp`, `ihp-free-mpw`, `wafer-space-gf180`, `none` | unset (chosen in S1) | no |
   | `--pilot` | `open-shuttle`, `fpga`, `commercial-shuttle`, `none` | from the PDK answer | through the PDK question |
-  | `--tile` | `estimate`, a Tiny Tapeout size `1x1`, `1x2`, `2x2`, `3x2`, `4x2`, `6x2`, `8x2`, or an area such as `0.5mm2` | `estimate` | yes (not for FPGA only) |
+  | `--tile` | `estimate`, a Tiny Tapeout size the PDK's shuttle offers (Sky130: `1x1`, `1x2`, `2x2`, `3x2`, `4x2`, `6x2`, `8x2`; GF180: `1x1` to `4x2`, `3x4`, `4x4`; IHP: see the tile note in step 2), or an area such as `0.5mm2` | `estimate` | yes (not for FPGA only) |
   | `--slots N` | shuttle slots | unset | no |
   | `--tracker` | `markdown`, `linear`, `github` | `markdown` | yes |
   | `--automotive` | `on`, `off` | `off` | yes |
   | `--eda-vendor` | `synopsys`, `cadence`, `siemens`, `undecided` | `undecided` | yes, and confirmed back |
   | `--ci` | `github`, `none` | `github` | no |
-  | `--business-model` | `commercial`, `open-source`, `academic`, `internal` | `commercial` | no |
+  | `--business-model` | `commercial`, `ip-licensing` (licence fees and royalties), `open-source`, `academic`, `internal` | `commercial` | no |
   | `--as-of` | `YYYY-MM-DD` concept date | today | no |
   | `--force` | re-create the state over an existing project | off | no; only if the user typed it |
 
@@ -69,7 +69,7 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
    - **Tracker** (header "Tracker"): "Markdown (Recommended)" — status and risks in `docs/program/`; "Linear" — through the Linear MCP connector; "GitHub Issues" — through `gh`.
 
    **Call 2**
-   - **Fixed tile size** (header "Tile"; only when the answer was "I'll set a size"): "1x2", "2x2", "4x2", "8x2" Tiny Tapeout tiles (a tile is about 167 × 108 µm [S1]); the user can type `1x1`, `3x2`, `6x2` or an area such as `0.5mm2` as their own answer.
+   - **Fixed tile size** (header "Tile"; only when the answer was "I'll set a size"): offer the PDK's shapes. Sky130 (a tile is about 167 × 108 µm [S1]): "1x2", "2x2", "4x2", "8x2", and the user can type `1x1`, `3x2` or `6x2`. GF180MCU (about 340 × 160 µm [S2]): "1x2", "2x2", "4x2", "4x4", and the user can type `1x1`, `3x2` or `3x4`; there is no `6x2` or `8x2`. IHP SG13G2 (about 202 × 155 µm [S3]): "1x2", "2x2", "4x2", "8x2"; its template also lists `3x4` to `8x4`, which `npu-state init` accepts only if the harness lists them for IHP. The sizes and the block outline of every shape are in section 5 of `${CLAUDE_PLUGIN_ROOT}/skills/ppa-budget/references/pdk-anchors.md`. An area such as `0.5mm2` is always accepted.
    - **Automotive** (header "Automotive"): "Off (Recommended)"; "On" — adds ISO 26262 safety and AEC-Q100 requirements and gate items.
    - **EDA vendor for the deferred commercial track** (header "EDA vendor"): "Undecided (Recommended)", "Synopsys", "Cadence", "Siemens EDA". Say in the question that all three are supported later and that nothing commercial runs in Phase 1.
 
@@ -94,7 +94,7 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
      4. Seed `docs/program/risk-register.md` from `${CLAUDE_PLUGIN_ROOT}/skills/risk-register/templates/risk-register.md` (control table at `0.1` with its revision row); close, never delete, seed risks that do not apply; add the tile and automotive seed risks when the settings call for them.
      5. When `ci` is `github`: write `.github/workflows/npu-product-research.yaml` from `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/npu-product-research.yaml`.
      6. Append the harness lines to `.gitignore` from `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/gitignore` if missing.
-     7. Check whether the project root is its own git repository (`git rev-parse --show-toplevel` equals the root); for `linear` say whether a Linear MCP connector is available, for `github` whether `gh` is signed in.
+     7. Check whether the project is inside a git work tree (`git rev-parse --is-inside-work-tree`) and whether it is its own repository or nested in another (compare `git rev-parse --show-toplevel` with the root); for `linear` say whether a Linear MCP connector is available, for `github` whether `gh` is signed in.
    - Rules: Claude Code only; no installs, image pulls, `git init`, commits or tracker setup (list the commands instead); never write under `.npu/`; never run `npu-gate record`, `npu-state begin`/`end`/`set`; every number in `docs/` tagged `[S#]` or `[A#]`.
    - Report: files written or merged, doctor summary, closed or added seed risks, git and tracker results, `npu-gate check G0` lines, commands needing the user's go-ahead.
 
@@ -108,7 +108,7 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
 
    If a check fails or a placeholder is left, send the failing lines back to `npu:cad-engineer` to fix and re-run, at most three rounds; then report what is still red and why. A missing required tool (Python 3.11 or newer, git) is the user's to fix; explain it with the eda-env-doctor guidance.
 
-7. **Close.** Run `npu-state end`. Tell the user what was created, the settings recorded, the doctor summary, the `npu-gate check G0` result, the CI workflow (it runs once the project is pushed to GitHub; pin the plugin with the `NPU_PLUGIN_REF` repository variable), and any commands awaiting their go-ahead (for example `git init`, the container pull). Then suggest `/npu:gate G0` (default `auto`; `/npu:gate G0 --mode review` or `approve` for an independent review or their sign-off). The gate commits the S0 files and tags `npu/<project>/G0` when the project is a git repository. After G0 passes, S1 starts with `/npu:concept`.
+7. **Close.** Run `npu-state end`. Tell the user what was created, the settings recorded, the doctor summary, the `npu-gate check G0` result, the CI workflow (it runs once the project is pushed to GitHub; pin the plugin with the `NPU_PLUGIN_REF` repository variable), and any commands awaiting their go-ahead (for example `git init`, the container pull). Then suggest `/npu:gate G0` (default `auto`; `/npu:gate G0 --mode review` or `approve` for an independent review or their sign-off). At a pass the gate approves the risk register (`npu-gate approve-docs`), commits the project path and tags `npu/<project>/G0` when the project is inside a git work tree, its own repository or nested in another. After G0 passes, S1 starts with `/npu:concept`.
 
 ## Quality checks
 
@@ -135,4 +135,6 @@ grep -n '{{' CLAUDE.md docs/program/risk-register.md    # must print nothing
 ## References
 
 - [S1] Tiny Tapeout `ttsky-verilog-template`, `info.yaml` (tile size and valid tile configurations): https://github.com/TinyTapeout/ttsky-verilog-template
+- [S2] Tiny Tapeout `ttgf-verilog-template`, `info.yaml` (about 340 × 160 µm; 1x1 to 4x2, 3x4, 4x4), read 2026-12-14: https://github.com/TinyTapeout/ttgf-verilog-template/blob/main/info.yaml
+- [S3] Tiny Tapeout `ttihp-verilog-template`, `info.yaml` (about 202 × 155 µm; 1x1 to 8x2 and 3x4 to 8x4), read 2026-12-14: https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
 - Phase 1 interface contract and update 1 (plugin guidance): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md`, `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-update-1.md`

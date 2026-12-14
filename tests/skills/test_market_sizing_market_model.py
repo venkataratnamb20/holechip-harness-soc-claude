@@ -721,3 +721,150 @@ def test_small_adoption_counts_render_without_decimals():
     text = mm.render_markdown(model, mm.evaluate(model), "m.toml")
     assert "| Module | 500 [S1] |" in text
     assert "250 designs [S1][A1]" in text
+
+
+# --- examples-findings N8, N9, C10: units per segment, IP licensing, cited tags -------------
+
+IP_EXAMPLE = SKILL_DIR / "templates" / "market-model-ip-licensing.toml"
+
+
+def ip_data():
+    """Royalties per PC and licence fees per design: two streams, two units."""
+    return minimal_data(
+        segment=[
+            _segment(
+                name="Royalties",
+                unit_label="PCs",
+                stream="royalty",
+                units=tagged(1_000_000, "S1"),
+                asp=tagged(0.5, "A2"),
+            ),
+            _segment(
+                name="Licence fees",
+                unit_label="design projects",
+                stream="licence-fee",
+                units=tagged(40, "A1"),
+                attach_rate=tagged(0.25, "A1"),
+                asp=tagged(2_000_000.0, "A2"),
+            ),
+        ]
+    )
+
+
+def test_counts_are_totalled_per_unit_not_across_units():
+    model = mm.parse_model(ip_data())
+    result = mm.evaluate(model)
+    assert [label for label, *_ in result.counts_by_unit] == ["PCs", "design projects"]
+    assert result.counts_by_unit[0][1] == pytest.approx(500_000)
+    assert result.counts_by_unit[1][1] == pytest.approx(10)
+    assert result.tam_count is None and result.som_count is None
+    payload = mm.result_to_dict(model, result)
+    assert payload["totals"]["counts"] is None
+    assert payload["totals"]["counts_by_unit"]["PCs"]["tam"] == pytest.approx(500_000)
+    assert payload["totals"]["tam"] == pytest.approx(500_000 * 0.5 + 10 * 2_000_000)
+
+
+def test_one_unit_still_totals_counts():
+    result = mm.evaluate(mm.parse_model(minimal_data()))
+    assert result.tam_count == pytest.approx(500_000)
+    assert len(result.counts_by_unit) == 1
+
+
+def test_revenue_streams_for_ip_licensing():
+    model = mm.parse_model(ip_data())
+    result = mm.evaluate(model)
+    streams = dict((name, values) for name, *values in result.streams)
+    assert streams["royalty"][0] == pytest.approx(250_000)
+    assert streams["licence-fee"][0] == pytest.approx(20_000_000)
+    text = mm.render_markdown(model, result, "m.toml")
+    assert "| Royalties | 1.00 M PCs [S1] | 50% [A1] | USD 0.50 [A2] (royalty per unit) |" in text
+    assert "USD 2.00 M [A2] (licence fee per design)" in text
+    assert "### Revenue streams" in text
+    assert "| Royalty | USD 250.00 K [S1][A1][A2] |" in text
+    assert "| Licence fee | USD 20.00 M [A1][A2] |" in text
+    assert mm.result_to_dict(model, result)["streams"]["royalty"]["tam"] == pytest.approx(250_000)
+
+
+def test_product_only_models_have_no_streams_section():
+    model = mm.parse_model(minimal_data())
+    assert "### Revenue streams" not in mm.render_markdown(model, mm.evaluate(model), "m.toml")
+
+
+@pytest.mark.parametrize(
+    ("data", "fragment"),
+    [
+        (minimal_data(segment=[_segment(stream="rent")]), "segment[1].stream must be one of"),
+        (adoption_data(adoption_segment(stream="royalty")), "stream is only used in revenue mode"),
+        (minimal_data(segment=[_segment(unit_label="")]), "segment[1].unit_label"),
+    ],
+)
+def test_stream_and_unit_label_rules(data, fragment):
+    assert fragment in _errors(data)
+
+
+def test_adoption_totals_with_mixed_units_are_listed_per_unit():
+    data = adoption_data(
+        adoption_segment(unit_label="designs"),
+        adoption_segment(name="Courses", unit_label="courses", units=tagged(20, "S1")),
+    )
+    model = mm.parse_model(data)
+    text = mm.render_markdown(model, mm.evaluate(model), "m.toml")
+    total = next(line for line in text.splitlines() if line.startswith("| **Total**"))
+    assert "500.00 K designs [S1][A1]" in total and "10 courses [S1][A1]" in total
+
+
+def test_tags_cited_inside_other_tags_or_host_prose_count_as_used():
+    data = minimal_data()
+    data["tags"]["S3"] = "Licensor filing cited by A2"
+    data["tags"]["A2"] = "ASP bracketed by the licensor filing (S3)"
+    data["tags"]["A6"] = "Cited only in prose"
+    data["tags"]["A7"] = "Never cited"
+    model = mm.parse_model(data)
+    assert mm.unused_tags(model) == ("A6", "A7")
+    host = "## Notes\n\nThe range rests on [A6].\n\n## Assumptions\n\n- [A7] Never cited.\n"
+    assert mm.unused_tags(model, host) == ("A7",)
+    assert mm.host_citations("- [A1] defined here, see [S9].\nText [A2][S3].") == frozenset(
+        {"S9", "A2", "S3"}
+    )
+
+
+def test_main_reads_the_host_document_for_prose_citations(tmp_path, capsys):
+    text = MINIMAL_TOML.replace('A5 = "Scope share"', 'A5 = "Scope share"\nA6 = "In prose"')
+    path = write(tmp_path, text)
+    host = tmp_path / "host.md"
+    host.write_text("The base case uses [A6].\n", encoding="utf-8")
+    assert mm.main([str(path), "--host", str(host)]) == 0
+    assert "unused tag" not in capsys.readouterr().err
+    sibling = tmp_path / "market-sizing.md"
+    sibling.write_text("See [A6].\n", encoding="utf-8")
+    assert mm.main([str(path)]) == 0
+    assert "unused tag" not in capsys.readouterr().err
+    assert mm.main([str(path), "--host", str(tmp_path / "missing.md")]) == 2
+
+
+def test_shipped_ip_licensing_example_runs_clean():
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), str(IP_EXAMPLE), "--strict"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stderr == ""
+    assert "### Revenue streams" in proc.stdout
+
+
+@given(st.lists(st.sampled_from(["a", "b", "c"]), min_size=1, max_size=5))
+def test_property_counts_per_unit_add_up_to_the_segments(labels):
+    segments = [
+        _segment(name=f"s{i}", unit_label=label, units=tagged(1000 * (i + 1), "S1"))
+        for i, label in enumerate(labels)
+    ]
+    result = mm.evaluate(mm.parse_model(minimal_data(segment=segments)))
+    by_unit = {label: tam for label, tam, _, _ in result.counts_by_unit}
+    for label in set(labels):
+        expected = sum(
+            r.tam_count for r, lb in zip(result.segments, labels, strict=True) if lb == label
+        )
+        assert by_unit[label] == pytest.approx(expected)
+    assert (result.tam_count is None) == (len(set(labels)) > 1)

@@ -184,3 +184,29 @@ Keep the Workload table header; reinterpret the columns:
 - **Past concept date.** When `as_of` lies in the past, check each suite's results page for the round that existed then; if none did, align with the datasets and models the papers of that time reported (for example ImageNet top-1 for CNNs) and say that no benchmark suite applied.
 - **Budget.** Spend web calls on the benchmark rules and the model cards of the rows that set targets; record the rest as `[A#]` with the reason, and list them as items to verify later.
 - **No archived copy.** When an archived copy of a page as it stood at `as_of` cannot be fetched, cite the current page for the older fact, recording the page's access date and the fact's own date. This is sound when the page itself dates the fact (release notes, dated results tables, changelogs, model-card release dates). When the page does not date the fact, lower its confidence one step (High to Medium, Medium to Low).
+
+## 13. Vision and camera workloads
+
+The Workload table was written for language models; vision and camera rows reuse its columns as follows.
+
+| Column | Vision or camera row |
+| --- | --- |
+| Workload | The use case: object detection on the main stream, ISP for the sensor, video encode of the record and preview streams |
+| Model | The network (YOLO11n, ResNet50-v1.5), or the pipeline block (ISP, H.265 encoder) for a non-ML row |
+| Params | Parameters, or GOPs per frame at the row's resolution (state which) |
+| Precision | Weights and activations for the network; bit depth (for example 12-bit RAW, 8-bit YUV) for ISP and encoder rows |
+| Seq in | Input resolution, for example 640 × 640 for the network or 2560 × 1440 for the sensor |
+| Seq out | Detections, one label, or the encoded stream (codec and profile) |
+| Batch | Concurrent streams (a camera with a record and a preview stream has 2) |
+| Metric | frames/s per stream, latency per frame, MP/s, or encoder streams at a resolution and frame rate |
+| Target | The number, with its tag |
+
+- **Pixel rate.** ISP and encoder throughput are pixel rates: width × height × frames/s × streams. 4KP30 (3840 × 2160 at 30 frames/s) is 248.8 MP/s; two 1080p30 streams are 124.4 MP/s. Compute them with `normalize.py pixel-rate` in the `benchmark-normalization` skill, so "4K30", "5MP@30" and "2 × 1080p30" compare on one basis (MP/s).
+- **Network throughput.** frames/s on the detection or classification model at the stated input resolution, per stream; a camera that runs the network on every second frame states that duty in the row.
+- **Encoder.** One row per codec and stream set (for example H.265 main stream 2560 × 1440 at 30 frames/s plus H.264 sub-stream 640 × 360 at 15 frames/s), with the encode MP/s as the target; vendors quote "4K30" or "8MP@15", which `pixel-rate` turns into MP/s.
+- **Power.** Whole-SoC power at the reference use case (sensor, ISP, encoder and network running together), not the NPU alone.
+- **Accuracy.** As for any quantised network: mAP or top-1 relative to the full-precision reference on the benchmark dataset.
+
+## 14. Model-size scaling for comparisons
+
+Vendors quote tokens/s on different model sizes and frames/s on different networks. To compare them, restate each result at the catalogue's reference size with `normalize.py scale` (benchmark-normalization skill): a decode rate scales with the ratio of parameter counts (and of stored bits per weight when the precisions differ), a frame rate with the ratio of GOPs per frame. For example, 20 tokens/s on an 8B model is about 53 "3B-equivalent" tokens/s. This is first order (it ignores attention over long contexts, KV-cache traffic, batching and fixed overheads), so the scaled value carries an `[A#]` and Low confidence, and the catalogue states its reference size (for example "3B-equivalent tokens/s") in `## Metric definitions`.

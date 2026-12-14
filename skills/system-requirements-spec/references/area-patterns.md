@@ -40,7 +40,7 @@ Scope marking: the `Title` starts with `[Pilot]`, `[Prod]` or `[Both]`, and the 
 | Footprint | The pilot design shall fit in a `<R>x<C>` Tiny Tapeout tile project. | The production die shall not exceed `<A>` mm². | Inspection (pilot GDS); Analysis (production floorplan) |
 | Logic size | The pilot design shall stay below `<G>` kGE of logic. | The IP shall stay below `<G>` kGE in its default configuration. | Analysis (synthesis report) |
 
-- Valid Tiny Tapeout tile shapes for the Sky130 template are 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 and 8x2; a single tile is about 167 × 108 µm [S4]. The IHP template adds 3x4, 4x4, 5x4, 6x4 and 8x4, with a single tile of about 202 × 155 µm [S15].
+- Valid Tiny Tapeout tile shapes for the Sky130 template are 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 and 8x2; a single tile is about 167 × 108 µm [S4]. The IHP template adds 3x4, 4x4, 5x4, 6x4 and 8x4, with a single tile of about 202 × 155 µm [S15]. The GF180MCU template offers 1x1 to 4x2, 3x4 and 4x4 with a tile of about 340 × 160 µm. A multi-tile block is larger than W × H single tiles (a Sky130 2x2 block is 334.88 × 225.76 µm); the block outline of every shape is in section 5 of the `ppa-budget` skill's `references/pdk-anchors.md`, the plugin's one source of tile geometry.
 - When the state's `tile` is fixed (for example 2x2), the footprint row names that shape and the `ppa-budget` pilot area root equals its outline. In estimate mode, write the footprint row after the budget has derived the tile configuration.
 
 ## MEM: memory capacity and bandwidth

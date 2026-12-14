@@ -86,3 +86,18 @@ def test_automotive_segment_is_covered():
     assert "`automotive`" in text and "AEC-Q100" in text
     reference = lint.reference_text(SKILL, "market-sizing-method.md")
     assert "Automotive" in reference and "lifetime" in reference
+
+
+def test_skill_covers_ip_licensing_units_and_tag_numbering():
+    """examples-findings N8, N9, C10."""
+    text = lint.skill_text(SKILL)
+    for needle in (
+        "ip-licensing",
+        'stream = "royalty"',
+        '"licence-fee"',
+        "unit_label",
+        "market-model-ip-licensing.toml",
+        "--host",
+    ):
+        assert needle in text, needle
+    assert "numbers its Sources" in text

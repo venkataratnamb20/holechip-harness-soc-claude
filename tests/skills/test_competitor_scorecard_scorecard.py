@@ -280,8 +280,10 @@ def test_template_markers_find_sample_and_placeholder_text():
         "Result <1 s stays legal; so does a lower-case example in prose.\n"
         "{{name}} and (placeholder) and (example row)\n"
         "```\nEXAMPLE inside code is ignored\n```\n<!-- EXAMPLE in a comment -->\n"
+        "| 0.2 | 2026-12-14 | product owner (example) | Lower-case prose is not a marker |\n"
+        "| x | (pilot, EXAMPLE) |\n"
     )
-    assert sc.template_markers(text) == (1, 4, 5, 7)
+    assert sc.template_markers(text) == (1, 4, 5, 7, 13)
 
 
 def test_multiplier_tag_and_profile_from_state():
@@ -676,3 +678,101 @@ def test_cli_check_warns_when_automotive_criteria_are_missing(tmp_path, capsys):
     state.write_text('{"profile": "edge"}', encoding="utf-8")
     assert sc.main(["check", str(card), "--project-dir", str(tmp_path)]) == 0
     assert "automotive" not in capsys.readouterr().out
+
+
+# --- ties toward published values, lower-is-better axes (examples-findings C2) -------------
+
+TIED = (
+    HEADER
+    + "| Whole-SoC power (W) | 0.5 | 5 | 5 | 10 |\n| Perf | 0.5 | 6 | 6 | 7 |\n\n"
+    + "## Score basis\n\n| Criterion | COMP-a | COMP-b | OURS |\n| --- | --- | --- | --- |\n"
+    + "| Whole-SoC power | no figure; neutral 5 [A7] | 2 W typical, BM-08 | WL-12 target |\n"
+    + "| Perf | not published [A1] | not stated [A1] | WL-01 |\n"
+)
+
+
+def test_unpublished_basis_cells_are_found_by_criterion_and_product():
+    found = sc.unpublished_cells(TIED)
+    assert ("whole-soc power", "COMP-a") in found
+    assert ("whole-soc power", "COMP-b") not in found
+    assert {("perf", "COMP-a"), ("perf", "COMP-b")} <= found
+    assert sc.unpublished_cells(BASIC) == frozenset()
+
+
+def test_gaps_break_ties_toward_a_published_value():
+    card = sc.parse_scorecard(TIED)
+    plain = sc.gaps(card)
+    assert plain[0].best_product == "COMP-a"
+    found = sc.gaps(card, unpublished=sc.unpublished_cells(TIED))
+    assert found[0].best_product == "COMP-b"
+    assert found[0].best_unpublished is False
+    assert found[1].best_product == "COMP-a"
+    assert found[1].best_unpublished is True
+    text = sc.render_gaps(found)
+    assert "| Whole-SoC power (W) | 0.50 | 10 | COMP-b | 5 | +5 | Lead |" in text
+    assert "| Perf | 0.50 | 7 | COMP-a (no published value) | 6 | +1 | Lead |" in text
+
+
+def test_a_higher_unpublished_score_still_wins_over_a_lower_published_one():
+    text = TIED.replace(
+        "| Whole-SoC power (W) | 0.5 | 5 | 5 | 10 |", "| Whole-SoC power (W) | 0.5 | 6 | 5 | 10 |"
+    )
+    found = sc.gaps(sc.parse_scorecard(text), unpublished=sc.unpublished_cells(text))
+    assert found[0].best_product == "COMP-a"
+    assert found[0].best_unpublished is True
+
+
+def test_cli_gaps_reads_the_score_basis(tmp_path, capsys):
+    path = tmp_path / "scorecard.md"
+    path.write_text(TIED, encoding="utf-8")
+    assert sc.main(["gaps", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "| Whole-SoC power (W) | 0.50 | 10 | COMP-b | 5 | +5 | Lead |" in out
+
+
+def test_quadrant_labels_a_lower_is_better_axis_from_high_to_low():
+    card = sc.parse_scorecard(TIED)
+    chart = sc.quadrant_chart(card, "Whole", "Perf", x_lower_is_better=True)
+    assert "x-axis High whole-SoC power --> Low whole-SoC power" in chart
+    assert "y-axis Low perf --> High perf" in chart
+    assert "quadrant-4 Low whole-SoC power only" in chart
+    assert "quadrant-2 Perf only" in chart
+    flipped = sc.quadrant_chart(card, "Perf", "Whole", y_lower_is_better=True)
+    assert "y-axis High whole-SoC power --> Low whole-SoC power" in flipped
+    assert "quadrant-2 Low whole-SoC power only" in flipped
+
+
+def test_quadrant_keeps_acronyms_and_cli_flags(tmp_path, capsys):
+    card = sc.Scorecard(
+        ("COMP-a", "OURS"),
+        (sc.Criterion("LLM performance", 0.5, (5, 6)), sc.Criterion("TOPS/W", 0.5, (5, 6))),
+    )
+    chart = sc.quadrant_chart(card, "LLM", "TOPS")
+    assert "x-axis Low LLM performance --> High LLM performance" in chart
+    assert "y-axis Low TOPS/W --> High TOPS/W" in chart
+    path = tmp_path / "scorecard.md"
+    path.write_text(TIED, encoding="utf-8")
+    assert (
+        sc.main(["quadrant", str(path), "--x", "Whole", "--y", "Perf", "--x-lower-is-better"]) == 0
+    )
+    assert "x-axis High whole-SoC power --> Low whole-SoC power" in capsys.readouterr().out
+    assert (
+        sc.main(["quadrant", str(path), "--x", "Perf", "--y", "Whole", "--y-lower-is-better"]) == 0
+    )
+    assert "y-axis High whole-SoC power" in capsys.readouterr().out
+
+
+@given(st.lists(st.integers(min_value=0, max_value=10), min_size=2, max_size=5), st.data())
+def test_property_tie_break_never_changes_the_best_score(scores, data):
+    products = [f"COMP-p{i}" for i in range(len(scores))] + ["OURS"]
+    card = sc.Scorecard(tuple(products), (sc.Criterion("C", 1.0, (*map(float, scores), 5.0)),))
+    hidden = data.draw(st.sets(st.sampled_from(products[:-1])))
+    unpublished = frozenset(("c", product) for product in hidden)
+    best = sc.gaps(card, unpublished=unpublished)[0]
+    assert best.best == max(scores)
+    published_best = [
+        p for p, s in zip(products, scores, strict=False) if s == max(scores) and p not in hidden
+    ]
+    if published_best:
+        assert best.best_product == published_best[0]
+        assert best.best_unpublished is False

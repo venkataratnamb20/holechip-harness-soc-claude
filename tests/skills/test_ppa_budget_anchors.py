@@ -77,7 +77,7 @@ def test_tiny_tapeout_tiles_are_anchored():
     """phase1-update-1 §7: tile sizes for the estimate and fixed tile modes."""
     tiles = table_rows("| Shuttle | Tile shape | Size (µm) |")
     text = " ".join(" ".join(row) for row in tiles)
-    for fact in ("167 × 108", "334 × 225", "202 × 155", "8x2"):
+    for fact in ("167 × 108", "334.88 × 225.76", "202 × 155", "340 × 160", "8x2", "8x4", "4x4"):
         assert fact in text, fact
     assert all(re.search(r"\[S\d+\]", row[-1]) for row in tiles)
     assert "smallest tile configuration" in TEXT and "slots" in TEXT
@@ -144,3 +144,67 @@ def test_pitfall_says_tagged_plain_numbers_are_accepted():
     pitfalls = "\n".join(chk.section(SKILL, "Pitfalls"))
     assert "`20 [A4]`" in pitfalls
     assert "fails G2" not in pitfalls
+
+
+def test_the_digital_2x2_outline_is_stated_once_and_the_template_uses_it():
+    """examples-findings I11: 334 x 225 (analog page) and 4 x 167 x 108 disagreed."""
+    tiles = chk.section(TEXT, "5. Tiny Tapeout tiles")
+    prose = "\n".join(tiles)
+    assert "digital" in prose and "4 × 167 × 108" in prose
+    assert "about 4.6%" in prose
+    template = (SKILL_DIR / "templates" / "ppa-budget.md").read_text(encoding="utf-8")
+    root = next(
+        line for line in template.splitlines() if line.startswith("| EXAMPLE: Pilot tile | Area")
+    )
+    assert math.isclose(number(chk.split_cells(root)[2]), 334.88 * 225.76, abs_tol=0.5)
+    assert "334.88 × 225.76" in template
+    assert "334 × 225 µm [S2]" not in template
+    assert (
+        "https://github.com/TinyTapeout/tt-support-tools/blob/main/tech/sky130A/tile_sizes.yaml"
+        in template
+    )
+
+
+COMMERCIAL = table_rows("| Node class | Anchor | Value | Confidence | Source |")
+
+
+def test_commercial_node_anchors_cover_16_and_5_nm_logic_and_sram():
+    """examples-findings E6: no commercial-node anchors."""
+    text = " ".join(" | ".join(row) for row in COMMERCIAL)
+    for fact in ("16/12 nm", "5/4 nm", "Logic density", "SRAM bitcell", "0.07 µm²", "0.021 µm²"):
+        assert fact in text, fact
+    for row in COMMERCIAL:
+        assert re.search(r"\[S\d+\]", row[-1]), row
+        assert row[3] == "Low", row  # every source found is secondary
+
+
+def test_commercial_anchor_sources_are_fetched_urls():
+    sources = chk.section(TEXT, "Sources")
+    cited = {tag for row in COMMERCIAL for tag in re.findall(r"\[(S\d+)\]", row[-1])}
+    for tag in cited:
+        line = next(item for item in sources if item.startswith(f"- [{tag}]"))
+        assert "https://" in line and "accessed 2026-12-14" in line, line
+
+
+def test_tile_outlines_agree_with_the_lib_tile_table():
+    """lib/npu_harness/tiles.py and pdk-anchors.md section 5 must not drift apart."""
+    from npu_harness import tiles
+
+    names = {"Sky130": "sky130", "IHP": "ihp-sg13g2", "GF180MCU": "gf180mcu"}
+    rows = table_rows("| Shuttle | Tile shape | Size (µm) |")
+    for label, pdk in names.items():
+        spec = tiles.SPECS[pdk]
+        mine = {
+            row[1].removesuffix(" block"): size(row[2])
+            for row in rows
+            if row[0] == f"Tiny Tapeout {label}" and row[1].endswith(" block")
+        }
+        offered = next(
+            row[2].split(", ")
+            for row in rows
+            if row[0] == f"Tiny Tapeout {label}" and row[1] == "valid shapes"
+        )
+        # The live IHP template (2026-12-14) offers 3x4 to 8x4 as well; the lib may lag.
+        assert set(spec.shapes) <= set(offered), pdk
+        for shape in spec.shapes:
+            assert mine[shape] == pytest.approx(spec.shape_um[shape]), (pdk, shape)

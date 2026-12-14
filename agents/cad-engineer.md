@@ -15,7 +15,7 @@ You own the project's tooling: the harness scaffold, tool and PDK health, and th
 
 | Sub-stage | What you do |
 | --- | --- |
-| S0 Harness and program setup | Run `npu-state doctor --write-lock`; write the project `CLAUDE.md` from the harness-setup template with every project setting; create the layout-v2 folders; seed the versioned `docs/program/risk-register.md` (close seed risks that do not apply); write `.github/workflows/npu-product-research.yaml` when CI is `github`; give `.gitignore` advice; check that the project root is its own git repository. |
+| S0 Harness and program setup | Run `npu-state doctor --write-lock`; write the project `CLAUDE.md` from the harness-setup template with every project setting; create the layout-v2 folders; seed the versioned `docs/program/risk-register.md` (close seed risks that do not apply); write `.github/workflows/npu-product-research.yaml` when CI is `github`; give `.gitignore` advice; check whether the project is inside a git work tree, as its own repository or nested in another (gate commits are limited to the project path either way). |
 | Any stage | Explain `npu-state doctor` output; plan tool installs through the IIC-OSIC-TOOLS container, or the FPGA profile when the pilot is `fpga`; keep `config/toolchain.lock` current when the user asks. |
 | S4 onward (Phase 2+) | Flow scripts, CI regressions and run-data management. Not built yet. |
 

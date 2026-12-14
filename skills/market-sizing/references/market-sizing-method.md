@@ -99,7 +99,7 @@ TOML schema:
 | --- | --- |
 | `[meta]` | `currency` (three letters, default USD), `year` (integer), `mode` (`revenue` default, or `adoption`), `unit_label` (what one counted unit is; default `units` or `adopters`), `max_ratio` (number above 1 or tagged table; default 3) |
 | `[tags]` | `S1 = "source description with URL"`, `A1 = "assumption with reasoning"` |
-| `[[segment]]` | `name`, and tagged `units`, `attach_rate`, `serviceable_share`, `obtainable_share`; plus `asp` (revenue mode, required) or `value_per_unit` (adoption mode, optional, on every segment or none) |
+| `[[segment]]` | `name`, and tagged `units`, `attach_rate`, `serviceable_share`, `obtainable_share`; plus `asp` (revenue mode, required) or `value_per_unit` (adoption mode, optional, on every segment or none); optional `unit_label` (what this segment counts, when segments count different things: counts are then totalled per unit, never across units) and, in revenue mode, `stream` (`product`, `royalty` or `licence-fee`; an `ip-licensing` business sizes one segment per stream) |
 | `[[top_down]]` (optional) | `label`, tagged `value` (money when priced, a count otherwise), tagged `scope_share` |
 
 A tagged value is `{ value = 0.25, tag = "A3" }`, or `{ value = 0.25, tag = ["S1", "A3"] }` when a source and an assumption both stand behind it. Fractions must lie between 0 and 1. Warnings flag anchors outside tolerance and tags defined but never used.

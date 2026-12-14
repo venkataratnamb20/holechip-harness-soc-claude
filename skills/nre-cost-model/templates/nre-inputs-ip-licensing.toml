@@ -1,0 +1,64 @@
+# EXAMPLE inputs file for scripts/nre_model.py: licensable soft IP with no
+# tape-out (business_model = ip-licensing, pilot = none in npu-state show --json).
+#
+# Copy to docs/product-research/concept/nre-inputs.toml and replace every
+# value; every [S#] and [A#] below is an illustrative EXAMPLE.
+#
+# What this file shows:
+#   - kind = "none": people, verification IP, EDA and compute, no Silicon lines
+#   - [scenario.licensing]: licence_fee per licensee (per licensed design),
+#     licensees expected over the scenario, royalty per unit the licensees
+#     ship; the script reports how many licensees fees alone need, the NRE
+#     left after the expected fees, and the royalty-bearing units that
+#     recover the rest (give licence_fee, royalty or both; licensees needs
+#     licence_fee)
+#   - category is one of: Silicon, EDA tools, IP licences, Packaging, Test,
+#     Qualification, Boards, Compute, People, Other
+#   - number the [tags] as nre-cost-model.md numbers its Sources and
+#     Assumptions; a tag cited only in that document's prose, or inside
+#     another tag's text, counts as used
+#
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/nre_model.py" docs/product-research/concept/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+S1 = "EXAMPLE: published price of a commercial verification IP or EDA seat."
+A1 = "EXAMPLE: people-months to design, verify and document the IP release."
+A2 = "EXAMPLE: fully loaded cost per person-month."
+A3 = "EXAMPLE: EDA seat-months for signoff-quality synthesis and lint."
+A4 = "EXAMPLE: months of CI and regression compute, and their monthly cost."
+A5 = "EXAMPLE: contingency."
+A6 = "EXAMPLE: upfront licence fee per licensed design (market-sizing licence-fee stream)."
+A7 = "EXAMPLE: licensees signed over the scenario."
+A8 = "EXAMPLE: royalty per unit shipped by licensees (market-sizing royalty stream)."
+
+[[scenario]]
+id = "ip-release"
+name = "EXAMPLE: First licensable IP release (no tape-out)"
+kind = "none"
+contingency = { value = 0.2, tag = "A5" }
+
+[[scenario.line]]
+category = "People"
+item = "EXAMPLE: RTL, verification, documentation"
+quantity = { value = 60, tag = "A1" }
+unit_cost = { value = 15000.0, tag = "A2" }
+
+[[scenario.line]]
+category = "EDA tools"
+item = "EXAMPLE: synthesis and lint seat-months"
+quantity = { value = 12, tag = "A3" }
+unit_cost = { value = 10000.0, tag = "S1" }
+
+[[scenario.line]]
+category = "Compute"
+item = "EXAMPLE: CI and regression compute, months"
+quantity = { value = 18, tag = "A4" }
+unit_cost = { value = 2000.0, tag = "A4" }
+
+[scenario.licensing]
+licence_fee = { value = 500000.0, tag = "A6" }
+licensees = { value = 2, tag = "A7" }
+royalty = { value = 0.10, tag = "A8" }

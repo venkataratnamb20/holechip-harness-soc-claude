@@ -17,16 +17,18 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 - Mode: `auto`, `review` or `approve`. Default: the gate's mode in `.npu/state.json` (from `config/gates.toml`), `auto` for every gate unless the project changed it.
 - Project facts from `npu-state show --json`: product kind (in `CLAUDE.md`), `pilot`, `pdk`, `shuttle`, `tile`, `automotive`, `business_model`, `as_of`.
 - Gate definitions: the project's `config/gates.toml` if present, else `${CLAUDE_PLUGIN_ROOT}/config/gates.toml`. Each gate lists `artifacts`, `checks`, `freeze`, `closes` and `next_stage`.
-- Evidence: the artifact files the gate lists, plus `npu-gate check G<n> --json`, `npu-trace validate --json` and `npu-trace matrix --json`.
+- Evidence: the artifact files the gate lists, plus `npu-gate check G<n> --json`, `npu-trace validate --json`, `npu-trace evidence --json` and `npu-trace matrix --json`.
 - Checklists: `${CLAUDE_SKILL_DIR}/references/checklists.md`.
 
 ## Outputs
 
 | Output | Written by |
 | --- | --- |
-| Stage documents at `Approved` and the next major version, with a revision row, committed | the main session, after a pass decision and before the record |
+| The gate's versioned documents (stage documents and the risk register) at `Approved` and the next major version, with a revision row | `npu-gate approve-docs`, run by the main session after a pass decision and before the record |
+| Commit `docs(<project>): approve for G<n>`, limited to the project path | the main session, in any git work tree |
 | `.npu/gates/G<n>.json` (gate, decision, mode, reviewer, decided_at, checks, notes, `doc_versions`, `git` commit, tag) | `npu-gate record`, run by the main session only |
-| Git tag `npu/<project>/G<n>` | `npu-gate record` (in a git work tree; `--no-tag` opts out) |
+| Git tag `npu/<project>/G<n>` on the latest commit that touched the project path | `npu-gate record` (in a git work tree; `--no-tag` opts out) |
+| Commit `chore(<project>): record G<n>` with the record's `to_commit` files | the main session, after the record |
 | `.npu/state.json` gate status, stage move, freeze globs and frozen-file hashes | `npu-gate record` only |
 | Verdict block | `npu:gate-reviewer`, returned to the main session |
 | Gate package (evidence list, failing checks, owners) | `npu:program-manager`, returned to the main session |
@@ -37,11 +39,13 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 
    | Mode | Who judges the human items | Record command (main session) |
    | --- | --- | --- |
-   | `auto` | G0: nobody (checks only). G1, G2: the user answers the required items | `npu-gate record G<n> --decision pass --reviewer <auto for G0, else the user's name> --mode auto [--notes ...]`, only when every check passes; otherwise record nothing |
+   | `auto` | G0: nobody (checks only). G1, G2: the user answers the required items; unattended, nobody (see below) | `npu-gate record G<n> --decision pass --reviewer <auto for G0, else the user's name, or "<role> (unattended)"> --mode auto [--notes ...]`, only when every check passes; otherwise record nothing |
    | `review` | `npu:gate-reviewer` | `npu-gate record G<n> --decision pass\|fail --reviewer gate-reviewer --mode review --notes "<verdict notes>"` |
    | `approve` | `npu:gate-reviewer`, then the user approves | Show the verdict, get an explicit yes, then `npu-gate record G<n> --decision pass --reviewer "<approver>" --mode approve --notes "<verdict notes>; approved by <approver>"` |
 
-   `npu-gate record` reruns the checks and refuses `pass` while any check fails; the harness asks the user's permission before every record. A pass is versioned and committed first (step 5). `--decision waive` needs `--notes` with the reason, and only the user may ask for a waiver. Re-deciding a gate that is not open needs `--reopen --notes "<why>"`, on the user's request only.
+   **Unattended runs** (a scheduled run, an example build, a CI job: no user can answer) use auto mode, which then passes on the automated checks only: record `--reviewer "<role> (unattended)"` (for example `"program-manager (unattended)"`) and list every human-judgement item of the gate in `--notes` as "pending human confirmation". Approve mode cannot run unattended. A later attended run confirms the pending items or reopens the gate.
+
+   `npu-gate record` reruns the checks and refuses `pass` while any check fails; the harness asks the user's permission before every record. A pass is approved and committed first (step 5). `--decision waive` needs `--notes` with the reason, and only the user may ask for a waiver. Re-deciding a gate that is not open needs `--reopen --notes "<why>"`, on the user's request only.
 
 2. **Run the automated checks.**
 
@@ -56,9 +60,9 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 
 4. **Decide.** Verdict `pass` only when every automated check and every required item pass. Items marked "automotive" apply only when `automotive` is true; "tile fit" only for a shuttle pilot. Write the notes (under 600 characters) as: what passed, what failed with citations, what is advised.
 
-5. **Version and commit (main session, pass only).** Set each stage document's control table to `Approved` at the next major version (`0.x` → `1.0`, `1.y` → `2.0`) with today's date, add a revision row "Approved for G<n> (<mode>)", re-run `npu-trace validate` and `npu-gate check G<n>`, then `git add` the stage's paths and `git commit -m "docs(product-research): approve for G<n>" -- <paths>` when the project is its own git repository. Never edit a frozen file in this step. `/npu:gate` step 4 lists the documents per gate.
+5. **Approve and commit (main session, pass only).** Run `npu-gate approve-docs G<n> --reviewer "<approver>"` (first with `--dry-run`): it sets the gate's versioned documents to `Approved` at the next major version (`0.x` → `1.0`, `1.y` → `2.0`) with a revision row "Approved for G<n>", covers the risk register at every gate, re-approves at G2 any concept or competition document edited after G1, never edits a frozen file and never commits. Re-run `npu-trace validate` and `npu-gate check G<n>`. Then, whenever the project is inside a git work tree (its own repository or nested, such as `examples/<name>`), run from the project root `git add -- <project path>` and `git commit -m "docs(<project>): approve for G<n>" -- <project path>` with `.` as the project path. `/npu:gate` step 4 has the details.
 
-6. **Record (main session only).** Run the record command for the mode after the user's yes where the mode needs one. After `pass` or `waive`, `npu-gate record` stores the document versions and the commit, appends the gate's freeze globs, hashes the frozen files, moves the stage to `next_stage` and tags the commit. Show the user `npu-state show` afterwards; pushing commits and tags is their decision.
+6. **Record (main session only).** Run the record command for the mode after the user's yes where the mode needs one. After `pass` or `waive`, `npu-gate record` stores the document versions and the commit, appends the gate's freeze globs, hashes the frozen files, moves the stage to `next_stage`, tags the latest commit that touched the project path (warning when it is not HEAD) and prints `to_commit`. Commit those files: `git add -- <to_commit files>` and `git commit -m "chore(<project>): record G<n>" -- <to_commit files>`. Show the user `npu-state show` afterwards; pushing commits and tags is their decision.
 
 ## Quality checks
 
@@ -66,7 +70,9 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 npu-gate check G0
 npu-gate check G1
 npu-gate check G2
+npu-gate approve-docs G1 --dry-run
 npu-trace validate
+npu-trace evidence docs/product-research    # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace matrix
 npu-state show
 ```
@@ -81,6 +87,7 @@ npu-state show
 - Waivers hide debt. Record the reason, the owner and the follow-up risk (`RISK-NNN`) for every waiver.
 - After a pass, frozen files are hashed; any change without an open ECO fails `frozen_intact` at the next gate and in `npu-gate ci`. Plan ECOs before the gate, not after.
 - Approving documents before the decision, or committing the user's unrelated changes with the gate commit, corrupts the audit trail.
+- A record that is not committed leaves a pushed repository with stale `.npu/state.json`; commit the `to_commit` files every time.
 - `npu-gate record` moves the stage. Recording the wrong gate ID moves the project; double-check the ID against `npu-state show` first.
 
 ## References

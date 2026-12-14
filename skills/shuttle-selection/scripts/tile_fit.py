@@ -2,10 +2,11 @@
 """Tile and slot fit for the shuttle-selection skill (contract update §7).
 
 Reads a TOML file with the shuttle's tile geometry (for Tiny Tapeout Sky130,
-about 167 x 108 um per tile and configurations 1x1 to 8x2), the planned
-placement utilisation, the design's cell-area estimate and, in fixed mode, the
-fixed tile configuration or area plus ranked ways to save area. Two modes
-follow the project's ``tile`` state field:
+about 167 x 108 um per tile and configurations 1x1 to 8x2; optional exact
+block outlines per configuration), the planned placement utilisation, the
+design's cell-area estimate and, in fixed mode, the fixed tile configuration
+or area plus ranked ways to save area. Two modes follow the project's
+``tile`` state field:
 
 * ``estimate``: recommend the smallest configuration whose usable area
   (configuration area x utilisation) holds the cell area; when even the
@@ -15,8 +16,16 @@ follow the project's ``tile`` state field:
   (configuration or area, x utilisation, x slots) and rank the options by
   saving, with cumulative savings and the point where the gap closes.
 
-The area of a WxH configuration is approximated as W x H single tiles;
-confirm exact block sizes on the shuttle's own specification page. Every
+Options may name an ``exclusive_group``: alternatives in one group (for
+example two array sizes) are all listed, but only the largest saving of the
+group counts towards the cumulative saving. Options marked ``selected = true``
+are the chosen fit: the script subtracts their savings from the cell area and
+reruns the fit, so one file holds the options and the confirmed choice.
+
+The area of a WxH configuration is W x H single tiles unless
+``[tile.outlines]`` gives the block outline of that configuration (a
+multi-tile block also covers the channels between its tiles, so its outline
+is slightly larger than W x H tiles). Every
 number carries evidence tags (``S#`` or ``A#``; one tag or a list), and the
 markdown output carries them through so it can be pasted into the
 ``## Shuttle options`` section of ``docs/product-research/concept/nre-cost-model.md``.
@@ -40,7 +49,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -95,11 +104,30 @@ class Option:
         name: Short description (for example "Halve the MAC array").
         saving: Estimated cell-area saving in mm².
         impact: What the saving costs (throughput, accuracy, scope), or ``None``.
+        group: Exclusive group: at most one option of a group counts, or ``None``.
+        selected: Whether the option is part of the chosen fit.
     """
 
     name: str
     saving: Tagged
     impact: str | None
+    group: str | None = None
+    selected: bool = False
+
+
+@dataclass(frozen=True)
+class Outline:
+    """The block outline of one tile configuration.
+
+    Attributes:
+        config: ``WxH`` notation.
+        width: Outline width in µm.
+        height: Outline height in µm.
+    """
+
+    config: str
+    width: Tagged
+    height: Tagged
 
 
 @dataclass(frozen=True)
@@ -118,6 +146,7 @@ class Model:
         fixed_area: Fixed area in mm², or ``None``.
         slots: Shuttle slots in fixed mode.
         options: Area-saving options, in file order.
+        outlines: Block outlines that replace W x H tiles for their configuration.
     """
 
     mode: str
@@ -131,6 +160,7 @@ class Model:
     fixed_area: Tagged | None = None
     slots: int = 1
     options: tuple[Option, ...] = ()
+    outlines: tuple[Outline, ...] = ()
 
     @property
     def tile_area(self) -> float:
@@ -141,6 +171,22 @@ class Model:
     def tile_tags(self) -> Tags:
         """Tags behind the tile geometry."""
         return merge_tags(self.tile_width.tags, self.tile_height.tags)
+
+    def config_area(self, config: str) -> tuple[float, Tags]:
+        """Area of one configuration and the tags behind it.
+
+        Args:
+            config: A configuration from ``configs``.
+
+        Returns:
+            ``(area in mm², tags)``: the block outline when one is given,
+            else W x H single tiles.
+        """
+        outline = next((o for o in self.outlines if o.config == config), None)
+        if outline is None:
+            return tile_count(config) * self.tile_area, self.tile_tags
+        area = outline.width.value * outline.height.value / 1e6
+        return area, merge_tags(outline.width.tags, outline.height.tags)
 
 
 @dataclass(frozen=True)
@@ -153,6 +199,7 @@ class ConfigRow:
         area: Configuration area in mm².
         usable: Area times utilisation, in mm².
         fits: Whether ``usable`` holds the cell area.
+        tags: Tags behind ``area`` (tile size or block outline).
     """
 
     config: str
@@ -160,6 +207,7 @@ class ConfigRow:
     area: float
     usable: float
     fits: bool
+    tags: Tags = ()
 
 
 @dataclass(frozen=True)
@@ -168,15 +216,36 @@ class OptionRow:
 
     Attributes:
         option: The option.
-        cumulative: Savings of this and all higher-ranked options, in mm².
+        cumulative: Counted savings of this and all higher-ranked options, in mm².
         tags: Tags behind ``cumulative``.
-        closes: ``Yes`` where the gap closes, ``No`` before, ``Not needed`` after.
+        closes: ``Yes`` where the gap closes, ``No`` before, ``Not needed``
+            after, ``Alternative (group G)`` for an option whose exclusive
+            group already counted a larger saving.
+        counted: Whether the saving counts towards ``cumulative``.
     """
 
     option: Option
     cumulative: float
     tags: Tags
     closes: str
+    counted: bool = True
+
+
+@dataclass(frozen=True)
+class SelectedFit:
+    """The fit after the savings of the options marked ``selected = true``.
+
+    Attributes:
+        names: Selected option names, in file order.
+        cell_area: Cell area after the selected savings (never below 0).
+        model: The model with that cell area and no options.
+        result: The fit of ``model``.
+    """
+
+    names: tuple[str, ...]
+    cell_area: Tagged
+    model: Model
+    result: Result
 
 
 @dataclass(frozen=True)
@@ -195,7 +264,9 @@ class Result:
         capacity_tags: Tags behind ``capacity``.
         options: Ranked options with cumulative savings.
         closed: Whether the options close the gap.
-        remaining: Gap left after every option, at least 0.
+        remaining: Gap left after every counted option, at least 0.
+        selected: The fit after the selected options, or ``None`` when no
+            option is selected.
     """
 
     rows: tuple[ConfigRow, ...]
@@ -210,6 +281,7 @@ class Result:
     options: tuple[OptionRow, ...]
     closed: bool
     remaining: float
+    selected: SelectedFit | None = None
 
 
 # --- tags and formatting -----------------------------------------------------------
@@ -459,26 +531,80 @@ def _parse_configs(raw: object) -> tuple[tuple[str, ...], Errors]:
     return tuple(raw), errors
 
 
+def _parse_outline(
+    config: str, raw: object, configs: tuple[str, ...], defined: frozenset[str]
+) -> tuple[Outline | None, Errors]:
+    """Parse one ``[tile.outlines]`` entry: ``WxH = { width_um = ..., height_um = ... }``.
+
+    Args:
+        config: The configuration key.
+        raw: Its raw value.
+        configs: Allowed configurations.
+        defined: Tags defined in ``[tags]``.
+
+    Returns:
+        ``(outline or None, errors)``.
+    """
+    where = f"tile.outlines.{config}"
+    if config not in configs:
+        return None, (f"{where}: {config!r} is not one of tile.configs",)
+    if not isinstance(raw, Mapping):
+        return None, (f"{where} must be a table with width_um and height_um",)
+    width, width_errors = parse_tagged(
+        raw.get("width_um"), f"{where}.width_um", defined, positive=True
+    )
+    height, height_errors = parse_tagged(
+        raw.get("height_um"), f"{where}.height_um", defined, positive=True
+    )
+    if width is None or height is None:
+        return None, width_errors + height_errors
+    return Outline(config, width, height), ()
+
+
+def _parse_outlines(
+    raw: object, configs: tuple[str, ...], defined: frozenset[str]
+) -> tuple[tuple[Outline, ...], Errors]:
+    """Parse the optional ``[tile.outlines]`` table of block outlines.
+
+    Args:
+        raw: The raw ``outlines`` value (``None`` when absent).
+        configs: Allowed configurations.
+        defined: Tags defined in ``[tags]``.
+
+    Returns:
+        ``(outlines, errors)``.
+    """
+    if raw is None:
+        return (), ()
+    if not isinstance(raw, Mapping):
+        return (), ("tile.outlines must be a table of WxH = { width_um = ..., height_um = ... }",)
+    parsed = [_parse_outline(key, item, configs, defined) for key, item in raw.items()]
+    outlines = tuple(outline for outline, _ in parsed if outline is not None)
+    return outlines, tuple(error for _, errors in parsed for error in errors)
+
+
 def _parse_tile(
     raw: object, defined: frozenset[str]
-) -> tuple[tuple[Tagged | None, Tagged | None, tuple[str, ...]], Errors]:
-    """Parse ``[tile]``: single-tile width and height, and configurations.
+) -> tuple[tuple[Tagged | None, Tagged | None, tuple[str, ...], tuple[Outline, ...]], Errors]:
+    """Parse ``[tile]``: single-tile size, configurations and optional outlines.
 
     Args:
         raw: The raw ``tile`` value.
         defined: Tags defined in ``[tags]``.
 
     Returns:
-        ``((width, height, configs), errors)``.
+        ``((width, height, configs, outlines), errors)``.
     """
     if not isinstance(raw, Mapping):
-        return (None, None, ()), ("[tile] must be a table",)
+        return (None, None, (), ()), ("[tile] must be a table",)
     width, width_errors = parse_tagged(raw.get("width_um"), "tile.width_um", defined, positive=True)
     height, height_errors = parse_tagged(
         raw.get("height_um"), "tile.height_um", defined, positive=True
     )
     configs, config_errors = _parse_configs(raw.get("configs"))
-    return (width, height, configs), width_errors + height_errors + config_errors
+    outlines, outline_errors = _parse_outlines(raw.get("outlines"), configs, defined)
+    errors = width_errors + height_errors + config_errors + outline_errors
+    return (width, height, configs, outlines), errors
 
 
 def _parse_design(raw: object, defined: frozenset[str]) -> tuple[Tagged | None, Errors]:
@@ -544,29 +670,53 @@ def _parse_options(raw: object, defined: frozenset[str]) -> tuple[tuple[Option, 
         return (), ()
     if not isinstance(raw, list):
         return (), ("[[option]] must be a list of tables",)
-    options: list[Option] = []
-    errors: Errors = ()
-    for index, item in enumerate(raw, start=1):
-        where = f"option[{index}]"
-        if not isinstance(item, Mapping):
-            errors += (f"{where} must be a table",)
-            continue
-        name = item.get("name")
-        name_ok = isinstance(name, str) and bool(name.strip())
-        if not name_ok:
-            errors += (f"{where}.name must be a non-empty string",)
-        saving, saving_errors = parse_tagged(item.get("saving_mm2"), f"{where}.saving_mm2", defined)
-        impact = item.get("impact")
-        if impact is not None and not isinstance(impact, str):
-            errors += (f"{where}.impact must be a string",)
-        errors += saving_errors
-        if name_ok and saving is not None and (impact is None or isinstance(impact, str)):
-            options.append(Option(name, saving, impact))  # type: ignore[arg-type]
+    parsed = [_parse_option(item, index, defined) for index, item in enumerate(raw, start=1)]
+    options = tuple(option for option, _ in parsed if option is not None)
+    errors = tuple(error for _, item_errors in parsed for error in item_errors)
     names = [option.name for option in options]
     errors += tuple(
         f"duplicate option name {n!r}" for n in sorted({n for n in names if names.count(n) > 1})
     )
-    return tuple(options), errors
+    chosen = [option.group for option in options if option.selected and option.group]
+    errors += tuple(
+        f"at most one selected option in exclusive_group {g!r}"
+        for g in sorted({g for g in chosen if chosen.count(g) > 1})
+    )
+    return options, errors
+
+
+def _parse_option(raw: object, index: int, defined: frozenset[str]) -> tuple[Option | None, Errors]:
+    """Parse one ``[[option]]`` table.
+
+    Args:
+        raw: The raw table.
+        index: 1-based position, for error messages.
+        defined: Tags defined in ``[tags]``.
+
+    Returns:
+        ``(Option, ())`` on success, else ``(None, errors)``.
+    """
+    where = f"option[{index}]"
+    if not isinstance(raw, Mapping):
+        return None, (f"{where} must be a table",)
+    errors: Errors = ()
+    name = raw.get("name")
+    if not isinstance(name, str) or not name.strip():
+        errors += (f"{where}.name must be a non-empty string",)
+    saving, saving_errors = parse_tagged(raw.get("saving_mm2"), f"{where}.saving_mm2", defined)
+    impact = raw.get("impact")
+    if impact is not None and not isinstance(impact, str):
+        errors += (f"{where}.impact must be a string",)
+    group = raw.get("exclusive_group")
+    if "exclusive_group" in raw and (not isinstance(group, str) or not group.strip()):
+        errors += (f"{where}.exclusive_group must be a non-empty string",)
+    selected = raw.get("selected", False)
+    if not isinstance(selected, bool):
+        errors += (f"{where}.selected must be true or false",)
+    errors += saving_errors
+    if errors or saving is None:
+        return None, errors
+    return Option(name, saving, impact, group, selected), ()  # type: ignore[arg-type]
 
 
 def parse_model(data: Mapping[str, Any]) -> Model:
@@ -586,7 +736,7 @@ def parse_model(data: Mapping[str, Any]) -> Model:
     tags, errors = _parse_tags(data.get("tags"))
     defined = frozenset(tag for tag, _ in tags)
     mode, utilisation, meta_errors = _parse_meta(data.get("meta"), defined)
-    (width, height, configs), tile_errors = _parse_tile(data.get("tile"), defined)
+    (width, height, configs, outlines), tile_errors = _parse_tile(data.get("tile"), defined)
     cell_area, design_errors = _parse_design(data.get("design"), defined)
     options, option_errors = _parse_options(data.get("option"), defined)
     errors += meta_errors + tile_errors + design_errors + option_errors
@@ -610,6 +760,7 @@ def parse_model(data: Mapping[str, Any]) -> Model:
         area,
         slots,
         options,
+        outlines,
     )
 
 
@@ -627,17 +778,18 @@ def config_rows(model: Model) -> tuple[ConfigRow, ...]:
     """
     rows = []
     for config in model.configs:
-        tiles = tile_count(config)
-        area = tiles * model.tile_area
+        area, tags = model.config_area(config)
         usable = area * model.utilisation.value
-        rows.append(
-            ConfigRow(config, tiles, area, usable, usable >= model.cell_area.value - EPSILON)
-        )
+        fits = usable >= model.cell_area.value - EPSILON
+        rows.append(ConfigRow(config, tile_count(config), area, usable, fits, tags))
     return tuple(sorted(rows, key=lambda row: (row.area, row.config)))
 
 
 def rank_options(model: Model, gap: float) -> tuple[tuple[OptionRow, ...], bool, float]:
     """Rank options by saving and mark where they close the gap.
+
+    Only the first (largest) option of each exclusive group counts towards
+    the cumulative saving; its alternatives are listed but not added.
 
     Args:
         model: The validated model.
@@ -649,7 +801,13 @@ def rank_options(model: Model, gap: float) -> tuple[tuple[OptionRow, ...], bool,
     ordered = sorted(model.options, key=lambda o: (-o.saving.value, o.name))
     rows: list[OptionRow] = []
     cumulative, tags, closed = 0.0, (), gap <= EPSILON
+    seen: set[str] = set()
     for option in ordered:
+        if option.group is not None and option.group in seen:
+            closes = f"Alternative (group {option.group})"
+            rows.append(OptionRow(option, cumulative, tags, closes, counted=False))
+            continue
+        seen.update({option.group} if option.group is not None else set())
         cumulative += option.saving.value
         tags = merge_tags(tags, option.saving.tags)
         if closed:
@@ -661,6 +819,27 @@ def rank_options(model: Model, gap: float) -> tuple[tuple[OptionRow, ...], bool,
         rows.append(OptionRow(option, cumulative, tags, closes))
     remaining = 0.0 if closed else gap - cumulative
     return tuple(rows), closed and gap > EPSILON, remaining
+
+
+def selected_fit(model: Model) -> SelectedFit | None:
+    """Rerun the fit with the savings of the options marked ``selected = true``.
+
+    Args:
+        model: The validated model.
+
+    Returns:
+        The fit after the selected savings, or ``None`` when no option is selected.
+    """
+    chosen = tuple(option for option in model.options if option.selected)
+    if not chosen:
+        return None
+    saving = math.fsum(option.saving.value for option in chosen)
+    cell = Tagged(
+        max(0.0, model.cell_area.value - saving),
+        merge_tags(model.cell_area.tags, *(option.saving.tags for option in chosen)),
+    )
+    after = replace(model, cell_area=cell, options=())
+    return SelectedFit(tuple(option.name for option in chosen), cell, after, evaluate(after))
 
 
 def evaluate(model: Model) -> Result:
@@ -679,13 +858,13 @@ def evaluate(model: Model) -> Result:
         chosen = fitting or rows[-1]
         recommended = chosen.config
         capacity = chosen.usable
-        capacity_tags = merge_tags(model.tile_tags, model.utilisation.tags)
+        capacity_tags = merge_tags(chosen.tags, model.utilisation.tags)
         slots = 1 if fitting else math.ceil(round(cell / capacity, 9))
         fits = fitting is not None
         total = capacity * slots
     else:
         if model.fixed_tiles is not None:
-            base, base_tags = tile_count(model.fixed_tiles) * model.tile_area, model.tile_tags
+            base, base_tags = model.config_area(model.fixed_tiles)
         else:
             base, base_tags = model.fixed_area.value, model.fixed_area.tags  # type: ignore[union-attr]
         recommended, slots = model.fixed_tiles, model.slots
@@ -708,6 +887,7 @@ def evaluate(model: Model) -> Result:
         options=options,
         closed=closed,
         remaining=max(0.0, remaining),
+        selected=selected_fit(model),
     )
 
 
@@ -722,6 +902,7 @@ def unused_tags(model: Model) -> Tags:
     """
     values = [model.utilisation, model.tile_width, model.tile_height, model.cell_area]
     values += [model.fixed_area] if model.fixed_area is not None else []
+    values += [v for outline in model.outlines for v in (outline.width, outline.height)]
     values += [option.saving for option in model.options]
     used = {tag for value in values for tag in value.tags}
     return merge_tags(tag for tag, _ in model.tags if tag not in used)
@@ -797,8 +978,9 @@ def _options_lines(result: Result) -> list[str]:
         ]
         for rank, row in enumerate(result.options, start=1):
             saving = row.option.saving
+            group = f" (group {row.option.group})" if row.option.group else ""
             lines.append(
-                f"| {rank} | {row.option.name} | {area_text(saving.value)} "
+                f"| {rank} | {row.option.name}{group} | {area_text(saving.value)} "
                 f"{format_tags(saving.tags)} | {area_text(row.cumulative)} "
                 f"{format_tags(row.tags)} | {row.closes} | {row.option.impact or 'n/a'} |"
             )
@@ -813,13 +995,48 @@ def _options_lines(result: Result) -> list[str]:
     if result.closed:
         last = next(i for i, row in enumerate(result.options, start=1) if row.closes == "Yes")
         chosen = "option 1 closes" if last == 1 else f"options 1 to {last} close"
-        return lines + ["", f"Selected: {chosen} the gap; record the choice as an ADR."]
+        return lines + [
+            "",
+            f"By saving alone, {chosen} the gap. Choose by impact as well: mark the chosen "
+            "options selected = true, rerun, and record the choice as an ADR.",
+        ]
     tags = format_tags(result.options[-1].tags)
     return lines + [
         "",
         f"Not closed: the options leave {area_text(result.remaining)} {tags}; add slots, a "
         "larger configuration or pilot only the critical block, and record the choice as an ADR.",
     ]
+
+
+def _selected_lines(model: Model, result: Result) -> list[str]:
+    """Render the fit after the options marked ``selected = true``.
+
+    Args:
+        model: The validated model.
+        result: The fit result.
+
+    Returns:
+        Markdown lines; none when no option is selected.
+    """
+    after = result.selected
+    if after is None:
+        return []
+    cell = after.cell_area
+    head = (
+        f"Selected fit (options marked selected = true): {', '.join(after.names)}; cell area "
+        f"{area_text(cell.value)} {format_tags(cell.tags)}; "
+    )
+    tags = format_tags(merge_tags(after.result.capacity_tags, cell.tags))
+    if model.mode == "estimate":
+        body = _summary(after.model, after.result)
+    elif after.result.fits:
+        body = f"fits: headroom {area_text(after.result.headroom)} {tags}."
+    else:
+        body = (
+            f"still a gap of {area_text(after.result.gap)} {tags}; select more options or "
+            "change the fixed size."
+        )
+    return ["", head + body]
 
 
 def render_markdown(model: Model, result: Result, source_name: str) -> str:
@@ -834,7 +1051,12 @@ def render_markdown(model: Model, result: Result, source_name: str) -> str:
         Markdown text for the ``## Shuttle options`` section.
     """
     tile_tags = format_tags(model.tile_tags)
-    util_tags = format_tags(merge_tags(model.tile_tags, model.utilisation.tags))
+    util = model.utilisation.tags
+    outline_note = (
+        " Configurations with a block outline in [tile.outlines] use it instead of W x H tiles."
+        if model.outlines
+        else ""
+    )
     lines = [
         f"<!-- Generated by tile_fit.py from {source_name}. Edit the TOML and re-run; "
         "do not hand-edit this block. -->",
@@ -842,18 +1064,20 @@ def render_markdown(model: Model, result: Result, source_name: str) -> str:
         f"Tile: {model.tile_width.value:g} x {model.tile_height.value:g} um = "
         f"{area_text(model.tile_area)} per tile {tile_tags}; utilisation "
         f"{percent(model.utilisation.value)} {format_tags(model.utilisation.tags)}; cell area "
-        f"{area_text(model.cell_area.value)} {format_tags(model.cell_area.tags)}.",
+        f"{area_text(model.cell_area.value)} {format_tags(model.cell_area.tags)}.{outline_note}",
         "",
         "| Configuration | Tiles | Area | Usable at utilisation | Fits |",
         "| --- | --- | --- | --- | --- |",
         *(
-            f"| {r.config} | {r.tiles} | {area_text(r.area)} {tile_tags} | "
-            f"{area_text(r.usable)} {util_tags} | {'Yes' if r.fits else 'No'} |"
+            f"| {r.config} | {r.tiles} | {area_text(r.area)} {format_tags(r.tags)} | "
+            f"{area_text(r.usable)} {format_tags(merge_tags(r.tags, util))} | "
+            f"{'Yes' if r.fits else 'No'} |"
             for r in result.rows
         ),
         "",
         _summary(model, result),
         *_options_lines(result),
+        *_selected_lines(model, result),
     ]
     return "\n".join(lines) + "\n"
 
@@ -868,6 +1092,20 @@ def result_to_dict(model: Model, result: Result) -> dict[str, Any]:
     Returns:
         Plain dictionaries, lists, strings, numbers, booleans and ``None``.
     """
+    after = result.selected
+    selected = (
+        None
+        if after is None
+        else {
+            "names": list(after.names),
+            "cell_area_mm2": after.cell_area.value,
+            "recommended": after.result.recommended,
+            "slots": after.result.slots,
+            "fits": after.result.fits,
+            "gap_mm2": after.result.gap,
+            "headroom_mm2": after.result.headroom,
+        }
+    )
     return {
         "mode": model.mode,
         "tile_area_mm2": model.tile_area,
@@ -896,11 +1134,15 @@ def result_to_dict(model: Model, result: Result) -> dict[str, Any]:
                 "cumulative_mm2": row.cumulative,
                 "closes": row.closes,
                 "impact": row.option.impact,
+                "group": row.option.group,
+                "counted": row.counted,
+                "selected": row.option.selected,
             }
             for row in result.options
         ],
         "closed": result.closed,
         "remaining_mm2": result.remaining,
+        "selected": selected,
         "unused_tags": list(unused_tags(model)),
     }
 
@@ -947,7 +1189,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     parser.add_argument(
-        "--strict", action="store_true", help="exit 1 when the design does not fit in one slot"
+        "--strict",
+        action="store_true",
+        help="exit 1 when the design (after any selected options) does not fit in one slot",
     )
     return parser
 
@@ -979,7 +1223,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(result_to_dict(model, result), indent=2))
     else:
         print(render_markdown(model, result, path.name), end="")
-    return 1 if args.strict and not (result.fits and result.slots == 1) else 0
+    final = result.selected.result if result.selected is not None else result
+    return 1 if args.strict and not (final.fits and final.slots == 1) else 0
 
 
 if __name__ == "__main__":

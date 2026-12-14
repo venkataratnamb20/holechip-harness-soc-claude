@@ -16,7 +16,10 @@ Reads the Scorecard machine table of ``docs/product-research/competition/scoreca
   method sentence tagged with the multiplier assumption's ``[A#]``;
 * in ``check``, flags template sample or placeholder text left in the file;
 * builds the KPI gap table against ``OURS`` and the candidate differentiators;
-* emits a Mermaid ``quadrantChart`` positioning matrix for two criteria.
+  on a tied best score it names a competitor whose ``## Score basis`` cell
+  holds a published value rather than a neutral score for a missing one;
+* emits a Mermaid ``quadrantChart`` positioning matrix for two criteria, with
+  a lower-is-better axis (power, latency, price) labelled from high to low.
 
 Optional tables read from the same file (none is a contract machine table):
 
@@ -98,14 +101,21 @@ _HEADING = re.compile(r"^(#{1,6})\s")
 _UNSAFE_LABEL = re.compile(r"[^A-Za-z0-9 _./-]")
 _SAMPLE_MARK = re.compile(r"\(\s*EXAMPLE\s*\)|\bEXAMPLE\s*:?")
 #: Template sample and placeholder markers that must not survive into a project file.
+#: Upper-case EXAMPLE only (as in lib/npu_harness/validators.py): lower-case
+#: "(example)" is prose, such as an author cell "product owner (example)".
 _MARKERS = (
-    re.compile(r"\bEXAMPLE\b"),
-    re.compile(r"\(example", re.IGNORECASE),
+    re.compile(r"(?<![\w])EXAMPLE(?![\w])"),
     re.compile(r"\(placeholder\)", re.IGNORECASE),
     re.compile(r"\{\{"),
     re.compile(r"<[A-Za-z][^<>\n]*>"),
 )
 _ASSUMPTION_ITEM = re.compile(r"^\s*(?:[-*+]|\d+\.)\s*\[(A\d+)\]\s*(.*)$")
+#: Score-basis wording that marks a neutral score for a value nobody published.
+_UNPUBLISHED = re.compile(
+    r"\b(?:neutral|not published|unpublished|no published|no figure|not stated|not disclosed)\b",
+    re.IGNORECASE,
+)
+BASIS_HEADING = "## Score basis"
 
 Row = tuple[str, ...]
 RawTable = tuple[Row, tuple[Row, ...]]
@@ -170,10 +180,13 @@ class Gap:
         criterion: Criterion name.
         weight: Criterion weight.
         ours: OURS score.
-        best_product: Competitor with the highest score (first on ties).
+        best_product: Competitor with the highest score; on ties, the first
+            whose score rests on a published value, else the first.
         best: That competitor's score.
         gap: ``ours - best``; positive means OURS leads.
         verdict: ``Lead``, ``Parity`` or ``Gap``.
+        best_unpublished: Whether the best score is a neutral score for a
+            value the competitor did not publish.
     """
 
     criterion: str
@@ -183,6 +196,7 @@ class Gap:
     best: float
     gap: float
     verdict: str
+    best_unpublished: bool = False
 
 
 # --- Markdown tables -----------------------------------------------------------
@@ -507,8 +521,9 @@ def with_profile(card: Scorecard, weights: Mapping[str, float]) -> Scorecard:
 def template_markers(text: str) -> tuple[int, ...]:
     """Return the lines that still hold template sample or placeholder text.
 
-    Markers: upper-case ``EXAMPLE``, ``(example``, ``(placeholder)``, ``{{``,
-    ``<word ...>`` placeholders, and a table cell that is exactly ``example``.
+    Markers: upper-case ``EXAMPLE``, ``(placeholder)``, ``{{``, ``<word ...>``
+    placeholders, and a table cell that is exactly ``example``; lower-case
+    prose such as "product owner (example)" is not a marker.
     Fenced code and HTML comments are ignored.
 
     Args:
@@ -596,6 +611,47 @@ def missing_automotive_criteria(card: Scorecard) -> tuple[str, ...]:
     """
     names = " ".join(c.name for c in card.criteria).casefold()
     return tuple(term for term in AUTOMOTIVE_TERMS if term.casefold() not in names)
+
+
+def basis_key(name: str) -> str:
+    """Return the key that matches a criterion to its ``## Score basis`` row.
+
+    The basis table often shortens the criterion name, so a trailing
+    parenthetical is dropped on both sides (``Power (W)`` matches ``Power``).
+
+    Args:
+        name: Criterion text from either table.
+
+    Returns:
+        The normalised key.
+    """
+    return criterion_key(name.split(" (", 1)[0])
+
+
+def unpublished_cells(text: str) -> frozenset[tuple[str, str]]:
+    """Find score-basis cells that stand for a value nobody published.
+
+    Reads the tables of the ``## Score basis`` section (``| Criterion |
+    <products...> |``). A cell counts when it says ``neutral``, ``not
+    published``, ``no figure``, ``not stated`` or similar.
+
+    Args:
+        text: The scorecard document.
+
+    Returns:
+        ``(basis key, product)`` pairs; empty without a score-basis section.
+    """
+    section = section_text(text, BASIS_HEADING)
+    if section is None:
+        return frozenset()
+    return frozenset(
+        (basis_key(row[0]), product)
+        for header, rows in iter_tables(section)
+        if header and header[0] == "Criterion"
+        for row in rows
+        for product, cell in zip(header[1:], row[1:], strict=False)
+        if _UNPUBLISHED.search(cell)
+    )
 
 
 def parse_mvp(text: str) -> dict[str, str]:
@@ -802,6 +858,7 @@ def gaps(
     card: Scorecard,
     band: float = DEFAULT_BAND,
     mvp_scaled: Mapping[str, str] | None = None,
+    unpublished: frozenset[tuple[str, str]] = frozenset(),
 ) -> tuple[Gap, ...]:
     """Compare OURS with the best competitor on every criterion.
 
@@ -810,6 +867,9 @@ def gaps(
         band: Lead or lag (score points) needed for ``Lead`` or ``Gap``.
         mvp_scaled: Criterion keys the MVP scales on purpose (see
             :func:`parse_mvp`); a gap there is ``Gap (MVP scale)``.
+        unpublished: ``(basis key, product)`` cells scored neutrally for a
+            missing value (see :func:`unpublished_cells`); on a tied best
+            score a published value wins.
 
     Returns:
         One gap per criterion, in document order.
@@ -824,7 +884,12 @@ def gaps(
     rivals = [i for i, p in enumerate(card.products) if p != OURS]
     found: list[Gap] = []
     for c in card.criteria:
-        best_index = max(rivals, key=lambda i: (c.scores[i], -i))
+        key = basis_key(c.name)
+
+        def rank(i: int, c: Criterion = c, key: str = key) -> tuple[float, bool, int]:
+            return c.scores[i], (key, card.products[i]) not in unpublished, -i
+
+        best_index = max(rivals, key=rank)
         delta = c.scores[ours_index] - c.scores[best_index]
         verdict = "Lead" if delta >= band - 1e-9 else "Gap" if delta <= -band + 1e-9 else "Parity"
         if verdict == "Gap" and criterion_key(c.name) in scaled:
@@ -838,6 +903,7 @@ def gaps(
                 c.scores[best_index],
                 delta,
                 verdict,
+                (key, card.products[best_index]) in unpublished,
             )
         )
     return tuple(found)
@@ -894,14 +960,45 @@ def _short(name: str) -> str:
     return _label(name.split(" (", 1)[0])
 
 
-def quadrant_chart(card: Scorecard, x: str, y: str, title: str = "Positioning") -> str:
+def _phrase(text: str) -> str:
+    """Lower-case the first letter for use after Low or High, keeping acronyms."""
+    first = text.split(" ", 1)[0]
+    if len(first) > 1 and (first[1].isupper() or first[1].isdigit()):
+        return text
+    return text[:1].lower() + text[1:]
+
+
+def _axis(short: str, lower_is_better: bool) -> str:
+    """Axis text from the low-score end to the high-score end."""
+    words = _phrase(short)
+    return f"High {words} --> Low {words}" if lower_is_better else f"Low {words} --> High {words}"
+
+
+def _only(short: str, lower_is_better: bool) -> str:
+    """Quadrant text for a product that is strong on one criterion only."""
+    return f"Low {_phrase(short)} only" if lower_is_better else f"{short} only"
+
+
+def quadrant_chart(
+    card: Scorecard,
+    x: str,
+    y: str,
+    title: str = "Positioning",
+    x_lower_is_better: bool = False,
+    y_lower_is_better: bool = False,
+) -> str:
     """Render a Mermaid quadrantChart from two criteria (score / 10).
+
+    A higher score is always better, so for a lower-is-better metric (power,
+    latency, energy per inference, price) the axis runs from high to low.
 
     Args:
         card: The scorecard.
         x: Criterion name or prefix for the x axis.
         y: Criterion name or prefix for the y axis.
         title: Chart title.
+        x_lower_is_better: The x criterion's metric is better when lower.
+        y_lower_is_better: The y criterion's metric is better when lower.
 
     Returns:
         A fenced ``mermaid`` code block.
@@ -916,12 +1013,12 @@ def quadrant_chart(card: Scorecard, x: str, y: str, title: str = "Positioning") 
         "```mermaid",
         "quadrantChart",
         f"    title {_label(title)}",
-        f"    x-axis Low {xs} --> High {xs}",
-        f"    y-axis Low {ys} --> High {ys}",
+        f"    x-axis {_axis(xs, x_lower_is_better)}",
+        f"    y-axis {_axis(ys, y_lower_is_better)}",
         "    quadrant-1 Strong on both",
-        f"    quadrant-2 {ys} only",
+        f"    quadrant-2 {_only(ys, y_lower_is_better)}",
         "    quadrant-3 Weak on both",
-        f"    quadrant-4 {xs} only",
+        f"    quadrant-4 {_only(xs, x_lower_is_better)}",
         *points,
         "```",
     ]
@@ -1034,7 +1131,7 @@ def render_gaps(found: Sequence[Gap]) -> str:
             g.criterion,
             f"{g.weight:.2f}",
             f"{g.ours:g}",
-            g.best_product,
+            f"{g.best_product} (no published value)" if g.best_unpublished else g.best_product,
             f"{g.best:g}",
             _signed(g.gap),
             g.verdict,
@@ -1241,6 +1338,12 @@ def _parser() -> argparse.ArgumentParser:
     quad.add_argument("--x", required=True, help="criterion (name or prefix) for the x axis")
     quad.add_argument("--y", required=True, help="criterion (name or prefix) for the y axis")
     quad.add_argument("--title", default="Positioning (scores / 10)")
+    quad.add_argument(
+        "--x-lower-is-better", action="store_true", help="x metric is better when lower (power)"
+    )
+    quad.add_argument(
+        "--y-lower-is-better", action="store_true", help="y metric is better when lower (power)"
+    )
     score = sub.add_parser("score", help="0-10 score of VALUE relative to BEST")
     score.add_argument("value", type=float)
     score.add_argument("best", type=float)
@@ -1256,7 +1359,7 @@ def _run(args: argparse.Namespace) -> int:
     text = _read(args.path)
     if args.command == "gaps":
         scaled = parse_mvp(text)
-        found = gaps(parse_scorecard(text), args.band, scaled)
+        found = gaps(parse_scorecard(text), args.band, scaled, unpublished_cells(text))
         leads = differentiators(found)
         print(render_gaps(found))
         print(f"Candidate differentiators (OURS leads the best competitor by >= {args.band:g}):")
@@ -1273,7 +1376,15 @@ def _run(args: argparse.Namespace) -> int:
             print("\n".join(deliberate))
         return 0
     if args.command == "quadrant":
-        print(quadrant_chart(parse_scorecard(text), args.x, args.y, args.title), end="")
+        chart = quadrant_chart(
+            parse_scorecard(text),
+            args.x,
+            args.y,
+            args.title,
+            args.x_lower_is_better,
+            args.y_lower_is_better,
+        )
+        print(chart, end="")
         return 0
     competitors_text = _read(args.competitors) if args.competitors else None
     overrides = parse_multiplier_arg(args.multipliers)

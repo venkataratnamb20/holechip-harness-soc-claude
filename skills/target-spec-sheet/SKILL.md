@@ -90,6 +90,7 @@ Spec tables use this exact header (contract §4):
 ## Quality checks
 
 ```bash
+npu-trace evidence docs/product-research/requirements/target-spec-sheet.md   # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace validate docs/product-research/requirements/target-spec-sheet.md
 npu-trace matrix --write
 npu-gate check G2
@@ -103,6 +104,7 @@ npu-gate check G2
 
 ## Pitfalls
 
+- **Evidence tags.** One tag in a row covers every number repeated in that row; do not copy it into every cell. Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval. `npu-trace evidence` lists numbers without a tag or trace ID; it is the evidence check behind G1-H11 and G2-H14.
 - **New numbers in the spec sheet.** Every value must already exist in the SRS, the budget, the power-state or interface spec, or a cited source; the spec sheet summarizes, it does not decide. A missing headline figure means a missing REQ.
 - **Calling it a datasheet.** Status `Datasheet` fails the check; a target sheet has no measured limits.
 - **Peak-only rows.** Peak TOPS or peak power without sustained throughput on a named workload and an always-on average misleads.
