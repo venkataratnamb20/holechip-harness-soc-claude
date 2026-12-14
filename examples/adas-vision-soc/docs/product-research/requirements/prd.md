@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-PRD | 0.1 | Draft | 2026-12-14 | requirements-engineer |
+| ADASVISIONSOC-PR-PRD | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Product:** AVS-1 automotive front-camera vision SoC (minimum viable product)
 **Accountable:** chief-architect
@@ -125,3 +125,4 @@ These are the MoSCoW "won't have this time" items; they are not rows in the PRD 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | requirements-engineer | First draft from the frozen MRD: 23 product requirements, seven use cases, release criteria |
+| 1.0 | 2026-12-14 | product-owner | Approved for G2 (auto) |

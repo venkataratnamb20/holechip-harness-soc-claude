@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-SRS | 0.3 | Draft | 2026-12-14 | requirements-engineer |
+| ADASVISIONSOC-PR-SRS | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Product:** AVS-1 automotive front-camera vision SoC (minimum viable product)
 **Accountable:** chief-architect
@@ -277,3 +277,4 @@ None.
 | 0.1 | 2026-12-14 | requirements-engineer | First draft from the PRD: 79 requirements across PERF, NUM, MEM, PWR, AREA, CLK, IF, SAF, SEC, SW, DBG, REL, PKG and PROC; safety goals SG-01 and SG-02 |
 | 0.2 | 2026-12-14 | requirements-engineer | Added REQ-PWR-006 (pilot clock-stopped power), REQ-PWR-007 (standby exit) and REQ-PWR-008 (cold boot) for the PPA budget's trees; 82 requirements |
 | 0.3 | 2026-12-14 | requirements-engineer | Rows set to Approved after the chief architect's review with the PPA budget and target spec sheet; trace matrix clean |
+| 1.0 | 2026-12-14 | product-owner | Approved for G2 (auto) |

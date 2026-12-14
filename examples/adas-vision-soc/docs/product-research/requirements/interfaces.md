@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-INTERFACES | 0.1 | Draft | 2026-12-14 | requirements-engineer |
+| ADASVISIONSOC-PR-INTERFACES | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Reads:** `srs.md` (REQ-IF, REQ-MEM, REQ-DBG rows) [S1] and `ppa-budget.md` (DRAM bandwidth tree) [S2]. Decisions in ADR-0004.
 
@@ -78,3 +78,4 @@
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | requirements-engineer | First draft: 11 production interfaces, 4 pilot interfaces with pin map, from the SRS and the DRAM bandwidth budget |
+| 1.0 | 2026-12-14 | product-owner | Approved for G2 (auto) |

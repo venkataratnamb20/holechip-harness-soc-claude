@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-POWER-STATES | 0.1 | Draft | 2026-12-14 | requirements-engineer |
+| ADASVISIONSOC-PR-POWER-STATES | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Integration:** AVS-1 sits in a windscreen camera module powered by an external safety PMIC and woken over CAN-FD; the vehicle's network management decides when the camera runs. **Numbers from:** `ppa-budget.md` (power and transition trees) [S1]; requirements in `srs.md` [S2].
 
@@ -71,3 +71,4 @@ One operating point in the MVP: the CNN engine, CPUs and image pipeline run at f
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | requirements-engineer | First draft: five production states, two pilot states, transitions and duty-cycle average from the PPA budget |
+| 1.0 | 2026-12-14 | product-owner | Approved for G2 (auto) |

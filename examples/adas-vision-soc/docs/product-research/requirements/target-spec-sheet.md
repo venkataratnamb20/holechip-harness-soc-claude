@@ -2,10 +2,10 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-TARGET-SPEC-SHEET | 0.1 | Draft | 2026-12-14 | chief-architect |
+| ADASVISIONSOC-PR-TARGET-SPEC-SHEET | 1.0 | Approved | 2026-12-14 | chief-architect |
 
 **Product:** AVS-1 automotive front-camera vision SoC for L2 and single-camera L2+ (minimum viable product)
-**Revision:** 0.1
+**Revision:** 1.0
 **Date:** 2026-12-14
 **Status:** Target
 **Derived from:** `docs/product-research/requirements/srs.md` (0.2), `docs/product-research/requirements/ppa-budget.md` (0.1), `docs/product-research/requirements/power-states.md` (0.1), `docs/product-research/requirements/interfaces.md` (0.1), `docs/product-research/competition/scorecard.md` (1.0)
@@ -210,3 +210,4 @@ None of this file's own: every value comes from the SRS, the budget, the interfa
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | chief-architect | First draft: 68 production and 16 pilot rows, Safety rows for ASIL B, SPFM, LFM, PMHF and AEC-Q100 Grade 2, MVP scale, competitor comparison, chief-architect sign-off |
+| 1.0 | 2026-12-14 | product-owner | Approved for G2 (auto) |

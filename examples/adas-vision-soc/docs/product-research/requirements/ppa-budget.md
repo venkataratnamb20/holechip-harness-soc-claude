@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-PR-PPA-BUDGET | 0.1 | Draft | 2026-12-14 | chief-architect |
+| ADASVISIONSOC-PR-PPA-BUDGET | 1.0 | Approved | 2026-12-14 | chief-architect |
 
 **Product:** AVS-1 automotive front-camera vision SoC
 **Inputs:** `docs/product-research/requirements/srs.md`, `docs/product-research/concept/workload-catalogue.md` (1.0), `docs/product-research/concept/nre-cost-model.md` (1.0)
@@ -326,3 +326,4 @@ Every tree closes. Trees with zero headroom (pilot power, worst-case production 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | chief-architect | First draft: pilot area, power, idle and latency trees; production power, typical, idle, standby, area, SRAM, DRAM bandwidth, latency and transition trees |
+| 1.0 | 2026-12-14 | product-owner | Approved for G2 (auto) |
