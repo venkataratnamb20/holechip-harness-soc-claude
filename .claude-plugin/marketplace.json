@@ -1,0 +1,15 @@
+{
+  "name": "holechip",
+  "description": "holechip chip-design harnesses for Claude Code.",
+  "owner": {
+    "name": "venkataratnamb20",
+    "url": "https://github.com/venkataratnamb20"
+  },
+  "plugins": [
+    {
+      "name": "npu",
+      "source": "./",
+      "description": "Gate-driven NLP NPU harness: product research to silicon on open-source tools. Phase 1 covers ideation, market research, competitor analysis, requirements and the target spec sheet."
+    }
+  ]
+}

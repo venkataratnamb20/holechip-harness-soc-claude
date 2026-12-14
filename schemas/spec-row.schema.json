@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/holechip/holechip-harness-soc-claude/schemas/spec-row.schema.json",
+  "title": "Target spec-sheet row (Spec table in docs/requirements/target-spec-sheet.md)",
+  "description": "One row of the Spec machine table as emitted by npu_harness.tables.row_records. Empty values are written as an em dash; at least one of Min, Typ and Max holds a value (checked in code).",
+  "type": "object",
+  "required": [
+    "ID",
+    "Category",
+    "Parameter",
+    "Min",
+    "Typ",
+    "Max",
+    "Unit",
+    "Conditions",
+    "Req",
+    "Basis",
+    "Confidence"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ID": {
+      "type": "string",
+      "pattern": "^SPEC-[0-9]{3,}$"
+    },
+    "Category": {
+      "enum": [
+        "Compute",
+        "Numerics",
+        "Memory",
+        "Interfaces",
+        "Power",
+        "Thermal",
+        "Process",
+        "Package",
+        "Area",
+        "Clock",
+        "Software",
+        "Security",
+        "Reliability",
+        "Debug"
+      ]
+    },
+    "Parameter": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Min": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Typ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Max": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Conditions": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Req": {
+      "description": "One or more comma-separated REQ- IDs.",
+      "type": "string",
+      "pattern": "^\\s*REQ-[A-Z]+-[0-9]{3,}(\\s*,\\s*REQ-[A-Z]+-[0-9]{3,})*\\s*$"
+    },
+    "Basis": {
+      "description": "An [S#] source, an [A#] assumption, a WL- or a COMP- ID.",
+      "type": "string",
+      "pattern": "(\\[[SA][0-9]+\\]|WL-[0-9]{2,}|COMP-[a-z0-9]+)"
+    },
+    "Confidence": {
+      "enum": [
+        "High",
+        "Medium",
+        "Low"
+      ]
+    }
+  }
+}

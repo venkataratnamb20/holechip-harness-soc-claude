@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/holechip/holechip-harness-soc-claude/schemas/requirement.schema.json",
+  "title": "System requirement row (SRS table in docs/requirements/srs.md)",
+  "description": "One row of the SRS machine table as emitted by npu_harness.tables.row_records: header text to trimmed cell text. npu_harness.validators applies the same rules plus the 'shall' and measurable-acceptance checks.",
+  "type": "object",
+  "required": [
+    "ID",
+    "Title",
+    "Requirement",
+    "Rationale",
+    "Source",
+    "Owner",
+    "Priority",
+    "Acceptance criterion",
+    "Verification",
+    "Status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ID": {
+      "type": "string",
+      "pattern": "^REQ-(PERF|PWR|AREA|MEM|NUM|IF|SW|SEC|PKG|REL|DBG|CLK|PROC)-[0-9]{3,}$"
+    },
+    "Title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Requirement": {
+      "type": "string",
+      "pattern": "\\b([Ss]hall|SHALL)\\b"
+    },
+    "Rationale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Source": {
+      "description": "One or more comma-separated PR- or MR- IDs.",
+      "type": "string",
+      "pattern": "^\\s*(PR-[0-9]{3,}|MR-[0-9]{3,})(\\s*,\\s*(PR-[0-9]{3,}|MR-[0-9]{3,}))*\\s*$"
+    },
+    "Owner": {
+      "enum": [
+        "cad-engineer",
+        "product-manager",
+        "competitive-analyst",
+        "requirements-engineer",
+        "chief-architect",
+        "program-manager",
+        "gate-reviewer",
+        "research-librarian"
+      ]
+    },
+    "Priority": {
+      "enum": [
+        "Must",
+        "Should",
+        "Could"
+      ]
+    },
+    "Acceptance criterion": {
+      "description": "Measurable: a number, a comparison or the word 'pass'.",
+      "type": "string",
+      "pattern": "([0-9]|>=|<=|[<>=±≥≤]|\\b([Pp]ass|PASS)\\b)"
+    },
+    "Verification": {
+      "enum": [
+        "Test",
+        "Analysis",
+        "Inspection",
+        "Demonstration",
+        "Simulation"
+      ]
+    },
+    "Status": {
+      "enum": [
+        "Draft",
+        "Proposed",
+        "Approved",
+        "Frozen"
+      ]
+    }
+  }
+}

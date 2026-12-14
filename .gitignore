@@ -14,7 +14,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# lib/ holds the plugin's own Python library (lib/npu_harness), so it is tracked.
 lib64/
 parts/
 sdist/

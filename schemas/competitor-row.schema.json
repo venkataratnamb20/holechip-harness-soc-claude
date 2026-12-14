@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/holechip/holechip-harness-soc-claude/schemas/competitor-row.schema.json",
+  "title": "Competitor row (Competitor table in docs/competition/competitors.md)",
+  "description": "One row of the Competitor machine table as emitted by npu_harness.tables.row_records. Unknown values are written n/a, never left blank.",
+  "type": "object",
+  "required": [
+    "ID",
+    "Vendor",
+    "Product",
+    "Segment",
+    "Process",
+    "Peak TOPS",
+    "Precision",
+    "Power (W)",
+    "TOPS/W",
+    "Memory",
+    "Interfaces",
+    "Software",
+    "Source",
+    "Confidence"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ID": {
+      "type": "string",
+      "pattern": "^COMP-[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "Vendor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Product": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Segment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Process": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Peak TOPS": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Precision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Power (W)": {
+      "type": "string",
+      "minLength": 1
+    },
+    "TOPS/W": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Memory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Interfaces": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Software": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Source": {
+      "description": "A URL or an [S#] source tag.",
+      "type": "string",
+      "pattern": "(https?://\\S+|\\[S[0-9]+\\])"
+    },
+    "Confidence": {
+      "enum": [
+        "High",
+        "Medium",
+        "Low"
+      ]
+    }
+  }
+}

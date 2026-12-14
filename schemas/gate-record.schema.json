@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/holechip/holechip-harness-soc-claude/schemas/gate-record.schema.json",
+  "title": "npu gate decision record (.npu/gates/G<n>.json)",
+  "description": "Written by `npu-gate record`: the decision, who made it, and the check results it was based on.",
+  "type": "object",
+  "required": [
+    "gate",
+    "decision",
+    "mode",
+    "reviewer",
+    "decided_at",
+    "checks",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "gate": {
+      "type": "string",
+      "pattern": "^G([0-9]|1[0-2])$"
+    },
+    "decision": {
+      "enum": [
+        "pass",
+        "fail",
+        "waive"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "auto",
+        "review",
+        "approve"
+      ]
+    },
+    "reviewer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decided_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "passed",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    },
+    "freeze": {
+      "description": "The gate's freeze globs when it passed or was waived (empty for a fail). With frozen_hashes it is a manifest: a new file under these globs fails frozen_intact.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "frozen_hashes": {
+      "description": "SHA-256 of each existing file matched by the gate's freeze globs when it passed or was waived; updated when an ECO closes. The frozen_intact check compares them with the files on disk, and state.json keeps a digest of freeze plus frozen_hashes (gates.G<n>.frozen_digest).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "reopened_from": {
+      "description": "Status the gate had before `npu-gate record --reopen`.",
+      "enum": [
+        "passed",
+        "failed",
+        "waived"
+      ]
+    }
+  }
+}

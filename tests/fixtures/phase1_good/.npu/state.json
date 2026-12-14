@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "project": "hole-n1",
+  "profile": "edge",
+  "pdk": "ihp-sg13g2",
+  "flow": "open",
+  "stage": "S4",
+  "active": null,
+  "gates": {
+    "G0": {"status": "passed", "mode": "review", "decided_at": "2026-12-14T09:10:00Z", "record": ".npu/gates/G0.json", "frozen_digest": "5fbc40b9edfce96b38cea9847d2e69b4ad289b05a4522a72346a4c5967a2711a"},
+    "G1": {"status": "passed", "mode": "review", "decided_at": "2026-12-14T12:00:00Z", "record": ".npu/gates/G1.json", "frozen_digest": "4f1cea76a839f64bce21c774832e24e51a011bc97fc9892762867d6321cf1ec7"},
+    "G2": {"status": "passed", "mode": "review", "decided_at": "2026-12-14T16:00:00Z", "record": ".npu/gates/G2.json", "frozen_digest": "2b1c33ed9064961af347133c1300459f0175e6558ab6024f019202cdb94e9b62"},
+    "G3": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G4": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G5": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G6": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G7": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G8": {"status": "open", "mode": "approve", "decided_at": null, "record": null},
+    "G9": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G10": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G11": {"status": "open", "mode": "review", "decided_at": null, "record": null},
+    "G12": {"status": "open", "mode": "approve", "decided_at": null, "record": null}
+  },
+  "frozen": ["docs/business/mrd.md", "docs/requirements/**", "docs/business/**"],
+  "eco": []
+}

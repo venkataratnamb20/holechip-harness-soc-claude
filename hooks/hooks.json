@@ -1,0 +1,74 @@
+{
+  "description": "npu Phase 1 hooks: inject stage and gate state at session start, deny Write/Edit/NotebookEdit/Bash changes to project state and frozen paths (and ask the user before gate decisions and ECOs run in Bash), validate Phase 1 machine tables after each write, keep a stage command working until its gate checks pass, and announce state changes. Every handler exits 0 silently outside an npu project (no .npu/state.json).",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-state\" context --hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-guard\" --hook",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-guard\" --hook",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-trace\" validate --hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-gate\" exit-check --hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "FileChanged": [
+      {
+        "matcher": "state.json|gates.toml",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-state\" context --hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

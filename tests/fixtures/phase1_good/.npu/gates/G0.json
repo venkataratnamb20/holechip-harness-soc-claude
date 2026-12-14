@@ -1,0 +1,22 @@
+{
+  "gate": "G0",
+  "decision": "pass",
+  "mode": "review",
+  "reviewer": "lead",
+  "decided_at": "2026-12-14T09:10:00Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "3 artifacts present"
+    },
+    {
+      "id": "toolchain_lock",
+      "passed": true,
+      "detail": "toolchain.lock OK: python 3.12.3, git found"
+    }
+  ],
+  "notes": "",
+  "freeze": [],
+  "frozen_hashes": {}
+}

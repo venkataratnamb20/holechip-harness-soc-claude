@@ -1,0 +1,64 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "review",
+  "reviewer": "lead",
+  "decided_at": "2026-12-14T16:00:00Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/requirements/target-spec-sheet.md, docs/requirements/power-states.md, docs/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "8 budget rows in 2 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 5, PR 6, REQ 13, SPEC 13)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "",
+  "freeze": [
+    "docs/requirements/**",
+    "docs/business/**"
+  ],
+  "frozen_hashes": {
+    "docs/business/business-case.md": "21c30886bfef8977d1ee0cf63ceb303bf539550316e91bd0d3da8ee8c08decdc",
+    "docs/business/ideation.md": "514edabaa10ed7a463543e09f66d1adbe5bf4da03a22c2dbfdacb778294d5a5f",
+    "docs/business/market-sizing.md": "a68a5910f778573c7200c298b6dc90434e1310fd66717051bac56df9c88c6bd7",
+    "docs/business/mrd.md": "33a37fba6a07eeac92aa21a0070b33abd49c5a8908fc2db2e8f92f7fea6eba3d",
+    "docs/business/nre-cost-model.md": "03b9d5b09d784200e01ae4e969264807d98e5a8a68d39079148b996098b92698",
+    "docs/business/workload-catalogue.md": "4662750af6dc743cce9021b7a5b65c24503e9a4f2b76374a2ffaaf2cdbfeba93",
+    "docs/requirements/interfaces.md": "a6716900c5ff7f4563774421cf7f4472a7f3efdcb02d2deca6941674d1250862",
+    "docs/requirements/power-states.md": "22201def373f69a2b4428e05277c30ca862836eb043a03fa2a849d8303d779ed",
+    "docs/requirements/ppa-budget.md": "781013c045eef2e3c5a2b70953b8ff0fad96f4af1fede000bceb5e18badb62b5",
+    "docs/requirements/prd.md": "93059cb4eed5e01bf88c9973cdb1d5f8b00e931c45ff8aae9da12b73d0939c96",
+    "docs/requirements/srs.md": "4f3946d03a650d79e1ec455fa5ff5102b21c24ef732c449c2587b5c3e935671c",
+    "docs/requirements/target-spec-sheet.md": "bec76c57f3603e500c92216d56a9ad789b3565989108912e74d323d89e261fc4",
+    "docs/requirements/traceability.md": "a9f87b56f307e5388cf3f9e1acb0441540b63380a4eaf1b88b1af6e499f9acba"
+  }
+}

@@ -1,0 +1,186 @@
+# Default gate definitions for the npu plugin (Phase 1 contract, section 6).
+#
+# A chip project may override any gate in its own config/gates.toml; the CLIs
+# read the project file first and fall back to this file key by key, so a
+# project can change one field (for example `mode`) and keep the rest.
+#
+# Fields:
+#   name        gate title
+#   closes      sub-stage the gate closes
+#   next_stage  sub-stage that starts after a pass or waive ("" for none)
+#   mode        auto | review | approve
+#   artifacts   files that must exist (project-relative)
+#   checks      check IDs from lib/npu_harness/checks.py
+#   freeze      globs frozen after a pass or waive (** = any directories)
+#
+# G3-G12 are stubs until their phases are built: they carry no artifacts or
+# checks yet, so `npu-state init` can list every gate from G0 to G12, while
+# `npu-gate check|record` and `npu-state begin` refuse them as "not built".
+#
+# Every built gate runs state_valid (records present, schema-valid, matching
+# the decision and the state's frozen_digest); gates after G0 also run
+# frozen_intact. business_case_refreshed is advisory: a miss is a warning in
+# the check output and never fails G1.
+#
+# A project's config/gates.toml may only tighten these defaults: its
+# artifacts, checks and freeze lists are added to the plugin's (union), the
+# stricter mode wins, `closes` and `next_stage` cannot change, and an unknown
+# check ID is an error when the file is loaded.
+
+[G0]
+name = "Kickoff"
+closes = "S0"
+next_stage = "S1"
+mode = "review"
+artifacts = [".npu/state.json", "CLAUDE.md", "config/toolchain.lock"]
+checks = ["artifacts_exist", "state_valid", "toolchain_lock"]
+freeze = []
+
+[G1]
+name = "Concept approval"
+closes = "S2"
+next_stage = "S3"
+mode = "review"
+artifacts = [
+  "docs/business/ideation.md",
+  "docs/business/market-sizing.md",
+  "docs/business/workload-catalogue.md",
+  "docs/business/nre-cost-model.md",
+  "docs/business/business-case.md",
+  "docs/business/mrd.md",
+  "docs/competition/competitors.md",
+  "docs/competition/benchmarks.md",
+  "docs/competition/scorecard.md",
+  "docs/competition/competitive-brief.md",
+]
+checks = [
+  "artifacts_exist",
+  "state_valid",
+  "ideas_valid",
+  "workloads_valid",
+  "mrd_valid",
+  "mrd_differentiators",
+  "competitors_valid",
+  "scorecard_valid",
+  "business_case_refreshed",
+  "frozen_intact",
+  "no_placeholders",
+]
+freeze = ["docs/business/mrd.md"]
+
+[G2]
+name = "Spec freeze"
+closes = "S3"
+next_stage = "S4"
+mode = "review"
+artifacts = [
+  "docs/requirements/prd.md",
+  "docs/requirements/srs.md",
+  "docs/requirements/ppa-budget.md",
+  "docs/requirements/power-states.md",
+  "docs/requirements/interfaces.md",
+  "docs/requirements/target-spec-sheet.md",
+  "docs/requirements/traceability.md",
+]
+checks = [
+  "artifacts_exist",
+  "state_valid",
+  "prd_valid",
+  "srs_valid",
+  "spec_valid",
+  "budget_valid",
+  "trace_complete",
+  "frozen_intact",
+  "no_placeholders",
+]
+freeze = ["docs/requirements/**", "docs/business/**"]
+
+[G3]
+name = "Architecture review"
+closes = "S4"
+next_stage = "S5"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G4]
+name = "Micro-architecture review"
+closes = "S5"
+next_stage = "S6"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G5]
+name = "RTL freeze"
+closes = "S8"
+next_stage = "S9"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G6]
+name = "Verification complete"
+closes = "S7"
+next_stage = "S12"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G7]
+name = "Netlist freeze"
+closes = "S9"
+next_stage = "S10"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G8]
+name = "Tapeout readiness"
+closes = "S11"
+next_stage = "S12"
+mode = "approve"
+artifacts = []
+checks = []
+freeze = []
+
+[G9]
+name = "Post-silicon readiness"
+closes = "S13"
+next_stage = "S14"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G10]
+name = "Validated samples"
+closes = "S14"
+next_stage = "S15"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G11]
+name = "Qualification complete"
+closes = "S15"
+next_stage = "S16"
+mode = "review"
+artifacts = []
+checks = []
+freeze = []
+
+[G12]
+name = "Production release"
+closes = "S16"
+next_stage = ""
+mode = "approve"
+artifacts = []
+checks = []
+freeze = []
