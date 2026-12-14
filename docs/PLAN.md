@@ -50,7 +50,7 @@ The strawman below is the starting point for S3. Each line becomes a `REQ-*` ent
 - **Host independence:** an on-chip scheduler so the host CPU can sleep during inference. [NXP AN14700](https://www.nxp.com/docs/en/application-note/AN14700.pdf) shows the cost of an always-on host.
 - **Interfaces:** PCIe Gen4/5 x4 for a module, or AXI for an IP; JTAG and IJTAG debug access.
 - **Software:** ONNX and PyTorch import; a compiler with CPU fallback; a version-locked runtime; llama.cpp, ONNX Runtime GenAI and vLLM paths.
-- **Proof:** [MLPerf Inference Edge](https://mlcommons.org/benchmarks/inference-edge/) llama3.1-8b-edge and [MLPerf Client](https://mlcommons.org/benchmarks/client/) v2.5 (Qwen3-8B, Phi-4-mini), with TTFT, tokens/s and tokens/J reported at fixed settings.
+- **Proof:** [MLPerf Inference Edge](https://mlcommons.org/benchmarks/inference-edge/) llama3.1-8b (edge category) and [MLPerf Client](https://mlcommons.org/benchmarks/client/) v2.5 (Qwen3-8B, Phi-4-mini), with TTFT, tokens/s and tokens/J reported at fixed settings.
 
 **Pilot target on an open PDK.** The first tapeout is a scaled tile of the production architecture. Stage 1 sizes it to the shuttle's area and the PDK's speed.
 
@@ -294,7 +294,7 @@ The harness has 29 subagents in `agents/`: one per role, plus `gate-reviewer` an
 
 ## Skills
 
-The plugin ships 83 capability skills in `skills/<name>/SKILL.md`. Claude invokes these on its own; they are separate from the user-invoked stage commands in the next section.
+The plugin ships 86 capability skills in `skills/<name>/SKILL.md`. Claude invokes these on its own; they are separate from the user-invoked stage commands in the next section.
 
 - **Size.** Each skill stays under 500 lines and keeps scripts, templates and references in its own folder, per the [skills docs](https://code.claude.com/docs/en/skills).
 - **Auto-activation.** Skills with a file pattern load automatically through the `paths` frontmatter when a matching file is opened.
@@ -317,6 +317,9 @@ The plugin ships 83 capability skills in `skills/<name>/SKILL.md`. Claude invoke
 | `benchmark-normalization` | S2 | Put MLPerf and vendor claims on fixed model, lengths, precision, accuracy and SLO |
 | `competitor-scorecard` | S2 | Weighted scorecard per segment with an evidence-confidence multiplier; positioning matrix |
 | `mrd-writer` | S1–S3 | Market requirements document |
+| `product-ideation` | S1 | Problem framing and idea candidates scored on value, feasibility and differentiation; one is chosen to pursue |
+| `business-case` | S1, S2 | Go/no-go case from ideation, market, NRE and the S2 competitive summary; value scenarios for commercial, open-source or academic models |
+| `target-spec-sheet` | S3 | Datasheet-style target spec sheet; every row traces to a requirement and states its basis and confidence |
 | `prd-writer` | S3 | Product requirements in ISO/IEC/IEEE 29148 style |
 | `system-requirements-spec` | S3 | `REQ-*` IDs, acceptance criteria, verification method (auto on `docs/requirements/**`) |
 | `ppa-budget` | S3, S4 | Split performance, power and area into block budgets |
@@ -571,7 +574,7 @@ Build the plugin in six phases. Each phase ends with a gate passed on a small re
 
 1. **Skeleton and front office (S0–S3).**
    - Build: manifest, `/npu:init`, `/npu:status`, `/npu:gate`, the `npu-state` and `npu-gate` CLIs, hooks 1, 3, 9, 14 and 17, the strategy and requirements skills, and the GitHub, Linear, pdf and paper-search servers.
-   - Exit: the strawman spec passes G2 in review mode.
+   - Exit: the strawman spec passes G2 in review mode. Status (December 2026): built and evaluated on six open-source designs; see the Phase 1 contract and evaluation report in the repository.
 2. **Architecture and golden model (S4).**
    - Build: workload analysis, roofline, design-space exploration, `npu-perfmodel`, the golden model skill, and hooks 7 and 8.
    - Exit: G3 on a 1B-class language model at decode and prefill.

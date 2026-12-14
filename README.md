@@ -2,21 +2,63 @@
 
 Harness to design SOC using Claude.
 
-This is a Claude Code plugin, in planning, that takes an NLP inference NPU (transformer and LLM workloads) from concept to silicon. The flow runs as seven main stages on open-source tools, from product research through RTL, PnR, GDS release and post-silicon validation. The seven stages group all 17 sub-stages (S0 to S16) and 13 gate reviews (G0 to G12). Commercial production is a deferred track that keeps its place in the plan.
+This is a Claude Code plugin (`npu`) that takes an NLP inference NPU (transformer and LLM workloads), or another SoC, from concept to silicon. The flow runs as seven main stages on open-source tools, from product research through RTL, PnR, GDS release and post-silicon validation. The seven stages group all 17 sub-stages (S0 to S16) and 13 gate reviews (G0 to G12). Commercial production is a deferred track that keeps its place in the plan.
 
 ![Seven main stages carry all 17 sub-stages; commercial production waits](docs/images/stage-map.png)
 
 ## Status
 
-**Planning.** The [harness plan](docs/PLAN.md) and the [research](docs/research/README.md) behind it are complete. No plugin code exists yet. Phase 1 starts once the open decisions below are settled.
+**Phase 1, product research (S0–S3, gates G0–G2), is built and evaluated.** It covers harness setup, ideation, market sizing, workloads, cost and business case, competitor analysis, requirements and the target spec sheet. Main stages 2–7 are planned in [PLAN.md](docs/PLAN.md) and not built yet.
 
-The first silicon is a pilot tile on the open IHP SG13G2 PDK through a Tiny Tapeout shuttle. It proves the gates, hooks, open flow and bring-up path, not production PPA.
+- Phase 1 interfaces: [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md)
+- Evaluation report: [evals/reports/phase1/report.md](evals/reports/phase1/report.md)
+
+## Install
+
+```text
+/plugin marketplace add venkataratnamb20/holechip-harness-soc-claude
+/plugin install npu@holechip
+```
+
+The hooks and CLIs need Python 3.11 or later; they use the standard library only.
+
+## Quick start
+
+```text
+/npu:init --pdk ihp-sg13g2 --pilot open-shuttle --profile edge   # S0, then /npu:gate G0
+/npu:concept                                                     # S1: ideas, market, workloads, NRE, business case, MRD
+/npu:compete                                                     # S2: competitors, benchmarks, scorecard
+/npu:gate G1                                                     # concept approval
+/npu:requirements                                                # S3: PRD, SRS, PPA budget, power states, interfaces, target spec sheet
+/npu:gate G2                                                     # spec freeze
+```
+
+`/npu:stage 1` runs the same sequence and stops at each gate. `/npu:status`, `/npu:next`, `/npu:trace`, `/npu:risk`, `/npu:research`, `/npu:review` and `/npu:doctor` are utilities. For a retrospective or non-commercial project, `/npu:init` also takes `--as-of YYYY-MM-DD`, `--pilot fpga|none|commercial-shuttle` and `--business-model open-source|academic|internal`.
+
+## What Phase 1 contains
+
+| Part | Count | Where |
+| --- | --- | --- |
+| Command skills (`/npu:*`, user-invoked only) | 13 | `skills/{init,concept,compete,requirements,stage,status,next,gate,trace,risk,research,review,doctor}` |
+| Capability skills | 23 | `skills/<name>/` with templates, references and scripts |
+| Subagents | 8 | `agents/` (cad-engineer, product-manager, competitive-analyst, requirements-engineer, chief-architect, program-manager, gate-reviewer, research-librarian) |
+| Hooks | 6 | `hooks/hooks.json`: state context, freeze guard for Write/Edit and Bash, table validation, stage exit check, state-change notice |
+| CLIs | 4 | `bin/npu-state`, `npu-gate`, `npu-guard`, `npu-trace` (library in `lib/npu_harness/`) |
+| Gate definitions | G0–G2 active | `config/gates.toml` (G3–G12 are stubs and are refused) |
+
+The design principles are:
+
+- **Gate-driven.** No stage starts until its entry gate passes. Gate records, project state and gate settings change only through the CLIs, and recording a gate decision asks the user.
+- **Frozen means frozen.** G1 and G2 freeze their documents. Edits need an approved ECO; frozen files are hashed so changes made outside the tools are caught.
+- **Traceable.** Every requirement has an ID that links market need → product requirement → system requirement → spec-sheet row.
+- **Evidence first.** Every number carries a source `[S#]` or assumption `[A#]` tag.
+- **Open-source first, commercial later.** Every stage runs on open tools and an open PDK.
 
 ## The seven main stages
 
 | Main stage | Sub-stages and gates | Open-source tools |
 | --- | --- | --- |
-| 1. Product research | S0 setup (G0), S1 concept, S2 competitors (G1), S3 requirements (G2) | Claude Code, paper-search and pdf MCP servers, MLPerf workloads, requirements in markdown and YAML |
+| 1. Product research (built) | S0 setup (G0), S1 concept, S2 competitors (G1), S3 requirements (G2) | Claude Code, this plugin's CLIs, MLPerf workloads, requirements in markdown tables |
 | 2. Architecture and plan | S4 architecture (G3), S5 micro-architecture (G4) | Timeloop/Accelergy, ZigZag, SCALE-Sim v3, LLMCompass, gem5, Python golden model, TVM, MLIR, IREE, PeakRDL |
 | 3. Design | S6 RTL (G5), S8 DFT; S7 verification starts | Verilator lint, Verible, svlint, pyslang, Yosys, Fault, cocotb |
 | 4. Layout, PnR etc. | S9 synthesis and LEC (G7), S10 PnR, S11 signoff | Yosys and ABC, EQY, LibreLane 3 or OpenROAD-flow-scripts, OpenSTA, OpenROAD PSM, KLayout, Magic, Netgen |
@@ -25,73 +67,57 @@ The first silicon is a pilot tile on the open IHP SG13G2 PDK through a Tiny Tape
 | 7. Post-silicon validation | S13 board and firmware (G9), S14 bring-up and validation (G10), S15 characterization | KiCad 9, RISC-V GCC or LLVM, OpenOCD, sigrok and PulseView, PyVISA and pytest |
 | Deferred commercial track | S15 qualification (G11), S16 production ramp (G12) | Starts after pilot silicon passes G10 |
 
-Sub-stage and gate IDs did not change. S7 verification runs across stages 3 to 5, so netlist freeze (G7) comes before verification complete (G6). The [plan](docs/PLAN.md#main-stages-and-open-source-tools) lists what each stage defers to the commercial track.
+## Evaluation
 
-## How the plugin works
+Phase 1 was tested on six open-source designs, four NPUs and two SoCs: NVDLA (nv_small), Gemmini, Coral NPU, VTA, OpenTitan Earl Grey and Croc. Each run took a blind concept brief through S0–S3 and G0–G2, and its target spec sheet was compared with what the real project built. An independent audit tested the CLIs and hooks adversarially. Findings from both fed a fix round across every skill, command, CLI and hook. The [evaluation report](evals/reports/phase1/report.md) has the results; [evals/README.md](evals/README.md) explains the corpus, runs and reports.
 
-| Plugin part | Maps to | Count |
-| --- | --- | --- |
-| Slash commands (`/npu:*`) | One per sub-stage, plus utilities such as `/npu:stage` and `/npu:firmware` | 35 |
-| Subagents | One per team role, plus a gate reviewer and a research librarian | 29 |
-| Skills | Repeatable engineering tasks, auto-loaded by file path where it fits | 83 |
-| Hooks | Gate enforcement, freeze and NDA guards, lint, tests, evidence checks | 18 |
-| MCP servers | EDA tools, trackers, literature and documents | 14 existing + 4 custom |
+## Development
 
-The design principles are:
+```bash
+python3 -m pytest -q --cov=lib/npu_harness --cov=skills --cov=evals --cov=scripts --cov-branch
+ruff check . && ruff format --check .
+claude plugin validate --strict .
+python3 scripts/plugin_health.py
+python3 evals/aggregate_phase1.py --runs evals/runs/round2 --out evals/reports/phase1/summary-round2.md
+```
 
-- **Gate-driven.** No stage starts until the previous gate passes. Frozen artifacts change only through an ECO ticket.
-- **Traceable.** Every requirement has an ID that links architecture, RTL, tests, coverage and silicon results.
-- **Proven by bits.** A Python golden model is the reference, and RTL, gate-level simulation and silicon must match it exactly.
-- **Open-source first, commercial later.** Every stage runs on open tools and an open PDK. Synopsys, Cadence and Siemens adapters wait for the deferred track.
-- **Human approval where it counts.** Tapeout readiness (G8) always needs an approver, and so will production release (G12) when the deferred track starts.
-
-See the [harness architecture diagram](docs/images/harness-architecture.png) for how the parts connect.
+Python follows the project rules: functional style, Google docstrings, tests first, property-based tests with Hypothesis, 100% line and branch coverage. [tests/README.md](tests/README.md) explains how the suite is organised.
 
 ## Repository layout
 
 ```text
 holechip-harness-soc-claude/
-├── README.md
-├── LICENSE                                # Apache-2.0
-└── docs/
-    ├── PLAN.md                            # the harness plan
-    ├── images/
-    │   ├── stage-map.png
-    │   └── harness-architecture.png
-    └── research/
-        ├── README.md                      # research index
-        ├── references/                    # provided references
-        │   ├── npu-datasheets.md
-        │   └── power-and-system.md
-        ├── competition/
-        │   └── nlp-inference-silicon.md
-        ├── lifecycle/
-        │   └── asic-lifecycle-teams-gates.md
-        └── harness/
-            ├── claude-code-plugin-format.md
-            ├── mcp-servers.md
-            └── eda-tools.md
+├── .claude-plugin/        # plugin.json (name: npu), marketplace.json
+├── agents/                # 8 Phase 1 subagents
+├── skills/                # 13 command skills + 23 capability skills
+├── hooks/hooks.json       # 6 hooks
+├── bin/                   # npu-state, npu-gate, npu-guard, npu-trace
+├── lib/npu_harness/       # shared library (stdlib only)
+├── config/gates.toml      # gate definitions
+├── schemas/               # JSON Schemas for state, gate records and table rows
+├── evals/                 # see evals/README.md
+│   ├── socs/              # eval corpus: blind briefs and ground truth
+│   ├── runs/round1/       # six eval projects on the plugin as first built
+│   ├── runs/round2/       # two eval projects on the updated plugin
+│   ├── reports/phase1/    # report, audit and per-round summaries
+│   ├── score_phase1.py
+│   └── aggregate_phase1.py
+├── scripts/plugin_health.py
+├── tests/                 # see tests/README.md
+│   ├── unit/              # library modules
+│   ├── guard/             # freeze guard and Bash guard, incl. the bypass table
+│   ├── cli/               # the four CLIs in process
+│   ├── integration/       # bin launchers, hook JSON, full Phase 1 flow
+│   ├── plugin/            # plugin self-check
+│   ├── skills/            # skill scripts and skill files
+│   ├── evals/             # scorer and aggregator
+│   └── fixtures/          # a valid and a defective Phase 1 project
+└── docs/                  # PLAN.md, Phase 1 contract, research, images
 ```
-
-The plugin itself will live in this repository as phase 1 lands; [PLAN.md](docs/PLAN.md) shows its planned layout.
-
-## Roadmap
-
-| Phase | Main stages | Scope | Exit |
-| --- | --- | --- | --- |
-| 1 | 1 | Skeleton and front office (S0 to S3) | Strawman spec passes G2 |
-| 2 | 2 | Architecture and golden model (S4) | G3 on a 1B-class language model |
-| 3 | 3 and 5 | Front-end loop (S5 to S7) | Reference design meets G6 coverage in CI |
-| 4 | 4 and 6 | Back end on an open PDK (S8 to S12) | Reference tile passes G8 and goes to a shuttle |
-| 5 | 7 | Post-silicon, firmware and documentation (S13 to S15) | G10 on returned shuttle silicon |
-| 6 | Deferred | Commercial production: commercial PDK, vendor adapters, qualification | One stage runs end to end on a commercial tool; G11 and G12 become reachable |
-
-The first real deadline is the Tiny Tapeout TTIHP27a shuttle, which closes on 8 March 2027.
 
 ## Open decisions
 
 - [ ] Segment: edge module, client SoC IP or datacenter (default: edge and client)
-- [ ] Plugin name and command namespace (suggested: `npu`)
 - [ ] Pilot PDK and shuttle (suggested: IHP SG13G2 through Tiny Tapeout)
 - [ ] Pilot tile size and number of shuttle slots
 - [ ] Tracking: Linear, or local markdown with the same templates
@@ -101,8 +127,9 @@ The first real deadline is the Tiny Tapeout TTIHP27a shuttle, which closes on 8 
 
 ## Documentation
 
-- [docs/PLAN.md](docs/PLAN.md): target chip and pilot tile, stage map, main stages and open-source tools, teams and RACI, exit checks, subagents, skills, commands, hooks, MCP servers, layout, roadmap, risks and sources
-- [docs/research/README.md](docs/research/README.md): the evidence behind the plan, grouped by topic
+- [docs/PLAN.md](docs/PLAN.md): the full harness plan for all seven stages
+- [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md): Phase 1 paths, IDs, tables, CLIs and gates
+- [docs/research/README.md](docs/research/README.md): the evidence behind the plan
 
 ## License
 

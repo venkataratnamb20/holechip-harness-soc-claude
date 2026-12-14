@@ -74,7 +74,7 @@ Left out because no verifiable specs were found:
 ## Benchmarks and methodology
 
 - **[MLPerf Inference Datacenter v6.1](https://mlcommons.org/benchmarks/inference-datacenter/) (September 2026).** Tasks: gpt-oss-120b, llama2-70b, llama3.1-8b, deepseek-r1 and a Qwen3 VLM. Scenarios carry TTFT and TPOT limits.
-- **[MLPerf Inference Edge](https://mlcommons.org/benchmarks/inference-edge/).** llama3.1-8b-edge, plus an agentic edge task.
+- **[MLPerf Inference Edge](https://mlcommons.org/benchmarks/inference-edge/).** llama3.1-8b (edge category), plus an agentic edge task.
 - **[MLPerf Client v2.5](https://mlcommons.org/benchmarks/client/).** Qwen3-8B and Phi-4-mini; measures TTFT, tokens/s and agentic end-to-end time.
 - **MLPerf Tiny v1.1.** MCU baseline only; it has no transformer task.
 - **Energy:** [MLPerf Power paper](https://arxiv.org/abs/2410.12032).
