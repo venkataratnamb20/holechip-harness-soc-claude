@@ -1,0 +1,63 @@
+# Shuttle scoring for the client-npu-ip pilot (4x2 Sky130 tiles). Tags are numbered as in nre-cost-model.md.
+# Run: python3 skills/shuttle-selection/scripts/score_options.py docs/product-research/concept/shuttle-scores.toml
+
+[tags]
+A2 = "Criterion weights agreed by the product manager and program manager for this pilot; they sum to one. Delivery date is added because pilot silicon should exist before the 2028 licensing talks."
+A3 = "Scores of 1 to 5 per criterion, judged from the comparison table in nre-cost-model.md."
+
+[[criterion]]
+name = "Deadline fit"
+weight = { value = 0.20, tag = "A2" }
+
+[[criterion]]
+name = "Delivery date"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Area fit"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Cost per useful mm2"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Packaging and boards"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Terms"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Programme risk"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "PDK fit"
+weight = { value = 0.10, tag = "A2" }
+
+[[option]]
+id = "A"
+name = "Tiny Tapeout TTSKY27a (Sky130), 4x2 tiles"
+tag = "A3"
+scores = { "Deadline fit" = 4, "Delivery date" = 4, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 4, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "B"
+name = "ChipFoundry chipIgnite CI2705 (Sky130)"
+tag = "A3"
+scores = { "Deadline fit" = 4, "Delivery date" = 4, "Area fit" = 2, "Cost per useful mm2" = 1, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+
+[[option]]
+id = "C"
+name = "Tiny Tapeout TTSKY27b (Sky130), 4x2 tiles"
+tag = "A3"
+scores = { "Deadline fit" = 5, "Delivery date" = 2, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 4, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "D"
+name = "Tiny Tapeout TTIHP27a (IHP SG13G2)"
+tag = "A3"
+scores = { "Deadline fit" = 1, "Delivery date" = 5, "Area fit" = 3, "Cost per useful mm2" = 4, "Packaging and boards" = 5, "Terms" = 2, "Programme risk" = 4, "PDK fit" = 1 }
+excluded = "closes 2027-03-08, before the 2027-04-15 GDS-ready date; IHP SG13G2 differs from the project PDK; IHP chips are on loan"

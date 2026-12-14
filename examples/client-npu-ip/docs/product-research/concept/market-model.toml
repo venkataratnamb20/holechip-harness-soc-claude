@@ -1,0 +1,44 @@
+# Market model for client-npu-ip (IDEA-01), revenue mode, model year 2029.
+# Run: python3 skills/market-sizing/scripts/market_model.py docs/product-research/concept/market-model.toml --strict
+# Every value is tagged; the tag texts are repeated in market-sizing.md (## Sources, ## Assumptions).
+
+[meta]
+currency = "USD"
+year = 2029
+max_ratio = { value = 3.0, tag = "A11" }
+
+[tags]
+S1 = "IDC, 2026 AI PC analyst brief (hosted by AMD), February 2026: 2029 forecast 133.5 M GenAI PCs (40+ TOPS NPU) and 104.3 M basic AI PCs (NPU below 40 TOPS); 35.2 M PCs without an NPU. https://www.amd.com/content/dam/amd/en/documents/products/processors/business-systems/idc-2026-ai-pc-analyst-brief.pdf"
+S3 = "SemiWiki (IPnest data), 'The 9.5 Billion Design IP Market', 2026-09-04: design IP market USD 9,451.9 M in 2025; processor IP 52.2% of spend. https://semiwiki.com/ip/arm/373010-the-9-5-billion-design-ip-market-shifting-boundaries-arms-monopoly-and-the-risc-v-response/"
+A1 = "One NPU block per NPU-equipped PC SoC, so every NPU PC is one royalty-bearing unit."
+A2 = "NPU IP royalty per unit to the licensor, USD 0.40 base (0.20 low, 0.80 high); bracketed by Arm's reported CPU royalty of under USD 0.30 per chip for Apple and about half that for Qualcomm and MediaTek (S5) and Ceva's average of about USD 0.022 per unit across mostly low-cost connectivity chips (S6)."
+A3 = "Share of NPU-equipped PCs whose SoC vendor licenses third-party NPU IP: 8% base (4% low, 12% high). Intel and AMD build NPUs in-house (S7, S8); the licensable remainder is Arm PC entrants, Chinese domestic PC SoCs and other second-tier vendors (S9, S10)."
+A4 = "Share of the royalty SAM won in 2029, the second year after the 2028 IP release: 10%."
+A5 = "Client laptop and desktop SoC design projects started worldwide per year: 40, counting each vendor's new die as one project."
+A6 = "Share of those design projects that license a third-party NPU rather than reuse an in-house one: 25%; Ceva alone signed 3 PC licensing agreements in 2025 (S6) and Quadric's first shipping licensees are laptops (S10)."
+A7 = "Upfront licence fee per client SoC design, USD 2.0 M base (1.0 M low, 3.0 M high); Quadric booked USD 15 M to 20 M of licensing revenue in 2025 from a handful of customers (S10), i.e. several million USD per customer."
+A8 = "Share of licensing projects the CN-4K can serve: 60% (licensees on nodes and buses the IP supports, outside export-restricted end uses)."
+A9 = "Share of the licence-fee SAM won per year by 2029: 15% (one or two designs a year)."
+A10 = "Share of processor IP spend that is client-PC NPU IP (licence and royalty): 2%; no public split of NPU IP exists, so this is a team judgement."
+A11 = "Method setting: the bottom-up TAM may differ from a comparable top-down figure by up to this factor before the gap must be explained."
+
+[[segment]]
+name = "Client PC NPU IP royalties"
+units = { value = 237800000, tag = "S1" }
+attach_rate = { value = 1.0, tag = "A1" }
+asp = { value = 0.40, tag = "A2" }
+serviceable_share = { value = 0.08, tag = "A3" }
+obtainable_share = { value = 0.10, tag = "A4" }
+
+[[segment]]
+name = "Client SoC NPU IP licence fees"
+units = { value = 40, tag = "A5" }
+attach_rate = { value = 0.25, tag = "A6" }
+asp = { value = 2000000.0, tag = "A7" }
+serviceable_share = { value = 0.6, tag = "A8" }
+obtainable_share = { value = 0.15, tag = "A9" }
+
+[[top_down]]
+label = "Design IP market 2025 (IPnest via SemiWiki), processor IP share times client-NPU share"
+value = { value = 9451900000, tag = "S3" }
+scope_share = { value = 0.01044, tag = ["S3", "A10"] }

@@ -1,0 +1,31 @@
+# Tile fit, fixed mode, CHOSEN design after the fit plan (ADR-0001) for client-npu-ip (state tile = {"mode": "fixed", "tiles": "4x2"}).
+# The cell area is the chosen pilot: 4 x 4 array, one requantisation unit, 192 skew bits,
+# reduced non-GEMM unit, control and IO (options 1 to 4 of tile-fit-replica.toml applied).
+# Ranked options live in tile-fit-replica.toml.
+# Run: python3 skills/shuttle-selection/scripts/tile_fit.py docs/product-research/concept/tile-fit.toml
+
+[meta]
+mode = "fixed"
+utilisation = { value = 0.6, tag = "A6" }
+
+[tags]
+S2 = "Tiny Tapeout ttsky-verilog-template info.yaml, retrieved 2026-12-14: a single tile is about 167 x 108 um; valid tile values 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2. https://raw.githubusercontent.com/TinyTapeout/ttsky-verilog-template/main/info.yaml"
+A4 = "Cell area of one INT8 x INT8 processing element with a 24-bit accumulator, 40 flip-flops and the INT4-weight mode: 2,750 um2, from a gate-level count with the sky130 NAND2 (3.7536 um2) and flip-flop (20.0192 um2) areas."
+A6 = "Planned placement utilisation of the Tiny Tapeout tiles: 60%, covering routing, power grid and clock tree."
+A7 = "Requantisation unit (16 x 16 scale multiplier, rounding, clamp): about 7,000 um2 each; the replica has one per array column (8)."
+A8 = "Non-GEMM unit: about 22,500 um2 with softmax, RMSNorm, GELU and SiLU (about 6,000 NAND2 equivalents); about 13,100 um2 reduced to softmax and RMSNorm with a shared multiplier."
+A9 = "Control, sequencer, configuration registers and the tile IO interface (SPI plus an 8-bit stream port): about 12,400 um2."
+A10 = "Skew registers of a 4 x 4 weight-stationary array: 192 flip-flop bits (about 3,844 um2), replacing the 2,048-bit operand buffer."
+
+[tile]
+width_um = { value = 167, tag = "S2" }
+height_um = { value = 108, tag = "S2" }
+configs = ["1x1", "1x2", "2x2", "3x2", "4x2", "6x2", "8x2"]
+
+[design]
+cell_area_mm2 = { value = 0.0803, tag = ["A4", "A7", "A8", "A9", "A10"] }
+
+[fixed]
+tiles = "4x2"
+slots = 1
+

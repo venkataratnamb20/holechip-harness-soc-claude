@@ -1,0 +1,307 @@
+# NRE inputs for client-npu-ip. Tags are numbered as in nre-cost-model.md (## Sources, ## Assumptions).
+# Run: python3 skills/nre-cost-model/scripts/nre_model.py docs/product-research/concept/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[fx]
+EUR = { value = 1.0855, tag = "S9" }
+
+[tags]
+S3 = "Tiny Tapeout Analog specs page, retrieved 2026-12-14: tile footprints on sky130A (1x2 about 160 x 225 um, 2x2 about 334 x 225 um); each tile is 70 EUR. https://tinytapeout.com/specs/analog/"
+S4 = "Tiny Tapeout customer FAQ, last updated 2025-09-29, retrieved 2026-12-14: TTIHP25b at 50 EUR per tile, 100 EUR per dev kit, 25 EUR shipping; Sky130 chips ship worldwide; IHP chips are on loan. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
+S6 = "ChipFoundry home page, retrieved 2026-12-14: chipIgnite USD 14,950 per tapeout; up to 15 mm2 with a standard IO ring; 38 IOs; 100 QFN-packaged parts or bare die; CI2705 commitment 2027-03-20, tapeout 2027-05-19, delivery 2027-11-03. https://chipfoundry.io/"
+S9 = "Banca d'Italia, euro foreign exchange reference rates of 2026-12-10, retrieved 2026-12-14: 1 EUR = 1.0855 USD. https://www.bancaditalia.it/compiti/operazioni-cambi/cambio/cambi_rif_20261210"
+A11 = "Sky130 digital tile price taken equal to the 70 EUR per tile on the Tiny Tapeout analog specs page (S3), and dev kit and shipping prices equal to the TTIHP25b FAQ (S4); confirm on the Tiny Tapeout calculator when TTSKY27a opens [unverified]."
+A12 = "People-months for the TTSKY27a pilot: golden model 2, RTL 4, verification 4, hardening and precheck 2, bring-up 2 = 14."
+A13 = "Fully loaded cost per person-month: USD 15,000 (salary, benefits, overhead and equipment for a mixed-site team)."
+A14 = "Monthly CI and flow-run compute: USD 300 for the pilot, 10 months."
+A15 = "Bench equipment for pilot bring-up (logic analyser and an FPGA board that streams operands): USD 2,000."
+A16 = "Contingency of 25% on the pilot scenarios: first tape-out of this team on the open flow."
+A17 = "People-months for the CN-4K MVP IP release over 18 months: architecture 36, RTL 75, verification 105, reference implementation on a licensee node 24, compiler and quantisation tools 108, runtime and Windows and Linux drivers 72, model enablement 24, documentation and release 24, program management 18 = 486."
+A18 = "Commercial EDA seat-months for licensee-grade signoff of the IP (simulation, formal, synthesis, power; Cadence preferred): USD 50,000 per month, 18 months for the release and 6 for the test chip. Estimate, not a quote."
+A19 = "FPGA prototyping boards for the production IP and software bring-up: 4 at USD 30,000. Estimate, not a quote."
+A20 = "Monthly regression and emulation compute for the production IP: USD 8,000."
+A21 = "Other production costs: Windows driver certification, licence-agreement legal work and export classification, USD 150,000. Estimate."
+A22 = "Contingency of 30% on production scenarios: estimates without quotes."
+A23 = "Production economics per royalty-bearing unit: ASP is the USD 0.40 base royalty from market sizing; unit cost USD 0.04 covers per-unit support, royalty audit and maintenance."
+A24 = "Commercial-node test chip: an MPW block of a few mm2 on a 6 nm-class node, USD 400,000, with foundry standard cells and SRAM compilers and no third-party PHY. Order-of-magnitude estimate, not a quote."
+A25 = "Test-chip packaging USD 30,000, bench test USD 50,000 and evaluation boards USD 40,000. Estimates."
+A26 = "People-months for the test chip: physical design 30, bring-up and characterisation 30 = 60."
+A27 = "People-months for the chipIgnite backup pilot: as A12 plus 4 for the IO ring, pads and package-level bring-up = 18."
+A28 = "Quantities: 8 tiles from the fixed 4x2 tile fit; 3 dev kits and 1 shipment for bring-up and two demonstration units; 1 open-flow seat at zero licence cost; zero IP, packaging and qualification cost for an open-shuttle pilot delivered on dev kits."
+
+# --- Scenario 1: the pilot the state names (open-shuttle, TTSKY27a, 4x2 tiles) ---------
+[[scenario]]
+id = "pilot-ttsky27a"
+kind = "open-shuttle"
+name = "Pilot on Sky130 through Tiny Tapeout TTSKY27a, 4x2 tiles"
+contingency = { value = 0.25, tag = "A16" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Tiny Tapeout tiles (4x2)"
+  currency = "EUR"
+  quantity = { value = 8, tag = "A28" }
+  unit_cost = { value = 70, tag = ["S3", "A11"] }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow (LibreLane, Yosys, OpenROAD, KLayout, cocotb)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No third-party IP (own RTL, open standard cells)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Chips delivered on the Tiny Tapeout dev kit"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bring-up bench equipment"
+  quantity = { value = 1, tag = "A15" }
+  unit_cost = { value = 2000, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "None (automotive off, pilot only)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Tiny Tapeout dev kits"
+  currency = "EUR"
+  quantity = { value = 3, tag = "A28" }
+  unit_cost = { value = 100, tag = ["S4", "A11"] }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 10, tag = "A14" }
+  unit_cost = { value = 300, tag = "A14" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Golden model, RTL, verification, hardening and bring-up (people-months)"
+  quantity = { value = 14, tag = "A12" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 25, tag = ["S4", "A11"] }
+
+# --- Scenario 2: different-programme backup pilot (ChipFoundry chipIgnite CI2705) --------
+[[scenario]]
+id = "pilot-chipignite-ci2705"
+kind = "open-shuttle"
+name = "Backup pilot on Sky130 through ChipFoundry chipIgnite CI2705"
+contingency = { value = 0.25, tag = "A16" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "chipIgnite tapeout"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 14950, tag = "S6" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No third-party IP"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "100 QFN-packaged parts (included in the tapeout price)"
+  quantity = { value = 1, tag = "S6" }
+  unit_cost = { value = 0, tag = "S6" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bring-up bench equipment"
+  quantity = { value = 1, tag = "A15" }
+  unit_cost = { value = 2000, tag = "A15" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "None (automotive off, pilot only)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Bring-up board for the QFN part"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 3000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 10, tag = "A14" }
+  unit_cost = { value = 300, tag = "A14" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Pilot team plus IO ring and package bring-up (people-months)"
+  quantity = { value = 18, tag = "A27" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping (included)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+# --- Scenario 3: production IP release (deferred commercial track; soft IP, no masks) ----
+[[scenario]]
+id = "production-ip-release"
+kind = "production"
+name = "CN-4K MVP IP release: RTL, verification, compiler, drivers (licensees pay their own masks)"
+contingency = { value = 0.30, tag = "A22" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "No mask set (soft IP; the licensee tapes out)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA seat-months for licensee-grade signoff"
+  quantity = { value = 18, tag = "A18" }
+  unit_cost = { value = 50000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "No third-party IP in the released core"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "None (no silicon in this scenario)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "None (no silicon in this scenario)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "None (licensee qualifies its SoC)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "FPGA prototyping boards"
+  quantity = { value = 4, tag = "A19" }
+  unit_cost = { value = 30000, tag = "A19" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Regression and emulation compute (months)"
+  quantity = { value = 18, tag = "A20" }
+  unit_cost = { value = 8000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Architecture, RTL, verification, compiler, drivers, enablement (people-months)"
+  quantity = { value = 486, tag = "A17" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Driver certification, licence legal work, export classification"
+  quantity = { value = 1, tag = "A21" }
+  unit_cost = { value = 150000, tag = "A21" }
+
+  [scenario.economics]
+  asp = { value = 0.40, tag = "A23" }
+  unit_cost = { value = 0.04, tag = "A23" }
+
+# --- Scenario 4: optional commercial-node test chip (silicon proof for licensees) ---------
+[[scenario]]
+id = "production-test-chip"
+kind = "commercial-shuttle"
+name = "Optional CN-4K test chip on a 6 nm-class MPW (estimate, not a quote)"
+contingency = { value = 0.30, tag = "A22" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "MPW block on a 6 nm-class node"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 400000, tag = "A24" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA seat-months for the test chip"
+  quantity = { value = 6, tag = "A18" }
+  unit_cost = { value = 50000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Foundry standard cells and SRAM compilers through the MPW; no PHY"
+  quantity = { value = 1, tag = "A24" }
+  unit_cost = { value = 0, tag = "A24" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Test-chip packaging"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 30000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "Bench test and characterisation"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 50000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "None (engineering samples only)"
+  quantity = { value = 1, tag = "A28" }
+  unit_cost = { value = 0, tag = "A28" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Evaluation boards"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 40000, tag = "A25" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "Physical-design compute (months)"
+  quantity = { value = 6, tag = "A20" }
+  unit_cost = { value = 8000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Physical design, bring-up and characterisation (people-months)"
+  quantity = { value = 60, tag = "A26" }
+  unit_cost = { value = 15000, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping and logistics"
+  quantity = { value = 1, tag = "A25" }
+  unit_cost = { value = 5000, tag = "A25" }
