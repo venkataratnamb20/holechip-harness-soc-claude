@@ -1,0 +1,71 @@
+# Shuttle option scoring for the AVS-1 pilot (shuttle-selection skill).
+# Tags are numbered as in docs/product-research/concept/nre-cost-model.md.
+# Run: python3 skills/shuttle-selection/scripts/score_options.py docs/product-research/concept/shuttle-scores.toml
+
+[tags]
+A2 = "Criterion weights agreed by the product manager and program manager for a GF180MCU pilot that must deliver silicon by late 2027; they sum to one."
+A3 = "Scores of 1 to 5 per criterion, judged from the comparison table in nre-cost-model.md."
+
+[[criterion]]
+name = "Deadline fit"
+weight = { value = 0.20, tag = "A2" }
+
+[[criterion]]
+name = "Time to silicon"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Area fit"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Cost per useful mm2"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Packaging and boards"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Terms"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Programme risk"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "PDK fit"
+weight = { value = 0.10, tag = "A2" }
+
+[[option]]
+id = "A"
+name = "Tiny Tapeout TTGF27a (GF180MCU)"
+tag = "A3"
+scores = { "Deadline fit" = 4, "Time to silicon" = 5, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 4, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "B"
+name = "Tiny Tapeout TTGF27b (GF180MCU)"
+tag = "A3"
+scores = { "Deadline fit" = 5, "Time to silicon" = 3, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 4, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "C"
+name = "wafer.space GF180MCU MPW slot"
+tag = "A3"
+scores = { "Deadline fit" = 2, "Time to silicon" = 2, "Area fit" = 3, "Cost per useful mm2" = 2, "Packaging and boards" = 2, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "D"
+name = "Tiny Tapeout TTSKY27a (Sky130)"
+tag = "A3"
+excluded = "different PDK from the project (gf180mcu preset at init)"
+scores = { "Deadline fit" = 4, "Time to silicon" = 4, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 1 }
+
+[[option]]
+id = "E"
+name = "Tiny Tapeout TTIHP27a (IHP SG13G2)"
+tag = "A3"
+excluded = "closes 2027-03-08, before the GDS-ready date, a different PDK, and IHP chips are on loan and cannot be sold"
+scores = { "Deadline fit" = 1, "Time to silicon" = 5, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 2, "Programme risk" = 4, "PDK fit" = 1 }

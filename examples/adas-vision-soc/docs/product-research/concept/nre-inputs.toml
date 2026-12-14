@@ -1,0 +1,218 @@
+# NRE inputs for AVS-1 (adas-vision-soc). Every value is tagged; the tags are listed
+# in docs/product-research/concept/nre-cost-model.md.
+# Run: python3 skills/nre-cost-model/scripts/nre_model.py docs/product-research/concept/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+S3 = "Tiny Tapeout customer FAQ, last updated 2025-09-29: TTIHP25b at EUR 50 per tile, EUR 100 per dev kit, EUR 25 shipping; IHP chips on loan. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
+S4 = "Tiny Tapeout news, 'wafer.space GF180 - first functional tapeout confirmed', 2026-04-30: wafer.space MPW service from USD 4,000 for 1,000 dies. https://tinytapeout.com/news/wafer-space-gf180/"
+S9 = "Silicon Analysts, semiconductor wafer pricing by process node, last updated Aug 2026: TSMC 16 nm (N16/N12) USD 5,500 per 300 mm wafer, mask set USD 1.8 M, total NRE USD 3.2 M. https://siliconanalysts.com/data/wafer-pricing"
+S11 = "Project file docs/product-research/concept/market-sizing.md, version 0.1: light-vehicle ASP USD 20; year-3 SOM USD 8.87 M (about 444 thousand chips a year)."
+A6 = "Pilot tile count from the tile-fit estimate: a 3x2 configuration, 6 tiles."
+A7 = "Tiny Tapeout GF180 tile, dev-kit and shipping prices taken equal to the TTIHP25b prices in S3 until the calculator is read for TTGF27a [unverified]."
+A8 = "Three dev kits (bring-up, fault-injection rig, spare) and one shipment."
+A9 = "Open-source flow (LibreLane or OpenROAD flow scripts, Yosys, KLayout, cocotb): one seat, zero licence cost."
+A10 = "CI and flow-run compute: 6 months for the Tiny Tapeout pilot, 8 for the wafer.space pilot, at USD 300 a month."
+A11 = "Fully loaded cost per person-month: USD 15,000 (salary, benefits, overhead)."
+A12 = "Pilot people-months: RTL 4, verification and fault injection 6, physical design 3, bring-up 3 = 16."
+A13 = "Contingency on pilot scenarios: 25%."
+A14 = "wafer.space pilot: wire bonding of samples USD 1,500, two bring-up boards at USD 1,500, and 24 people-months (own pad ring, SRAM macros, larger die)."
+A15 = "EUR to USD rate 1.10 for planning; replace with the rate on the order date."
+A16 = "Production: one 16 nm automotive MPW prototype run before the full mask set, USD 0.5 M (estimate, not a quote)."
+A17 = "Production: commercial EDA licences (Siemens EDA preference) for 24 months at USD 80,000 a month (estimate, not a quote)."
+A18 = "Production IP licences (estimates, not quotes): CPU cluster (two Cortex-A55-class cores and a Cortex-R52-class lockstep island) USD 1.5 M; HDR ISP USD 0.8 M; LPDDR4/4X controller and PHY USD 0.8 M; MIPI CSI-2 D-PHY and controller USD 0.3 M; Ethernet, CAN-FD, security and other IP USD 0.6 M."
+A19 = "Production package design and tooling USD 250,000; ATE test program, probe card and burn-in boards USD 600,000 (estimates)."
+A20 = "AEC-Q100 Grade 2 qualification campaign (three lots; HTOL, temperature cycling, ESD, latch-up, early-life failure rate) USD 600,000, test-house estimate not quoted."
+A21 = "External ISO 26262 functional-safety assessment and safety-case support USD 500,000; ISO/SAE 21434 cybersecurity assessment USD 200,000 (estimates)."
+A22 = "Production people-months: 900 (about 25 engineers for 3 years across architecture, RTL, verification, DFT, physical design, safety, software enablement and validation)."
+A23 = "Contingency on the production scenario: 30%."
+A24 = "Production SoC unit cost USD 8.00: about USD 2.3 of 16 nm die at about 2,400 good dies per wafer, about USD 2.5 FCBGA package, about USD 1.5 test and burn-in, about USD 1.0 IP royalties, the rest yield and logistics."
+
+[fx]
+EUR = { value = 1.10, tag = "A15" }
+
+# --- Scenario 1: pilot on Tiny Tapeout TTGF27a (GF180MCU) --------------------
+[[scenario]]
+id = "pilot-ttgf27a"
+kind = "open-shuttle"
+name = "Pilot safety-MAC tile on GF180MCU via Tiny Tapeout TTGF27a"
+contingency = { value = 0.25, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Tiny Tapeout GF180 tiles (3x2)"
+  currency = "EUR"
+  quantity = { value = 6, tag = "A6" }
+  unit_cost = { value = 50, tag = ["S3", "A7"] }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Tiny Tapeout dev kits"
+  currency = "EUR"
+  quantity = { value = 3, tag = "A8" }
+  unit_cost = { value = 100, tag = ["S3", "A7"] }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "Shipping"
+  currency = "EUR"
+  quantity = { value = 1, tag = "A8" }
+  unit_cost = { value = 25, tag = ["S3", "A7"] }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A9" }
+  unit_cost = { value = 0, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 6, tag = "A10" }
+  unit_cost = { value = 300, tag = "A10" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "RTL, verification with fault injection, physical design, bring-up (people-months)"
+  quantity = { value = 16, tag = "A12" }
+  unit_cost = { value = 15000, tag = "A11" }
+
+# --- Scenario 2: alternative pilot die on a wafer.space GF180MCU MPW ----------
+[[scenario]]
+id = "pilot-wafer-space-gf180"
+kind = "open-shuttle"
+name = "Alternative pilot die with SRAM macros on a wafer.space GF180MCU MPW slot"
+contingency = { value = 0.25, tag = "A13" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "wafer.space MPW slot (1,000 dies)"
+  quantity = { value = 1, tag = "A14" }
+  unit_cost = { value = 4000, tag = "S4" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "Wire bonding of samples"
+  quantity = { value = 1, tag = "A14" }
+  unit_cost = { value = 1500, tag = "A14" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "Bring-up boards"
+  quantity = { value = 2, tag = "A14" }
+  unit_cost = { value = 1500, tag = "A14" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Open-source flow licences"
+  quantity = { value = 1, tag = "A9" }
+  unit_cost = { value = 0, tag = "A9" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "CI and flow-run compute (months)"
+  quantity = { value = 8, tag = "A10" }
+  unit_cost = { value = 300, tag = "A10" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Design, pad ring, verification and bring-up (people-months)"
+  quantity = { value = 24, tag = "A14" }
+  unit_cost = { value = 15000, tag = "A11" }
+
+# --- Scenario 3: production SoC, full mask on a 16 nm automotive node --------
+[[scenario]]
+id = "production-full-mask"
+kind = "production"
+name = "Production AVS-1 SoC, full mask on a 16 nm FinFET automotive node (estimate)"
+contingency = { value = 0.30, tag = "A23" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "Full mask set, 16 nm"
+  quantity = { value = 1, tag = "S9" }
+  unit_cost = { value = 1800000, tag = "S9" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "16 nm automotive MPW prototype run"
+  quantity = { value = 1, tag = "A16" }
+  unit_cost = { value = 500000, tag = "A16" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "Commercial EDA licences, Siemens EDA preference (months)"
+  quantity = { value = 24, tag = "A17" }
+  unit_cost = { value = 80000, tag = "A17" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "CPU cluster: two Cortex-A55-class cores and a Cortex-R52-class lockstep island"
+  quantity = { value = 1, tag = "A18" }
+  unit_cost = { value = 1500000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "HDR image signal processor"
+  quantity = { value = 1, tag = "A18" }
+  unit_cost = { value = 800000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "LPDDR4/4X controller and PHY"
+  quantity = { value = 1, tag = "A18" }
+  unit_cost = { value = 800000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "MIPI CSI-2 D-PHY and controller"
+  quantity = { value = 1, tag = "A18" }
+  unit_cost = { value = 300000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "IP licences"
+  item = "Ethernet, CAN-FD, security and other IP"
+  quantity = { value = 1, tag = "A18" }
+  unit_cost = { value = 600000, tag = "A18" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "FCBGA package design and tooling"
+  quantity = { value = 1, tag = "A19" }
+  unit_cost = { value = 250000, tag = "A19" }
+
+  [[scenario.line]]
+  category = "Test"
+  item = "ATE test program, probe card and burn-in boards"
+  quantity = { value = 1, tag = "A19" }
+  unit_cost = { value = 600000, tag = "A19" }
+
+  [[scenario.line]]
+  category = "Qualification"
+  item = "AEC-Q100 Grade 2 qualification campaign"
+  quantity = { value = 1, tag = "A20" }
+  unit_cost = { value = 600000, tag = "A20" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "ISO 26262 external assessment and safety-case support"
+  quantity = { value = 1, tag = "A21" }
+  unit_cost = { value = 500000, tag = "A21" }
+
+  [[scenario.line]]
+  category = "Other"
+  item = "ISO/SAE 21434 cybersecurity assessment"
+  quantity = { value = 1, tag = "A21" }
+  unit_cost = { value = 200000, tag = "A21" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "Production design team (people-months)"
+  quantity = { value = 900, tag = "A22" }
+  unit_cost = { value = 15000, tag = "A11" }
+
+  [scenario.economics]
+  asp = { value = 20, tag = "S11" }
+  unit_cost = { value = 8, tag = "A24" }

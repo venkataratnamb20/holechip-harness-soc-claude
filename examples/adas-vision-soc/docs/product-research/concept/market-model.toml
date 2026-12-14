@@ -1,0 +1,48 @@
+# Bottom-up market model for AVS-1 (adas-vision-soc), revenue mode.
+# Inputs for skills/market-sizing/scripts/market_model.py; every value is tagged and
+# every tag is listed in docs/product-research/concept/market-sizing.md.
+# Model year 2026 in USD; unit counts are 2024 production figures used as the
+# 2026 base (see A1).
+
+[meta]
+currency = "USD"
+year = 2026
+mode = "revenue"
+unit_label = "vehicles"
+max_ratio = { value = 3.0, tag = "A9" }
+
+[tags]
+S1 = "Automotive World, 'Stable global output in 2024 but notable changes in Europe', 2025-01-31: global light vehicle production in 2024 reached a provisional 79.22 million. https://www.automotiveworld.com/analysis/stable-global-output-in-2024-but-notable-changes-in-europe/"
+S2 = "OICA, Heavy Trucks 2024 production table: world total 3,640,069 in 2024. https://oica.net/wp-content/uploads/Heavy-Trucks-2024.pdf"
+S3 = "Yole Group via Edge AI and Vision Alliance, 2025-10-21: automotive processor market USD 8.9 billion in 2024, ADAS about USD 4 billion; Mobileye 36% of the total ADAS market. https://www.edge-ai-vision.com/2025/10/ai-drives-the-wheel-how-computing-power-is-reshaping-the-automotive-industry/"
+A1 = "2024 production counts stand for the 2026 model year: OICA passenger-car output changed by -1% from 2023 to 2024, so the base is taken as flat."
+A2 = "Front-camera ADAS attach rate on new light vehicles: Mobileye alone covers nearly half of global production and the EU (2024) and US (2029) AEB and lane-keeping rules push the rest; 0.70 base, 0.55 to 0.85 in the sensitivity."
+A3 = "ASP of a single-camera front-camera SoC sold to a Tier-1 at volume, without the perception software: USD 20 base, USD 12 to 30 in the sensitivity; below Mobileye's system price of about USD 50 that includes software."
+A4 = "Serviceable share of passenger-car TAM: entry and mainstream single-camera L2 tier (about 0.6 of front cameras) times Tier-1s that bring their own perception software (about two-thirds) = 0.40."
+A5 = "Obtainable share of passenger-car SAM by year 3 after start of production: 2% for a new entrant against incumbents, 1% to 4% in the sensitivity."
+A6 = "Front-camera attach rate on heavy trucks: 0.60, below light vehicles because mandates and fleet mix differ by region."
+A7 = "ASP for the heavy-truck variant: USD 25, higher than cars because volumes are lower."
+A8 = "Serviceable 0.40 and obtainable 0.03 for heavy trucks: same open-platform filter as cars; smaller Tier-1 field lets a new entrant win a slightly larger share."
+A9 = "Method setting: bottom-up TAM may differ from a comparable top-down figure by up to a factor of 3 before the gap must be explained."
+A10 = "Scope share of the Yole 2024 ADAS processor value that is front-camera vision SoCs (chip only, no software): 0.30."
+
+[[segment]]
+name = "Light-vehicle front-camera ADAS SoC"
+units = { value = 79220000, tag = ["S1", "A1"] }
+attach_rate = { value = 0.70, tag = "A2" }
+asp = { value = 20.0, tag = "A3" }
+serviceable_share = { value = 0.40, tag = "A4" }
+obtainable_share = { value = 0.02, tag = "A5" }
+
+[[segment]]
+name = "Heavy-truck front-camera ADAS SoC"
+units = { value = 3640069, tag = ["S2", "A1"] }
+attach_rate = { value = 0.60, tag = "A6" }
+asp = { value = 25.0, tag = "A7" }
+serviceable_share = { value = 0.40, tag = "A8" }
+obtainable_share = { value = 0.03, tag = "A8" }
+
+[[top_down]]
+label = "ADAS processors 2024 (Yole)"
+value = { value = 4000000000, tag = "S3" }
+scope_share = { value = 0.30, tag = "A10" }
