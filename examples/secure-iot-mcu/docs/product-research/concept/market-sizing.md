@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PR-MARKET-SIZING | 0.1 | Draft | 2026-12-14 | product-manager |
+| SECUREIOTMCU-PR-MARKET-SIZING | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 **Model year and currency:** 2029 [A12], USD. Mode: revenue (business model `commercial`).
@@ -24,7 +24,7 @@
 | Anchor | Publisher and date | Scope | Value | Scope share | Comparable value |
 | --- | --- | --- | --- | --- | --- |
 | Bluetooth IoT chipsets, 2030 | IoT Analytics, 2025-11-06 | Bluetooth chipsets for IoT; vendors named include Nordic, Silicon Labs and TI | USD 14.24 B [S2] | 6% [A9] | USD 854.40 M [S2][A9] |
-| IoT microcontrollers, 2030 | Grand View Research, November 2024 | IoT MCUs of all bit widths and applications; industrial automation 33.1% of 2024 revenue | USD 12.94 B [S3] | 6% [A10] | USD 776.40 M [S3][A10] |
+| IoT microcontrollers, 2030 | Grand View Research, November 2024 | IoT MCUs of all bit widths and applications; industrial automation 33.1% of 2024 revenue [S3] | USD 12.94 B [S3] | 6% [A10] | USD 776.40 M [S3][A10] |
 | Bluetooth IoT chipsets, 2025 | IoT Analytics, 2025-11-06 | As above | USD 8.88 B [S2] | not used: its year differs from the model year [S2] | not used [S2] |
 
 The two 2030 anchors measure different scopes (Bluetooth chipsets against all IoT microcontrollers) yet land within 10% of each other at USD 14.24 B [S2] and USD 12.94 B [S3]. Neither breaks out MCUs with on-chip ML or hardware security, so the comparison needs an explicit scope share [A9][A10] and is weak evidence on its own. Connected IoT devices reached 21.1 billion in 2025, with Bluetooth 24% of connections [S5], which confirms the size of the installed base but not the yearly unit flow.
@@ -118,3 +118,4 @@ Confidence is Low because the attach rates, ASPs and shares are assumptions; onl
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: two segments sized bottom-up for 2029, two top-down anchors, ramp and sensitivity |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

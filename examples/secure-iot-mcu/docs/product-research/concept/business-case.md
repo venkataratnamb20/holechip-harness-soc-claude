@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PR-BUSINESS-CASE | 0.1 | Draft | 2026-12-14 | product-manager |
+| SECUREIOTMCU-PR-BUSINESS-CASE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 **Decision requested at:** G1 Concept approval.
@@ -48,7 +48,7 @@ Copied from market sizing [S3] (model year 2029, revenue mode, confidence Low):
 
 ## Competition summary
 
-S1 draft, from the reference products read for the ideation: three incumbents already ship ML in a wireless MCU (EFR32MG24 accelerator [S1], nRF54LM20B Axon NPU [S6], Balletto B1 Ethos-U55 [S9]), so SIM-1 cannot win on "has an NPU". The openings the S1 evidence suggests are energy per always-on inference at a lower price point (the nRF54L15 sells from about USD 2.96 [S10]) and a certified security level above the volume parts (nRF54L15 at PSA Certified Level 1 [S13]). S2 completes this section from `docs/product-research/competition/competitive-brief.md` and the scorecard.
+From the S2 competitive brief [S15] and scorecard [S14]. Seven wireless MCUs were scored; three carry ML hardware (EFR32MG24, nRF54LM20B, Balletto B1). The EFR32MG24 leads the adjusted totals with 6.28; SIM-1, scored on its S1 targets and discounted as `Low` evidence, is fourth with 4.28, and third on raw totals with 6.11 [S14]. SIM-1 shows no criterion lead of a full point over the best competitor: it is at parity with the EFR32MG24 on MLPerf Tiny anomaly detection, and behind on security certification, radio power, sleep current, software and price [S14]. Its leads are over named subsets: documented ML energy against the nRF54LM20B and Balletto B1 (10 against 4), and certification against the same two (5 against 2) [S14]. The main threats are the EFR32MG24 (ML plus Secure Vault, PSA Level 3 on sibling parts), the Balletto B1's radio power (10.5 mW against SIM-1's 30.0 mW for RX plus TX) and the CC2340's price floor (USD 0.79 at 1,000 units) [S15].
 
 ## Costs
 
@@ -66,9 +66,9 @@ Arithmetic: units a year = SOM ÷ blended price (from the market-model unit coun
 
 | Scenario | SOM in year 3 | Units a year | Gross profit a year | Years to recover production NRE |
 | --- | --- | --- | --- | --- |
-| Low (segment-A attach 2%) | USD 3.33 M [S3] | 1.41 M [S3] | USD 1.62 M [S3][S4] | 9.7 [S3][S4][A1] |
-| Base (attach 4%) | USD 5.79 M [S3] | 2.53 M [S3] | USD 2.91 M [S3][S4] | 5.4 [S3][S4][A1] |
-| High (attach 8%) | USD 10.72 M [S3] | 4.77 M [S3] | USD 5.48 M [S3][S4] | 2.9 [S3][S4][A1] |
+| Low (segment-A attach 2% [S3]) | USD 3.33 M [S3] | 1.41 M [S3] | USD 1.62 M [S3][S4] | 9.7 [S3][S4][A1] |
+| Base (attach 4% [S3]) | USD 5.79 M [S3] | 2.53 M [S3] | USD 2.91 M [S3][S4] | 5.4 [S3][S4][A1] |
+| High (attach 8% [S3]) | USD 10.72 M [S3] | 4.77 M [S3] | USD 5.48 M [S3][S4] | 2.9 [S3][S4][A1] |
 
 With the year-1 and year-2 ramp the base case recovers in about year 7 after launch [S4], inside the eight-year product life the NRE model assumes [S4][A2]; the low case does not recover within it [S3][S4][A2].
 
@@ -82,21 +82,26 @@ Top risks, kept in `docs/program/risk-register.md`:
 - RISK-010: incumbents with NPU-equipped wireless MCUs cut prices, closing the price gap SIM-1 relies on.
 - RISK-011: device makers reject a RISC-V application core in favour of Cortex-M33 parts.
 - RISK-013: the production NRE rests on estimates, not foundry, IP or EDA quotes.
-- RISK-014: the segment-A attach rate is below the 4% base case, so the SOM stays at the low case.
+- RISK-014: the segment-A attach rate is below the 4% base case [S3], so the SOM stays at the low case.
+- RISK-015: the S1 radio-current and sleep targets trail the volume Bluetooth LE parts, so battery life is worse than the incumbent's.
+- RISK-016: the scorecard shows no criterion lead over the best competitor, so design wins depend on price and on subset leads.
 
 ## S2 refresh
 
-Not yet run: `/npu:compete` adds the competitive brief, the scorecard's weighted totals and the positioning here.
+- **Refreshed** on 2026-12-14 from `docs/product-research/competition/competitive-brief.md` [S15] and `docs/product-research/competition/scorecard.md` [S14].
+- **Weighted totals (embedded profile, adjusted):** COMP-silicon-labs-efr32mg24 6.28, COMP-alif-semiconductor-balletto-b1 5.60, COMP-nordic-semiconductor-nrf54lm20b 4.94, OURS 4.28, COMP-stmicroelectronics-stm32wba55 4.28 [S14]. Raw: EFR32MG24 7.39, Balletto B1 6.59, OURS 6.11 [S14].
+- **Positioning:** a lower-price secure ML wireless MCU that documents its always-on ML energy and isolates its keys in a dedicated secure core, for smart-home voice and industrial anomaly nodes; it does not lead on "has an NPU", and it is not yet better than the EFR32MG24 on any scored criterion [S15].
+- **What changed:** the competition summary now rests on `COMP-` evidence; the MRD gained MR-019 (battery life no worse than the incumbent: sleep and radio currents) and MR-020 (published energy per inference); the differentiators are subset and off-scorecard leads, stated as such; RISK-010 (incumbent price cuts) is raised and RISK-015 (radio-power and sleep gap) and RISK-016 (no scorecard lead) are added. The pilot recommendation is unchanged; the production recommendation gains two conditions (below).
 
 ## Recommendation
 
-**Go** for the pilot and **Go with conditions** for the production track.
+**Go** for the pilot and **Go with conditions** for the production track. S2 did not move the pilot decision; it tightened the production conditions, because SIM-1 as targeted in S1 trails the EFR32MG24 [S14].
 
-- Pilot (TTSKY27a, fixed 2x2, USD 305.21 K [S4]): Go once G1 passes; it retires the NPU-datapath and AES-datapath risk at low cost.
+- Pilot (TTSKY27a, fixed 2x2, USD 305.21 K [S4]): Go; it retires the NPU-datapath and AES-datapath risk at low cost whatever the competitive outcome.
 - Production: Go with conditions, each checked at the gate named:
-  1. G1: the S2 scorecard shows SIM-1 ahead of at least two `COMP-` products on energy per always-on inference or on certified security level at its target price, without raising `OURS` scores above its targets.
+  1. G2 (spec freeze): the target spec sheet sets sleep current at or below 1.0 µA [S14][A3] and RX plus TX current at 0 dBm at or below the nRF54L15's 8.2 mA (3.4 mA plus 4.8 mA [S14]), so MR-019 is met; otherwise SIM-1 trails every volume part on battery life.
   2. G3 (architecture review): quotes for the radio IP, the mask set and the Cadence licences bring the production NRE to at most USD 16 M (the base case is USD 15.73 M [S4]).
-  3. G3: interviews with at least three smart-home OEMs support a segment-A attach rate of at least 4% [S3]; otherwise the production track is re-scoped (fewer SKUs or a cheaper node).
+  3. G3: interviews with at least three smart-home OEMs support a segment-A attach rate of at least 4% [S3], and at least one names SIM-1's price and security combination as a reason to choose it over the EFR32MG24; otherwise the production track is re-scoped (fewer SKUs or a cheaper node) or stopped.
 
 ## Sources
 
@@ -113,14 +118,19 @@ Not yet run: `/npu:compete` adds the competitive brief, the scorecard's weighted
 - [S11] IoT Analytics, Bluetooth IoT chipset market, 2025-11-06, read 2026-12-14: USD 7.2 B in 2024, USD 14.24 B forecast for 2030. https://iot-analytics.com/bluetooth-iot-chipset-market/
 - [S12] EE Journal (ST press release), STM32U5 achieves PSA Certified Level 3 and SESIP3, 2021-08-04, read 2026-12-14. https://www.eejournal.com/industry_news/stmicroelectronics-stm32u5-general-purpose-microcontrollers-achieve-psa-certified-level-3-and-sesip3-security-certifications/
 - [S13] PSA Certified product database, nRF54L15 and nRF54L10, read 2026-12-14: PSA Certified Level 1, issued 2026-01-15. https://products.psacertified.org/products/nrf54l15-nrf54l10
+- [S14] Project file `docs/product-research/competition/scorecard.md`, version 0.1, with `benchmarks.md` version 0.1: weighted totals, gaps, subset leads, radio and sleep currents.
+- [S15] Project file `docs/product-research/competition/competitive-brief.md`, version 0.1: landscape, threats, positioning and differentiators.
 
 ## Assumptions
 
 - [A1] Method: simple payback on gross profit at the year-3 run rate, ignoring cost of capital, price erosion and the ramp; rounded to two significant digits.
 - [A2] Product life of eight years from launch, as stated in the NRE model [S4].
+- [A3] Product-manager threshold: 1.0 µA sits inside the 0.7 µA to 1.3 µA range the volume parts state for their lowest sleep modes [S14], so SIM-1 would be at parity, not ahead.
 
 ## Revision history
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: problem, MVP scope justification, market and cost copied from S1 files, value scenarios, risks and recommendation |
+| 0.2 | 2026-12-14 | product-manager | S2 refresh: competition summary from the brief and scorecard, weighted totals, positioning, two new production conditions, RISK-015 and RISK-016 |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

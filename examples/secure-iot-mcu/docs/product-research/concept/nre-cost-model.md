@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PR-NRE-COST-MODEL | 0.2 | Draft | 2026-12-14 | product-manager |
+| SECUREIOTMCU-PR-NRE-COST-MODEL | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every price is dated on or before it.
 **Base currency:** USD.
@@ -12,7 +12,7 @@
 - One-time cost of the pilot the project chose (`pilot` = open-shuttle, `pdk` = sky130, `shuttle` = TTSKY27a, `tile` fixed at 2x2 by the product owner), a costed alternative pilot, and an order-of-magnitude estimate of the production die on the deferred commercial track (`business_model` = commercial, EDA preference Cadence).
 - The pilot proves one critical block of the SoC on silicon: a 4-lane slice of the INT8 NPU and an AES-128 core (ADR-0001), running WL-15 and WL-16 bit-exact [S10]. The rest of the SoC (RISC-V cores, full NPU, secure core, crypto suite, radio digital, NVM controller) is prototyped on FPGA boards, which the pilot scenarios include.
 - Out of scope: recurring unit cost (only as the production economics below), the cost of capital, and sales and marketing cost.
-- Automotive is off, so no AEC-Q100 qualification line; the production scenario carries a commercial and industrial (105 °C) qualification line instead.
+- Automotive is off, so no AEC-Q100 qualification line; the production scenario carries a commercial and industrial (105 °C) qualification line instead [A29].
 
 ## Scenarios
 
@@ -337,3 +337,4 @@ The Sky130 tile price is unverified [A16], but silicon is under 0.1% of the pilo
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft from the template: scope and scenarios |
 | 0.2 | 2026-12-14 | product-manager | Shuttle options for TTSKY27a with the fixed 2x2 tile fit (ADR-0001, ADR-0002); costed scenarios, sensitivity and conclusion |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

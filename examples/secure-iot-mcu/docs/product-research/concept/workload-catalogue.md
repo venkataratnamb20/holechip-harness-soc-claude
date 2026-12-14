@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PR-WORKLOAD-CATALOGUE | 0.1 | Draft | 2026-12-14 | product-manager |
+| SECUREIOTMCU-PR-WORKLOAD-CATALOGUE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 
@@ -108,3 +108,4 @@ Radio, NVM, PMU, the RISC-V cores and the full-size NPU are not on the pilot; th
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: use-case catalogue with ranked success criteria, MLPerf Tiny aligned ML rows, security, radio, footprint and pilot rows |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PR-IDEATION | 0.1 | Draft | 2026-12-14 | product-manager |
+| SECUREIOTMCU-PR-IDEATION | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (`as_of` from `npu-state show --json`); every source is dated on or before it.
 **Product kind:** SoC (secure wireless microcontroller with a small NPU); profile `embedded`, business model `commercial` (chips sold to IoT device makers).
@@ -43,7 +43,7 @@ Decision rule: `Pursue` the best one or two ideas with no criterion below 3; `Pa
 | IDEA-02 | Secure AI sensor-hub MCU without a radio, as a companion to an existing radio chip | Sensor and voice models run on the radio MCU's CPU | Device makers keeping their current radio MCU | 3 | 4 | 2 | 24 | Park |
 | IDEA-03 | Licensable always-on NPU plus crypto and secure-core subsystem IP for wireless MCU vendors | Wireless MCU vendors need NPU and security blocks quickly | Wireless MCU and SoC vendors | 3 | 4 | 2 | 24 | Park |
 | IDEA-04 | Lowest-cost Bluetooth LE MCU for tags and asset tracking, without NPU | Tag makers need the cheapest radio MCU | Asset-tracking and tag makers | 2 | 4 | 1 | 8 | Drop |
-| IDEA-05 | Industrial SKU of the IDEA-01 die: Thread and Bluetooth LE condition-monitoring MCU with on-chip anomaly detection and a 105 °C rating | Streaming raw vibration data over the radio wastes energy and bandwidth | Industrial sensor-node OEMs | 3 | 3 | 3 | 27 | Pursue |
+| IDEA-05 | Industrial SKU of the IDEA-01 die: Thread and Bluetooth LE condition-monitoring MCU with on-chip anomaly detection and a 105 °C rating [A13] | Streaming raw vibration data over the radio wastes energy and bandwidth | Industrial sensor-node OEMs | 3 | 3 | 3 | 27 | Pursue |
 | IDEA-06 | Stand-alone secure element (no radio, no NPU) for IoT device identity | Device makers need protected keys and attestation | IoT device makers | 3 | 4 | 1 | 12 | Drop |
 | IDEA-07 | Open-source RISC-V secure wireless MCU released as open RTL | No open, auditable wireless MCU exists | Researchers, open-hardware makers | 2 | 3 | 3 | 18 | Drop |
 | IDEA-08 | Wearable and health SKU: low-voltage BLE MCU with NPU for activity and biosignal classification | Continuous health classification drains small batteries | Wearable makers | 3 | 3 | 2 | 18 | Park |
@@ -51,7 +51,7 @@ Decision rule: `Pursue` the best one or two ideas with no criterion below 3; `Pa
 ## Score rationale
 
 - **IDEA-01 (Pursue).** Value 4: the Bluetooth IoT chipset market is USD 7.2 B in 2024 and forecast at USD 14.24 B in 2030 [S7], buyers have budget now, and CRA product rules from December 2027 [S9] make security a purchase criterion; the leading reference part sells from about USD 2.96 at a distributor [S11], so a chip that removes a second ML or secure-element part has room on the BOM. Not 5 because the AI share of that market is not yet measured [A5]. Feasibility 3: the radio, embedded NVM and PMU need licensed IP on a commercial node (deferred track) [A2], while the pilot can prove only the NPU slice and a crypto core (2x2 tiles [S13]). Differentiation 3, not higher: NPUs reached wireless MCUs in 2026 (nRF54LM20B [S4], Balletto B1 [S6], EFR32MG24 accelerator [S2]); our edge is energy per always-on inference and security isolation at a lower price point, which S2 must confirm.
-- **IDEA-05 (Pursue, same die as IDEA-01).** Same silicon with a different SKU and firmware: one architecture, two segments. Value 3: industrial automation held 33.1% of IoT MCU revenue in 2024 [S18], but condition monitoring is a slice of it [A5]. Feasibility 3 for the same reasons as IDEA-01, plus a 105 °C qualification. Differentiation 3: on-chip anomaly detection is shown by the EFR32MG24 (MLPerf Tiny anomaly detection in 5 ms and 45 µJ [S14]); our edge again rests on energy and security.
+- **IDEA-05 (Pursue, same die as IDEA-01).** Same silicon with a different SKU and firmware: one architecture, two segments. Value 3: industrial automation held 33.1% of IoT MCU revenue in 2024 [S18], but condition monitoring is a slice of it [A5]. Feasibility 3 for the same reasons as IDEA-01, plus a 105 °C qualification [A13]. Differentiation 3: on-chip anomaly detection is shown by the EFR32MG24 (MLPerf Tiny anomaly detection in 5 ms and 45 µJ [S14]); our edge again rests on energy and security.
 - **IDEA-02 (Park).** Easier to build (no radio IP), but it brings back the two-chip design the buyer wants to remove, and secure general-purpose MCUs such as the STM32U585 (PSA Certified Level 3 [S16]) already serve it. Trigger: S2 or S3 shows that the radio IP cost or schedule blocks IDEA-01.
 - **IDEA-03 (Park).** The large wireless MCU vendors already build their own accelerators (Axon NPU [S4], the EFR32MG24 accelerator [S2]) or license Arm's Ethos-U55 [S6]. Trigger: S2 finds a wireless MCU vendor that licenses third-party NPU and security subsystems.
 - **IDEA-08 (Park).** A natural third SKU of the same die, but its workloads (biosignals, activity) need evidence we do not yet have. Trigger: a wearable OEM interview names a workload the IDEA-01 NPU cannot run.
@@ -125,3 +125,4 @@ IDEA-01 and IDEA-05 are one die: a minimum viable, scaled-down member of the cla
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: eight ideas scored; IDEA-01 and IDEA-05 pursued on one die; MVP scope declared against nRF54L15, EFR32MG24 and STM32WBA55 |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |
