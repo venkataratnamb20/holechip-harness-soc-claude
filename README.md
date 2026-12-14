@@ -25,7 +25,7 @@ The hooks and CLIs need Python 3.11 or later; they use the standard library only
 ## Quick start
 
 ```text
-/npu:init --pdk ihp-sg13g2 --pilot open-shuttle --profile edge   # S0, then /npu:gate G0
+/npu:init                                                        # S0: asks segment, PDK, tile, tracker, automotive, EDA vendor; then /npu:gate G0
 /npu:concept                                                     # S1: ideas, market, workloads, NRE, business case, MRD
 /npu:compete                                                     # S2: competitors, benchmarks, scorecard
 /npu:gate G1                                                     # concept approval
@@ -115,15 +115,20 @@ holechip-harness-soc-claude/
 └── docs/                  # PLAN.md, Phase 1 contract, research, images
 ```
 
-## Open decisions
+## Project decisions
 
-- [ ] Segment: edge module, client SoC IP or datacenter (default: edge and client)
-- [ ] Pilot PDK and shuttle (suggested: IHP SG13G2 through Tiny Tapeout)
-- [ ] Pilot tile size and number of shuttle slots
-- [ ] Tracking: Linear, or local markdown with the same templates
-- [ ] Default mode for each gate (auto, review or approve)
-- [ ] Automotive profile on or off
-- [ ] Deferred track: which vendor's adapter comes first
+These used to be open decisions; they are now settled. `/npu:init` asks each one with options and records the answer in `.npu/state.json`. A flag answers it up front, and `npu-state set` can change it until G1 passes. The full table is in [docs/PLAN.md](docs/PLAN.md#risks-and-open-decisions).
+
+| Decision | Default |
+| --- | --- |
+| Segment (edge, client, datacenter, embedded) | edge |
+| Pilot PDK and shuttle (any open PDK) | sky130 through Tiny Tapeout |
+| Pilot tile size and slots | estimated from the SoC; a fixed size gets fit options |
+| Tracking (markdown, Linear, GitHub Issues) | markdown |
+| Gate mode | auto |
+| Automotive profile (ISO 26262, AEC-Q100) | off |
+| Deferred commercial vendor (Synopsys, Cadence, Siemens EDA) | asked and confirmed at init |
+| CI | GitHub Actions, modelled on the Tiny Tapeout template |
 
 ## Documentation
 

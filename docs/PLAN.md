@@ -56,7 +56,7 @@ The strawman below is the starting point for S3. Each line becomes a `REQ-*` ent
 
 - **Blocks:** the same blocks at small scale: an INT8/INT4 MAC array, softmax, norm and GELU units, a small SRAM, DMA and a simple host interface such as SPI.
 - **Workload:** a tiny transformer model, chosen at stage 1, run bit-exact against the golden model.
-- **PDK and shuttle:** IHP SG13G2 through Tiny Tapeout, whose TTIHP27a shuttle [closes on 8 March 2027](https://www.tinytapeout.com/runs). GF180MCU and sky130 are the alternates.
+- **PDK and shuttle:** sky130 through Tiny Tapeout by default, using the [ttsky Verilog template](https://github.com/TinyTapeout/ttsky-verilog-template) and its GitHub Actions. No Sky130 run is open on 14 December 2026; the next, TTSKY27a, has an estimated May 2027 deadline and November 2027 delivery ([runs](https://www.tinytapeout.com/runs)). IHP SG13G2 (TTIHP27a, open until 8 March 2027) and GF180MCU are the alternates, chosen at `/npu:init`.
 - **What it proves:** the gates, hooks, open flow and bring-up path, not production PPA. The 40–60 TOPS envelope above stays the target for the deferred commercial track.
 
 ## Stage map
@@ -404,7 +404,7 @@ There are 35 commands: 21 stage commands and 14 utilities. Claude Code has [merg
 
 | Command | Arguments | What it does | Lead subagent |
 | --- | --- | --- | --- |
-| `/npu:init` | `[--pdk ihp-sg13g2\|gf180mcu\|sky130] [--flow open\|commercial]` | S0: scaffold, install check, CI, Linear project | `cad-engineer` |
+| `/npu:init` | `[--segment edge\|client\|datacenter\|embedded] [--pdk sky130\|ihp-sg13g2\|gf180mcu\|none] [--shuttle NAME] [--tile estimate\|<WxH>\|<n>mm2] [--slots N] [--tracker markdown\|linear\|github] [--automotive on\|off] [--eda-vendor synopsys\|cadence\|siemens]` (asks for any not given) | S0: scaffold, install check, GitHub Actions CI, tracker | `cad-engineer` |
 | `/npu:concept` | `[segment]` | S1: business case, workload catalogue, NRE | `product-manager` |
 | `/npu:compete` | `[segment] [--refresh]` | S2: datasheet mining, scorecard, gap table | `competitive-analyst` |
 | `/npu:requirements` | `[--from mrd]` | S3: PRD, SRS, PPA budget, traceability seed | `requirements-engineer` |
@@ -519,7 +519,7 @@ Apart from agents, skills, hooks and servers, the plugin needs eight other kinds
 | User config | `plugin.json` → `userConfig` | PDK, flow, Linear team, default gate mode, container image, automotive profile; tokens marked `sensitive` |
 | Output styles | `output-styles/` | `silicon-review` (evidence first: numbers with units and run IDs, no adjectives) and `exec-brief` (one page for G1 and G12) |
 | CLI helpers | `bin/` | `npu-state`, `npu-guard`, `npu-gate`, `npu-trace`, `npu-metrics`; Python, functional style, Google docstrings, tests first |
-| Evals | `evals/` | Per skill: input fixtures with checks on schema, required sections and numbers. Per hook: pytest cases with sample tool-input JSON. Per subagent: golden tasks scored by `gate-reviewer`. End to end: a small reference design (an INT8 MAC array plus a softmax unit) through S0 to S12 on IHP SG13G2 in CI |
+| Evals | `evals/` | Per skill: input fixtures with checks on schema, required sections and numbers. Per hook: pytest cases with sample tool-input JSON. Per subagent: golden tasks scored by `gate-reviewer`. End to end: a small reference design (an INT8 MAC array plus a softmax unit) through S0 to S12 on sky130 in CI |
 | Project state | `.npu/` in the project | `state.json`, `gates/`, `eco/`, `waivers/`, `logs/`, `compact/`. Caches go in `${CLAUDE_PLUGIN_DATA}`, never in `${CLAUDE_PLUGIN_ROOT}`, which [changes on update](https://code.claude.com/docs/en/plugins-reference) |
 
 A `CLAUDE.md` at the plugin root is not loaded. Shared guidance therefore lives in skills, and `/npu:init` writes the project's own `CLAUDE.md`. CI runs `claude plugin validate --strict` on every change.
@@ -570,7 +570,7 @@ my-npu/
 
 ## Build roadmap
 
-Build the plugin in six phases. Each phase ends with a gate passed on a small reference design, so every component is proven before the next one depends on it. The first real deadline is the Tiny Tapeout TTIHP27a shuttle, which [closes on 8 March 2027](https://www.tinytapeout.com/runs). It gives phase 4 a submission to aim at. Phases map to the main stages: phase 1 to stage 1, phase 2 to stage 2, phase 3 to stages 3 and 5, phase 4 to stages 4 and 6, phase 5 to stage 7, and phase 6 to the deferred commercial track.
+Build the plugin in six phases. Each phase ends with a gate passed on a small reference design, so every component is proven before the next one depends on it. The default pilot deadline is the Tiny Tapeout TTSKY27a shuttle, estimated for [May 2027](https://www.tinytapeout.com/runs). It gives phase 4 a submission to aim at. A project that picks IHP can aim at TTIHP27a, which closes on 8 March 2027. Phases map to the main stages: phase 1 to stage 1, phase 2 to stage 2, phase 3 to stages 3 and 5, phase 4 to stages 4 and 6, phase 5 to stage 7, and phase 6 to the deferred commercial track.
 
 1. **Skeleton and front office (S0–S3).**
    - Build: manifest, `/npu:init`, `/npu:status`, `/npu:gate`, the `npu-state` and `npu-gate` CLIs, hooks 1, 3, 9, 14 and 17, the strategy and requirements skills, and the GitHub, Linear, pdf and paper-search servers.
@@ -606,15 +606,19 @@ The biggest risk is the gap between open PDKs and a production node. The open fl
 | Vendor data gaps and contradictions | Unfair comparisons | `benchmark-normalization`; unstated values recorded as gaps, never zeros |
 | 118 skill folders is a large surface | Slow build, uneven quality | Phased roadmap; each phase ships only what its gate needs |
 
-Decisions needed before phase 1:
+Decisions for phase 1 (resolved 14 December 2026; binding detail in [phase1-update-1.md](dev/phase1-update-1.md)). Where a decision is "ask", `/npu:init` asks it with options, and a flag answers it up front.
 
-- [ ] Segment: edge module, client SoC IP or datacenter (default: edge and client)
-- [ ] Plugin name and command namespace (suggested: `npu`)
-- [ ] Pilot PDK and shuttle (suggested: IHP SG13G2 through Tiny Tapeout)
-- [ ] Tracking: Linear, or local markdown with the same templates
-- [ ] Default mode for each gate (auto, review or approve)
-- [ ] Pilot tile size and number of shuttle slots (commercial tools are deferred)
-- [ ] Automotive profile on or off
+| Decision | Resolution | Default | Recorded as |
+| --- | --- | --- | --- |
+| Segment | Ask at init. Every chip project gets a GitHub Actions workflow modelled on the [Tiny Tapeout Verilog template](https://github.com/TinyTapeout/ttsky-verilog-template) | edge | `profile`, `ci` |
+| Plugin name | `npu`, commands under `/npu:` | — | plugin manifest |
+| Pilot PDK and shuttle | Ask with options; any open PDK (sky130, gf180mcu, ihp-sg13g2) | sky130 through Tiny Tapeout | `pdk`, `pilot`, `shuttle` |
+| Pilot tile size and slots | Ask. By default the harness estimates the tiles from the SoC and suggests them; if the user fixes a size, it proposes ways to fit or optimise the design into it | estimate | `tile`, `slots` |
+| Tracking | Ask with options: markdown, Linear or GitHub Issues | markdown | `tracker` |
+| Default gate mode | auto (gates whose config says review or approve keep that) | auto | `config/gates.toml` |
+| Automotive profile | Ask with options; on adds ISO 26262 and AEC-Q100 rows and a G2 check | off | `automotive` |
+| Deferred commercial vendor | All three vendors (Synopsys, Cadence, Siemens EDA) are supported; the user picks one at init, and the harness asks and confirms when none is given | undecided until confirmed | `eda_vendor` |
+| Document versioning | Git: a control table and revision history in every document, gate records hold document versions and the commit, and each passed gate gets the tag `npu/<project>/<gate>` | on | gate records, tags |
 
 ## Sources
 
