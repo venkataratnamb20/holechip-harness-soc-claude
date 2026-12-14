@@ -1,11 +1,10 @@
 # Product ideation: EXAMPLE product name
 
-**Project:** EXAMPLE project name from `npu-state show --json`
-**Revision:** r1
-**Date:** EXAMPLE YYYY-MM-DD
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-IDEATION | 0.1 | Draft | 2026-12-14 | product-manager |
+
 **As of:** EXAMPLE `as_of` from `npu-state show --json`; every source is dated on or before it
-**Status:** Draft
-**Owner:** product-manager
 
 <!-- Template from the product-ideation skill. Every line and row marked EXAMPLE
 illustrates the format only: replace or delete it. Every number outside the Idea
@@ -26,7 +25,7 @@ EXAMPLE: Laptop makers want private, offline assistants, and AI PCs are forecast
 
 ## Constraints
 
-- EXAMPLE: Profile `client`. The production chip waits for the deferred commercial track; the pilot tile goes on IHP SG13G2 through Tiny Tapeout, whose TTIHP27a run closes on 2027-03-08 [S2].
+- EXAMPLE: Profile `client`, chosen at `/npu:init`. The production chip waits for the deferred commercial track; the pilot goes on Sky130 (the default PDK) through Tiny Tapeout, whose next Sky130 run, TTSKY27a, has a May 2027 deadline [S2].
 - EXAMPLE: Pilot budget cap of USD 300 K, people included [A2].
 
 ## Scoring
@@ -56,10 +55,22 @@ Decision rule: `Pursue` the best one or two ideas with no criterion below 3; `Pa
 
 EXAMPLE: Pursue IDEA-01 (production module) and IDEA-05 (IP form of the same engine); park IDEA-02. Next: `market-sizing` sizes the laptop-module and client-SoC-IP segments; `nlp-workload-catalogue` lists 8B-class [A1] chat, summarisation and speech workloads; `mrd-writer` cites IDEA-01 and IDEA-05 as evidence; `business-case` uses the problem framing above.
 
+## MVP scope
+
+EXAMPLE: IDEA-01 is a scaled-down first product. Market references: Hailo-10H [S3]; S2 adds the others as COMP- rows.
+
+| Aspect | Market reference | MVP | Scale | Why |
+| --- | --- | --- | --- | --- |
+| EXAMPLE: Peak compute | Hailo-10H: 20 TOPS INT8, 40 TOPS INT4 [S3] | 5 TOPS INT8 [A5] | A quarter of the reference [A5] | First product within budget; decode is memory-bound anyway [A1][A5] |
+| EXAMPLE: Typical power | Hailo-10H: 2.5 W typical [S3] | 2.5 W typical [A5] | Kept [A5] | The laptop M.2 thermal budget is the buyer's constraint [A5] |
+| EXAMPLE: Numerics | Hailo-10H: INT4 and INT8 [S3] | INT4 weights, INT8 activations [A1] | Kept [A1] | Needed for 8B-class decode [A1] |
+| EXAMPLE: Memory | Hailo-10H: LPDDR4/4X [S3] | LPDDR4X, one channel [A5] | Same type, narrower [A5] | Cost and pin count of the first module [A5] |
+
 ## Sources
 
 - [S1] Gartner, "Gartner Says AI PCs Will Represent 31% of Worldwide PC Market by the End of 2025", press release, 2025-08-28: 143 million AI PCs forecast for 2026. https://www.gartner.com/en/newsroom/press-releases/2025-08-28-gartner-says-artificial-intelligence-pcs-will-represent-31-percent-of-worldwide-pc-market-by-the-end-of-2025
-- [S2] Tiny Tapeout, shuttle runs page, retrieved 2026-12-13: TTIHP27a (IHP) open, closes 2027-03-08. https://www.tinytapeout.com/runs
+- [S2] Tiny Tapeout, shuttle runs page, retrieved 2026-12-14: TTSKY27a (Sky130) planned with a May 2027 deadline and shipping estimated November 2027; dates are estimates. https://www.tinytapeout.com/runs
+- [S3] Hailo, Hailo-10H product page, read 2026-12-14: 40 TOPS INT4 and 20 TOPS INT8, 2.5 W typical, LPDDR4/4X memory. https://hailo.ai/products/ai-accelerators/hailo-10h-ai-accelerator/
 
 ## Assumptions
 
@@ -67,3 +78,10 @@ EXAMPLE: Pursue IDEA-01 (production module) and IDEA-05 (IP form of the same eng
 - [A2] EXAMPLE: pilot budget cap set by the sponsor; replace with the real figure.
 - [A3] Scoring method of this file: product of three 1–5 ratings, decision rule as stated under Scoring.
 - [A4] EXAMPLE judgement from the competitor notes; S2 replaces it with COMP- evidence.
+- [A5] EXAMPLE: MVP scale chosen by the product manager: a quarter of the reference compute in the same power class and memory type, to fit the first product's budget.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | product-manager | EXAMPLE: First draft from the template |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Check the PPA budget roll-up in ``docs/requirements/ppa-budget.md``.
+r"""Check the PPA budget roll-up in ``docs/product-research/requirements/ppa-budget.md``.
 
 The ``ppa-budget`` skill writes one or more Budget tables (contract section 4)::
 
@@ -74,9 +74,9 @@ ROOT_MARKERS: frozenset[str] = frozenset({"", "—", "–", "-", "n/a", "N/A"})
 #: Margin cells that mean "no margin".
 NO_MARGIN: frozenset[str] = ROOT_MARKERS
 
-DEFAULT_PATH = "docs/requirements/ppa-budget.md"
+DEFAULT_PATH = "docs/product-research/requirements/ppa-budget.md"
 
-_AREAS = "PERF|PWR|AREA|MEM|NUM|IF|SW|SEC|PKG|REL|DBG|CLK|PROC"
+_AREAS = "PERF|PWR|AREA|MEM|NUM|IF|SW|SEC|PKG|REL|DBG|CLK|PROC|SAF"
 _REQ_ID = re.compile(rf"^REQ-(?:{_AREAS})-\d{{3,}}$")
 _TAG = re.compile(r"\[[SA]\d+\]")
 # A whole cell, once its tags are removed: a plain number, optionally a percentage.

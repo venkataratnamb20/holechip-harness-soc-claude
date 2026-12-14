@@ -22,8 +22,8 @@ def _lint():
 
 lint = _lint()
 SKILL = "market-sizing"
-OUTPUT = "docs/business/market-sizing.md"
-MODEL = "docs/business/market-model.toml"
+OUTPUT = "docs/product-research/concept/market-sizing.md"
+MODEL = "docs/product-research/concept/market-model.toml"
 
 
 def test_skill_follows_contract_conventions_and_forks():
@@ -75,3 +75,14 @@ def test_reference_explains_adoption_mode():
     assert "## 10. Adoption mode" in text or "Adoption mode" in text
     for metric in ("designs", "tape-outs", "users", "courses"):
         assert metric in text, metric
+
+
+def test_template_is_versioned():
+    lint.assert_versioned(lint.template_text(SKILL, "market-sizing.md"), "market-sizing.md")
+
+
+def test_automotive_segment_is_covered():
+    text = lint.skill_text(SKILL)
+    assert "`automotive`" in text and "AEC-Q100" in text
+    reference = lint.reference_text(SKILL, "market-sizing-method.md")
+    assert "Automotive" in reference and "lifetime" in reference

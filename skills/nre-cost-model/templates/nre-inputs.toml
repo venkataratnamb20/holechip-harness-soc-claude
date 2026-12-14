@@ -1,6 +1,6 @@
 # EXAMPLE inputs file for scripts/nre_model.py.
 #
-# Copy to docs/business/nre-inputs.toml and replace every value. The [S#]
+# Copy to docs/product-research/concept/nre-inputs.toml and replace every value. The [S#]
 # prices are published figures (re-verify them with the shuttle-selection
 # skill before use: shuttle prices change every run). Every [A#] value is an
 # illustrative EXAMPLE, not an estimate for your project.
@@ -8,7 +8,7 @@
 # Rules (checked by the script):
 #   - every number is { value = ..., tag = "S#" | "A#" } and every tag is
 #     described in [tags]; copy the descriptions into the ## Sources and
-#     ## Assumptions sections of docs/business/nre-cost-model.md
+#     ## Assumptions sections of docs/product-research/concept/nre-cost-model.md
 #   - category is one of: Silicon, EDA tools, IP licences, Packaging, Test,
 #     Boards, Compute, People, Other
 #   - a line priced in another currency names it (currency = "EUR") and [fx]
@@ -21,7 +21,7 @@
 #   - see nre-inputs-open-source.toml for an FPGA pilot, recurring rounds and a
 #     cost per adopter when there is no unit revenue
 #
-# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/nre_model.py" docs/business/nre-inputs.toml
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/nre_model.py" docs/product-research/concept/nre-inputs.toml
 
 [meta]
 currency = "USD"
@@ -29,7 +29,8 @@ currency = "USD"
 [tags]
 S1 = "Tiny Tapeout customer FAQ, last updated 29 Sep 2025: IHP SG13G2 shuttle TTIHP25b at EUR 50 per tile, EUR 100 per dev kit, EUR 25 shipping (EU and Switzerland); IHP chips are on loan and cannot be sold. Current prices come from the Tiny Tapeout calculator. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
 S2 = "Europractice schedules and prices 2026 (retrieved 13 Dec 2026): IHP SG13G2 open-source runs at EUR 2,800 per mm2, minimum charge 0.8 mm2, signed MPW participation agreement required. https://europractice-ic.com/schedules-prices-2026/"
-A1 = "EXAMPLE: Tiny Tapeout tiles needed for the pilot tile (from the pilot block list and area estimate)."
+S3 = "ChipFoundry home page, retrieved 2026-12-14: chipIgnite MPW on SkyWater 130 nm at USD 14,950 per tapeout; up to 15 mm2 of die with a standard I/O ring and 38 I/Os; 100 QFN-packaged parts or bare die plus a development board; next shuttles CI2705 (commitment 2027-03-20, tapeout 2027-05-19, delivery 2027-11-03) and CI2709. https://chipfoundry.io/"
+A1 = "EXAMPLE: Tiny Tapeout Sky130 tiles for the pilot, from the tile-fit estimate (a 3x2 configuration)."
 A2 = "EXAMPLE: dev kits and shipments ordered for bring-up."
 A3 = "EXAMPLE: open-source flow (LibreLane, OpenROAD, Yosys, KLayout, cocotb): one seat, zero licence cost."
 A4 = "EXAMPLE: months of CI and flow-run compute."
@@ -50,37 +51,40 @@ A18 = "EXAMPLE: contingency on the production scenario."
 A19 = "EXAMPLE ONLY: ASP of the production module to the OEM, the same value as the market-sizing example."
 A20 = "EXAMPLE ONLY: unit cost of the production module (die, memory, package, board, test)."
 A21 = "EXAMPLE: EUR to USD exchange rate on the decision date; cite the rate you use."
+A22 = "EXAMPLE: Tiny Tapeout Sky130 tile, dev-kit and shipping prices taken equal to the TTIHP25b prices in S1 until the calculator is read [unverified]."
+A23 = "EXAMPLE: one chipIgnite tapeout slot."
+A24 = "EXAMPLE: people-months for the larger chipIgnite die."
 
 [fx]
 EUR = { value = 1.1, tag = "A21" }
 
-# --- Scenario 1: open-PDK pilot through Tiny Tapeout (IHP SG13G2) -------------------
+# --- Scenario 1: open-PDK pilot through Tiny Tapeout (Sky130, the default PDK) ------
 [[scenario]]
-id = "pilot-tt-ihp"
+id = "pilot-tt-sky130"
 kind = "open-shuttle"
-name = "Pilot tile on IHP SG13G2 via Tiny Tapeout (EXAMPLE)"
+name = "Pilot tiles on Sky130 via Tiny Tapeout (EXAMPLE)"
 contingency = { value = 0.25, tag = "A8" }
 
   [[scenario.line]]
   category = "Silicon"
   item = "EXAMPLE: Tiny Tapeout tiles"
   currency = "EUR"
-  quantity = { value = 16, tag = "A1" }
-  unit_cost = { value = 50, tag = "S1" }
+  quantity = { value = 6, tag = "A1" }
+  unit_cost = { value = 50, tag = ["S1", "A22"] }
 
   [[scenario.line]]
   category = "Boards"
   item = "EXAMPLE: Tiny Tapeout dev kits"
   currency = "EUR"
   quantity = { value = 3, tag = "A2" }
-  unit_cost = { value = 100, tag = "S1" }
+  unit_cost = { value = 100, tag = ["S1", "A22"] }
 
   [[scenario.line]]
   category = "Other"
   item = "EXAMPLE: Shipping"
   currency = "EUR"
   quantity = { value = 1, tag = "A2" }
-  unit_cost = { value = 25, tag = "S1" }
+  unit_cost = { value = 25, tag = ["S1", "A22"] }
 
   [[scenario.line]]
   category = "EDA tools"
@@ -100,7 +104,50 @@ contingency = { value = 0.25, tag = "A8" }
   quantity = { value = 18, tag = "A6" }
   unit_cost = { value = 12000, tag = "A7" }
 
-# --- Scenario 2: larger open-source MPW through Europractice (IHP SG13G2) -----------
+# --- Scenario 2: Sky130 MPW through ChipFoundry chipIgnite -----------------------------
+[[scenario]]
+id = "pilot-chipfoundry-sky130"
+kind = "open-shuttle"
+name = "Pilot die on Sky130 via ChipFoundry chipIgnite (EXAMPLE)"
+contingency = { value = 0.25, tag = "A8" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "EXAMPLE: chipIgnite tapeout (packaged parts and a development board included)"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 14950, tag = "S3" }
+
+  [[scenario.line]]
+  category = "Packaging"
+  item = "EXAMPLE: QFN packaging (included in the tapeout price)"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 0, tag = "S3" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "EXAMPLE: Development board (included in the tapeout price)"
+  quantity = { value = 1, tag = "A23" }
+  unit_cost = { value = 0, tag = "S3" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "EXAMPLE: Open-source flow licences"
+  quantity = { value = 1, tag = "A3" }
+  unit_cost = { value = 0, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "EXAMPLE: CI and flow-run compute (months)"
+  quantity = { value = 6, tag = "A4" }
+  unit_cost = { value = 300, tag = "A5" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "EXAMPLE: Design, verification and bring-up (people-months)"
+  quantity = { value = 24, tag = "A24" }
+  unit_cost = { value = 12000, tag = "A7" }
+
+# --- Scenario 3: larger open-source MPW through Europractice (IHP SG13G2) -----------
 [[scenario]]
 id = "pilot-europractice-ihp"
 kind = "open-shuttle"
@@ -146,7 +193,7 @@ contingency = { value = 0.25, tag = "A8" }
   quantity = { value = 30, tag = "A12" }
   unit_cost = { value = 12000, tag = "A7" }
 
-# --- Scenario 3: production full mask (deferred commercial track) -------------------
+# --- Scenario 4: production full mask (deferred commercial track, optional) ---------
 [[scenario]]
 id = "production-full-mask"
 kind = "production"
@@ -188,6 +235,14 @@ contingency = { value = 0.3, tag = "A18" }
   item = "EXAMPLE: Production design team (people-months)"
   quantity = { value = 400, tag = "A17" }
   unit_cost = { value = 12000, tag = "A7" }
+
+  # With automotive = true in npu-state, add the AEC-Q100 qualification campaign as
+  # its own category, from a test-house quote or a tagged estimate, for example:
+  #   [[scenario.line]]
+  #   category = "Qualification"
+  #   item = "AEC-Q100 Grade 1 stress tests and reports"
+  #   quantity = { value = 1, tag = "A25" }
+  #   unit_cost = { value = 300000, tag = "A25" }
 
   [scenario.economics]
   asp = { value = 40, tag = "A19" }

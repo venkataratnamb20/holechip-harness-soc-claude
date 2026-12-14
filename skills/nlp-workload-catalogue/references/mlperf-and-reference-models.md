@@ -171,7 +171,15 @@ Keep the Workload table header; reinterpret the columns:
 | Target | Tagged target | Tagged target |
 | Source | Standard or assumption | Payment-scheme specification tag |
 
-## 11. As-of dates and research budget
+## 11. Automotive workloads (`automotive` true)
+
+- **Functions:** driver-assistance vision (detection, segmentation), driver and occupant monitoring, in-cabin speech and voice assistants. Align vision rows with the MLPerf Inference vision tasks (section 2) where they existed at `as_of`.
+- **Operating conditions:** AEC-Q100 temperature grades set the ambient range the targets must hold over: Grade 0 is -40 °C to 150 °C, Grade 1 -40 °C to 125 °C, Grade 2 -40 °C to 105 °C, Grade 3 -40 °C to 85 °C (All About Circuits, 2020-05-29, read 2026-12-14: https://www.allaboutcircuits.com/news/what-designers-should-know-about-aec-q100/).
+- **Latency:** safety functions need a worst-case latency target, not only an average.
+- **Safety:** record the ASIL each function carries; S3 turns it into `REQ-SAF` requirements and a Safety row in the spec sheet.
+- **Lifetime:** automotive parts stay in production for many years; keep the workloads' models and runtimes supportable for the lifetime the market sizing assumes.
+
+## 12. As-of dates and research budget
 
 - **Past concept date.** When `as_of` lies in the past, check each suite's results page for the round that existed then; if none did, align with the datasets and models the papers of that time reported (for example ImageNet top-1 for CNNs) and say that no benchmark suite applied.
 - **Budget.** Spend web calls on the benchmark rules and the model cards of the rows that set targets; record the rest as `[A#]` with the reason, and list them as items to verify later.

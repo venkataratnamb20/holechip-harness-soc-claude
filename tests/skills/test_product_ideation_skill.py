@@ -23,7 +23,7 @@ def _lint():
 
 lint = _lint()
 SKILL = "product-ideation"
-OUTPUT = "docs/business/ideation.md"
+OUTPUT = "docs/product-research/concept/ideation.md"
 IDEA_HEADER = (
     "| ID | Idea | Problem | Target user | Value | Feasibility "
     "| Differentiation | Score | Decision |"
@@ -103,3 +103,20 @@ def test_business_models_beyond_revenue_are_scored():
     reference = lint.reference_text(SKILL, "ideation-method.md")
     assert "adoption" in reference.lower()
     assert "Value for open-source, academic and internal projects" in reference
+
+
+MVP_HEADER = "| Aspect | Market reference | MVP | Scale | Why |"
+
+
+def test_template_is_versioned():
+    lint.assert_versioned(lint.template_text(SKILL, "ideation.md"), "ideation.md")
+
+
+def test_mvp_scope_and_segment_from_state():
+    text = lint.skill_text(SKILL)
+    assert "MVP" in text and "scaled" in text
+    assert "`profile`" in text and "/npu:init" in text
+    template = lint.template_text(SKILL, "ideation.md")
+    rows = lint.table_rows(lint.section(template, "MVP scope"), MVP_HEADER)
+    assert len(rows) >= 3
+    assert all(lint.TAG_RE.search(" ".join(row.values())) for row in rows)

@@ -1,6 +1,6 @@
 # Open shuttles and MPW programmes
 
-Starting list for the `shuttle-selection` skill. Retrieved 2026-12-13 from the pages cited (the Tiny Tapeout runs page again on 2026-12-14); some pages were served from a cached copy, as noted. Everything here goes stale with the next run: re-read each page before you cite it, and write `[unverified]` for anything you cannot confirm on a primary page. For a past `as_of`, this list is not usable as it stands: find the programmes that existed then (section 10).
+Starting list for the `shuttle-selection` skill. Retrieved 2026-12-13 from the pages cited (the Tiny Tapeout runs page, the Tiny Tapeout Sky130 template and the ChipFoundry page on 2026-12-14); some pages were served from a cached copy, as noted. Sky130 is the plugin's default PDK (`pdk` = `sky130` in `npu-state show --json`), so sections 1 and 5 list its programmes first. Everything here goes stale with the next run: re-read each page before you cite it, and write `[unverified]` for anything you cannot confirm on a primary page. For a past `as_of`, this list is not usable as it stands: find the programmes that existed then (section 10).
 
 ## 1. Tiny Tapeout
 
@@ -8,6 +8,7 @@ Runs page: https://www.tinytapeout.com/runs (retrieved 2026-12-14). The page say
 
 | Run | PDK (from the run prefix; confirm on the run page) | Status on 2026-12-14 | Deadline | Chips or shipping estimate |
 | --- | --- | --- | --- | --- |
+| TTSKY26d, TTSKY26e | SKY130 | Closed | Closed 2026-11-30 | Chips expected 2027-05-25; shipping estimated 2027-06-25 |
 | TTIHP27a | IHP SG13G2 | Open (launched 2026-12-10) | Closes 2027-03-08 | Chips expected 2027-07-12; shipping estimated 2027-08-23 |
 | TTGF27a | GF180MCU | Planned | April 2027 | Shipping estimated October 2027 |
 | TTSKY27a | SKY130 | Planned | May 2027 | Shipping estimated November 2027 |
@@ -21,13 +22,17 @@ Recent closed runs, as a guide to turnaround (closing date, then estimated shipp
 
 - TTIHP26b: 2026-09-21, est. 2027-09-20. TTIHP26a: 2026-03-23, est. 2027-04-10. TTIHP25b: 2025-09-01, est. 2026-09-18.
 - TTGF26c to TTGF26g: closed 2026-12-07 to 2026-12-11, est. 2027-06-09. TTSKY26d and TTSKY26e: 2026-11-30, est. 2027-06-25.
+- Sky130 runs in 2026: TTSKY26a 2026-05-11, TTSKY26b 2026-05-18, TTSKY26c 2026-09-07 (est. 2027-04-11), TTSKY26d and TTSKY26e 2026-11-30. Sky130 shuttles were running through late 2026; on 2026-12-14 no TTSKY run is open and the next, TTSKY27a, is planned for May 2027 with no fixed day.
 - Runs named `0p2`, `0p3`, `0p4` are test shuttles with no shipping date.
 
 Prices and terms:
 
 - Customer FAQ, last updated 2025-09-29 (retrieved 2026-12-13): for TTIHP25b, EUR 50 per tile, EUR 100 per dev kit, EUR 25 shipping (EU and Switzerland only); IHP chips are "on loan", cannot be sold, and are loaned for up to two years. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic
-- Current TTIHP27a, TTGF and TTSKY prices: `[unverified]`; read them from the calculator on the day.
+- Current TTIHP27a, TTGF and TTSKY prices: `[unverified]`; read them from the calculator on the day. Until then, a Sky130 tile price taken from the TTIHP25b FAQ is an `[A#]` assumption.
+- Terms for Sky130 chips (ownership, resale): not re-read `[unverified]`; the "on loan" rule above is stated for IHP chips.
 - Home page (retrieved 2026-12-13): early-bird prices are limited per shuttle and only available to individuals. https://tinytapeout.com/
+
+Tile geometry (Sky130): the `ttsky-verilog-template` `info.yaml` (read 2026-12-14, copy dated 2026-11-04) says a single tile is about 167 x 108 µm, and lists the valid tile values `1x1`, `1x2`, `2x2`, `3x2`, `4x2`, `6x2` or `8x2`. https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml. One tile is about 0.018 mm²; `8x2` (16 tiles) is about 0.29 mm². Other PDKs' templates (ttihp-, ttgf-) define their own tile sizes; read the template of the chosen run. Sizing tiles from the cell area: section 12.
 
 ## 2. IHP Free MPW (IHP's own open-source seats)
 
@@ -61,9 +66,17 @@ IHP's own announcement (mos-ak group, 2025-08-01, retrieved 2026-12-13), https:/
 - **Run 2:** closed on 2026-06-30 at USD 7,000 per full slot, according to its campaign page https://www.crowdsupply.com/wafer-space/gf180mcu-run-2 (not re-read on 2026-12-13 `[unverified]`).
 - Tiny Tapeout announced wafer.space as a fabrication partner: https://tinytapeout.com/news/wafer-space-partnership/ (not re-read `[unverified]`).
 
-## 5. SKY130: ChipFoundry, Cadence and SkyWater
+## 5. SKY130: ChipFoundry, Cadence and SkyWater (besides Tiny Tapeout Sky130)
 
-- **ChipFoundry:** ran a SKY130 shuttle in September 2025 according to Tiny Tapeout news, https://tinytapeout.com/news/sky130-confirmed/ (not re-read `[unverified]`). Its 2026 and 2027 schedule and prices: `[unverified]`.
+- **ChipFoundry chipIgnite** (home page https://chipfoundry.io/, retrieved 2026-12-14): a shuttle on SkyWater 130 nm at USD 14,950 per tapeout; up to 15 mm² of user area with a standard IO ring and 38 IOs; 100 QFN-packaged parts, or bare die with a dev board. Schedule (commitment, tapeout, delivery):
+
+  | Shuttle | Commitment | Tapeout | Delivery |
+  | --- | --- | --- | --- |
+  | CI2612 | 2026-11-04 | 2026-12-07 | 2027-05-25 |
+  | CI2705 | 2027-03-20 | 2027-05-19 | 2027-11-03 |
+  | CI2709 | 2027-07-24 | 2027-09-22 | 2028-03-08 |
+
+  The commitment date is the one to plan against; licence and ownership terms were not read `[unverified]`. An earlier SKY130 shuttle in September 2025 is reported by Tiny Tapeout news, https://tinytapeout.com/news/sky130-confirmed/ (not re-read `[unverified]`).
 - **Cadence and SkyWater MPW aggregation (SKY130):** Electronics-Lab, 2025-10-24 (retrieved 2026-12-13), https://www.electronics-lab.com/news/cadence-and-skywater-detail-next-open-multi-project-wafer-shuttle-program/: submissions due 2026-01-16; USD 10,000 to 12,000 per design block (standard or ReRAM option); die delivery targeted for July 2026. A later run: `[unverified]`.
 - **SkyWater MPW page:** https://www.skywatertechnology.com/mpw/ (retrieved 2026-12-13, cached copy) lists S130 shuttle cutoffs on 2026-01-15 and 2026-04-15, with no prices and no aggregator named; whether S130 is the open SKY130 flow is not stated `[unverified]`.
 
@@ -118,3 +131,13 @@ For an FPGA pilot, score boards on logic and memory capacity for the pilot workl
 ## 11. Known programme risk
 
 Efabless, which aggregated the earlier open SKY130 shuttles, closed in 2025 and Tiny Tapeout had to recover (eeNews Europe, https://www.eenewseurope.com/en/tiny-tapeout-hit-as-efabless-closes/ and https://www.eenewseurope.com/en/tiny-tapeout-sees-industrial-boost-as-it-recovers-from-efabless-closure/; headlines read 2026-12-13, articles not re-read `[unverified]`). Always keep a backup on a different programme.
+
+## 12. Tile fit (`scripts/tile_fit.py`)
+
+State `tile` in `npu-state show --json` selects the mode; the script reads `docs/product-research/concept/tile-fit.toml` (examples in `templates/tile-fit.toml` and `templates/tile-fit-fixed.toml`).
+
+- **Inputs.** Tile width and height (section 1, tagged `[S#]`), the valid configurations, the planned placement utilisation `[A#]`, and the cell area from the die-size estimate (section 7) without placement margin.
+- **Estimate mode** (`{"mode": "estimate"}`). The script lists every configuration with its area and usable area (area × utilisation) and recommends the smallest that holds the cell area, with fill and headroom. If even `8x2` is too small, it recommends `8x2` and the number of slots (one slot per tiled design) needed, and states the shortfall of a single slot. Example: a 0.05 mm² cell area at 60% utilisation needs `3x2` in one slot (fill about 77%).
+- **Fixed mode** (`{"mode": "fixed", "tiles": "2x2"}` or `{"mode": "fixed", "area_mm2": 0.5}`, optional `"slots": N`). The capacity is the fixed area × utilisation × slots; the script prints the gap and ranks the `[[option]]` entries by saving, with the cumulative saving and the option at which the gap closes ("Yes", "No" or "Not needed"). Example: the same design in a fixed `2x2` has a gap of about 0.0067 mm², and a bit-serial MAC array alone closes it.
+- **Fit options to list** (each with a tagged saving and its impact): scale the array or datapath; cut SRAM (registers instead of macros, or external memory); lower precision; bit-serial or time-multiplexed compute; move blocks to an FPGA companion; split across tiles or slots; pilot only the critical block. The largest saving is not always the right choice: weigh the impact on the pilot's purpose, record the choice as an ADR, update the cell area and rerun until it fits.
+- **Exit codes.** 0 success; 1 invalid inputs, or with `--strict` a design that does not fit in one slot; 2 usage error.

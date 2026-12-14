@@ -23,12 +23,12 @@ Two modes cover the project's business model:
 
 The bottom-up TAM is cross-checked against published top-down anchors. Every
 derived number is printed with the union of its input tags, so the generated
-tables can be pasted into ``docs/business/market-sizing.md`` without breaking
+tables can be pasted into ``docs/product-research/concept/market-sizing.md`` without breaking
 the tag rule.
 
 Usage::
 
-    python3 market_model.py docs/business/market-model.toml [--json] [--strict]
+    python3 market_model.py docs/product-research/concept/market-model.toml [--json] [--strict]
 
 Exit codes follow contract §7: 0 success, 1 failed check (invalid model, or an
 anchor outside tolerance with ``--strict``), 2 usage error (unreadable file or
@@ -1142,7 +1142,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="market_model.py",
         description="Bottom-up TAM/SAM/SOM (revenue or adoption) from a tagged TOML file.",
     )
-    parser.add_argument("model", help="assumptions file, e.g. docs/business/market-model.toml")
+    parser.add_argument(
+        "model", help="assumptions file, e.g. docs/product-research/concept/market-model.toml"
+    )
     parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     parser.add_argument(
         "--strict", action="store_true", help="exit 1 when a top-down anchor is out of tolerance"

@@ -1,6 +1,6 @@
 # Ideation method for chip products
 
-Long-form guidance for the `product-ideation` skill. Nothing in this file is a market statistic; any number you write into `docs/business/ideation.md` needs its own `[S#]` or `[A#]` tag.
+Long-form guidance for the `product-ideation` skill. Nothing in this file is a market statistic; any number you write into `docs/product-research/concept/ideation.md` needs its own `[S#]` or `[A#]` tag.
 
 ## 1. Problem framing questions
 

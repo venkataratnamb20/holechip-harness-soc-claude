@@ -1,6 +1,10 @@
 # Competitors: <product name>
 
-Project: <project> · Segment: <segment from the MRD> · Revision: r1 · Date: <YYYY-MM-DD> · Owner: competitive-analyst
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-COMPETITORS | 0.1 | Draft | <YYYY-MM-DD> | competitive-analyst |
+
+Project: <project> · Segment: <segment from the MRD> · As of: <as_of from npu-state show --json>
 
 <!-- Template from the datasheet-mining skill. The two rows in the Competitor
      table are EXAMPLE rows: real products, checked against the cited pages on
@@ -36,3 +40,9 @@ Project: <project> · Segment: <segment from the MRD> · Revision: r1 · Date: <
 ## Assumptions
 
 - [A1] TOPS/W derived as Peak TOPS (INT8) ÷ typical power from the same row; the vendor does not state TOPS/W, and peak compute and typical power need not share conditions, so treat it as optimistic.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | <YYYY-MM-DD> | competitive-analyst | First draft (EXAMPLE) |

@@ -47,7 +47,7 @@ def test_frontmatter_follows_contract(skill_text):
     assert meta["name"] == SKILL
     assert meta["description"].startswith("Use when")
     assert len(meta["description"]) <= 1024
-    assert meta["paths"] == "docs/competition/competitors.md"
+    assert meta["paths"] == "docs/product-research/competition/competitors.md"
     assert meta["context"] == "fork"
 
 
@@ -58,9 +58,9 @@ def test_sections_in_contract_order_and_size(skill_text):
 
 
 def test_outputs_quality_checks_and_adaptation(skill_text):
-    assert "docs/competition/competitors.md" in skill_text
+    assert "docs/product-research/competition/competitors.md" in skill_text
     assert HEADER in skill_text
-    assert "npu-trace validate docs/competition/competitors.md" in skill_text
+    assert "npu-trace validate docs/product-research/competition/competitors.md" in skill_text
     assert "npu-gate check G1" in skill_text
     assert "scripts/competitors.py" in skill_text
     assert "non-ML SoC" in skill_text
@@ -127,3 +127,36 @@ def test_references_are_dated_and_cite_sources():
         text = path.read_text(encoding="utf-8")
         assert re.search(r"20\d\d-\d\d-\d\d", text), path.name
         assert "https://" in text, path.name
+
+
+# --- update 1: layout v2 and document versioning ----------------------------------------
+
+V1_PATHS = re.compile(r"(?<![\w-])docs/(?:competition|business|requirements)/")
+CONTROL_HEADER = "| Document | Version | Status | Date | Owner |"
+HISTORY_HEADER = "| Version | Date | Author | Change |"
+
+
+def skill_files():
+    """Every markdown file of the skill."""
+    return [DIR / "SKILL.md", *DIR.glob("references/*.md"), *DIR.glob("templates/*.md")]
+
+
+def test_only_layout_v2_paths_are_used():
+    for path in skill_files():
+        assert not V1_PATHS.search(path.read_text(encoding="utf-8")), path.name
+
+
+def test_templates_carry_control_table_and_revision_history():
+    for path in DIR.glob("templates/*.md"):
+        lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        assert lines[0].startswith("# "), path.name
+        assert lines[1] == CONTROL_HEADER, path.name
+        assert lines[3].startswith("| {{DOC_PREFIX}}-PR-"), path.name
+        tail = lines[lines.index("## Revision history") :]
+        assert tail[1] == HISTORY_HEADER and all(line.startswith("|") for line in tail[1:])
+        assert "EXAMPLE" in tail[3], path.name
+
+
+def test_skill_says_to_fill_and_bump_the_version(skill_text):
+    for phrase in ("document control table", "## Revision history", "0.1", "bump"):
+        assert phrase in skill_text, phrase

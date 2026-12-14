@@ -399,8 +399,9 @@ def test_property_ceiling_scales_with_bandwidth_and_inverse_bits(bw, params, bit
 
 
 def unmarked(path):
-    """Return a template's text with its ``(EXAMPLE)`` sample markers removed."""
-    return path.read_text(encoding="utf-8").replace(" (EXAMPLE)", "")
+    """Return a template's text with its sample markers and ``{{DOC_PREFIX}}`` filled in."""
+    text = path.read_text(encoding="utf-8").replace(" (EXAMPLE)", "")
+    return text.replace("{{DOC_PREFIX}}", "EDGE")
 
 
 def test_cli_lint_flags_template_samples_and_passes_once_replaced(tmp_path, capsys):
@@ -548,3 +549,24 @@ def test_as_of_skips_project_files_and_access_dates_and_reports_undated_once():
     assert nz.source_status("- [S9] x, 2018", "2017-12-31") == "after"
     assert nz.source_status("- [S9] x, 2017", "2017-12-31") == "ok"
     assert nz.source_status("- [S9] `docs/x.md` 2030-01-01", "2017-12-31") == "project"
+
+
+# --- update 1: ADAS pixel rates and versioning tables ------------------------------------
+
+
+def test_pixel_rate_units_for_isp_throughput():
+    assert nz.convert(1.2, "GP/s", "MP/s") == pytest.approx(1200)
+    assert nz.dimension("Mpixel/s") == "pixel_rate"
+
+
+def test_lint_ignores_document_control_and_revision_tables():
+    control = (
+        "# Benchmarks\n\n| Document | Version | Status | Date | Owner |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| EDGE-PR-BENCHMARKS | 0.1 | Draft | 2026-12-14 | competitive-analyst |\n\n"
+    )
+    history = (
+        "\n## Revision history\n\n| Version | Date | Author | Change |\n| --- | --- | --- | --- |\n"
+        "| 0.1 | 2026-12-14 | competitive-analyst | First draft |\n"
+    )
+    assert nz.lint(control + doc(GOOD_ROW) + history) == ()

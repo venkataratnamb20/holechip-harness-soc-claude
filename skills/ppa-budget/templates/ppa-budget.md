@@ -1,12 +1,13 @@
 # PPA budget: NX-1
 
-**Product:** EXAMPLE: NX-1 edge NLP inference NPU
-**Revision:** 0.1
-**Date:** 2026-12-14
-**Status:** Draft
-**Owner:** chief-architect
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-PPA-BUDGET | 0.1 | Draft | 2026-12-14 | chief-architect |
 
-> Template from the `ppa-budget` skill. Every row, anchor and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly and give every number an `[S#]` or `[A#]` tag.
+**Product:** EXAMPLE: NX-1 edge NLP inference NPU
+**Inputs:** `docs/product-research/requirements/srs.md`, `docs/product-research/concept/workload-catalogue.md`
+
+> Template from the `ppa-budget` skill. Every row, anchor and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly and give every number an `[S#]` or `[A#]` tag. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. How to read this budget
 
@@ -17,17 +18,19 @@
 - The pilot trees exist only when the project has a pilot; the production trees only when it has a production target (for configurable IP, budget the reference configuration).
 - The Idle power, Retention power, SRAM capacity and transition-latency trees feed `power-states.md`; the SRAM capacity and DRAM bandwidth trees feed `interfaces.md`.
 
-## 2. Pilot tile budgets (IHP SG13G2 through Tiny Tapeout)
+## 2. Pilot tile budgets
+
+**Tile fit.** EXAMPLE: The pilot is a SkyWater SKY130 design on a Tiny Tapeout shuttle, and the state's `tile` is fixed at 2x2 [A1]. A 2x2 Sky130 project is about 334 × 225 µm = 75150 µm² [S2], so the pilot area root is that outline and the leaves must fit under it after the 30% margin; `budget_valid` fails at G2 if they do not. One tile is about 167 × 108 µm [S1].
 
 ### Area (pilot)
 
 | Block | Metric | Budget | Unit | Margin | Parent | Req |
 | --- | --- | --- | --- | --- | --- | --- |
-| EXAMPLE: Pilot tile | Area (pilot) | 125240 [S1] [A1] | µm² | 30% [A2] | — | REQ-AREA-002 |
-| EXAMPLE: SRAM 256x8 macro | Area (pilot) | 17547 [S2] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002, REQ-MEM-003 |
-| EXAMPLE: MAC array | Area (pilot) | 40000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002 |
-| EXAMPLE: Softmax, norm and GELU units | Area (pilot) | 15000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002 |
-| EXAMPLE: Control, DMA and SPI target | Area (pilot) | 10000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002, REQ-IF-002 |
+| EXAMPLE: Pilot tile | Area (pilot) | 75150 [S2] [A1] | µm² | 30% [A2] | — | REQ-AREA-002 |
+| EXAMPLE: Latch memory, 512 bits | Area (pilot) | 18036 [S1] [S3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002, REQ-MEM-003 |
+| EXAMPLE: MAC array | Area (pilot) | 15000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002 |
+| EXAMPLE: Softmax, norm and GELU units | Area (pilot) | 8000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002 |
+| EXAMPLE: Control, DMA and SPI target | Area (pilot) | 5000 [A3] | µm² | 0 | EXAMPLE: Pilot tile | REQ-AREA-002, REQ-IF-002 |
 
 ### Power (pilot)
 
@@ -36,7 +39,7 @@
 | EXAMPLE: Pilot tile | Power (pilot) | 20 [A4] | mW | 10% [A2] | — | REQ-PWR-002 |
 | EXAMPLE: MAC array | Power (pilot) | 9 [A4] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-002 |
 | EXAMPLE: Softmax, norm and GELU units | Power (pilot) | 3 [A4] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-002 |
-| EXAMPLE: SRAM 256x8 macro | Power (pilot) | 2 [A4] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-002 |
+| EXAMPLE: Latch memory, 512 bits | Power (pilot) | 2 [A4] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-002 |
 | EXAMPLE: Control, DMA and SPI target | Power (pilot) | 3 [A4] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-002 |
 
 ### Idle power (pilot)
@@ -48,7 +51,7 @@ Leakage with the clock stopped; feeds the clock-stopped state in `power-states.m
 | EXAMPLE: Pilot tile | Idle power (pilot) | 1 [A13] | mW | 10% [A2] | — | REQ-PWR-004 |
 | EXAMPLE: MAC array | Idle power (pilot) | 0.4 [A13] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-004 |
 | EXAMPLE: Softmax, norm and GELU units | Idle power (pilot) | 0.2 [A13] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-004 |
-| EXAMPLE: SRAM 256x8 macro | Idle power (pilot) | 0.2 [A13] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-004 |
+| EXAMPLE: Latch memory, 512 bits | Idle power (pilot) | 0.2 [A13] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-004 |
 | EXAMPLE: Control, DMA and SPI target | Idle power (pilot) | 0.1 [A13] | mW | 0 | EXAMPLE: Pilot tile | REQ-PWR-004 |
 
 ### Latency (pilot)
@@ -166,10 +169,11 @@ Densities and sizes behind the leaf estimates, researched as of the project's co
 
 | Anchor | Value | Used for | Source |
 | --- | --- | --- | --- |
-| EXAMPLE: Tiny Tapeout tile, IHP template | about 202 × 155 µm [S1] | Pilot area root | Shuttle template |
-| EXAMPLE: SG13G2 SRAM macro 256x8, single port | 17546.88 µm² [S2] | Pilot SRAM leaf | Shuttle memory table |
-| EXAMPLE: SG13G2 SRAM macro 1024x32, single port | 140182.69 µm² [S2], about 4.3 µm² per bit [S2] | Larger on-chip memories | Shuttle memory table |
-| EXAMPLE: SG13G2 core supply | 1.2 V [S3] | Pilot power leaves | PDK README |
+| EXAMPLE: Tiny Tapeout Sky130 tile | about 167 × 108 µm [S1] | Latch-memory leaf; tile count in estimate mode | Shuttle template |
+| EXAMPLE: Tiny Tapeout Sky130 2x2 outline | about 334 × 225 µm [S2] | Pilot area root | Shuttle specification |
+| EXAMPLE: Latch storage per tile | up to 512 bits [S3] | Pilot memory leaf | Shuttle memory page |
+| EXAMPLE: Sky130 RAM32 macro, 32 × 32 bits | 401 × 136 µm, needs a 3x2 tile project [S3] | Larger on-chip memories | Shuttle memory page |
+| EXAMPLE: sky130_fd_sc_hd core supply | 1.8 V [S4] | Pilot power leaves | PDK documentation |
 | EXAMPLE: Standard-cell density | measured from a synthesis of the pilot's MAC array in the open flow [A11] | Logic leaves, kGE to µm² | Own synthesis run |
 | EXAMPLE: IO cell footprint | not needed: the shuttle provides the pads [A12] | Pad-ring area for a full die | PDK IO library |
 
@@ -177,24 +181,19 @@ Densities and sizes behind the leaf estimates, researched as of the project's co
 
 Paste the text output of `budget_rollup.py` here after every change, so reviewers see the headroom per parent without running the script.
 
-## 6. Change log
-
-| Revision | Date | Change | ECO |
-| --- | --- | --- | --- |
-| 0.1 | 2026-12-14 | EXAMPLE: First budget | none |
-
 ## Sources
 
-- [S1] Tiny Tapeout IHP Verilog template, `info.yaml`: "A single tile is about 202x155 uM", https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
-- [S2] Tiny Tapeout memory specification, IHP SG13G2 pregenerated single-port SRAM table (256x8 macro 17546.88 µm²; 1024x32 macro 140182.69 µm²), https://tinytapeout.com/specs/memory/
-- [S3] IHP Open Source PDK README (SG13G2 thin-oxide logic at 1.2 V), https://github.com/IHP-GmbH/IHP-Open-PDK
+- [S1] Tiny Tapeout Sky130 Verilog template, `info.yaml`: "A single tile is about 167x108 uM", https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml
+- [S2] Tiny Tapeout analog specification (2x2 tiles about 334 × 225 µm), https://tinytapeout.com/specs/analog/
+- [S3] Tiny Tapeout memory specification (up to 512 latch bits per tile; RAM32 macro 401 × 136 µm in a 3x2 project), https://tinytapeout.com/specs/memory/
+- [S4] SkyWater PDK documentation, foundry-provided standard cell libraries (sky130_fd_sc_hd at 1.8 V), https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html
 
 ## Assumptions
 
-- [A1] EXAMPLE: The pilot books a 2x2 tile project; its area is taken as four single tiles, ignoring the spacing between tiles. Check the usable area in the shuttle's tile template before G2.
+- [A1] EXAMPLE: The pilot books a 2x2 tile project (state `tile` fixed at 2x2), recorded in the shuttle-selection ADR. The outline is the one the shuttle states for analog templates; confirm the usable digital area in the shuttle's template before G2.
 - [A2] EXAMPLE: Margins: 30% of pilot area reserved for routing congestion and late changes; 10% at other pilot roots and at the idle and retention roots; 5% at production power, area and bandwidth parents. Set by the chief-architect.
-- [A3] EXAMPLE: Pilot block areas estimated from the standard-cell density anchor; Low confidence until S4.
-- [A4] EXAMPLE: Pilot power at the 1.2 V core supply and the pilot clock, typical corner, from a spreadsheet estimate; Low confidence.
+- [A3] EXAMPLE: Pilot block areas estimated from the standard-cell density anchor; Low confidence until S4. The latch-memory leaf takes one whole tile, the area the shuttle gives for 512 latch bits.
+- [A4] EXAMPLE: Pilot power at the 1.8 V core supply and the pilot clock, typical corner, from a spreadsheet estimate; Low confidence.
 - [A5] EXAMPLE: The tiny transformer WL-03 needs at most 50000 cycles per forward pass; the pilot runs load, compute and read-back in series.
 - [A6] EXAMPLE: Cycle split per stage from the S1 workload operation counts.
 - [A7] EXAMPLE: Production module power cap set by the M.2 form-factor target in the PRD.
@@ -210,3 +209,9 @@ Paste the text output of `budget_rollup.py` here after every change, so reviewer
 - [A17] EXAMPLE: Clock gating and ungating within a few microseconds, below the host's polling interval.
 - [A18] EXAMPLE: Retention entry and wake steps estimated from the power-gate sequence and the PCIe L1.2 exit; Low confidence until S5.
 - [A19] EXAMPLE: Cold-boot steps estimated from firmware and weight sizes over the host link; Low confidence until S13.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | chief-architect | EXAMPLE: First budget from SRS version 0.1; no ECO |

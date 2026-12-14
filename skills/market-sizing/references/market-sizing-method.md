@@ -124,6 +124,13 @@ Adoption metrics to report: designs, tape-outs, users, courses or internal produ
 - **No archived copy.** Cite the current page for an older figure, recording the page's access date and the figure's own date; this is sound when the page itself dates the figure (a dated press release or results table). When the page does not date it, lower its confidence one step.
 - **Budget order.** With few web calls: (1) the unit or population count of the largest segment, (2) one top-down anchor, (3) the ASP or displaced value; everything else becomes `[A#]` with its reason and a note on what to verify.
 
-## 12. Adapting to a non-ML SoC
+## 12. Automotive segment (`automotive` true)
+
+- **Units:** vehicles produced per year in the target regions, times the share fitted with the function the chip serves (driver assistance, driver monitoring, in-cabin voice), from industry or company sources tagged `[S#]`.
+- **Qualification:** parts must pass AEC-Q100 at a temperature grade (for example Grade 1, -40 °C to 125 °C; All About Circuits, 2020-05-29, https://www.allaboutcircuits.com/news/what-designers-should-know-about-aec-q100/), which raises unit cost and NRE (the NRE model's Qualification category).
+- **Timing and lifetime:** automotive design-in cycles and product lifetimes are longer than consumer ones; state the years you assume as `[A#]`, start the ramp after the design-in cycle, and keep the SOM horizon within the product lifetime.
+- **Buyers:** tier-1 suppliers and carmakers; serviceable share depends on functional-safety support (ISO 26262 ASIL) as well as interfaces.
+
+## 13. Adapting to a non-ML SoC
 
 The method is unchanged. Units become devices or teams using the SoC class; attach rate becomes the share of those that need the new feature set; ASP is the SoC price or royalty, or, for a free design, adoption mode applies.

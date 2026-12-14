@@ -46,7 +46,9 @@ BASIC = HEADER + "| Perf | 0.6 | 5 | 7 | 8 |\n| Power | 0.4 | 9 | 4 | 6 |\n"
 
 def unmarked(path):
     """Return a template's text with sample markers and ``<placeholder>`` brackets removed."""
-    text = path.read_text(encoding="utf-8").replace(" (EXAMPLE)", "")
+    text = (
+        path.read_text(encoding="utf-8").replace(" (EXAMPLE)", "").replace("{{DOC_PREFIX}}", "EDGE")
+    )
     return re.sub(r"<([A-Za-z][^<>\n]*)>", r"\1", text)
 
 
@@ -601,3 +603,76 @@ def test_cli_check_warns_when_totals_are_stale(tmp_path, capsys):
     )
     assert sc.main(["check", str(card)]) == 0
     assert "stale" in capsys.readouterr().out
+
+
+# --- update 1: versioning tables, automotive criteria, MVP scaling -----------------------
+
+CONTROL = (
+    "# Scorecard\n\n| Document | Version | Status | Date | Owner |\n"
+    "| --- | --- | --- | --- | --- |\n"
+    "| EDGE-PR-SCORECARD | 0.1 | Draft | 2026-12-14 | competitive-analyst |\n\n"
+)
+HISTORY = (
+    "\n## Revision history\n\n| Version | Date | Author | Change |\n| --- | --- | --- | --- |\n"
+    "| 0.1 | 2026-12-14 | competitive-analyst | First draft |\n"
+)
+MVP = (
+    "\n## MVP comparison\n\n| Criterion | MVP scaled | Normalised basis |\n| --- | --- | --- |\n"
+    "| Power | yes | per W |\n| Perf | no | absolute |\n"
+)
+
+
+def test_versioning_tables_do_not_disturb_parsing_or_totals(tmp_path, capsys):
+    card = tmp_path / "scorecard.md"
+    card.write_text(CONTROL + BASIC + "\n## Weighted totals\n\nx\n" + HISTORY, encoding="utf-8")
+    assert sc.main(["totals", str(card), "--write"]) == 0
+    text = card.read_text(encoding="utf-8")
+    assert text.rstrip().endswith("| 0.1 | 2026-12-14 | competitive-analyst | First draft |")
+    assert text.index("## Weighted totals") < text.index("## Revision history")
+    assert sc.main(["check", str(card)]) == 0
+    capsys.readouterr()
+
+
+def test_parse_mvp_reads_scaled_criteria_and_marks_their_gaps():
+    assert sc.parse_mvp(BASIC + MVP) == {"power": "per W"}
+    assert sc.parse_mvp(BASIC) == {}
+    found = sc.gaps(sc.parse_scorecard(BASIC), mvp_scaled=sc.parse_mvp(BASIC + MVP))
+    assert [(g.criterion, g.verdict) for g in found] == [
+        ("Perf", "Lead"),
+        ("Power", "Gap (MVP scale)"),
+    ]
+
+
+def test_cli_gaps_reports_mvp_scaling(tmp_path, capsys):
+    card = tmp_path / "scorecard.md"
+    card.write_text(BASIC + MVP, encoding="utf-8")
+    assert sc.main(["gaps", str(card)]) == 0
+    out = capsys.readouterr().out
+    assert "| Gap (MVP scale) |" in out
+    assert "Deliberate MVP scaling" in out and "Power (per W)" in out
+
+
+def test_automotive_criteria_warning_and_state():
+    assert sc.automotive_from_state('{"automotive": true}') is True
+    assert sc.automotive_from_state('{"automotive": "yes"}') is False
+    assert sc.automotive_from_state("broken") is False
+    assert sc.missing_automotive_criteria(sc.parse_scorecard(BASIC)) == ("ASIL", "AEC-Q100")
+    safe = BASIC.replace("| Perf |", "| ASIL capability |").replace(
+        "| Power |", "| AEC-Q100 grade |"
+    )
+    assert sc.missing_automotive_criteria(sc.parse_scorecard(safe)) == ()
+
+
+def test_cli_check_warns_when_automotive_criteria_are_missing(tmp_path, capsys):
+    (tmp_path / ".npu").mkdir()
+    state = tmp_path / ".npu" / "state.json"
+    state.write_text('{"profile": "edge", "automotive": true}', encoding="utf-8")
+    card = tmp_path / "scorecard.md"
+    card.write_text(BASIC + "\n## Weighted totals\n\nx\n", encoding="utf-8")
+    sc.main(["totals", str(card), "--write", "--project-dir", str(tmp_path)])
+    capsys.readouterr()
+    assert sc.main(["check", str(card), "--project-dir", str(tmp_path)]) == 0
+    assert "automotive profile is on" in capsys.readouterr().out
+    state.write_text('{"profile": "edge"}', encoding="utf-8")
+    assert sc.main(["check", str(card), "--project-dir", str(tmp_path)]) == 0
+    assert "automotive" not in capsys.readouterr().out

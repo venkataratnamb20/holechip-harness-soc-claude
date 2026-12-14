@@ -31,11 +31,11 @@ def _load():
 chk = _load()
 SPEC = chk.SkillSpec(
     name="interface-spec",
-    output="docs/requirements/interfaces.md",
+    output="docs/product-research/requirements/interfaces.md",
     table="interface",
     template="interfaces.md",
     commands=(
-        "npu-trace validate docs/requirements/interfaces.md",
+        "npu-trace validate docs/product-research/requirements/interfaces.md",
         "npu-trace matrix --write",
         "npu-gate check G2",
     ),
@@ -81,7 +81,7 @@ def test_pilot_pin_map_uses_each_tiny_tapeout_pin_once():
 
 def test_skill_takes_budget_as_input():
     inputs = "\n".join(chk.section(SPEC.skill_text, "Inputs"))
-    assert "docs/requirements/ppa-budget.md" in inputs
+    assert "docs/product-research/requirements/ppa-budget.md" in inputs
 
 
 def test_skill_has_peripheral_selection_and_address_width_steps():

@@ -46,7 +46,7 @@ A findings report in chat. No file is written; if the user wants to keep it, off
 
 ```bash
 npu-trace validate <path>
-npu-trace matrix          # when the path is under docs/requirements/ or is docs/business/mrd.md
+npu-trace matrix          # when the path is under docs/product-research/requirements/ or is docs/product-research/concept/mrd.md
 ```
 
 ## Pitfalls

@@ -1,8 +1,8 @@
 ---
 name: ppa-budget
-description: Use when splitting the chip's top-level performance, power and area requirements into block budgets with margins at S3 (or refining them at S4), when docs/requirements/ppa-budget.md is created or edited, when a block owner asks how much power, idle or retention power, area, latency, cycles, SRAM or DRAM bandwidth a block may use, or when a roll-up must be checked (children sum within parent budget minus margin) for the pilot and the production target.
+description: Use when splitting the chip's top-level performance, power and area requirements into block budgets with margins at S3 (or refining them at S4), when docs/product-research/requirements/ppa-budget.md is created or edited, when a block owner asks how much power, idle or retention power, area, latency, cycles, SRAM or DRAM bandwidth a block may use, or when a roll-up must be checked (children sum within parent budget minus margin) for the pilot and the production target.
 when_to_use: Trigger phrases include "PPA budget", "power budget", "area budget", "block budgets", "margin", "roll-up", "does the budget close", "SRAM density".
-paths: docs/requirements/ppa-budget.md
+paths: docs/product-research/requirements/ppa-budget.md
 ---
 
 # PPA budget (S3)
@@ -17,17 +17,17 @@ The skill ships a checker, `scripts/budget_rollup.py`, that parses the Budget ta
 
 ## Inputs
 
-- `.npu/state.json` through `npu-state show --json`: `pilot` (open-shuttle, fpga, commercial-shuttle or none), `business_model`, `as_of` (the concept date for anchor research), `pdk`, `profile`.
-- `docs/requirements/srs.md`: the `REQ-PWR-*`, `REQ-AREA-*`, `REQ-PERF-*`, `REQ-MEM-*` and `REQ-CLK-*` rows whose numbers become tree roots.
-- `docs/business/workload-catalogue.md`: `WL-` settings (model, precision, sequence lengths, batch) that latency, bandwidth and memory budgets are computed for.
-- `docs/business/nre-cost-model.md` and the `shuttle-selection` output: shuttle, tile count and die-size targets.
-- `docs/competition/benchmarks.md` and `docs/competition/scorecard.md`: sanity checks against normalized competitor figures.
+- `.npu/state.json` through `npu-state show --json`: `pilot` (open-shuttle, fpga, commercial-shuttle or none), `business_model`, `as_of` (the concept date for anchor research), `pdk` (default `sky130`), `tile` (`{"mode": "estimate"}`, or `{"mode": "fixed", "tiles": "2x2"}` or `{"mode": "fixed", "area_mm2": …}`, optional `slots`), `profile`.
+- `docs/product-research/requirements/srs.md`: the `REQ-PWR-*`, `REQ-AREA-*`, `REQ-PERF-*`, `REQ-MEM-*` and `REQ-CLK-*` rows whose numbers become tree roots.
+- `docs/product-research/concept/workload-catalogue.md`: `WL-` settings (model, precision, sequence lengths, batch) that latency, bandwidth and memory budgets are computed for.
+- `docs/product-research/concept/nre-cost-model.md` and the `shuttle-selection` output: shuttle, tile count and die-size targets.
+- `docs/product-research/competition/benchmarks.md` and `docs/product-research/competition/scorecard.md`: sanity checks against normalized competitor figures.
 - `${CLAUDE_SKILL_DIR}/templates/ppa-budget.md`: the template with pilot and production example trees and a technology-anchor table.
-- `${CLAUDE_SKILL_DIR}/references/pdk-anchors.md`: dated, cited standard-cell, SRAM-macro and IO-cell dimensions for IHP SG13G2, sky130 and GF180MCU, and the die-area method.
+- `${CLAUDE_SKILL_DIR}/references/pdk-anchors.md`: dated, cited standard-cell, SRAM-macro and IO-cell dimensions for sky130 (the default PDK), IHP SG13G2 and GF180MCU, the Tiny Tapeout tile outlines, and the die-area method.
 
 ## Outputs
 
-`docs/requirements/ppa-budget.md` (contract §2), holding one Budget table per metric with this exact header (contract §4):
+`docs/product-research/requirements/ppa-budget.md` (contract §2), holding one Budget table per metric with this exact header (contract §4):
 
 ```text
 | Block | Metric | Budget | Unit | Margin | Parent | Req |
@@ -43,7 +43,13 @@ The skill ships a checker, `scripts/budget_rollup.py`, that parses the Budget ta
 | `Parent` | Another `Block` of the same metric; `—` for the single root. |
 | `Req` | One or more `REQ-` IDs, comma-separated: the requirement that sets the cap (root) or that the block serves. |
 
-The file also holds the header block (product, revision, date, status, owner), a `## 4. Technology anchors` table, a roll-up summary pasted from the checker, a change log, `## Sources` and `## Assumptions`.
+The file starts with the H1 and the document control table (phase1-update-1 §4), Document `{{DOC_PREFIX}}-PR-PPA-BUDGET`, Owner `chief-architect`:
+
+```text
+| Document | Version | Status | Date | Owner |
+```
+
+It also holds a tile-fit note at the top of `## 2. Pilot tile budgets`, a `## 4. Technology anchors` table, a roll-up summary pasted from the checker, `## Sources`, `## Assumptions` and, last, `## Revision history` (`| Version | Date | Author | Change |`, a row for the current Version; ECOs are named in the Change cell). The checker reads only Budget tables, so the control and revision tables do not disturb it.
 
 Trees the later S3 skills consume:
 
@@ -58,7 +64,7 @@ Trees the later S3 skills consume:
 
 ## Procedure
 
-1. **Read the state and the SRS.** Run `npu-state show --json`. List every SRS row that states a total power, area, latency, cycle, energy, memory or bandwidth limit, with its scope (`[Pilot]`, `[Prod]` or `[Both]` in the Title).
+1. **Read the state and the SRS; start the file.** Run `npu-state show --json`. List every SRS row that states a total power, area, latency, cycle, energy, memory or bandwidth limit, with its scope (`[Pilot]`, `[Prod]` or `[Both]` in the Title). Start from `${CLAUDE_SKILL_DIR}/templates/ppa-budget.md`; fill the control table (Document `{{DOC_PREFIX}}-PR-PPA-BUDGET` with the prefix recorded in the project's `CLAUDE.md`, Version `0.1`, Status `Draft`, today's date, Owner `chief-architect`) and the first `## Revision history` row. Raise the minor version with a revision row for each review round; the gate skill sets `Approved` and the next major version at G2.
 2. **Decide which trees exist.** Pilot trees only when `pilot` is not `none` (for an `fpga` pilot, budget FPGA resources such as LUTs and block RAM instead of area). Production trees are optional when `business_model` is IP licensing of a configurable design or when there is no production target; for configurable IP, budget the reference configuration and say so in an assumption.
 3. **Pick additive metrics.** A budget tree only works when children add up to the parent. Use:
    - power (mW), idle power and retention power per state, and energy per token or per inference (mJ/token);
@@ -69,7 +75,7 @@ Trees the later S3 skills consume:
    Convert throughput targets before budgeting: a tokens/s target becomes a time-per-token budget (1 ÷ target), a tokens/J target becomes an energy-per-token budget (1 ÷ target). Do not budget TOPS, TOPS/W or tokens/s directly; they do not add.
 4. **Write the roots.** One root per metric and scope, with `Parent` `—`, the number from the SRS row and that row's ID in `Req`. Tags are file-local: cite the REQ ID in `Req` and re-list the number's source or assumption in this file's `## Sources` or `## Assumptions`. A metric with no SRS row behind it is a gap: add the requirement first (`system-requirements-spec`).
 5. **Decompose into blocks.** Use the same block structure for both scopes, at small scale for the pilot (`${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, pilot target: "the same blocks at small scale"):
-   - **Pilot:** MAC array, softmax/norm/GELU units, SRAM macro, control and DMA, host interface (SPI).
+   - **Pilot:** MAC array, softmax/norm/GELU units, on-tile memory (on sky130 usually latches or flip-flops; an SRAM macro where the shuttle offers one that fits), control and DMA, host interface (SPI).
    - **Production:** NPU cluster (MAC arrays, nonlinear engines, DMA and scheduler), shared SRAM, LPDDR controller and PHY, PCIe controller and PHY, control core and always-on logic, IO ring.
    - Give the idle-power and retention-power trees the blocks that stay powered in those states, and split the SRAM-capacity tree by what it holds (resident weights, retained buffer, KV-cache window, activations), so power-state-spec and interface-spec can read their numbers instead of inventing them.
    - **Transition latency:** one tree per entry and per exit of every non-active state (metric `<State> entry latency (<scope>)` or `<State> exit latency (<scope>)`, unit µs or cycles). The children are the serial steps along that entry or wake path (drain, save, gate, link-state change; power ramp, boot ROM, firmware verify, weight reload, restore), which add up to the latency; a one-step transition is a one-row tree. power-state-spec copies the roots into its Entry and Exit latency columns.
@@ -82,19 +88,22 @@ Trees the later S3 skills consume:
    - then estimate the die with the reference's method: core-limited edge versus pad-limited edge, take the larger, and say which limit decided it. Check the anchors existed at the concept date (`as_of`); if the PDK added a macro later, use what existed then.
 
    **PDK other or none.** For a PDK or commercial node not in the reference, research the same three anchors for that node as of `as_of`, cite them with dates and give the leaves Medium or Low confidence; never reuse open-PDK numbers for another node. For no PDK (process-agnostic soft IP), budget logic in kGE and memory in KiB, and give area only at a named reference node with its source. Where no anchor can be found, say so in an assumption, give the leaf Low confidence and open a `RISK-`; never let an unsourced density cut a memory or the die below what the requirements need.
-7. **Set the margins.** Put a margin on every parent and record why as an `[A#]` assumption: larger where the estimate has no silicon or synthesis data behind it, smaller where a number comes from a PDK or shuttle document. Pilot area margins must also cover routing and placement density. Margins are a chief-architect decision; this skill gives no default percentage.
-8. **Estimate the leaves.** Each leaf number gets a tag: `[S#]` when it comes from a cited document or an anchor, `[A#]` when it is an estimate, with the method and confidence (Low, Medium, High) written in the assumption.
-9. **Write the tables.** Copy the template, keep its headers exactly, replace every row and anchor marked `EXAMPLE` and delete the marker, and keep one table per metric under `## 2. Pilot tile budgets` and `## 3. Production budgets`.
-10. **Run the checker** (see Quality checks). For each `[rollup]` error, re-allocate between siblings or revisit the estimate. Do not shrink a margin to make a tree close without writing down why. If the tree cannot close, the requirement is infeasible: raise a `RISK-` entry (`risk-register`), record the trade-off in an ADR (`decision-record`) and change the SRS row before G2.
-11. **Paste the summary.** Put the checker's text output in section 5 so reviewers see headroom per parent.
-12. **Hand off.** power-state-spec and interface-spec read the trees listed under Outputs; target-spec-sheet repeats the roots. S4 (`/npu:arch`) uses the leaves as KPIs. After G2 passes, `docs/requirements/**` is frozen; a budget change then needs a user-approved ECO (`npu-state eco open --path docs/requirements/ppa-budget.md --reason "<why>"`) before `npu-guard` allows the edit, a change-log row naming the ECO, and `npu-state eco close ECO-NNN` when done.
+7. **Fit the pilot into its tiles** (shuttle pilots; phase1-update-1 §7). Read the state's `tile` and the Tiny Tapeout tile section of `pdk-anchors.md` (Sky130 tile about 167 × 108 µm, shapes `1x1` to `8x2`; IHP tile about 202 × 155 µm, shapes up to `8x4`; confirm for the chosen shuttle).
+   - **fixed** (`tiles` such as `2x2`, or `area_mm2`): the `Area (pilot)` root's Budget is the fixed outline in µm², tagged with its source, and the tile-fit note states `<w> × <h> µm = <area> µm²`. `budget_valid` then fails at G2 whenever the leaves plus the root margin exceed the booked tiles. If the estimate does not fit, compute the gap and propose ranked options with estimated savings: scale the array or datapath, cut on-tile memory (registers or external memory), lower precision, bit-serial or time-multiplexed compute, move blocks to an FPGA companion, split across tiles or slots, or pilot only the critical block. Record the user's choice as an ADR (`decision-record`) and update the SRS rows it changes.
+   - **estimate**: sum the leaves, divide by the planned utilisation, and suggest the smallest tile configuration whose outline covers it, plus the number of shuttle `slots` when one project is not enough. Record the suggestion in an assumption and an ADR, and set the root to that outline so the fit is checked from then on.
+8. **Set the margins.** Put a margin on every parent and record why as an `[A#]` assumption: larger where the estimate has no silicon or synthesis data behind it, smaller where a number comes from a PDK or shuttle document. Pilot area margins must also cover routing and placement density. Margins are a chief-architect decision; this skill gives no default percentage.
+9. **Estimate the leaves.** Each leaf number gets a tag: `[S#]` when it comes from a cited document or an anchor, `[A#]` when it is an estimate, with the method and confidence (Low, Medium, High) written in the assumption.
+10. **Write the tables.** Copy the template, keep its headers exactly, replace every row and anchor marked `EXAMPLE` and delete the marker, and keep one table per metric under `## 2. Pilot tile budgets` and `## 3. Production budgets`.
+11. **Run the checker** (see Quality checks). For each `[rollup]` error, re-allocate between siblings or revisit the estimate. Do not shrink a margin to make a tree close without writing down why. If the tree cannot close, the requirement is infeasible: raise a `RISK-` entry (`risk-register`), record the trade-off in an ADR (`decision-record`) and change the SRS row before G2.
+12. **Paste the summary.** Put the checker's text output in section 5 so reviewers see headroom per parent.
+13. **Hand off.** power-state-spec and interface-spec read the trees listed under Outputs; target-spec-sheet repeats the roots. S4 (`/npu:arch`) uses the leaves as KPIs. After G2 passes, `docs/product-research/**` is frozen; a budget change then needs a user-approved ECO (`npu-state eco open --path docs/product-research/requirements/ppa-budget.md --reason "<why>"`) before `npu-guard` allows the edit, a `## Revision history` row naming the ECO, and `npu-state eco close ECO-NNN` when done.
 
 ## Quality checks
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/budget_rollup.py" docs/requirements/ppa-budget.md --srs docs/requirements/srs.md
-python3 "${CLAUDE_SKILL_DIR}/scripts/budget_rollup.py" docs/requirements/ppa-budget.md --strict --json
-npu-trace validate docs/requirements/ppa-budget.md
+python3 "${CLAUDE_SKILL_DIR}/scripts/budget_rollup.py" docs/product-research/requirements/ppa-budget.md --srs docs/product-research/requirements/srs.md
+python3 "${CLAUDE_SKILL_DIR}/scripts/budget_rollup.py" docs/product-research/requirements/ppa-budget.md --strict --json
+npu-trace validate docs/product-research/requirements/ppa-budget.md
 npu-trace matrix --write
 npu-gate check G2
 ```
@@ -103,7 +112,9 @@ npu-gate check G2
 - Checker rules: `rollup` (children sum > budget − margin), `margin` (not a number, over 100%, larger than the budget), `duplicate`, `parent`, `root` (none or more than one per metric), `unit`, `cycle`, `req` (missing, malformed, or with `--srs` not in the SRS), `number` (a Budget cell that is not one plain number), `cell`, `width`, `placeholder`; warnings `tag` (untagged number) and `metric` (name not `<Quantity> (pilot|production)`).
 - `npu-gate check G2` runs `budget_valid`: Budget numbers, duplicate blocks, parents, units, cycles and the sum rule (children ≤ parent − margin). It does not check evidence tags, one root per metric, margin limits or Req IDs against the SRS, so run the checker as well.
 - Every root's number equals the number in its SRS row; every anchor carries a source and a date.
-- No template sample is left behind: the placeholder check flags any text still carrying the template's `EXAMPLE` marker, and `npu-gate check G2` fails on it.
+- With `tile` fixed, the `Area (pilot)` root equals the booked outline, so `budget_valid` proves the tile fit.
+- G2's `docs_versioned` check passes: control table after the H1 and a revision row for the current Version.
+- No template sample is left behind: the placeholder check flags any text still carrying the template's `EXAMPLE` marker or `{{DOC_PREFIX}}`, and `npu-gate check G2` fails on it.
 
 ## Pitfalls
 
@@ -114,14 +125,15 @@ npu-gate check G2
 - **Only active power.** Without idle and retention trees, power-state-spec has to guess its state powers and the average over a duty cycle is unsupported.
 - **Unanchored densities.** A guessed SRAM, logic or pad density mis-sizes the die and shrinks memory below what the workloads need; SRAM density alone differs by about four times between the open PDKs (`references/pdk-anchors.md`). Take the anchors from the PDK files as of the concept date.
 - **Forced trees.** A production tree for configurable IP with no production target, or a pilot tree when `pilot` is `none`, adds numbers nobody owns.
+- **A pilot root that is not the tile outline.** With `tile` fixed, any other root (a hoped-for area, four tiles ignoring their arrangement) lets a design that cannot fit pass `budget_valid`. Use the outline the shuttle states for the booked shape.
 - **Peak versus typical.** Say in the assumption whether a power number is peak or typical, at which corner, voltage and clock.
 - **Editing after the freeze.** After G2 the file is frozen; open an ECO first (`npu-state eco open`).
 
 ## References
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` §2, §4 (Budget table), §6 (G2 `budget_valid`), §8 (owners).
-- Plan: `${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, "Target chip envelope" (pilot target on IHP SG13G2; production envelope) and the S3 row of "Stage-by-stage plan".
-- Tiny Tapeout IHP template (`info.yaml`, single tile about 202 × 155 µm; valid tile shapes): https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
-- Tiny Tapeout memory specification (IHP SG13G2 SRAM macro areas and minimum tile sizes): https://tinytapeout.com/specs/memory/
-- IHP Open PDK (SG13G2: 0.13 µm BiCMOS, 1.2 V thin-oxide logic, 3.3 V thick oxide): https://github.com/IHP-GmbH/IHP-Open-PDK
+- Plan: `${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, "Target chip envelope" (pilot target; production envelope) and the S3 row of "Stage-by-stage plan"; amendment `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-update-1.md` §2 (state `pdk`, `tile`), §4 (versioning), §7 (tile size and fit).
+- Tiny Tapeout Sky130 template (`info.yaml`, single tile about 167 × 108 µm; valid tile shapes `1x1` to `8x2`): https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml ; IHP template (about 202 × 155 µm): https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
+- Tiny Tapeout memory specification (latch and flip-flop capacity per Sky130 tile, RAM32 macro, IHP SG13G2 SRAM macro areas): https://tinytapeout.com/specs/memory/ ; analog specification (2x2 Sky130 outline about 334 × 225 µm): https://tinytapeout.com/specs/analog/
+- SkyWater SKY130 PDK (default; sky130_fd_sc_hd at 1.8 V): https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html ; IHP Open PDK (SG13G2: 0.13 µm BiCMOS, 1.2 V thin-oxide logic): https://github.com/IHP-GmbH/IHP-Open-PDK
 - Decode is bandwidth-bound (tokens/s ≈ bandwidth ÷ bytes read per token): `${CLAUDE_PLUGIN_ROOT}/docs/research/competition/nlp-inference-silicon.md`.

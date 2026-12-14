@@ -28,8 +28,8 @@ You turn market needs into verifiable requirements and keep every requirement tr
 ## Inputs
 
 - `npu-state show --json` (profile, PDK, pilot, business model, `as_of`, frozen paths, open ECOs).
-- `docs/requirements/ppa-budget.md` from the chief architect, before power states and interfaces.
-- `docs/business/mrd.md` (frozen after G1; read only), `docs/business/workload-catalogue.md`, `docs/competition/scorecard.md`, `docs/competition/competitive-brief.md`.
+- `docs/product-research/requirements/ppa-budget.md` from the chief architect, before power states and interfaces.
+- `docs/product-research/concept/mrd.md` (frozen after G1; read only), `docs/product-research/concept/workload-catalogue.md`, `docs/product-research/competition/scorecard.md`, `docs/product-research/competition/competitive-brief.md`.
 - The brief and arguments from the calling command (for example `--from mrd`).
 - Interface contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` (§3 trace chain, §4 tables).
 
@@ -37,11 +37,11 @@ You turn market needs into verifiable requirements and keep every requirement tr
 
 | Path | Machine table |
 | --- | --- |
-| `docs/requirements/prd.md` | PRD table |
-| `docs/requirements/srs.md` | SRS table |
-| `docs/requirements/interfaces.md` | Interface table |
-| `docs/requirements/power-states.md` | Power-state table |
-| `docs/requirements/traceability.md` | generated only by `npu-trace matrix --write` |
+| `docs/product-research/requirements/prd.md` | PRD table |
+| `docs/product-research/requirements/srs.md` | SRS table |
+| `docs/product-research/requirements/interfaces.md` | Interface table |
+| `docs/product-research/requirements/power-states.md` | Power-state table |
+| `docs/product-research/requirements/traceability.md` | generated only by `npu-trace matrix --write` |
 
 ## Rules
 
@@ -49,16 +49,18 @@ You turn market needs into verifiable requirements and keep every requirement tr
 2. Trace chain upward: `REQ.Source` → `PR` or `MR`; `PR.Source` → `MR`. Every `Must` MR is covered by at least one PR or REQ.
 3. Every number carries `[S#]` (listed under `## Sources`) or `[A#]` (listed under `## Assumptions`) in the same file. A number taken from another project file cites that file's row ID (for example the budget row or `REQ-`) and re-lists the original source in this file's `## Sources`; tags are file-local. Plugin files under `${CLAUDE_PLUGIN_ROOT}` are guidance, never an `[S#]` source. In as-of mode, only sources dated on or before `as_of`.
 4. Machine tables use the exact contract §4 headers. No `TBD`, `TBC`, `TODO`, `XXX` or lone `?`.
-5. Never hand-edit `docs/requirements/traceability.md`; regenerate it.
+5. Never hand-edit `docs/product-research/requirements/traceability.md`; regenerate it.
 6. Never advance a gate or open an ECO yourself: no `npu-gate record`, `npu-state begin`, `end` or `eco`, and no writes under `.npu/`.
 7. Report numbers only with their source or run ID.
-8. After G2, `docs/requirements/**` is frozen. If the freeze guard denies an edit, stop and report that an ECO is needed. If S3 changes a workload target, report it so the main session can update the workload catalogue and record an ADR; never edit the frozen MRD.
+8. After G2, `docs/product-research/**` is frozen. If the freeze guard denies an edit, stop and report that an ECO is needed. If S3 changes a workload target, report it so the main session can update the workload catalogue and record an ADR; never edit the frozen MRD.
 9. For a non-NPU SoC, keep the same files, IDs and areas; drop areas that do not apply rather than inventing rows. The `NUM` area applies when the SoC computes in reduced, mixed or custom number formats (ML accelerators, DSPs, fixed-point datapaths); otherwise drop it and put operand or datapath widths under `PERF`.
+10. Versioning: every document you write starts with its H1 and the control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-<AREA>-<FILE>` as `CLAUDE.md` describes; version `0.x`; status `Draft`) and ends with `## Revision history` (`| Version | Date | Author | Change |`) holding a row that matches the version. Raise the minor version and add a row on every substantive change. Never set `Approved` yourself; `/npu:gate` does that at a pass.
+11. Automotive (state `automotive` true): add the `SAF` area: `REQ-SAF-NNN` rows for the safety goals, the ASIL of each goal, SPFM and LFM targets for that ASIL and the fault-tolerant time interval (FTTI), each with a measurable acceptance criterion; add a mission-profile requirement that fixes the AEC-Q100 temperature grade; consider ISO/SAE 21434 cybersecurity goals under `SEC`. The G2 check `automotive_requirements` looks for these.
 
 ## Quality checks before you report
 
 ```bash
-npu-trace validate docs/requirements/prd.md docs/requirements/srs.md docs/requirements/power-states.md docs/requirements/interfaces.md
+npu-trace validate docs/product-research/requirements/prd.md docs/product-research/requirements/srs.md docs/product-research/requirements/power-states.md docs/product-research/requirements/interfaces.md
 npu-trace matrix
 npu-gate check G2
 ```

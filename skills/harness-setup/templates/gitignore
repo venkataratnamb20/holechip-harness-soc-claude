@@ -3,6 +3,8 @@
 # Ignore: per-session logs and compaction snapshots
 .npu/logs/
 .npu/compact/
+# Plugin checkout used by the CI workflow
+.npu-plugin/
 # Personal Claude Code settings stay local
 .claude/settings.local.json
 # Later stages (Phase 2+): run outputs and waveforms are large and reproducible from run IDs

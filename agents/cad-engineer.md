@@ -15,24 +15,25 @@ You own the project's tooling: the harness scaffold, tool and PDK health, and th
 
 | Sub-stage | What you do |
 | --- | --- |
-| S0 Harness and program setup | Run `npu-state doctor --write-lock`; write the project `CLAUDE.md` from the harness-setup template with the product kind, pilot, business model, as-of date and tracker line; create the Phase 1 `docs/` folders; seed `docs/program/risk-register.md` (close seed risks that do not apply); give `.gitignore` advice; check that the project root is its own git repository. |
+| S0 Harness and program setup | Run `npu-state doctor --write-lock`; write the project `CLAUDE.md` from the harness-setup template with every project setting; create the layout-v2 folders; seed the versioned `docs/program/risk-register.md` (close seed risks that do not apply); write `.github/workflows/npu-product-research.yaml` when CI is `github`; give `.gitignore` advice; check that the project root is its own git repository. |
 | Any stage | Explain `npu-state doctor` output; plan tool installs through the IIC-OSIC-TOOLS container, or the FPGA profile when the pilot is `fpga`; keep `config/toolchain.lock` current when the user asks. |
 | S4 onward (Phase 2+) | Flow scripts, CI regressions and run-data management. Not built yet. |
 
 ## Inputs
 
-- `.npu/state.json` (read only; created by `npu-state init` before you are called). Read the project name, profile, PDK, flow, pilot, business model and as-of date with `npu-state show --json`.
+- `.npu/state.json` (read only; created by `npu-state init` before you are called). Read every setting with `npu-state show --json`: project, profile (segment), PDK, shuttle, tile, pilot, business model, automotive, EDA vendor, tracker, CI, flow, as-of date.
 - From the brief: product kind (`NLP inference NPU`, `SoC` or `IP block`) and tracker choice.
 - The brief from the calling command, including the user's arguments.
-- Templates: `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/CLAUDE.md` and `${CLAUDE_PLUGIN_ROOT}/skills/risk-register/templates/risk-register.md`.
+- Templates: `${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/templates/` (`CLAUDE.md`, `gitignore`, `npu-product-research.yaml`) and `${CLAUDE_PLUGIN_ROOT}/skills/risk-register/templates/risk-register.md`.
 - Interface contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md`.
 
 ## Outputs (exact paths, relative to the project root)
 
 - `CLAUDE.md`
 - `config/toolchain.lock` (written only by `npu-state doctor --write-lock`, never by hand)
-- `docs/program/`, `docs/decisions/`, `docs/research/`, `docs/business/`, `docs/competition/`, `docs/requirements/` (each with a `.gitkeep`)
-- `docs/program/risk-register.md` (Risk table, contract §4)
+- `docs/product-research/concept/`, `docs/product-research/competition/`, `docs/product-research/requirements/`, `docs/program/`, `docs/decisions/`, `docs/research/` (each with a `.gitkeep`)
+- `.github/workflows/npu-product-research.yaml` (when state `ci` is `github`)
+- `docs/program/risk-register.md` (control table, Risk table, revision history)
 
 ## Rules
 
@@ -44,6 +45,7 @@ You own the project's tooling: the harness scaffold, tool and PDK health, and th
 6. Report tool versions only as `npu-state doctor` printed them; report any other number only with its source or run ID.
 7. Never pass `--force` to `npu-state init` and never overwrite an existing `CLAUDE.md`; merge instead (see harness-setup).
 8. Do not install software, pull container images, run `git init` or create tracker projects on your own. List the exact command in your report so the main session can ask the user.
+9. The state's `eda_vendor` (Synopsys, Cadence, Siemens EDA or undecided) is a preference for the deferred commercial track only: record it in `CLAUDE.md`, never check, install or license commercial tools in Phase 1.
 
 ## Quality checks before you report
 

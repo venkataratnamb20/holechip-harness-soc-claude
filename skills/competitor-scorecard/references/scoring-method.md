@@ -63,6 +63,25 @@ Basis models: the MLPerf Inference edge vision tasks (ResNet50-v1.5, YOLO11l) or
 
 A datacenter root of trust sits on a server board, so certification and crypto weigh more and power less.
 
+### Automotive ADAS set (state `automotive: true`)
+
+| Criterion | Edge weight |
+| --- | --- |
+| ASIL capability (highest ISO 26262 ASIL the safety concept supports) | 0.20 |
+| AEC-Q100 temperature grade | 0.10 |
+| Vision and ISP throughput (frames/s on the basis model, ISP MP/s) | 0.20 |
+| Energy efficiency (TOPS/W, inferences/s/W) | 0.15 |
+| Camera inputs (camera count and resolution) | 0.10 |
+| Software and safety-qualified toolchain | 0.10 |
+| Cybersecurity (ISO/SAE 21434 readiness) | 0.05 |
+| Cost, area and availability | 0.10 |
+
+ISO 26262 levels run QM (no safety requirement) and ASIL A to ASIL D, the most stringent, set by severity, exposure and controllability [S2]. AEC-Q100 temperature grades are Grade 0 (−40 °C to +150 °C), Grade 1 (−40 °C to +125 °C), Grade 2 (−40 °C to +105 °C) and Grade 3 (−40 °C to +85 °C) [S1]. Score ASIL and grade from the vendor's safety manual or qualification report; a bare "automotive grade" claim is Medium at best. If the project profile is not `edge`, copy this column under the project profile's name. `scorecard.py check` warns when the automotive profile is on and no criterion names ASIL or AEC-Q100.
+
+### Datacenter
+
+Use the LLM decoder set's Datacenter column (or the MCU/root of trust set's Datacenter column for a server root of trust). Add "Scale-out interconnect" when the MRD targets multi-chip serving, taking weight from Integration.
+
 ### Licensable or open IP (any set)
 
 Replace "Integration" with "IP deliverables and configurability" and move 0.05 from "Cost" to a new criterion "Licence terms and openness". Open-source competitors come from the datasheet-mining skill's `references/open-ip-landscape.md`.
@@ -104,3 +123,12 @@ The multiplier applies to the product's weighted total (equivalently to every sc
 ## 5. Worked example (template data)
 
 With the template's sample scores, `OURS` has the highest raw total but ranks third after the Low multiplier, behind two Medium-confidence competitors (see the template's generated table). The brief should then say: the target leads on performance, efficiency and numerics, but the lead does not yet survive the evidence discount. These are sample scores, not an assessment of the named products.
+
+## 6. MVP comparisons
+
+When the MRD declares an MVP scale (a pilot or scaled-down product that keeps the architecture but shrinks the array, memory, interfaces or clock), score the Scorecard on absolute values as usual, then list the criteria the MVP scales on purpose in the scorecard's `## MVP comparison` table (`| Criterion | MVP scaled | Normalised basis |`). Compare those criteria on the normalised basis as well (per mm², per W, per dollar, with `normalize.py derive`): an MVP that trails on absolute throughput but matches the best competitor per mm² is on track. `scorecard.py gaps` marks such gaps `Gap (MVP scale)`; the brief's `### Deliberate MVP scaling` says which gaps are deliberate and which are real.
+
+## Sources
+
+- [S1] Infineon, "What is the meaning and purpose of AEC-Q100?" (AEC-Q100 temperature grades; the standard is published by the Automotive Electronics Council), https://community.infineon.com/t5/Knowledge-Base-Articles/Meaning-of-AEC-Q100-KBA220733/ta-p/248018 (accessed 2026-12-14)
+- [S2] Wikipedia, "Automotive Safety Integrity Level" (ISO 26262 QM and ASIL A to D; severity, exposure, controllability), https://en.wikipedia.org/wiki/Automotive_Safety_Integrity_Level (accessed 2026-12-14)

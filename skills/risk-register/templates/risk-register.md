@@ -1,5 +1,9 @@
 # Risk register: {{PROJECT}}
 
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PRG-RISK-REGISTER | 0.1 | Draft | {{CREATED}} | program-manager |
+
 Created {{CREATED}} by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
 ## Scales
@@ -30,6 +34,12 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 ## Closed risks
 
 Move closed rows here with the date and the evidence that closed them; keep the same table header so the register still parses. A seed risk that does not apply to this project is closed here with the reason, never deleted.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | {{CREATED}} | cad-engineer | Seeded by /npu:init |
 
 ## Assumptions
 

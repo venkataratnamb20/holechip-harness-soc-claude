@@ -8,6 +8,7 @@ and that every Req in the budget template exists in the SRS template.
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -31,14 +32,15 @@ def _load(name: str, path: Path):
 
 chk = _load("npu_s3_skill_checks", HELPER)
 br = _load("npu_skill_budget_rollup_skill", SCRIPT)
+OUTPUT = "docs/product-research/requirements/ppa-budget.md"
 SPEC = chk.SkillSpec(
     name="ppa-budget",
-    output="docs/requirements/ppa-budget.md",
+    output=OUTPUT,
     table="budget",
     template="ppa-budget.md",
     commands=(
-        'python3 "${CLAUDE_SKILL_DIR}/scripts/budget_rollup.py" docs/requirements/ppa-budget.md',
-        "npu-trace validate docs/requirements/ppa-budget.md",
+        f'python3 "${{CLAUDE_SKILL_DIR}}/scripts/budget_rollup.py" {OUTPUT}',
+        f"npu-trace validate {OUTPUT}",
         "npu-trace matrix --write",
         "npu-gate check G2",
     ),
@@ -104,6 +106,23 @@ def test_template_has_transition_latency_trees():
             assert f"{state} {edge} latency (production)" in metrics, (state, edge)
     text = SPEC.skill_text
     assert "Transition latency" in text and "wake path" in text
+
+
+def test_tile_fit_steps_follow_the_state():
+    """phase1-update-1 §7: fixed tile area is the pilot root; estimate mode suggests tiles."""
+    procedure = "\n".join(chk.section(SPEC.skill_text, "Procedure"))
+    for word in ("`tile`", "fixed", "estimate", "slots", "ADR", "pdk-anchors.md", "`budget_valid`"):
+        assert word in procedure, word
+
+
+def test_pilot_area_root_equals_the_fixed_tile_area():
+    """The template's pilot area root equals the tile area its tile-fit note states."""
+    pilot = "\n".join(chk.section(SPEC.template_text, "2. Pilot tile budgets"))
+    width, height, area = re.search(r"(\d+) × (\d+) µm = (\d+) µm²", pilot).groups()
+    assert int(width) * int(height) == int(area)
+    roots = [r for r in br.analyse(SPEC.template_text).rows if r.metric == "Area (pilot)"]
+    root = next(r for r in roots if r.parent is None)
+    assert root.budget == int(area)
 
 
 def test_roots_cite_the_req_and_relist_the_source():

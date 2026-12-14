@@ -35,7 +35,7 @@ Look a topic up properly and keep the result: a short note with every number tie
 
 4. **Check the note.** Read it; look for numbers without a tag (`grep -nE '[0-9]' docs/research/<slug>.md` and inspect lines without `[S` or `[A`). Send gaps back to the librarian once.
 
-5. **Report**: the path, three to five key findings with their source tags, the confidence, and which stage file could cite the note (for example `docs/competition/competitors.md`).
+5. **Report**: the path, three to five key findings with their source tags, the confidence, and which stage file could cite the note (for example `docs/product-research/competition/competitors.md`).
 
 ## Quality checks
 

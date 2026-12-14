@@ -1,21 +1,24 @@
 # Product requirements document: NX-1
 
-**Product:** EXAMPLE: NX-1 edge NLP inference NPU
-**Revision:** 0.1
-**Date:** 2026-12-14
-**Status:** Draft
-**Owner:** requirements-engineer (accountable: chief-architect)
-**Inputs:** `docs/business/mrd.md`, `docs/business/workload-catalogue.md`, `docs/competition/competitive-brief.md`
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-PRD | 0.1 | Draft | 2026-12-14 | requirements-engineer |
 
-> Template from the `prd-writer` skill. Every row, use case and assumption marked EXAMPLE shows the format only: replace it with the project's own and delete the marker. Keep the PRD table header exactly, trace every row to `MR-` IDs, and give every number an `[S#]` or `[A#]` tag.
+**Product:** EXAMPLE: NX-1 edge NLP inference NPU
+**Accountable:** chief-architect
+**Inputs:** `docs/product-research/concept/mrd.md`, `docs/product-research/concept/workload-catalogue.md`, `docs/product-research/competition/competitive-brief.md`
+
+> Template from the `prd-writer` skill. Every row, use case and assumption marked EXAMPLE shows the format only: replace it with the project's own and delete the marker. Keep the PRD table header exactly, trace every row to `MR-` IDs, and give every number an `[S#]` or `[A#]` tag. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Product overview and scope
 
 **Problem.** EXAMPLE: Laptops and edge boxes cannot run 1–8B-parameter language models [A1] locally at interactive speed within a module power budget; today's client NPUs list CNN and LSTM operators but no hardware for transformer nonlinear operators (MRD differentiators).
 
-**Product.** EXAMPLE: NX-1 is an inference NPU for on-device language, speech and translation models, sold as an M.2 module for the production track. A pilot tile of the same architecture is built first on the IHP SG13G2 open PDK [S1] through a Tiny Tapeout shuttle to prove the design flow and bring-up path.
+**Product.** EXAMPLE: NX-1 is an inference NPU for on-device language, speech and translation models, sold as an M.2 module for the production track. A pilot tile of the same architecture is built first on the SkyWater SKY130 open PDK [S1] through a Tiny Tapeout shuttle to prove the design flow and bring-up path.
 
-**Scope.** Rows follow the project state: the pilot row only when `pilot` is not `none`; the production row only when there is a production target.
+**MVP scale.** EXAMPLE: The MRD declares the product a minimum viable product at half the market references' context length and on-chip memory [A6]; rows scaled for the MVP say so.
+
+**Scope.** Rows follow the project state: the pilot row only when the project has a pilot; the production row only when there is a production target.
 
 | Scope | In | Out |
 | --- | --- | --- |
@@ -36,7 +39,7 @@ These are the MoSCoW "won't have this time" items; they are not rows in the PRD 
 
 - EXAMPLE: Model training or fine-tuning on the device.
 - EXAMPLE: A datacenter card; the datacenter profile stays off.
-- EXAMPLE: Automotive functional-safety certification.
+- EXAMPLE: Automotive functional-safety certification (the automotive profile is off).
 - EXAMPLE: Production power, performance or reliability from the pilot tile; the pilot proves the flow only.
 
 ## 4. Product requirements
@@ -77,12 +80,19 @@ These are the MoSCoW "won't have this time" items; they are not rows in the PRD 
 
 ## Sources
 
-- [S1] IHP Open Source PDK, SG13G2 process description, https://github.com/IHP-GmbH/IHP-Open-PDK
+- [S1] SkyWater SKY130 open-source PDK README, https://github.com/google/skywater-pdk
 
 ## Assumptions
 
 - [A1] EXAMPLE: Target model size range from the MRD's segment definition.
-- [A2] EXAMPLE: Throughput target set above the best normalized competitor in `docs/competition/benchmarks.md`.
+- [A2] EXAMPLE: Throughput target set above the best normalized competitor in `docs/product-research/competition/benchmarks.md`.
 - [A3] EXAMPLE: First-token target from the MRD's user-experience need.
 - [A4] EXAMPLE: Module power from the M.2 thermal envelope assumed in the business case.
 - [A5] EXAMPLE: Accuracy tolerance agreed with the product-manager for the WL-01 benchmark.
+- [A6] EXAMPLE: MVP scale as declared in the MRD.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | requirements-engineer | EXAMPLE: First draft from the MRD |

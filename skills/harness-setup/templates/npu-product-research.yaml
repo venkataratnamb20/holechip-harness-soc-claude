@@ -1,0 +1,98 @@
+# npu harness: product research checks for this chip project (Phase 1, S0-S3).
+#
+# Written by /npu:init when the project's ci setting is "github"; copy it to
+# .github/workflows/npu-product-research.yaml in the chip project.
+#
+# Modelled on the Tiny Tapeout ttsky-verilog-template workflows (gds, docs, test, fpga):
+#   https://github.com/TinyTapeout/ttsky-verilog-template/tree/main/.github/workflows
+#
+# What it does: checks out this project and the npu plugin, sets up Python 3.11,
+# and runs `npu-gate ci`, which validates every product-research document, re-runs
+# the checks of every passed gate (catching drift in frozen files), reports the next
+# open gate for information, and writes a summary to the job page.
+#
+# Pin the plugin: set the repository variable NPU_PLUGIN_REF (Settings > Secrets and
+# variables > Actions > Variables) to a plugin tag or commit. Default: main.
+
+name: npu-product-research
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  product-research:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # history and npu/<project>/<gate> tags
+
+      - name: Checkout npu plugin
+        uses: actions/checkout@v7
+        with:
+          repository: venkataratnamb20/holechip-harness-soc-claude
+          ref: ${{ vars.NPU_PLUGIN_REF || 'main' }}
+          path: .npu-plugin
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Put the npu CLIs on PATH
+        shell: bash
+        run: echo "$GITHUB_WORKSPACE/.npu-plugin/bin" >> "$GITHUB_PATH"
+
+      - name: Product research checks
+        shell: bash
+        run: npu-gate ci --project-dir "$GITHUB_WORKSPACE" --summary "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Later phases (not built yet). Placeholders shaped like the Tiny Tapeout
+  # template's workflows; uncomment and adapt when the stage ships.
+  # ---------------------------------------------------------------------------
+
+  # test:                       # Phase 3 (S6-S7): cocotb tests against the golden model
+  #   needs: product-research
+  #   runs-on: ubuntu-26.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         submodules: recursive
+  #     - name: Install iverilog
+  #       run: sudo apt-get update && sudo apt-get install -y iverilog
+  #     - uses: actions/setup-python@v7
+  #       with:
+  #         python-version: '3.11'
+  #     - name: Install Python packages
+  #       run: pip install -r test/requirements.txt
+  #     - name: Run tests
+  #       run: cd test && make clean && make
+
+  # gds:                        # Phase 4 (S9-S12): GDS build and shuttle precheck
+  #   needs: product-research
+  #   runs-on: ubuntu-26.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         submodules: recursive
+  #     - name: Build GDS        # Tiny Tapeout shuttles: use the action tag of your shuttle
+  #       uses: TinyTapeout/tt-gds-action@<shuttle-tag>
+  #       with:
+  #         pdk: sky130A
+
+  # fpga:                       # Phase 3/5: FPGA bitstream for the prototype board
+  #   needs: product-research
+  #   runs-on: ubuntu-26.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         submodules: recursive
+  #     - name: FPGA bitstream
+  #       run: echo "Replace with the open FPGA flow (Yosys + nextpnr) for your board"

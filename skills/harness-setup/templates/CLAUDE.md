@@ -1,16 +1,24 @@
 # {{PROJECT}}: {{KIND}} on the npu harness
 
-Product `{{KIND}}` · profile `{{PROFILE}}` · PDK `{{PDK}}` · flow `{{FLOW}}` · pilot `{{PILOT}}` · business model `{{BUSINESS_MODEL}}` · as of {{AS_OF}} · created {{CREATED}}
+Created {{CREATED}} by `/npu:init`. This project uses the `npu` Claude Code plugin to take this {{KIND}} from concept to silicon, or to its pilot, through gated stages. The project state in `.npu/state.json` is the source of truth for the current stage, gate results, frozen paths, change orders (ECOs) and the project settings below. Check it with `npu-state show` before you start work. Only the `npu-state` and `npu-gate` CLIs write `.npu/` files and `config/gates.toml`; the `npu-guard` hook denies Write and Edit there. While G1 is open, change a setting with `npu-state set` (for example `npu-state set --shuttle tinytapeout-sky130`), then update this section.
 
-This project uses the `npu` Claude Code plugin. It takes this {{KIND}} from concept to silicon, or to its pilot ({{PILOT}}), through gated stages. The project state in `.npu/state.json` is the source of truth for the current stage, gate results, frozen paths and change orders (ECOs). Check it with `npu-state show` before you start work. Only the `npu-state` and `npu-gate` CLIs write `.npu/` files and `config/gates.toml`; the `npu-guard` hook denies Write and Edit there.
+## Project settings
 
-## Project facts
-
-- **Product kind:** {{KIND}}. Skills written for an NLP inference NPU apply their "Other SoCs" line when the product is not an NPU.
-- **Pilot:** {{PILOT}} (`open-shuttle`, `fpga`, `commercial-shuttle` or `none`). Shuttle, PDK and cost work follow this choice.
-- **Business model:** {{BUSINESS_MODEL}} (`commercial`, `open-source`, `academic` or `internal`). Non-commercial projects measure value by adoption or cost avoided, not unit revenue.
-- **Research as-of date:** {{AS_OF}}. When this date is in the past, the project is in as-of mode: research uses only sources dated on or before it, "current" means that date, and products, benchmarks or shuttles that did not exist yet are recorded as not available.
-- **Tracker:** {{TRACKER}}
+| Setting | Value | Meaning |
+| --- | --- | --- |
+| Product kind | {{KIND}} | Skills written for an NLP inference NPU apply their "Other SoCs" line when the product is not an NPU |
+| Segment | {{SEGMENT}} | `edge`, `client`, `datacenter` or `embedded` (state `profile`) |
+| Pilot | {{PILOT}} | `open-shuttle`, `fpga`, `commercial-shuttle` or `none` |
+| PDK | {{PDK}} | `sky130`, `ihp-sg13g2`, `gf180mcu`, `other` (node chosen elsewhere, see its ADR) or `none` |
+| Shuttle | {{SHUTTLE}} | Chosen in S1 by the shuttle-selection skill unless set at init |
+| Tile | {{TILE}} | `estimate` (sized from the PPA budget in S3) or a fixed size such as `2x2` tiles or an area in mm² (fit plan and ADR required) |
+| Business model | {{BUSINESS_MODEL}} | Non-commercial projects measure value by adoption or cost avoided, not unit revenue |
+| Automotive | {{AUTOMOTIVE}} | When on: SRS area `SAF`, spec category `Safety`, ISO 26262 and AEC-Q100 items at G2 |
+| EDA vendor (deferred track) | {{EDA_VENDOR}} | Preference for the deferred commercial track only (Synopsys, Cadence, Siemens EDA, or undecided); nothing commercial runs in Phase 1 |
+| Research as-of date | {{AS_OF}} | If in the past, as-of mode: only sources dated on or before it count, and what did not exist yet is recorded as not available |
+| Tracker | {{TRACKER_KIND}} | See "Tracker" below |
+| CI | {{CI}} | `github`: `.github/workflows/npu-product-research.yaml` runs `npu-gate ci` on every push and pull request |
+| Flow | {{FLOW}} | Open-source tools only in Phase 1 |
 
 ## Stages and commands
 
@@ -31,7 +39,7 @@ Utility commands:
 | `/npu:stage 1` | Run S0 to S3 in order, stopping at each gate |
 | `/npu:status` | See the stage, gate results, next-gate blockers and top risks (`--write` saves a weekly report) |
 | `/npu:next` | Get the next action and the command for it |
-| `/npu:gate G<n> [--mode auto\|review\|approve]` | Run a gate review and record the decision |
+| `/npu:gate G<n> [--mode auto\|review\|approve]` | Review, version, commit and record a gate (default mode `auto`) |
 | `/npu:trace [ID]` | Check the MR → PR → REQ → SPEC chain |
 | `/npu:risk [add\|review\|close RISK-NNN]` | Update the risk register |
 | `/npu:research <topic>` | Write a cited note into `docs/research/` |
@@ -40,34 +48,62 @@ Utility commands:
 
 Stage commands are user-invoked only. Do not start a stage's work without its command, and do not skip a gate.
 
-## Artifacts (fixed paths)
+## Artifacts (fixed paths, layout v2)
 
 | Path | Sub-stage | Machine table |
 | --- | --- | --- |
 | `.npu/state.json`, `.npu/gates/G<n>.json` | any | JSON, written by the CLIs |
 | `config/toolchain.lock` | S0 | TOML, written by `npu-state doctor --write-lock` |
+| `.github/workflows/npu-product-research.yaml` | S0 | CI workflow (when CI is `github`) |
 | `docs/program/risk-register.md` | any | Risk table |
+| `docs/program/status/<YYYY-MM-DD>.md` | any | none |
 | `docs/decisions/ADR-NNNN-<slug>.md` | any | none |
 | `docs/research/<slug>.md` | any | none |
-| `docs/business/ideation.md` | S1 | Idea table |
-| `docs/business/market-sizing.md` | S1 | none (tagged numbers) |
-| `docs/business/workload-catalogue.md` | S1 | Workload table |
-| `docs/business/nre-cost-model.md` | S1 | none |
-| `docs/business/business-case.md` | S1–S2 | none |
-| `docs/business/mrd.md` | S1–S2 | MRD table and `## Differentiators` |
-| `docs/competition/competitors.md` | S2 | Competitor table |
-| `docs/competition/benchmarks.md` | S2 | Benchmark table |
-| `docs/competition/scorecard.md` | S2 | Scorecard table and `## Weighted totals` |
-| `docs/competition/competitive-brief.md` | S2 | none |
-| `docs/requirements/prd.md` | S3 | PRD table |
-| `docs/requirements/srs.md` | S3 | SRS table |
-| `docs/requirements/ppa-budget.md` | S3 | Budget table |
-| `docs/requirements/power-states.md` | S3 | Power-state table |
-| `docs/requirements/interfaces.md` | S3 | Interface table |
-| `docs/requirements/target-spec-sheet.md` | S3 | Spec table |
-| `docs/requirements/traceability.md` | S3 | generated by `npu-trace matrix --write` |
+| `docs/product-research/concept/ideation.md` | S1 | Idea table |
+| `docs/product-research/concept/market-sizing.md` (+ `market-model.toml`) | S1 | none (tagged numbers) |
+| `docs/product-research/concept/workload-catalogue.md` | S1 | Workload table |
+| `docs/product-research/concept/nre-cost-model.md` (+ `nre-inputs.toml`, `shuttle-scores.toml`) | S1 | none |
+| `docs/product-research/concept/business-case.md` | S1–S2 | none |
+| `docs/product-research/concept/mrd.md` | S1–S2 | MRD table and `## Differentiators` |
+| `docs/product-research/competition/competitors.md` | S2 | Competitor table |
+| `docs/product-research/competition/benchmarks.md` | S2 | Benchmark table |
+| `docs/product-research/competition/scorecard.md` | S2 | Scorecard table and `## Weighted totals` |
+| `docs/product-research/competition/competitive-brief.md` | S2 | none |
+| `docs/product-research/requirements/prd.md` | S3 | PRD table |
+| `docs/product-research/requirements/srs.md` | S3 | SRS table |
+| `docs/product-research/requirements/ppa-budget.md` | S3 | Budget table |
+| `docs/product-research/requirements/power-states.md` | S3 | Power-state table |
+| `docs/product-research/requirements/interfaces.md` | S3 | Interface table |
+| `docs/product-research/requirements/target-spec-sheet.md` | S3 | Spec table |
+| `docs/product-research/requirements/traceability.md` | S3 | generated by `npu-trace matrix --write` |
 
-Machine tables use the exact headers in the plugin's interface contract. The `npu-trace validate` hook checks them after every edit under `docs/business/`, `docs/competition/` and `docs/requirements/`.
+Machine tables use the exact headers in the plugin's interface contract. The `npu-trace validate` hook checks them after every edit under `docs/product-research/`.
+
+## Document versioning
+
+Every Phase 1 markdown document (not the generated `traceability.md`, not the `.toml` inputs) starts with its H1 title followed by a control table, and ends with a revision history. Format example (the values are illustrative, not project data):
+
+```markdown
+# Market requirements document
+
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-MRD | 0.3 | Draft | 2026-12-14 | product-manager |
+
+...
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-12 | product-manager | First draft |
+| 0.3 | 2026-12-14 | product-manager | Differentiators confirmed from the S2 scorecard |
+```
+
+- **Document ID:** `{{DOC_PREFIX}}-<AREA>-<FILE>`, with AREA `PR` for `docs/product-research/` and `PRG` for `docs/program/`, and FILE the file name upper-cased without its extension, for example `{{DOC_PREFIX}}-PR-TARGET-SPEC-SHEET` or `{{DOC_PREFIX}}-PRG-RISK-REGISTER`.
+- **Version:** `0.x` while drafting (raise the minor number on every substantive change), `1.0` at first approval, then `1.1`, `2.0` and so on. The control table's version always has a matching revision-history row.
+- **Status:** `Draft` while written, `Review` while a gate reviews it, `Approved` once `/npu:gate` passes it, `Frozen` only if the team marks frozen documents explicitly.
+- **At a gate:** `/npu:gate` sets each document of the stage to `Approved` with the next major version, adds a revision row, commits the documents (`git add` + `git commit -m "docs(product-research): approve for G<n>"`), then runs `npu-gate record`, which stores the document versions and the commit and creates the tag `npu/{{PROJECT}}/G<n>`. The `docs_versioned` check enforces the tables. Pushing commits and tags is the user's decision.
 
 ## IDs and the trace chain
 
@@ -75,7 +111,7 @@ Machine tables use the exact headers in the plugin's interface contract. The `np
 
 ## Evidence rules
 
-- Every number in a `docs/` file carries a tag: `[S#]` for a source listed in that file's `## Sources` section, or `[A#]` for an assumption listed in its `## Assumptions` section. An untagged number is a defect.
+- Every number in a `docs/` file carries a tag: `[S#]` for a source listed in that file's `## Sources` section, or `[A#]` for an assumption listed in its `## Assumptions` section. An untagged number is a defect. Tags are file-local: re-list a source you reuse. Control-table and revision-history versions and dates are document metadata, not claims.
 - Sources are documents a reader can open (URLs, standards, datasheets, the project's own files). Plugin files are guidance, not sources.
 - In as-of mode, a source dated after the as-of date does not count as evidence.
 - Competitor and spec rows carry a confidence: `High`, `Medium` or `Low`.
@@ -84,23 +120,33 @@ Machine tables use the exact headers in the plugin's interface contract. The `np
 
 ## Gates
 
-- Each gate runs in a mode: `auto` (checks green → recorded; for gates that freeze files, the user still answers the human-judgement items first), `review` (an independent `npu:gate-reviewer` scores the evidence), or `approve` (review plus the user's explicit approval).
+- Default mode is `auto` for every gate. `auto`: checks green → recorded; for G1 and G2, which freeze files, the user first answers the human-judgement items. `review`: an independent `npu:gate-reviewer` scores the evidence. `approve`: review plus the user's explicit approval.
 - Run gates with `/npu:gate`. Claude never records a gate decision outside that command. Recording asks the user for permission every time; that prompt is intended.
-- `npu-gate record` refuses a pass while any automated check fails. A waiver needs a written reason and the user's decision. Re-deciding a gate that is not open needs `--reopen --notes "<why>"` and the user's explicit request.
-- Gate records live in `.npu/gates/G<n>.json`.
+- `npu-gate record` refuses a pass while any automated check fails. A waiver needs a written reason and the user's decision. Re-deciding a gate that is not open needs `--reopen --notes "<why>"` and the user's explicit request; its tag gets an `-r<N>` suffix.
+- Gate records live in `.npu/gates/G<n>.json`; each pass also has a git tag when the project is a git repository.
 
 ## Freeze and change control (ECO)
 
-- G1 freezes `docs/business/mrd.md`. G2 freezes `docs/requirements/**` and `docs/business/**`. Frozen files are hashed when the gate passes; the `frozen_intact` check fails if one changes without an open ECO, whatever tool changed it.
+- G1 freezes `docs/product-research/concept/mrd.md`. G2 freezes `docs/product-research/**`. Frozen files are hashed when the gate passes; the `frozen_intact` check (and `npu-gate ci`) fails if one changes without an open ECO, whatever tool changed it.
 - The `npu-guard` hook denies Write and Edit on frozen paths unless an open ECO lists them.
-- To change a frozen file, ask the user for an ECO with the reason and the paths. With their approval (the CLI asks for permission), run `npu-state eco open --paths <path> [<path> ...] --reason "<why>"`. Make the change, rerun `npu-trace validate`, `npu-trace matrix` and `npu-gate check` for the gate that froze the path, then `npu-state eco close ECO-NNN`.
+- To change a frozen file, ask the user for an ECO with the reason and the paths. With their approval (the CLI asks for permission), run `npu-state eco open --paths <path> [<path> ...] --reason "<why>"`. Make the change, raise the document's version and add a revision row, rerun `npu-trace validate`, `npu-trace matrix` and `npu-gate check` for the gate that froze the path, then `npu-state eco close ECO-NNN`.
 - Record the reason for any change to a frozen number as an ADR.
+
+## Tracker
+
+{{TRACKER}}
+
+- `linear`: gates as milestones and stage work as issues, through the Linear MCP connector when it is connected; if it is not, use markdown and say so.
+- `github`: gates as milestones and stage work as issues in this repository, through `gh` (or the GitHub MCP server).
+- `markdown`: status reports in `docs/program/status/` and risks in `docs/program/risk-register.md`; nothing leaves the repository.
+
+Never create, post or update tracker items without the user's go-ahead.
 
 ## Working rules for Claude in this project
 
 1. Start with `npu-state show`; follow the stage commands; never skip a gate.
 2. Delegate stage work to the named lead subagent; use `npu:gate-reviewer` for reviews, never a fork.
-3. After editing anything under `docs/`, run `npu-trace validate <file>`.
+3. After editing anything under `docs/`, raise the document's version, add a revision row and run `npu-trace validate <file>`.
 4. Record decisions as ADRs with the decision-record skill.
 5. Do not install tools, push to remotes, post to the tracker, open ECOs or change settings without asking.
 6. Keep PDK files, foundry data and anything under NDA out of prompts, web requests and commits.

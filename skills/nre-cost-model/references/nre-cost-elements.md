@@ -30,6 +30,7 @@ The script accepts exactly these categories. List every one in every scenario, u
 - **IP licences**: interface and memory IP (PCIe, LPDDR controller and PHY, SRAM compilers), processor cores, security IP. Open IP has no licence fee, but its integration and verification effort goes into People.
 - **Packaging**: sample packaging for the pilot (often on request from the programme), package design and tooling for production.
 - **Test**: bench test equipment the team must buy for the pilot; ATE test program, probe card and load board on the deferred track.
+- **Qualification**: reliability qualification campaigns, chiefly AEC-Q100 for automotive parts (stress tests, test hardware, lots and reports at a temperature grade); zero for non-automotive pilots, and on the deferred track otherwise. Price from a test-house quote or as a tagged estimate.
 - **Boards**: bring-up and evaluation boards (design, fabrication, assembly), dev kits offered by the shuttle.
 - **Compute**: CI, flow runs, simulation and regression compute, cloud or on-premises.
 - **People**: people-months by role times one loaded monthly cost (salary, benefits, overhead, equipment).
@@ -72,6 +73,12 @@ Without unit revenue (`open-source`, `academic`, `internal`):
 - Compare it with the licence, royalty or kit cost an adopter would otherwise pay (the displaced value from market sizing), or with the cost per user of the alternative the sponsor would fund.
 - Payback does not apply; do not add an invented price to make it compute.
 
+### Automotive (`automotive` true)
+
+- Add a `Qualification` line for the AEC-Q100 campaign at the temperature grade the market needs (Grade 0 is -40 °C to 150 °C, Grade 1 -40 °C to 125 °C, Grade 2 -40 °C to 105 °C, Grade 3 -40 °C to 85 °C; All About Circuits, 2020-05-29, https://www.allaboutcircuits.com/news/what-designers-should-know-about-aec-q100/).
+- Functional-safety work (ISO 26262: safety analysis, safety manual, assessment) goes into People, and any external assessment into Other.
+- Automotive products are supported for longer than consumer parts: size the people plan and the break-even horizon for the lifetime the market sizing assumes, stated as `[A#]`.
+
 ## 8. `nre_model.py` reference
 
 ```text
@@ -90,7 +97,7 @@ python3 nre_model.py INPUTS.toml [--json]
 | `[tags]` | `S1 = "source with URL and retrieval date"`, `A1 = "assumption with reasoning"` |
 | `[fx]` (optional) | `EUR = { value = rate to meta.currency, tag = "A#" }` |
 | `[[scenario]]` | `id` (lower-case slug), `name`, tagged `contingency` (fraction), optional `kind` (`open-shuttle`, `commercial-shuttle`, `fpga`, `none`, `production`), optional tagged `rounds` (whole number of at least one) |
-| `[[scenario.line]]` | `category`, `item`, tagged `quantity`, tagged `unit_cost`, optional `currency`, optional tagged `minimum`, optional `per_round = true` (needs `rounds`) |
+| `[[scenario.line]]` | `category` (one of the categories in section 2), `item`, tagged `quantity`, tagged `unit_cost`, optional `currency`, optional tagged `minimum`, optional `per_round = true` (needs `rounds`) |
 | `[scenario.economics]` (optional) | tagged `asp`, tagged `unit_cost` (both in meta.currency) |
 | `[scenario.adoption]` (optional) | `label` (one adopter, such as `tape-out`), tagged `count` (above zero) |
 

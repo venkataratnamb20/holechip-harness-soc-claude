@@ -1,6 +1,10 @@
 # Competitive brief: <product name>
 
-Project: <project> · Segment: <primary segment from the MRD> · Revision: r1 · Date: <YYYY-MM-DD> · Owner: competitive-analyst
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-COMPETITIVE-BRIEF | 0.1 | Draft | <YYYY-MM-DD> | competitive-analyst |
+
+Project: <project> · Segment: <primary segment from the MRD> · MVP scale: <from the MRD, or none>
 
 <!-- Template from the competitor-scorecard skill. Every row and bullet marked
      EXAMPLE is sample content generated from the scorecard template's sample
@@ -49,7 +53,7 @@ Score gaps from `scorecard.py gaps` (OURS minus the best competitor; Lead or Gap
 | Memory system (bandwidth, capacity, KV cache) (EXAMPLE) | 0.20 | 7 | COMP-nxp-ara240 | 7 | 0 | Parity |
 | Numerics (INT4/INT8/FP8, accuracy retention) (EXAMPLE) | 0.10 | 8 | COMP-hailo-10h | 6 | +2 | Lead |
 | Software and model coverage (EXAMPLE) | 0.15 | 4 | COMP-hailo-10h | 7 | -3 | Gap |
-| Integration (host interface, form factor) (EXAMPLE) | 0.10 | 6 | COMP-hailo-10h | 7 | -1 | Gap |
+| Integration (host interface, form factor) (EXAMPLE) | 0.10 | 6 | COMP-hailo-10h | 7 | -1 | Gap (MVP scale) |
 | Cost, area and availability (EXAMPLE) | 0.05 | 3 | COMP-hailo-10h | 7 | -4 | Gap |
 
 KPI values behind the scores (fill from `benchmarks.md` and the MRD):
@@ -59,13 +63,21 @@ KPI values behind the scores (fill from `benchmarks.md` and the MRD):
 | Decode tokens/s on <WL-NN> (EXAMPLE) | <MR-NNN value> | <COMP-…> | <BM-NN value> | <WL-NN, BM-NN> |
 | tokens/J on <WL-NN> (EXAMPLE) | <MR-NNN value> | <COMP-…> | <BM-NN value> | <WL-NN, BM-NN> |
 
+### Deliberate MVP scaling
+
+State which gaps are deliberate MVP scaling (the `Gap (MVP scale)` rows and the scorecard's `## MVP comparison`), and how each compares on its normalised basis; every other gap is a real gap. Without an MVP scale in the MRD, write "No MVP scale declared."
+
+| Gap | Why it is deliberate | Normalised comparison |
+| --- | --- | --- |
+| Integration (EXAMPLE) | the pilot keeps a simple host interface; the product adds PCIe [A3] | n/a: compared on the production target instead |
+
 ## Recommended positioning
 
 EXAMPLE: position OURS as the most energy-efficient edge NPU for on-device LLMs, leading on tokens/J and low-bit numerics, and close the software gap before G2 by committing to upstream runtime support. The lead does not yet survive the evidence discount [A1], so the S4 performance model must confirm the efficiency target before the claim is made externally.
 
 ## Differentiators for the MRD
 
-Copy these into `## Differentiators` in `docs/business/mrd.md` (product manager). Sample bullets:
+Copy these into `## Differentiators` in `docs/product-research/concept/mrd.md` (product manager). Sample bullets:
 
 - EXAMPLE: Energy efficiency: OURS leads COMP-hailo-10h by one point on tokens/J (scorecard; evidence BM-01, <MR-NNN>) [S2].
 - EXAMPLE: LLM performance: OURS leads COMP-nxp-ara240 by one point on decode tokens/s and TTFT (scorecard; evidence BM-03, <WL-NN>) [S2].
@@ -73,11 +85,18 @@ Copy these into `## Differentiators` in `docs/business/mrd.md` (product manager)
 
 ## Sources
 
-- [S1] `docs/competition/competitors.md` (Competitor table)
-- [S2] `docs/competition/scorecard.md` (Scorecard table, Weighted totals, gap table)
-- [S3] `docs/competition/benchmarks.md` (Benchmark table)
+- [S1] `docs/product-research/competition/competitors.md` (Competitor table)
+- [S2] `docs/product-research/competition/scorecard.md` (Scorecard table, Weighted totals, gap table)
+- [S3] `docs/product-research/competition/benchmarks.md` (Benchmark table)
 
 ## Assumptions
 
 - [A1] OURS carries Low evidence confidence (the scorecard's multiplier for Low) until an S4 performance model or silicon backs the targets.
 - [A2] Criterion weights are the scorecard's project-profile weights.
+- [A3] The MVP scale comes from the MRD (EXAMPLE).
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | <YYYY-MM-DD> | competitive-analyst | First draft (EXAMPLE) |

@@ -15,7 +15,7 @@ Explain what `npu-state doctor` found, decide what must be fixed now and what ca
 
 - `npu-state doctor` (human output) or `npu-state doctor --json` (machine output).
 - `config/toolchain.lock` (TOML), if it exists.
-- `npu-state show --json` for the PDK (`ihp-sg13g2`, `gf180mcu`, `sky130`, `other` or `none`), flow (`open`) and `pilot` (`open-shuttle`, `fpga`, `commercial-shuttle` or `none`).
+- `npu-state show --json` for the PDK (`sky130` by default, `ihp-sg13g2`, `gf180mcu`, `other` or `none`), shuttle, flow (`open`), `pilot` (`open-shuttle`, `fpga`, `commercial-shuttle` or `none`) and `eda_vendor`.
 - Whether Docker or Podman is available on the host.
 
 ## Outputs
@@ -47,6 +47,8 @@ Never write or edit `config/toolchain.lock` by hand.
    | `open-shuttle` | ASIC open flow in the IIC-OSIC-TOOLS container (step 5) | the container and the state's PDK |
    | `fpga` | FPGA profile (step 6) | Yosys and nextpnr for the target family; vendor tools only if the board needs them |
    | `commercial-shuttle` | ASIC open flow for early stages; commercial tools and PDK are the deferred track | the container; commercial tools are not checked |
+
+   The state's `eda_vendor` (`synopsys`, `cadence`, `siemens` or `undecided`) is only the project's preference for the deferred commercial track, where adapters for all three vendors are planned. Report it as such; never check for, install or license commercial tools in Phase 1, and never fail a check because they are absent.
    | `none` | Documents and models only | nothing beyond Python and git until a build is planned |
 
    With `--pdk other` or `none`, skip PDK selection and say so; a node chosen elsewhere is recorded in an ADR, not installed.
@@ -80,6 +82,7 @@ for t in yosys nextpnr-ecp5 nextpnr-ice40 openFPGALoader vivado quartus_sh vitis
 - A Python older than 3.11 lacks `tomllib`, so the harness CLIs fail before they can report anything useful; check `python3 --version` first if the doctor crashes.
 - Installing tools, pulling images and changing `PATH` in shell profiles are user decisions; propose them, do not do them.
 - Vendor FPGA and HLS tools need licences and large installs; an FPGA pilot does not require them when the open flow supports the device.
+- Treating the EDA vendor preference as a Phase 1 requirement sends users chasing licences they do not need yet; it is recorded for the deferred track only.
 
 ## References
 

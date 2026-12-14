@@ -1,13 +1,14 @@
 # Interfaces: NX-1
 
-**Product:** EXAMPLE: NX-1 edge NLP inference NPU
-**Revision:** 0.1
-**Date:** 2026-12-14
-**Status:** Draft
-**Owner:** requirements-engineer (numbers: chief-architect)
-**Numbers from:** `docs/requirements/ppa-budget.md` (DRAM bandwidth and SRAM capacity trees), `docs/requirements/srs.md`
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-INTERFACES | 0.1 | Draft | 2026-12-14 | requirements-engineer |
 
-> Template from the `interface-spec` skill. Every row, pin and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the Interface table header exactly, link every row to `REQ-` IDs, and give every number an `[S#]` or `[A#]` tag.
+**Product:** EXAMPLE: NX-1 edge NLP inference NPU
+**Numbers:** chief-architect
+**Numbers from:** `docs/product-research/requirements/ppa-budget.md` (DRAM bandwidth and SRAM capacity trees), `docs/product-research/requirements/srs.md`
+
+> Template from the `interface-spec` skill. Every row, pin and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the Interface table header exactly, link every row to `REQ-` IDs, and give every number an `[S#]` or `[A#]` tag. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Production interfaces
 
@@ -50,29 +51,35 @@ EXAMPLE: Pins used are 3 inputs, 8 outputs and 4 bidirectional, plus clock and r
 
 ## 3. Electrical and timing notes
 
-- Pilot pad limits on the Tiny Tapeout GPIO page are for the sky130 pad: 33 MHz maximum output, 66 MHz maximum input, 4 mA drive [S5]. The IHP pad limits are an open item (section 4).
+- Pilot pad limits on the Tiny Tapeout GPIO page are for the sky130 pad: 33 MHz maximum output, 66 MHz maximum input, 4 mA drive [S5]. They apply to the Sky130 shuttle; a shuttle on another PDK needs its own pad data (section 4).
 - EXAMPLE: Production electrical limits (IO voltages, termination, ESD) are set with the PHY and package choices at S5 and S13.
 
 ## 4. Open items
 
-- EXAMPLE: OI-01: read the IHP SG13G2 IO pad data used by the shuttle and confirm [A7] and [A8]; owner requirements-engineer; due before G2.
+- EXAMPLE: OI-01: confirm the pad limits for the chosen shuttle against its current GPIO page and confirm [A7] and [A8]; owner requirements-engineer; due before G2.
 
 ## Sources
 
 - [S1] D. Das Sharma, "What's the Difference Going from PCIe 3.0 to PCIe 6.0?", Electronic Design (PCIe 4.0 at 16 GT/s), https://www.electronicdesign.com/industrial-automation/article/21136215/whats-the-difference-going-from-pcie-30-to-pcie-60
 - [S2] JEDEC JESD209-5B announcement (LPDDR5X, 8533 Mbps), https://www.businesswire.com/news/home/20210728005691/en/JEDEC-Publishes-New-and-Updated-Standards-for-Low-Power-Memory-Devices-Used-in-5G-and-AI-Applications
 - [S3] M. Williams, "Low Pin-count Debug Interfaces for Multi-device Systems", ARM, 2009 (IEEE 1149.1 pins), https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Low_Pin-Count_Debug_Interfaces_for_Multi-device_Systems.pdf
-- [S4] Tiny Tapeout IHP template, `src/project.v` (ui_in, uo_out, uio, ena, clk, rst_n), https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/src/project.v
+- [S4] Tiny Tapeout Sky130 template, `src/project.v` (ui_in, uo_out, uio_in, uio_out, uio_oe, ena, clk, rst_n), https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/src/project.v
 - [S5] Tiny Tapeout GPIO specification (26 IO pins; sky130 pad limits), https://tinytapeout.com/specs/gpio
 - [S6] Tiny Tapeout Pmod pinouts (SPI on uio), https://tinytapeout.com/specs/pinouts/
 
 ## Assumptions
 
-- [A1] EXAMPLE: Four lanes, matching competitor M.2 modules in `docs/competition/competitors.md`.
+- [A1] EXAMPLE: Four lanes, matching competitor M.2 modules in `docs/product-research/competition/competitors.md`.
 - [A2] EXAMPLE: Width from the DRAM bandwidth budget root: a 128-bit bus at 8533 Mbps gives about 136 GB/s peak, enough for the 100 GB/s sustained root if efficiency stays above about 73%.
 - [A3] EXAMPLE: Quad-mode boot flash at 50 MHz loads the firmware within the D3cold exit budget.
 - [A4] EXAMPLE: TCK rate taken from the debug module's timing constraint, not a bench guess.
 - [A5] EXAMPLE: Three sideband pins for platform power management.
 - [A6] EXAMPLE: SPI on uio[3:0]; confirm against the Pmod pin order [S6] before RTL.
-- [A7] EXAMPLE: SPI clock well below the sky130 pad output limit; IHP limit to confirm.
+- [A7] EXAMPLE: SPI clock well below the sky130 pad output limit.
 - [A8] EXAMPLE: Pilot core clock equals the REQ-CLK-001 target.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | requirements-engineer | EXAMPLE: First draft from PPA budget version 0.1 |

@@ -32,11 +32,11 @@ def _load():
 chk = _load()
 SPEC = chk.SkillSpec(
     name="power-state-spec",
-    output="docs/requirements/power-states.md",
+    output="docs/product-research/requirements/power-states.md",
     table="power_state",
     template="power-states.md",
     commands=(
-        "npu-trace validate docs/requirements/power-states.md",
+        "npu-trace validate docs/product-research/requirements/power-states.md",
         "npu-trace matrix --write",
         "npu-gate check G2",
     ),
@@ -113,7 +113,7 @@ def test_production_latencies_come_from_the_budget_trees(row):
 
 def test_skill_takes_budget_as_input_and_asks_for_retention_size_and_average_power():
     inputs = "\n".join(chk.section(SPEC.skill_text, "Inputs"))
-    assert "docs/requirements/ppa-budget.md" in inputs
+    assert "docs/product-research/requirements/ppa-budget.md" in inputs
     procedure = "\n".join(chk.section(SPEC.skill_text, "Procedure"))
     assert "retention" in procedure and "size" in procedure
     assert "always-on" in procedure and "duty cycle" in procedure

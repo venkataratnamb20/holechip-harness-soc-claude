@@ -31,7 +31,7 @@ Scope marking: the `Title` starts with `[Pilot]`, `[Prod]` or `[Both]`, and the 
 | Platform hooks | (not applicable) | The production device shall report its latency tolerance (LTR) so the host can reach deep idle states. | Test |
 
 - For always-on and battery products the average over the duty cycle is the figure of merit, not the peak.
-- The pilot's core supply comes from the PDK: SG13G2 thin-oxide logic runs at 1.2 V [S3].
+- The pilot's core supply comes from the PDK: the sky130 high-density cells run at 1.8 V [S13] (the default PDK); IHP SG13G2 thin-oxide logic runs at 1.2 V [S14].
 
 ## AREA: die and tile area
 
@@ -40,13 +40,14 @@ Scope marking: the `Title` starts with `[Pilot]`, `[Prod]` or `[Both]`, and the 
 | Footprint | The pilot design shall fit in a `<R>x<C>` Tiny Tapeout tile project. | The production die shall not exceed `<A>` mm². | Inspection (pilot GDS); Analysis (production floorplan) |
 | Logic size | The pilot design shall stay below `<G>` kGE of logic. | The IP shall stay below `<G>` kGE in its default configuration. | Analysis (synthesis report) |
 
-- Valid Tiny Tapeout tile shapes for the IHP template are 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 and 8x4; a single tile is about 202 × 155 µm [S4].
+- Valid Tiny Tapeout tile shapes for the Sky130 template are 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 and 8x2; a single tile is about 167 × 108 µm [S4]. The IHP template adds 3x4, 4x4, 5x4, 6x4 and 8x4, with a single tile of about 202 × 155 µm [S15].
+- When the state's `tile` is fixed (for example 2x2), the footprint row names that shape and the `ppa-budget` pilot area root equals its outline. In estimate mode, write the footprint row after the budget has derived the tile configuration.
 
 ## MEM: memory capacity and bandwidth
 
 | Topic | Pilot tile | Production | Verification |
 | --- | --- | --- | --- |
-| On-chip SRAM | The pilot tile shall provide at least `<B>` bits of SRAM. | The production device shall provide at least `<S>` MB of on-chip SRAM. | Inspection |
+| On-chip SRAM | The pilot tile shall provide at least `<B>` bits of on-tile memory (latches, flip-flops or an SRAM macro). | The production device shall provide at least `<S>` MB of on-chip SRAM. | Inspection |
 | Retained memory | The pilot tile shall keep its SRAM contents with the clock stopped. | The production device shall retain at least `<R>` KiB of SRAM in `<state>`. | Test |
 | DRAM bandwidth | (not applicable, or external QSPI memory) | The production device shall sustain at least `<BW>` GB/s of DRAM read bandwidth. | Test |
 | Model capacity | The pilot tile shall hold all `<WL-xx>` weights on chip. | The production device shall hold the weights of `<WL-xx>` at `<precision>` in attached DRAM. | Analysis |
@@ -55,7 +56,8 @@ Scope marking: the `Title` starts with `[Pilot]`, `[Prod]` or `[Both]`, and the 
 - KV-cache bytes = 2 (K and V) × layers × KV heads × head dimension × context tokens × bytes per element × batch. Take layers, KV heads and head dimension from the model card and cite it.
 - Decode is bandwidth-bound: tokens/s is roughly bandwidth ÷ bytes read per token (`${CLAUDE_PLUGIN_ROOT}/docs/research/competition/nlp-inference-silicon.md`). Size `<BW>` from the throughput row and the weight bytes per token.
 - An IP block may keep weights in local memory or stream them from system memory through its bus master; write down which, and size local memory from the working set of the always-on use case, not only from the largest model.
-- Pilot SRAM: IHP SG13G2 pregenerated macros exist for Tiny Tapeout, for example a 256x8 single-port macro of 17546.88 µm² that needs at least a 1x2 footprint [S5]. External options on the demo board include a QSPI Pmod with 16 MB flash and two 8 MB PSRAM chips [S5].
+- Pilot memory on Sky130: about 320 flip-flops (40 bytes) or up to 512 latch bits fit in one tile, and the RAM32 macro (32 × 32 bits) needs a 3x2 project [S5]. On IHP SG13G2, pregenerated SRAM macros exist, for example a 256x8 single-port macro of 17546.88 µm² that needs at least a 1x2 footprint [S5]. External options on the demo board include a QSPI Pmod with 16 MB flash and two 8 MB PSRAM chips [S5].
+- **MVP scale.** When the MRD declares a scale for the MVP (for example half the market references' context length), size MEM rows at that scale, start their Rationale with `MVP-scaled:` and the market reference value, and list them in the SRS section "MVP scale".
 
 ## NUM: numerics and accuracy
 
@@ -141,18 +143,34 @@ For soft IP, package, thermal and reliability usually do not apply; record that 
 | Clock domains | The pilot tile shall use a single clock domain. | The device shall use `<n>` clock domains: `<list>`. | Inspection |
 | Clock source | The pilot tile shall take its clock from the shuttle's clock pin. | The production device shall generate its clocks from `<reference>`. | Inspection |
 
-- Tiny Tapeout estimates a project clock limit of around 66 MHz from the sky130 IO pad's input rating [S9]; the same page gives no IHP limit, so the pilot's clock target is an `[A#]` assumption until the IHP pad data is checked.
+- Tiny Tapeout estimates a project clock limit of around 66 MHz from the sky130 IO pad's input rating [S9]. On a shuttle with other pads, the pilot's clock target is an `[A#]` assumption until that pad data is checked.
 
 ## PROC: process, flow and RTL
 
 | Topic | Pilot tile | Production | Verification |
 | --- | --- | --- | --- |
-| Node | The pilot tile shall be built on IHP SG13G2 with its open PDK. | The production device shall use a node chosen in an approved ADR before G3. | Inspection |
+| Node | The pilot tile shall be built on `<process>` (the state's `pdk`; default SkyWater SKY130) with its open PDK. | The production device shall use a node chosen in an approved ADR before G3. | Inspection |
 | Flow | The pilot tile shall pass the open flow (LibreLane) and the shuttle precheck. | (commercial flow deferred) | Inspection |
 | Flow runtime | The pilot design shall run through the open flow from RTL to GDS in at most `<h>` hours on `<machine>`. | (as pilot, for the reference configuration) | Test |
 | RTL licence and readability | The pilot RTL shall be released under `<licence>` and stay below `<n>` lines per module. | The IP RTL shall build with open tools only. | Inspection |
 
-- SG13G2 is a 0.13 µm SiGe BiCMOS process with 1.2 V and 3.3 V gate oxides, five thin and two thick metal layers; the open PDK is classed "early access", not yet intended for production use [S3]. Record that as a risk for the pilot.
+- SKY130 is a mature 180–130 nm hybrid technology, and its README says the open PDK is not intended for production settings at present [S3]. SG13G2 is a 0.13 µm SiGe BiCMOS process with 1.2 V and 3.3 V gate oxides, five thin and two thick metal layers; its open PDK is classed "early access", not yet intended for production use [S14]. Record the PDK's status as a risk for the pilot.
+
+## SAF: functional safety (automotive profile)
+
+Only when the project state has `automotive: true`. Targets, grades and EXAMPLE rows are in `automotive-safety.md` next to this file.
+
+| Topic | Pilot tile | Production | Verification |
+| --- | --- | --- | --- |
+| Safety goal | (not applicable: the pilot is not a safety element; say so in the spec sheet) | The production device shall support safety goal `<SG-xx>` at `<ASIL>`. | Inspection |
+| Hardware metrics | (not applicable) | The production device shall reach an SPFM of at least `<x>` % and an LFM of at least `<y>` % for `<SG-xx>`. | Analysis |
+| PMHF | (not applicable) | The production device shall keep the PMHF for `<SG-xx>` at or below `<z>` FIT. | Analysis |
+| Fault reaction | The pilot tile shall flag a parity error on its error output within `<n>` cycles (only if the pilot demonstrates a safety mechanism). | The production device shall detect a fault that could violate `<SG-xx>` and reach its safe state within `<t>` ms, inside the FTTI. | Test (fault injection) |
+| Safe state | (not applicable) | The production device shall, on a detected fault, `<safe-state action>`. | Test |
+| Temperature grade | (not applicable) | The production device shall be qualified to AEC-Q100 Grade `<n>`, `<range>` ambient. | Test |
+
+- G2's `automotive_requirements` check needs at least one `REQ-SAF-NNN` row; it also looks in the spec sheet for a Safety row naming an ASIL and a row naming an AEC-Q100 grade.
+- Cybersecurity requirements from an ISO/SAE 21434 risk assessment stay in SEC; SAF holds the link to the safety goal.
 
 ## Other products
 
@@ -164,9 +182,9 @@ For soft IP, package, thermal and reliability usually do not apply; record that 
 
 - [S1] MLCommons, MLPerf Client benchmark page (v2.5: TTFT and TPS definitions, task token lengths, accuracy thresholds), https://mlcommons.org/benchmarks/client/
 - [S2] Plugin research note on NPU datasheets, "Metrics an edge NPU requirements spec should pin down" (peak TOPS = MACs × 2 × clock), `${CLAUDE_PLUGIN_ROOT}/docs/research/references/npu-datasheets.md`
-- [S3] IHP Open Source PDK README (SG13G2 process, voltages, metal stack, early-access status), https://github.com/IHP-GmbH/IHP-Open-PDK
-- [S4] Tiny Tapeout IHP template, `info.yaml` (tile size and valid shapes), https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
-- [S5] Tiny Tapeout memory specification, https://tinytapeout.com/specs/memory/
+- [S3] SkyWater SKY130 open-source PDK README (180nm-130nm hybrid; not intended for production settings at present), https://github.com/google/skywater-pdk
+- [S4] Tiny Tapeout Sky130 template, `info.yaml` (tile about 167 × 108 µm; valid shapes), https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml
+- [S5] Tiny Tapeout memory specification (flip-flop and latch capacity per tile, RAM32 macro, IHP SRAM macros), https://tinytapeout.com/specs/memory/
 - [S6] Tiny Tapeout GPIO specification (26 IO pins: clk, rst_n, 8 in, 8 out, 8 bidirectional; sky130 pad limits), https://tinytapeout.com/specs/gpio
 - [S7] D. Das Sharma, "What's the Difference Going from PCIe 3.0 to PCIe 6.0?", Electronic Design, 2020, https://www.electronicdesign.com/industrial-automation/article/21136215/whats-the-difference-going-from-pcie-30-to-pcie-60
 - [S8] JEDEC press release on JESD209-5B (LPDDR5X), Business Wire, https://www.businesswire.com/news/home/20210728005691/en/JEDEC-Publishes-New-and-Updated-Standards-for-Low-Power-Memory-Devices-Used-in-5G-and-AI-Applications
@@ -174,3 +192,6 @@ For soft IP, package, thermal and reliability usually do not apply; record that 
 - [S10] M. Williams, "Low Pin-count Debug Interfaces for Multi-device Systems", ARM, 2009, https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Low_Pin-Count_Debug_Interfaces_for_Multi-device_Systems.pdf
 - [S11] NIST, FIPS 202 "SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions", August 2015, https://csrc.nist.gov/pubs/fips/202/final
 - [S12] NIST, "Announcing Approval of Three Federal Information Processing Standards (FIPS) for Post-Quantum Cryptography", 13 August 2024, https://www.nist.gov/news-events/news/2024/08/announcing-approval-three-federal-information-processing-standards-fips
+- [S13] SkyWater PDK documentation, foundry-provided standard cell libraries (sky130_fd_sc_hd at 1.8 V), https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html
+- [S14] IHP Open Source PDK README (SG13G2 process, voltages, metal stack, early-access status), https://github.com/IHP-GmbH/IHP-Open-PDK
+- [S15] Tiny Tapeout IHP template, `info.yaml` (tile about 202 × 155 µm; valid shapes), https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml

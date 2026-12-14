@@ -12,11 +12,11 @@ so totals are never summed by hand::
 Options that fail a hard constraint (for example a deadline before the
 GDS-ready date) carry an ``excluded`` reason: they are scored but not ranked.
 The output is a markdown block for the ``## Shuttle options`` section of
-``docs/business/nre-cost-model.md``; every number carries its evidence tags.
+``docs/product-research/concept/nre-cost-model.md``; every number carries its evidence tags.
 
 Usage::
 
-    python3 score_options.py docs/business/shuttle-scores.toml [--json]
+    python3 score_options.py docs/product-research/concept/shuttle-scores.toml [--json]
 
 Exit codes follow contract §7: 0 success, 1 invalid inputs, 2 usage error
 (unreadable file or invalid TOML).
@@ -696,7 +696,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="score_options.py",
         description="Weighted scoring of shuttle, MPW or FPGA-board options (TOML).",
     )
-    parser.add_argument("scores", help="scoring file, e.g. docs/business/shuttle-scores.toml")
+    parser.add_argument(
+        "scores", help="scoring file, e.g. docs/product-research/concept/shuttle-scores.toml"
+    )
     parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     return parser
 

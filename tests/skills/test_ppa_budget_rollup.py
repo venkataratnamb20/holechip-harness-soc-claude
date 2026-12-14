@@ -175,6 +175,41 @@ def test_parse_reqs_reports_bad_parts():
     assert bad == ("PR-003", "REQ-FOO-001")
 
 
+def test_parse_reqs_accepts_the_automotive_saf_area():
+    """phase1-update-1 §5: REQ-SAF-NNN is a valid requirement ID."""
+    assert br.parse_reqs("REQ-SAF-001") == (("REQ-SAF-001",), ())
+
+
+def test_versioning_tables_are_ignored():
+    """phase1-update-1 §4: control and revision-history tables are not Budget rows."""
+    text = "\n".join(
+        [
+            "# PPA budget",
+            "",
+            "| Document | Version | Status | Date | Owner |",
+            "| --- | --- | --- | --- | --- |",
+            "| NX1-PR-PPA | 0.1 | Draft | 2026-12-14 | chief-architect |",
+            "",
+            HEADER,
+            DELIM,
+            "| Tile | Power (pilot) | 10 [A1] | mW | 0 | — | REQ-PWR-001 |",
+            "",
+            "## Revision history",
+            "",
+            "| Version | Date | Author | Change |",
+            "| --- | --- | --- | --- |",
+            "| 0.1 | 2026-12-14 | chief-architect | First draft |",
+        ]
+    )
+    report = br.analyse(text)
+    assert report.findings == ()
+    assert [row.block for row in report.rows] == ["Tile"]
+
+
+def test_default_path_is_layout_v2():
+    assert br.DEFAULT_PATH == "docs/product-research/requirements/ppa-budget.md"
+
+
 def test_parse_reqs_empty():
     assert br.parse_reqs("—") == ((), ())
     assert br.parse_reqs("") == ((), ())

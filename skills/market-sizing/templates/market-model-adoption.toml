@@ -12,7 +12,7 @@
 # source what you can ([S#]) and explain the rest ([A#]). A value may carry
 # a list of tags when a source and an assumption both stand behind it.
 #
-# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/market_model.py" docs/business/market-model.toml
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/market_model.py" docs/product-research/concept/market-model.toml
 
 [meta]
 currency = "USD"

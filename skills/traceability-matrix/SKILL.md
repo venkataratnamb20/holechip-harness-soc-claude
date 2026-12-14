@@ -2,7 +2,7 @@
 name: traceability-matrix
 description: Use when checking or repairing the requirement trace chain MR to PR to REQ to SPEC; when npu-trace matrix reports dangling references, uncovered MRs or orphan SPEC rows; when /npu:trace asks about one ID; before G2; or when editing files under docs/requirements.
 paths:
-  - docs/requirements/**
+  - docs/product-research/requirements/**
 ---
 
 # Traceability matrix
@@ -15,15 +15,15 @@ Prove that every market need ends up in a verifiable requirement and a spec-shee
 
 ## Inputs
 
-- `docs/business/mrd.md` (MRD table, `MR-NNN`)
-- `docs/requirements/prd.md` (PRD table, `PR-NNN`, `Source` → MR)
-- `docs/requirements/srs.md` (SRS table, `REQ-<AREA>-NNN`, `Source` → PR or MR)
-- `docs/requirements/target-spec-sheet.md` (Spec table, `SPEC-NNN`, `Req` → REQ)
-- Also read for links: `docs/requirements/ppa-budget.md`, `power-states.md`, `interfaces.md` (their `Req` column → REQ)
+- `docs/product-research/concept/mrd.md` (MRD table, `MR-NNN`)
+- `docs/product-research/requirements/prd.md` (PRD table, `PR-NNN`, `Source` → MR)
+- `docs/product-research/requirements/srs.md` (SRS table, `REQ-<AREA>-NNN`, `Source` → PR or MR)
+- `docs/product-research/requirements/target-spec-sheet.md` (Spec table, `SPEC-NNN`, `Req` → REQ)
+- Also read for links: `docs/product-research/requirements/ppa-budget.md`, `power-states.md`, `interfaces.md` (their `Req` column → REQ)
 
 ## Outputs
 
-- `docs/requirements/traceability.md`, generated only by `npu-trace matrix --write`. Never edit it by hand.
+- `docs/product-research/requirements/traceability.md`, generated only by `npu-trace matrix --write`. Never edit it by hand.
 - Fixes in the source files above (by their owners) when the matrix reports problems.
 
 ## Procedure
@@ -42,11 +42,11 @@ Prove that every market need ends up in a verifiable requirement and a spec-shee
 4. **One ID** (`/npu:trace REQ-PERF-003`): search upward and downward:
 
    ```bash
-   grep -n 'REQ-PERF-003' docs/requirements/*.md docs/business/mrd.md
+   grep -n 'REQ-PERF-003' docs/product-research/requirements/*.md docs/product-research/concept/mrd.md
    ```
 
    Report the chain as `MR-… → PR-… → REQ-PERF-003 → SPEC-…`, with `path:line` for each hop, and say which hop is missing.
-5. **Fix in order**: MRD (only before G1 freezes it; afterwards only under an ECO the user approves) → PRD → SRS → budget → power states and interfaces → spec sheet. Re-run `npu-trace validate` on each edited file. If a fix changes a workload target, update `docs/business/workload-catalogue.md` too and record an ADR.
+5. **Fix in order**: MRD (only before G1 freezes it; afterwards only under an ECO the user approves) → PRD → SRS → budget → power states and interfaces → spec sheet. Re-run `npu-trace validate` on each edited file. If a fix changes a workload target, update `docs/product-research/concept/workload-catalogue.md` too and record an ADR.
 6. **Regenerate**: `npu-trace matrix --write`, then `npu-trace matrix` again; it must exit 0 before G2.
 
 ## Quality checks
@@ -62,7 +62,7 @@ npu-gate check G2          # trace_complete must pass
 
 - A `Source` cell may hold several IDs separated by commas; spaces after commas are fine, other separators (semicolons, "and") are not.
 - Changing an ID breaks every link to it. Retire an ID in prose instead of renumbering.
-- After G1, `docs/business/mrd.md` is frozen; after G2, `docs/requirements/**` is. `npu-trace matrix --write` changes a frozen file, so after G2 run it only under an open ECO (`npu-state eco open --paths docs/requirements/traceability.md ... --reason ...`, opened with the user's approval); otherwise `frozen_intact` fails at the next gate.
+- After G1, `docs/product-research/concept/mrd.md` is frozen; after G2, all of `docs/product-research/**` is. `npu-trace matrix --write` changes a frozen file, so after G2 run it only under an open ECO (`npu-state eco open --paths docs/product-research/requirements/traceability.md ... --reason ...`, opened with the user's approval); otherwise `frozen_intact` fails at the next gate.
 - A PRD row that cites only another PR, or a SPEC row that cites a PR instead of a REQ, breaks the chain direction.
 - Coverage is not quality: a REQ that cites an MR but does not answer it still passes the tool. The gate reviewer samples for that.
 

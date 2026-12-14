@@ -53,7 +53,10 @@ def test_frontmatter_follows_contract(skill_text):
     assert meta["name"] == SKILL
     assert meta["description"].startswith("Use when")
     assert len(meta["description"]) <= 1024
-    assert meta["paths"] == "docs/competition/scorecard.md, docs/competition/competitive-brief.md"
+    assert meta["paths"] == (
+        "docs/product-research/competition/scorecard.md, "
+        "docs/product-research/competition/competitive-brief.md"
+    )
 
 
 def test_sections_in_contract_order_and_size(skill_text):
@@ -63,13 +66,16 @@ def test_sections_in_contract_order_and_size(skill_text):
 
 
 def test_outputs_quality_checks_and_adaptation(skill_text):
-    for path in ("docs/competition/scorecard.md", "docs/competition/competitive-brief.md"):
+    for path in (
+        "docs/product-research/competition/scorecard.md",
+        "docs/product-research/competition/competitive-brief.md",
+    ):
         assert path in skill_text
     assert "| Criterion | Weight |" in skill_text
     assert "## Weighted totals" in skill_text
     assert "## Differentiators" in skill_text
     assert "quadrantChart" in skill_text
-    assert "npu-trace validate docs/competition/scorecard.md" in skill_text
+    assert "npu-trace validate docs/product-research/competition/scorecard.md" in skill_text
     assert "npu-gate check G1" in skill_text
     assert "scripts/scorecard.py" in skill_text
     assert "non-ML SoC" in skill_text
@@ -130,7 +136,18 @@ def test_brief_template_sections_in_order():
         line
         for line in text.splitlines()
         if line.startswith("| ")
-        and not line.startswith(("| Criterion |", "| Threat |", "| KPI |", "| ---"))
+        and not line.startswith(
+            (
+                "| Criterion |",
+                "| Threat |",
+                "| KPI |",
+                "| Gap |",
+                "| Document |",
+                "| Version |",
+                "| {{DOC_PREFIX}}",
+            )
+        )
+        and not line.startswith("| ---")
     ]
     assert table_rows and all("EXAMPLE" in row for row in table_rows)
 
@@ -147,3 +164,48 @@ def test_references_are_dated_and_cite_sources():
     for path in (DIR / "references").glob("*.md"):
         text = path.read_text(encoding="utf-8")
         assert re.search(r"20\d\d-\d\d-\d\d", text), path.name
+
+
+# --- update 1: layout v2 and document versioning ----------------------------------------
+
+V1_PATHS = re.compile(r"(?<![\w-])docs/(?:competition|business|requirements)/")
+CONTROL_HEADER = "| Document | Version | Status | Date | Owner |"
+HISTORY_HEADER = "| Version | Date | Author | Change |"
+
+
+def skill_files():
+    """Every markdown file of the skill."""
+    return [DIR / "SKILL.md", *DIR.glob("references/*.md"), *DIR.glob("templates/*.md")]
+
+
+def test_only_layout_v2_paths_are_used():
+    for path in skill_files():
+        assert not V1_PATHS.search(path.read_text(encoding="utf-8")), path.name
+
+
+def test_templates_carry_control_table_and_revision_history():
+    for path in DIR.glob("templates/*.md"):
+        lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        assert lines[0].startswith("# "), path.name
+        assert lines[1] == CONTROL_HEADER, path.name
+        assert lines[3].startswith("| {{DOC_PREFIX}}-PR-"), path.name
+        tail = lines[lines.index("## Revision history") :]
+        assert tail[1] == HISTORY_HEADER and all(line.startswith("|") for line in tail[1:])
+        assert "EXAMPLE" in tail[3], path.name
+
+
+def test_skill_says_to_fill_and_bump_the_version(skill_text):
+    for phrase in ("document control table", "## Revision history", "0.1", "bump"):
+        assert phrase in skill_text, phrase
+
+
+def test_automotive_and_datacenter_sets_and_mvp_comparison(skill_text):
+    method = (DIR / "references" / "scoring-method.md").read_text(encoding="utf-8")
+    for term in ("Automotive ADAS", "ASIL", "AEC-Q100", "camera", "ISP", "TOPS/W", "Datacenter"):
+        assert term in method, term
+    assert "automotive" in skill_text and "MVP" in skill_text
+    template = (DIR / "templates" / "scorecard.md").read_text(encoding="utf-8")
+    assert "## MVP comparison" in template
+    assert "| Criterion | MVP scaled | Normalised basis |" in template
+    brief = (DIR / "templates" / "competitive-brief.md").read_text(encoding="utf-8")
+    assert "deliberate MVP scaling" in brief

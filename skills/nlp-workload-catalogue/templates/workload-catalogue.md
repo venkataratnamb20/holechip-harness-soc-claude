@@ -1,11 +1,10 @@
 # Workload catalogue: EXAMPLE product name
 
-**Project:** EXAMPLE project name from `npu-state show --json`
-**Revision:** r1
-**Date:** EXAMPLE YYYY-MM-DD
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-WORKLOAD-CATALOGUE | 0.1 | Draft | 2026-12-14 | product-manager |
+
 **As of:** EXAMPLE `as_of` from `npu-state show --json`; every source is dated on or before it
-**Status:** Draft
-**Owner:** product-manager
 
 <!-- Template from the nlp-workload-catalogue skill. Rows and lines marked EXAMPLE show
 the format only: replace or delete them. One row per (workload, metric) pair. Every
@@ -15,6 +14,7 @@ Assumptions). The Workload table header must not change (contract §4). -->
 ## Scope
 
 - EXAMPLE: Covers the pursued ideas IDEA-01 (laptop LLM module) and IDEA-05 (client SoC NPU IP): 8B-class chat and summarisation [S1], a small on-device model, speech recognition, question answering and text translation, an always-on keyword spotter and a vision row the IP's licensees asked for, plus the pilot tile's bit-exact workload.
+- EXAMPLE (automotive): with `automotive` true, add driver-assistance vision, driver monitoring and in-cabin speech rows, each held over the AEC-Q100 Grade 1 range of -40 °C to 125 °C [S10] with a worst-case latency target.
 - EXAMPLE: Classes left out: sensing and anomaly detection, because no pursued idea needs it.
 - EXAMPLE: Licence note: the translation reference model is released for research under a non-commercial licence [S6]; use it for evaluation only and pick a commercially licensed model before any product demo.
 
@@ -72,6 +72,7 @@ EXAMPLE: WL-09 is the only workload the pilot tile runs. It is a tiny decoder si
 - [S7] Qwen, Qwen3-8B model card, retrieved 2026-12-13: 8.2B parameters, 36 layers, 32 query and 8 KV heads, 32,768-token native context. https://huggingface.co/Qwen/Qwen3-8B
 - [S8] MLCommons, MLPerf Client page, retrieved 2026-12-13: v2.5 base models Qwen3 8B and Phi-4 Mini Instruct; metrics TTFT and tokens per second; intermediate summarisation category of about 4K tokens. https://mlcommons.org/benchmarks/client/
 - [S9] MLCommons, MLPerf Tiny page, read 2026-12-13: keyword spotting on Speech Commands with a DS-CNN, quality target 90% top-1, single stream with optional energy; the page lists v1.3 as the latest version (MLCommons announced v1.3 results on 2025-09-17). https://mlcommons.org/benchmarks/inference-tiny/
+- [S10] All About Circuits, "What Designers Should Know About AEC-Q100", 2020-05-29, read 2026-12-14: Grade 1 covers -40 °C to 125 °C ambient. https://www.allaboutcircuits.com/news/what-designers-should-know-about-aec-q100/
 
 ## Assumptions
 
@@ -86,3 +87,9 @@ EXAMPLE: WL-09 is the only workload the pilot tile runs. It is a tiny decoder si
 - [A9] EXAMPLE: pilot model size and lengths that fit the pilot tile SRAM; set from the shuttle area in S1.
 - [A10] Method: the pilot passes only on exact agreement with the golden model.
 - [A11] EXAMPLE: camera frame rate the vision use case needs.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | product-manager | EXAMPLE: First draft from the template |

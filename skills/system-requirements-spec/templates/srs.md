@@ -1,19 +1,21 @@
 # System requirements specification: NX-1
 
-**Product:** EXAMPLE: NX-1 edge NLP inference NPU
-**Revision:** 0.1
-**Date:** 2026-12-14
-**Status:** Draft
-**Owner:** requirements-engineer (accountable: chief-architect)
-**Inputs:** `docs/requirements/prd.md`, `docs/business/mrd.md`, `docs/business/workload-catalogue.md`
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-SRS | 0.1 | Draft | 2026-12-14 | requirements-engineer |
 
-> Template from the `system-requirements-spec` skill. Every row and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the SRS table header exactly and give every number an `[S#]` or `[A#]` tag.
+**Product:** EXAMPLE: NX-1 edge NLP inference NPU
+**Accountable:** chief-architect
+**Inputs:** `docs/product-research/requirements/prd.md`, `docs/product-research/concept/mrd.md`, `docs/product-research/concept/workload-catalogue.md`
+
+> Template from the `system-requirements-spec` skill. Every row and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the SRS table header exactly and give every number an `[S#]` or `[A#]` tag. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Scope and profiles
 
 - **Production** (`[Prod]`): EXAMPLE: the edge module of the deferred commercial track.
-- **Pilot tile** (`[Pilot]`): EXAMPLE: the same architecture at small scale on IHP SG13G2 [S1] through a Tiny Tapeout shuttle. It proves the flow and bring-up path, not production PPA.
+- **Pilot tile** (`[Pilot]`): EXAMPLE: the same architecture at small scale on SkyWater SKY130 [S1] through a Tiny Tapeout shuttle. It proves the flow and bring-up path, not production PPA.
 - **Both** (`[Both]`): one requirement that binds the pilot and production alike.
+- EXAMPLE: The automotive profile is off, so the SRS has no `SAF` area.
 
 ## 2. Conventions
 
@@ -21,9 +23,19 @@
 - One `shall` per requirement. Numbers carry `[S#]` or `[A#]`; workload conditions come from the `WL-` ID.
 - `Priority` is MoSCoW (Must, Should, Could); "won't have this time" items are PRD non-goals.
 - `Verification` is Test, Analysis, Inspection, Demonstration or Simulation. `Status` moves Draft → Proposed → Approved.
+- A Rationale that starts with `MVP-scaled:` marks a requirement set below the market references on purpose; section 3 lists them.
 - Related files: block budgets in `ppa-budget.md`, power states in `power-states.md`, interfaces in `interfaces.md`, the target spec sheet in `target-spec-sheet.md`.
 
-## 3. Requirements
+## 3. MVP scale
+
+EXAMPLE: The MRD declares NX-1 a minimum viable product at half the market references' context length and on-chip memory [A18]. Rows scaled for the MVP:
+
+| Requirement | MVP value | Market reference value | Scale |
+| --- | --- | --- | --- |
+| EXAMPLE: REQ-MEM-002 | 4096 [A9] tokens | 8192 [A18] tokens | 1/2 |
+| EXAMPLE: REQ-MEM-004 | 4 [A16] MB | 8 [A18] MB | 1/2 |
+
+## 4. Requirements
 
 ### PERF: performance
 
@@ -38,26 +50,26 @@
 | ID | Title | Requirement | Rationale | Source | Owner | Priority | Acceptance criterion | Verification | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | REQ-PWR-001 | [Prod] EXAMPLE: Active power | The production device shall draw no more than 5000 [A4] mW averaged over a WL-01 decode run at the REQ-PERF-001 operating point. | Fits a passively cooled M.2 module (MR-002). | PR-003 | chief-architect | Must | average power <= 5000 [A4] mW | Test | Draft |
-| REQ-PWR-002 | [Pilot] EXAMPLE: Tile power | The pilot tile shall draw no more than 20 [A5] mW from the 1.2 V [S1] core supply while running WL-03 at the REQ-CLK-001 clock. | Keeps the demo-board supply simple (MR-007). | PR-008 | chief-architect | Should | core power <= 20 [A5] mW | Analysis | Draft |
-| REQ-PWR-003 | [Prod] EXAMPLE: Device power states | The production device shall implement the D0, D0-idle, D3hot and D3cold states with the limits in docs/requirements/power-states.md. | The host reaches deep idle only when the device reaches runtime D3 (MR-002). | PR-003 | chief-architect | Must | pass: every state and transition in power-states.md measured within its limits | Test | Draft |
-| REQ-PWR-004 | [Pilot] EXAMPLE: Pilot power states | The pilot tile shall keep its SRAM contents while the host stops its clock. | Bring-up needs a safe stop without reloading weights (MR-007). | PR-008 | chief-architect | Could | pass: SRAM read-back after a clock stop matches the data written | Test | Draft |
-| REQ-PWR-005 | [Prod] EXAMPLE: Duty-cycle average power | The production device shall average no more than 800 [A15] mW over the duty cycle in docs/requirements/power-states.md. | Laptop battery life depends on the average, not the peak (MR-002). | PR-003 | chief-architect | Should | average power <= 800 [A15] mW over the duty-cycle profile | Analysis | Draft |
+| REQ-PWR-002 | [Pilot] EXAMPLE: Tile power | The pilot tile shall draw no more than 20 [A5] mW from the 1.8 V [S9] core supply while running WL-03 at the REQ-CLK-001 clock. | Keeps the demo-board supply simple (MR-007). | PR-008 | chief-architect | Should | core power <= 20 [A5] mW | Analysis | Draft |
+| REQ-PWR-003 | [Prod] EXAMPLE: Device power states | The production device shall implement the D0, D0-idle, D3hot and D3cold states with the limits in docs/product-research/requirements/power-states.md. | The host reaches deep idle only when the device reaches runtime D3 (MR-002). | PR-003 | chief-architect | Must | pass: every state and transition in power-states.md measured within its limits | Test | Draft |
+| REQ-PWR-004 | [Pilot] EXAMPLE: Pilot power states | The pilot tile shall keep its memory contents while the host stops its clock. | Bring-up needs a safe stop without reloading weights (MR-007). | PR-008 | chief-architect | Could | pass: memory read-back after a clock stop matches the data written | Test | Draft |
+| REQ-PWR-005 | [Prod] EXAMPLE: Duty-cycle average power | The production device shall average no more than 800 [A15] mW over the duty cycle in docs/product-research/requirements/power-states.md. | Laptop battery life depends on the average, not the peak (MR-002). | PR-003 | chief-architect | Should | average power <= 800 [A15] mW over the duty-cycle profile | Analysis | Draft |
 
 ### AREA: area
 
 | ID | Title | Requirement | Rationale | Source | Owner | Priority | Acceptance criterion | Verification | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | REQ-AREA-001 | [Prod] EXAMPLE: Die area | The production die shall not exceed 40 [A6] mm². | Die cost target of the NRE model (MR-002). | MR-002 | chief-architect | Should | die area <= 40 [A6] mm² | Analysis | Draft |
-| REQ-AREA-002 | [Pilot] EXAMPLE: Tile footprint | The pilot design shall fit in a 2x2 [A7] Tiny Tapeout tile project. | Shuttle cost scales with tiles; 2x2 is a valid shape [S3] (MR-007). | PR-008 | chief-architect | Must | pass: shuttle precheck accepts the 2x2 [A7] GDS | Inspection | Draft |
+| REQ-AREA-002 | [Pilot] EXAMPLE: Tile footprint | The pilot design shall fit in a 2x2 [A7] Tiny Tapeout Sky130 tile project. | Shuttle cost scales with tiles; 2x2 is a valid shape [S3] (MR-007). | PR-008 | chief-architect | Must | pass: shuttle precheck accepts the 2x2 [A7] GDS | Inspection | Draft |
 
 ### MEM: memory
 
 | ID | Title | Requirement | Rationale | Source | Owner | Priority | Acceptance criterion | Verification | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | REQ-MEM-001 | [Prod] EXAMPLE: DRAM bandwidth | The production device shall sustain at least 100 [A8] GB/s of DRAM read bandwidth. | Decode is bandwidth-bound, so REQ-PERF-001 needs it (MR-001). | PR-001 | chief-architect | Must | sustained read bandwidth >= 100 [A8] GB/s on a streaming kernel | Test | Draft |
-| REQ-MEM-002 | [Prod] EXAMPLE: KV-cache capacity | The production device shall hold the KV cache of WL-01 for a context of 4096 [A9] tokens at INT8 without host memory. | Long prompts must not spill to the host (MR-001). | PR-001, PR-002 | chief-architect | Must | capacity >= 4096 [A9] tokens by the KV-cache formula | Analysis | Draft |
-| REQ-MEM-003 | [Pilot] EXAMPLE: On-tile SRAM | The pilot tile shall provide at least 2048 [S4] bits of SRAM for weights and activations. | One 256x8 IHP SRAM macro [S4] holds the WL-03 working set (MR-007). | PR-008 | chief-architect | Must | SRAM >= 2048 [S4] bits; pass on a march test | Test | Draft |
-| REQ-MEM-004 | [Prod] EXAMPLE: Retained SRAM | The production device shall retain at least 4 [A16] MB of weight SRAM in the D3hot-retention state. | Resuming without reloading weights keeps wake latency short (MR-002). | PR-003 | chief-architect | Should | retained SRAM >= 4 [A16] MB; pass: contents intact after a D3hot cycle | Test | Draft |
+| REQ-MEM-002 | [Prod] EXAMPLE: KV-cache capacity | The production device shall hold the KV cache of WL-01 for a context of 4096 [A9] tokens at INT8 without host memory. | MVP-scaled: half the market references' context (section 3); long prompts must not spill to the host (MR-001). | PR-001, PR-002 | chief-architect | Must | capacity >= 4096 [A9] tokens by the KV-cache formula | Analysis | Draft |
+| REQ-MEM-003 | [Pilot] EXAMPLE: On-tile memory | The pilot tile shall provide at least 512 [S4] bits of on-tile memory for weights and activations. | Latch storage of 512 bits fits one Tiny Tapeout tile [S4] and holds the WL-03 working set (MR-007). | PR-008 | chief-architect | Must | memory >= 512 [S4] bits; pass on a march test | Test | Draft |
+| REQ-MEM-004 | [Prod] EXAMPLE: Retained SRAM | The production device shall retain at least 4 [A16] MB of weight SRAM in the D3hot-retention state. | MVP-scaled: half the market references' on-chip memory (section 3); resuming without reloading weights keeps wake latency short (MR-002). | PR-003 | chief-architect | Should | retained SRAM >= 4 [A16] MB; pass: contents intact after a D3hot cycle | Test | Draft |
 
 ### NUM: numerics
 
@@ -110,71 +122,75 @@
 
 | ID | Title | Requirement | Rationale | Source | Owner | Priority | Acceptance criterion | Verification | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| REQ-DBG-001 | [Prod] EXAMPLE: JTAG test access | The production device shall provide an IEEE 1149.1 test access port [S9]. | Board test and bring-up need it (MR-007). | PR-010 | requirements-engineer | Must | pass: IDCODE and boundary scan read on the bring-up board | Test | Draft |
+| REQ-DBG-001 | [Prod] EXAMPLE: JTAG test access | The production device shall provide an IEEE 1149.1 test access port [S12]. | Board test and bring-up need it (MR-007). | PR-010 | requirements-engineer | Must | pass: IDCODE and boundary scan read on the bring-up board | Test | Draft |
 | REQ-DBG-002 | [Pilot] EXAMPLE: State read-out | The pilot tile shall let the host read the MAC-array and control state through the SPI link while the clock is stopped. | Silicon debug with only shuttle IO (MR-007). | PR-010 | requirements-engineer | Should | pass: read-out matches the golden-model state at a breakpoint | Test | Draft |
 
 ### CLK: clocks
 
 | ID | Title | Requirement | Rationale | Source | Owner | Priority | Acceptance criterion | Verification | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| REQ-CLK-001 | [Pilot] EXAMPLE: Core clock | The pilot tile shall meet timing at a core clock of at least 20 [A14] MHz in the typical corner. | Below the shuttle's documented IO clock estimate [S8]; IHP pad data still to be read (MR-007). | PR-008 | chief-architect | Should | setup slack >= 0 at 20 [A14] MHz, typical corner | Analysis | Draft |
+| REQ-CLK-001 | [Pilot] EXAMPLE: Core clock | The pilot tile shall meet timing at a core clock of at least 20 [A14] MHz in the typical corner. | Below the shuttle's documented clock estimate for sky130 pads [S8] (MR-007). | PR-008 | chief-architect | Should | setup slack >= 0 at 20 [A14] MHz, typical corner | Analysis | Draft |
 
 ### PROC: process and flow
 
 | ID | Title | Requirement | Rationale | Source | Owner | Priority | Acceptance criterion | Verification | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| REQ-PROC-001 | [Pilot] EXAMPLE: Process | The pilot tile shall be built on the IHP SG13G2 0.13 µm [S1] BiCMOS process with its open PDK. | Open PDK with a Tiny Tapeout shuttle (MR-007). | PR-008 | cad-engineer | Must | pass: the flow runs with the ihp-sg13g2 PDK and passes precheck | Inspection | Draft |
+| REQ-PROC-001 | [Pilot] EXAMPLE: Process | The pilot tile shall be built on the SkyWater SKY130 [S1] process with its open PDK. | Default open PDK, supported by all the open tools, with a Tiny Tapeout shuttle (MR-007). | PR-008 | cad-engineer | Must | pass: the flow runs with the sky130 PDK and passes precheck | Inspection | Draft |
 | REQ-PROC-002 | [Prod] EXAMPLE: Production node decision | The production device shall use a process node chosen in an approved ADR before G3. | The node drives PPA and NRE (MR-002). | MR-002 | chief-architect | Must | pass: ADR approved before G3 | Inspection | Draft |
 | REQ-PROC-003 | [Pilot] EXAMPLE: Flow runtime | The pilot design shall run through the open flow from RTL to GDS in at most 4 [A17] hours on the project's CI runner. | Short flow runs keep iteration fast before the shuttle deadline (MR-007). | PR-008 | cad-engineer | Could | flow runtime <= 4 [A17] h on the CI runner | Test | Draft |
 
-## 4. KV-cache sizing used by REQ-MEM-002
+## 5. KV-cache sizing used by REQ-MEM-002
 
 KV-cache bytes = 2 × layers × KV heads × head dimension × context tokens × bytes per element × batch. Take the model dimensions of WL-01 from its model card (cite it in `## Sources`) and the context from [A9].
 
-## 5. Change control
+## 6. Change control
 
-- Before G2: edit freely; bump the revision and add a change-history row for each review round.
-- At G2: rows accepted by the chief-architect and the gate reviewer are `Approved`. `npu-gate record G2` adds the freeze glob for `docs/requirements/**`; that glob is the change control. Do not edit the file after the reviewer's verdict.
-- After G2: a change needs an open ECO listing this file (`npu-state eco open --path docs/requirements/srs.md --reason "..."`). Edited rows go back to `Proposed`, then `Approved`; close the ECO afterwards. IDs are never renumbered or reused; a withdrawn requirement moves to section 6 with its ECO.
+- Before G2: edit freely; raise the version in the control table and add a revision-history row for each review round.
+- At G2: rows accepted by the chief-architect and the gate reviewer are `Approved`. The gate skill sets the document to `Approved` at the next major version, and `npu-gate record G2` adds the freeze glob for `docs/product-research/**`; that glob is the change control. Do not edit the file after the reviewer's verdict.
+- After G2: a change needs an open ECO listing this file (`npu-state eco open --path docs/product-research/requirements/srs.md --reason "..."`). Edited rows go back to `Proposed`, then `Approved`; close the ECO afterwards. IDs are never renumbered or reused; a withdrawn requirement moves to section 7 with its ECO.
 
-| Revision | Date | Change | ECO |
-| --- | --- | --- | --- |
-| 0.1 | 2026-12-14 | EXAMPLE: First draft from PRD revision 0.1 | none |
-
-## 6. Withdrawn requirements
+## 7. Withdrawn requirements
 
 None yet.
 
 ## Sources
 
-- [S1] IHP Open Source PDK README (SG13G2: 0.13 µm BiCMOS, 1.2 V thin-oxide logic), https://github.com/IHP-GmbH/IHP-Open-PDK
+- [S1] SkyWater SKY130 open-source PDK README, https://github.com/google/skywater-pdk
 - [S2] MLCommons, MLPerf Client benchmark (TTFT and TPS definitions), https://mlcommons.org/benchmarks/client/
-- [S3] Tiny Tapeout IHP template `info.yaml` (valid tile shapes), https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
-- [S4] Tiny Tapeout memory specification (IHP SG13G2 256x8 SRAM macro), https://tinytapeout.com/specs/memory/
+- [S3] Tiny Tapeout Sky130 template `info.yaml` (valid tile shapes), https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml
+- [S4] Tiny Tapeout memory specification (up to 512 latch bits per tile), https://tinytapeout.com/specs/memory/
 - [S5] D. Das Sharma, "What's the Difference Going from PCIe 3.0 to PCIe 6.0?", Electronic Design (PCIe 4.0 at 16 GT/s), https://www.electronicdesign.com/industrial-automation/article/21136215/whats-the-difference-going-from-pcie-30-to-pcie-60
 - [S6] Tiny Tapeout GPIO specification (clk, rst_n, 8 inputs, 8 outputs, 8 bidirectional), https://tinytapeout.com/specs/gpio
 - [S7] JEDEC JESD209-5B announcement (LPDDR5X), https://www.businesswire.com/news/home/20210728005691/en/JEDEC-Publishes-New-and-Updated-Standards-for-Low-Power-Memory-Devices-Used-in-5G-and-AI-Applications
 - [S8] Tiny Tapeout clock specification (clock from the demo board's RP2040; about 66 MHz estimate for sky130 pads), https://tinytapeout.com/specs/clock/
-- [S9] M. Williams, "Low Pin-count Debug Interfaces for Multi-device Systems", ARM, 2009 (IEEE 1149.1 pins), https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Low_Pin-Count_Debug_Interfaces_for_Multi-device_Systems.pdf
+- [S9] SkyWater PDK documentation, foundry-provided standard cell libraries (sky130_fd_sc_hd at 1.8 V), https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html
 - [S10] NIST, "Announcing Approval of Three Federal Information Processing Standards (FIPS) for Post-Quantum Cryptography", 13 August 2024 (FIPS 203, 204, 205), https://www.nist.gov/news-events/news/2024/08/announcing-approval-three-federal-information-processing-standards-fips
 - [S11] Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+- [S12] M. Williams, "Low Pin-count Debug Interfaces for Multi-device Systems", ARM, 2009 (IEEE 1149.1 pins), https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Low_Pin-Count_Debug_Interfaces_for_Multi-device_Systems.pdf
 
 ## Assumptions
 
-- [A1] EXAMPLE: 20 tokens/s target on WL-01, set above the best normalized competitor in `docs/competition/benchmarks.md`.
+- [A1] EXAMPLE: 20 tokens/s target on WL-01, set above the best normalized competitor in `docs/product-research/competition/benchmarks.md`.
 - [A2] EXAMPLE: First-token target from the PRD.
 - [A3] EXAMPLE: Cycle budget for one WL-03 forward pass from the S1 operation count.
 - [A4] EXAMPLE: Module power cap from the M.2 thermal envelope in the business case.
 - [A5] EXAMPLE: Pilot core power from a spreadsheet estimate at the REQ-CLK-001 clock.
 - [A6] EXAMPLE: Die-area cap from the NRE model's die-cost target.
-- [A7] EXAMPLE: Two-by-two tile booking from the shuttle-selection cost trade-off.
+- [A7] EXAMPLE: Two-by-two tile booking (state `tile` fixed at 2x2) from the shuttle-selection cost trade-off.
 - [A8] EXAMPLE: Bandwidth from the decode roofline of WL-01 at the REQ-PERF-001 target.
-- [A9] EXAMPLE: Context length from the MRD's longest prompt use case.
+- [A9] EXAMPLE: Context length from the MRD's MVP scale.
 - [A10] EXAMPLE: Accuracy tolerance agreed with the product-manager.
-- [A11] EXAMPLE: Lane count matching competitor M.2 modules in `docs/competition/competitors.md`.
+- [A11] EXAMPLE: Lane count matching competitor M.2 modules in `docs/product-research/competition/competitors.md`.
 - [A12] EXAMPLE: Module size class from the PRD's form-factor requirement.
 - [A13] EXAMPLE: Junction temperature range for client and edge enclosures.
-- [A14] EXAMPLE: Pilot clock target below the shuttle IO limit, to be revisited after IHP pad characterization.
+- [A14] EXAMPLE: Pilot clock target below the shuttle IO limit.
 - [A15] EXAMPLE: Average-power target from the laptop battery-life goal in the MRD.
-- [A16] EXAMPLE: Retained weight SRAM sized to the largest always-resident model segment.
+- [A16] EXAMPLE: Retained weight SRAM sized to the largest always-resident model segment at the MVP scale.
 - [A17] EXAMPLE: Flow runtime target from the team's CI time budget.
+- [A18] EXAMPLE: Market reference values and the MVP scale as declared in the MRD.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | requirements-engineer | EXAMPLE: First draft from PRD version 0.1 |

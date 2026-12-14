@@ -18,20 +18,22 @@ Put the competition on one comparable, sourced basis and find where our chip can
 
 - Arguments: `$ARGUMENTS` (optional segment focus; `--refresh` re-mines sources even when the files exist).
 - `.npu/state.json` via `npu-state show --json`: profile, PDK, pilot, business model, `as_of` (as-of mode: only sources dated on or before it).
-- `docs/business/workload-catalogue.md` and `docs/business/mrd.md` from S1.
+- `docs/product-research/concept/workload-catalogue.md` and `docs/product-research/concept/mrd.md` from S1.
 - Existing `docs/research/*.md` notes, if any.
 
 ## Outputs
 
 | Path | Skill | Machine table |
 | --- | --- | --- |
-| `docs/competition/competitors.md` | datasheet-mining | Competitor table |
-| `docs/competition/benchmarks.md` | benchmark-normalization | Benchmark table |
-| `docs/competition/scorecard.md` | competitor-scorecard | Scorecard table and `## Weighted totals` |
-| `docs/competition/competitive-brief.md` | competitor-scorecard | none |
-| `docs/business/mrd.md` (`## Differentiators`, at least three bullets, agreed) | mrd-writer | MRD table |
-| `docs/business/business-case.md` (S2 competitive summary) | business-case | none |
+| `docs/product-research/competition/competitors.md` | datasheet-mining | Competitor table |
+| `docs/product-research/competition/benchmarks.md` | benchmark-normalization | Benchmark table |
+| `docs/product-research/competition/scorecard.md` | competitor-scorecard | Scorecard table and `## Weighted totals` |
+| `docs/product-research/competition/competitive-brief.md` | competitor-scorecard | none |
+| `docs/product-research/concept/mrd.md` (`## Differentiators`, at least three bullets, agreed) | mrd-writer | MRD table |
+| `docs/product-research/concept/business-case.md` (S2 competitive summary) | business-case | none |
 | `docs/program/risk-register.md` (S1–S2 risks) | risk-register | Risk table |
+
+Every Markdown file above also carries the document control table and a revision history (`docs_versioned`, checked at G1).
 
 ## Procedure
 
@@ -49,35 +51,35 @@ Put the competition on one comparable, sourced basis and find where our chip can
    1. **`npu:competitive-analyst`** (`subagent_type: "npu:competitive-analyst"`). Brief:
       - Project root, profile and PDK from step 1; user arguments: "$ARGUMENTS".
       - Artifacts in order: competitors → benchmarks → scorecard with `## Weighted totals` → competitive brief with the gap table and three or more proposed differentiators, each with its evidence. With `--refresh`, re-check every source and date; otherwise update existing files.
-      - Normalize benchmarks to the `WL-` workloads in `docs/business/workload-catalogue.md`; score `OURS` from `MR-` and `WL-` targets only.
+      - Normalize benchmarks to the `WL-` workloads in `docs/product-research/concept/workload-catalogue.md`; score `OURS` from `MR-` and `WL-` targets only.
       - As-of mode (`as_of` in the past): only products announced and sources dated on or before `as_of`.
-      - Rules: exact contract §4 headers; `COMP-<vendor>-<product>` IDs; Source and Confidence on every competitor row; `n/a` for unknowns; every number tagged; weights sum to 1.00; run `npu-trace validate <file>` after each file; never run `npu-gate record` or `npu-state begin`/`end`; never edit the MRD.
+      - Rules: exact contract §4 headers; every Markdown document starts with its H1 and the control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-PR-<FILE>` as described in `CLAUDE.md`, version `0.x`, status `Draft`) and ends with `## Revision history` (`| Version | Date | Author | Change |`, a row matching the version); raise the minor version and add a row on every substantive change; `COMP-<vendor>-<product>` IDs; Source and Confidence on every competitor row; `n/a` for unknowns; every number tagged; weights sum to 1.00; run `npu-trace validate <file>` after each file; never run `npu-gate record` or `npu-state begin`/`end`; never edit the MRD.
       - Report: files written, rows by confidence, validate lines, proposed differentiators with evidence, open questions.
    2. **`npu:product-manager`** (`subagent_type: "npu:product-manager"`), after the analyst reports. Brief:
-      - Read `docs/competition/competitive-brief.md` and `docs/competition/scorecard.md`.
-      - Differentiators: confirm, sharpen or replace the S1 hypothesis bullets under `## Differentiators` in `docs/business/mrd.md` (at least three bullets, each citing a `COMP-` row, scorecard gap or `[S#]`). If the scorecard shows fewer than three leads for `OURS`, a bullet may rest on an axis outside the scorecard (openness, licensing, ecosystem, availability, supply) or on a lead over a named subset of competitors; say which in the bullet. After the bullets, add one line "Agreed by product-manager on <YYYY-MM-DD> from docs/competition/competitive-brief.md." (S2 accountable).
-      - Add any new `MR-` rows the gaps reveal; run `npu-trace validate docs/business/mrd.md`.
-      - Business case: update `docs/business/business-case.md` with an S2 section: a link to `docs/competition/competitive-brief.md`, the weighted totals copied with their tags from `docs/competition/scorecard.md`, our positioning, and whether S2 changes the S1 recommendation.
+      - Read `docs/product-research/competition/competitive-brief.md` and `docs/product-research/competition/scorecard.md`.
+      - Differentiators: confirm, sharpen or replace the S1 hypothesis bullets under `## Differentiators` in `docs/product-research/concept/mrd.md` (at least three bullets, each citing a `COMP-` row, scorecard gap or `[S#]`). If the scorecard shows fewer than three leads for `OURS`, a bullet may rest on an axis outside the scorecard (openness, licensing, ecosystem, availability, supply) or on a lead over a named subset of competitors; say which in the bullet. After the bullets, add one line "Agreed by product-manager on <YYYY-MM-DD> from docs/product-research/competition/competitive-brief.md." (S2 accountable).
+      - Add any new `MR-` rows the gaps reveal; run `npu-trace validate docs/product-research/concept/mrd.md`.
+      - Business case: update `docs/product-research/concept/business-case.md` with an S2 section: a link to `docs/product-research/competition/competitive-brief.md`, the weighted totals copied with their tags from `docs/product-research/competition/scorecard.md`, our positioning, and whether S2 changes the S1 recommendation.
       - Report the business and competitive risks seen in S1 and S2.
    3. **`npu:program-manager`** (`subagent_type: "npu:program-manager"`), after the product manager reports. Brief: refresh `docs/program/risk-register.md` with the S1–S2 risks from the analyst's and product manager's reports (risk-register skill, step 5), re-rate open risks, and validate the register.
 
 4. **Validate.**
 
    ```bash
-   npu-trace validate docs/competition/competitors.md docs/competition/benchmarks.md docs/competition/scorecard.md docs/business/mrd.md docs/program/risk-register.md
+   npu-trace validate docs/product-research/competition/competitors.md docs/product-research/competition/benchmarks.md docs/product-research/competition/scorecard.md docs/product-research/concept/mrd.md docs/program/risk-register.md
    npu-gate check G1
    ```
 
-   If anything is red, send each failing line to its owner (competition files: competitive analyst; MRD, business case and other `docs/business/` files: product manager; risk register: program manager) and re-run, at most three rounds; then report what is still red.
+   If anything is red, send each failing line to its owner (competition files: competitive analyst; MRD, business case and other `docs/product-research/concept/` files: product manager; risk register: program manager) and re-run, at most three rounds; then report what is still red.
 
-5. **Close.** Run `npu-state end`. Tell the user: files written; competitor rows by confidence; the differentiators now in the MRD and which rest on axes outside the scorecard; what changed in the business case; new or re-rated risks; the `npu-gate check G1` result. Then suggest `/npu:gate G1` (configured mode, `review` by default) or `/npu:gate G1 --mode approve` for their sign-off. After G1 passes, the MRD is frozen and S3 starts with `/npu:requirements`.
+5. **Close.** Run `npu-state end`. Tell the user: files written; competitor rows by confidence; the differentiators now in the MRD and which rest on axes outside the scorecard; what changed in the business case; new or re-rated risks; the `npu-gate check G1` result. Then suggest `/npu:gate G1` (default `auto`: they answer the human-judgement items, then the documents are approved, committed and tagged) or `/npu:gate G1 --mode review` for an independent review. After G1 passes, the MRD is frozen and S3 starts with `/npu:requirements`.
 
 ## Quality checks
 
 ```bash
-npu-trace validate docs/competition/competitors.md docs/competition/benchmarks.md docs/competition/scorecard.md docs/business/mrd.md docs/program/risk-register.md
+npu-trace validate docs/product-research/competition/competitors.md docs/product-research/competition/benchmarks.md docs/product-research/competition/scorecard.md docs/product-research/concept/mrd.md docs/program/risk-register.md
 npu-gate check G1
-grep -n -A6 '^## Differentiators' docs/business/mrd.md
+grep -n -A6 '^## Differentiators' docs/product-research/concept/mrd.md
 ```
 
 ## Pitfalls

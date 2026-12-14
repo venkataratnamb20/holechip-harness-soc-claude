@@ -1,8 +1,8 @@
 ---
 name: interface-spec
-description: Use when specifying the chip's external interfaces at S3 (host bus such as PCIe, AXI, USB or SPI with data and address widths; memory such as LPDDR, SRAM or flash; debug such as IEEE 1149.1 JTAG, two-pin IEEE 1149.7 or Arm SWD; peripherals such as UART, I2C, SPI and GPIO with instance counts; clocks, resets and IO pins), when fitting the pilot into a Tiny Tapeout or other shuttle pin budget, or when docs/requirements/interfaces.md is created, edited or reviewed.
+description: Use when specifying the chip's external interfaces at S3 (host bus such as PCIe, AXI, USB or SPI with data and address widths; memory such as LPDDR, SRAM or flash; debug such as IEEE 1149.1 JTAG, two-pin IEEE 1149.7 or Arm SWD; peripherals such as UART, I2C, SPI and GPIO with instance counts; clocks, resets and IO pins), when fitting the pilot into a Tiny Tapeout or other shuttle pin budget, or when docs/product-research/requirements/interfaces.md is created, edited or reviewed.
 when_to_use: Trigger phrases include "interfaces", "host interface", "PCIe lanes", "LPDDR", "JTAG", "SWD", "peripherals", "how many UARTs", "pin map", "pinout", "how many IO pins", "Tiny Tapeout pins".
-paths: docs/requirements/interfaces.md
+paths: docs/product-research/requirements/interfaces.md
 ---
 
 # Interface specification (S3)
@@ -17,17 +17,17 @@ The `requirements-engineer` writes the file; the `chief-architect` owns the rate
 
 ## Inputs
 
-- `.npu/state.json` through `npu-state show --json`: `profile`, `pilot` (open-shuttle, fpga, commercial-shuttle or none), `business_model`, `pdk`; the shuttle chosen in S1 (`shuttle-selection`).
-- `docs/requirements/ppa-budget.md`: written before this skill. The `DRAM bandwidth` tree sets the memory interface width and rate; the `SRAM capacity` tree sets on-chip memory sizes. If a tree is missing, take the cap from the SRS `REQ-MEM-*` row, tag it, and ask the chief-architect to add the tree.
-- `docs/requirements/srs.md`: `REQ-IF-*`, `REQ-MEM-*`, `REQ-DBG-*`, `REQ-CLK-*`, `REQ-SEC-*` (boot, debug lock), `REQ-PKG-*` rows.
-- `docs/requirements/prd.md`: form factor, host type and use cases (they drive the peripheral roles).
-- `docs/competition/competitors.md`: interfaces of competing products.
+- `.npu/state.json` through `npu-state show --json`: `profile`, `pilot` (open-shuttle, fpga, commercial-shuttle or none), `business_model`, `pdk` (default `sky130`); the shuttle chosen in S1 (`shuttle-selection`).
+- `docs/product-research/requirements/ppa-budget.md`: written before this skill. The `DRAM bandwidth` tree sets the memory interface width and rate; the `SRAM capacity` tree sets on-chip memory sizes. If a tree is missing, take the cap from the SRS `REQ-MEM-*` row, tag it, and ask the chief-architect to add the tree.
+- `docs/product-research/requirements/srs.md`: `REQ-IF-*`, `REQ-MEM-*`, `REQ-DBG-*`, `REQ-CLK-*`, `REQ-SEC-*` (boot, debug lock), `REQ-PKG-*` rows.
+- `docs/product-research/requirements/prd.md`: form factor, host type and use cases (they drive the peripheral roles).
+- `docs/product-research/competition/competitors.md`: interfaces of competing products.
 - `${CLAUDE_SKILL_DIR}/templates/interfaces.md`: template with production and pilot tables and a pin map.
 - `${CLAUDE_SKILL_DIR}/references/interface-catalogue.md`: host bus, memory and debug facts, Tiny Tapeout IO facts, and the microcontroller and root-of-trust peripheral role checklist, each with a source.
 
 ## Outputs
 
-`docs/requirements/interfaces.md` (contract §2) with: header block, `## 1. Production interfaces`, `## 2. Pilot tile interfaces` (with a `### Pin map`, when the project has a shuttle pilot), `## 3. Electrical and timing notes`, `## 4. Open items`, `## Sources`, `## Assumptions`.
+`docs/product-research/requirements/interfaces.md` (contract §2) with: the H1, the document control table (phase1-update-1 §4; Document `{{DOC_PREFIX}}-PR-INTERFACES`, Owner `requirements-engineer`), a short block naming the budget and SRS it reads, `## 1. Production interfaces`, `## 2. Pilot tile interfaces` (with a `### Pin map`, when the project has a shuttle pilot), `## 3. Electrical and timing notes`, `## 4. Open items`, `## Sources`, `## Assumptions` and, last, `## Revision history` (`| Version | Date | Author | Change |` with a row for the current Version).
 
 Interface tables use this exact header (contract §4):
 
@@ -47,7 +47,7 @@ Interface tables use this exact header (contract §4):
 
 ## Procedure
 
-1. **Read the requirements and the budget.** List the SRS rows that name an interface, a bandwidth, a debug or boot need, the PRD's form factor and use cases, and the budget's DRAM-bandwidth and SRAM-capacity trees.
+1. **Read the requirements and the budget.** List the SRS rows that name an interface, a bandwidth, a debug or boot need, the PRD's form factor and use cases, and the budget's DRAM-bandwidth and SRAM-capacity trees. Start from `${CLAUDE_SKILL_DIR}/templates/interfaces.md`: fill the control table (Document `{{DOC_PREFIX}}-PR-INTERFACES` with the prefix recorded in the project's `CLAUDE.md`, Version `0.1`, Status `Draft`, today's date, Owner `requirements-engineer`) and the first `## Revision history` row; raise the minor version with a revision row for each review round.
 2. **Choose the host bus by integration style:** PCIe for a module or card, AXI (or OBI, APB, TileLink) for an IP block, USB for a plug-in stick, SPI for the pilot or a microcontroller companion. Record the choice and alternatives in an ADR if the PRD does not force it.
 3. **Write data and address width for every bus port.** For each port the chip exposes or masters, give role (manager or subordinate), data width, address width, and for AXI the ID width and burst support; for the configuration port give its address space. Address width fixes the reachable memory map and register space, so do not leave it to S5.
 4. **Select peripherals (microcontroller, root of trust, SoC with IO).** Walk the role checklist in the reference (console, manufacturing and test, management, host or TPM link, external flash, firmware update, debug, expansion, platform signals, timekeeping, security functions). For each role pick the peripheral type: UART, SPI host, SPI device, I2C (host and device), GPIO width, USB device, timers and watchdog, crypto engines. Then count instances: roles that run at the same time get separate instances, each target board or product variant can add one, and pin multiplexing can give more instances than pads. Write one row per peripheral type with its instance count, and one `REQ-IF-*` row per type in the SRS.
@@ -55,7 +55,7 @@ Interface tables use this exact header (contract §4):
 6. **Choose debug access.** IEEE 1149.1 JTAG by default for production; two-pin IEEE 1149.7 or Arm SWD when pins are scarce. Take the TCK rate from the debug module's constraint, not a bench guess, and carry it to a SPEC row if it matters to users. Tie it to the debug-lock requirement.
 7. **List clocks, resets and sideband pins** (throttle, wake, fault, interrupt with polarity).
 8. **Build the pilot pin budget** when `pilot` is a shuttle. A Tiny Tapeout digital project has 8 dedicated inputs, 8 dedicated outputs, 8 bidirectional pins (with per-pin output enable), clock and reset; analog pins exist only for analog projects that book and pay for them (see the catalogue). Put the host link on the bidirectional pins (SPI target), status on the outputs, mode and handshake on the inputs, and write a pin map. Use the Pmod pin order where a standard peripheral is used. If it does not fit, change the design (serialize more) or raise a `RISK-`. For an `fpga` pilot, map to the board's connectors instead; for `none`, leave section 2 out.
-9. **Check pad limits.** The Tiny Tapeout GPIO page's frequency and drive limits are for the sky130 pad; for IHP, write an `[A#]` and an open item until the pad data is read. Keep pilot IO rates well below the limit.
+9. **Check pad limits.** The Tiny Tapeout GPIO page's frequency and drive limits are for the sky130 pad, which is the default PDK's; for a shuttle on another PDK (for example IHP), write an `[A#]` and an open item until that pad data is read. Keep pilot IO rates well below the limit.
 10. **Fill the tables.** Every number tagged; `Req` filled; every row marked as production or pilot by its section.
 11. **Write the open items** for anything unconfirmed (owner, due gate, linked risk). Never leave an unconfirmed value as a placeholder word in a table.
 12. **Validate** with the Quality checks.
@@ -63,18 +63,19 @@ Interface tables use this exact header (contract §4):
 ## Quality checks
 
 ```bash
-npu-trace validate docs/requirements/interfaces.md
+npu-trace validate docs/product-research/requirements/interfaces.md
 npu-trace matrix --write
 npu-gate check G2
 ```
 
-- `npu-trace validate docs/requirements/interfaces.md` passes: header exact, Interface, Type, Purpose and Req filled, Req holds only `REQ-` IDs, no placeholder words or lone `?`.
+- `npu-trace validate docs/product-research/requirements/interfaces.md` passes: header exact, Interface, Type, Purpose and Req filled, Req holds only `REQ-` IDs, no placeholder words or lone `?`.
 - Every `REQ-IF-*` row in the SRS appears in at least one interface row, and every interface row names at least one REQ.
 - Every bus port states data and address width; every peripheral type states its instance count and the roles behind it.
 - The pilot pin map uses no more pins of each kind than the shuttle provides, and the count line says how many are used.
 - Memory width × rate covers the budget's DRAM-bandwidth root with the stated efficiency.
 - Every number carries a tag listed in `## Sources` or `## Assumptions`.
-- No template sample is left behind: the placeholder check flags any text still carrying the template's `EXAMPLE` marker, and `npu-gate check G2` fails on it.
+- No template sample is left behind: the placeholder check flags any text still carrying the template's `EXAMPLE` marker or `{{DOC_PREFIX}}`, and `npu-gate check G2` fails on it.
+- G2's `docs_versioned` check passes: control table after the H1 and a revision row for the current Version.
 
 ## Pitfalls
 
@@ -89,9 +90,9 @@ npu-gate check G2
 
 ## References
 
-- Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` §2, §4 (Interface table), §6 (G2).
+- Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` §2, §4 (Interface table), §6 (G2); amendment `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-update-1.md` §3 (layout v2), §4 (versioning).
 - Plan: `${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, "Target chip envelope" (PCIe Gen4/5 x4 for a module, AXI for IP, JTAG and IJTAG) and the pilot target.
 - PCIe per-lane rates: https://www.electronicdesign.com/industrial-automation/article/21136215/whats-the-difference-going-from-pcie-30-to-pcie-60
 - JEDEC JESD209-5B (LPDDR5X): https://www.businesswire.com/news/home/20210728005691/en/JEDEC-Publishes-New-and-Updated-Standards-for-Low-Power-Memory-Devices-Used-in-5G-and-AI-Applications
 - JTAG, IEEE 1149.7 and SWD pins: https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Low_Pin-Count_Debug_Interfaces_for_Multi-device_Systems.pdf
-- Tiny Tapeout: GPIO https://tinytapeout.com/specs/gpio, clock https://tinytapeout.com/specs/clock/, pinouts https://tinytapeout.com/specs/pinouts/, analog https://tinytapeout.com/specs/analog/, template https://github.com/TinyTapeout/ttihp-verilog-template
+- Tiny Tapeout: GPIO https://tinytapeout.com/specs/gpio, clock https://tinytapeout.com/specs/clock/, pinouts https://tinytapeout.com/specs/pinouts/, analog https://tinytapeout.com/specs/analog/, template https://github.com/TinyTapeout/ttsky-verilog-template

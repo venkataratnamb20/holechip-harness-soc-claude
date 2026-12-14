@@ -38,6 +38,7 @@ CATEGORIES = {
     "Security",
     "Reliability",
     "Debug",
+    "Safety",
 }
 
 
@@ -55,11 +56,11 @@ def _load():
 chk = _load()
 SPEC = chk.SkillSpec(
     name="target-spec-sheet",
-    output="docs/requirements/target-spec-sheet.md",
+    output="docs/product-research/requirements/target-spec-sheet.md",
     table="spec",
     template="target-spec-sheet.md",
     commands=(
-        "npu-trace validate docs/requirements/target-spec-sheet.md",
+        "npu-trace validate docs/product-research/requirements/target-spec-sheet.md",
         "npu-trace matrix --write",
         "npu-gate check G2",
     ),
@@ -131,10 +132,28 @@ def test_spec_numbers_come_from_other_s3_documents():
 def test_template_has_diagram_comparison_and_open_items():
     text = SPEC.template_text
     assert "```mermaid" in text
-    comparison = "\n".join(chk.section(text, "6. Comparison with top competitors"))
-    assert "docs/competition/scorecard.md" in comparison
+    comparison = "\n".join(chk.section(text, "7. Comparison with top competitors"))
+    assert "docs/product-research/competition/scorecard.md" in comparison
     assert "COMP-" in comparison and "OURS" in comparison
-    assert "OI-01" in "\n".join(chk.section(text, "7. Open items"))
+    assert "OI-01" in "\n".join(chk.section(text, "8. Open items"))
+
+
+def test_header_keeps_the_datasheet_block_after_the_control_table():
+    """phase1-update-1 §4: control table first, then Product/Revision/Date/Status: Target."""
+    head = SPEC.template_text.split("## 1.", 1)[0]
+    assert head.index("| Document | Version |") < head.index("**Product:**")
+    assert "**Status:** Target" in head
+
+
+def test_automotive_and_mvp_prompts():
+    """Safety rows for the automotive profile; MVP-scaled rows marked and listed."""
+    text = SPEC.skill_text
+    for word in ("`Safety`", "ASIL", "AEC-Q100", "`automotive_requirements`", "declared scale"):
+        assert word in text, word
+    scaled = [row[0] for row in PRODUCTION + PILOT if "MVP-scaled" in row[7]]
+    assert scaled
+    listed = "\n".join(chk.section(SPEC.template_text, "6. MVP scale"))
+    assert all(sid in listed for sid in scaled)
 
 
 @pytest.mark.parametrize(("label", "table"), [("Production", PRODUCTION), ("Pilot", PILOT)])

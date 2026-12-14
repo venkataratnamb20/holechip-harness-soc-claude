@@ -67,6 +67,22 @@ SRAMS = table_rows("| PDK | Macro | Words × bits |")
 PADS = table_rows("| PDK | IO cell | Size (µm) |")
 
 
+def test_sky130_the_default_pdk_comes_first():
+    """phase1-update-1 §1: Sky130 is the default PDK."""
+    for table in (CELLS, SRAMS, PADS):
+        assert table[0][0].startswith("sky130"), table[0]
+
+
+def test_tiny_tapeout_tiles_are_anchored():
+    """phase1-update-1 §7: tile sizes for the estimate and fixed tile modes."""
+    tiles = table_rows("| Shuttle | Tile shape | Size (µm) |")
+    text = " ".join(" ".join(row) for row in tiles)
+    for fact in ("167 × 108", "334 × 225", "202 × 155", "8x2"):
+        assert fact in text, fact
+    assert all(re.search(r"\[S\d+\]", row[-1]) for row in tiles)
+    assert "smallest tile configuration" in TEXT and "slots" in TEXT
+
+
 def test_reference_covers_the_three_open_pdks():
     for pdk in ("IHP SG13G2", "sky130", "GF180MCU"):
         assert pdk in TEXT, pdk

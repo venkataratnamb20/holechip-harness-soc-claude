@@ -1,8 +1,8 @@
 ---
 name: target-spec-sheet
-description: Use when creating or updating the target specification sheet at the end of S3, a datasheet-style summary of the chip's target parameters (Min, Typ, Max, unit, conditions) built from the SRS, the PPA budget, the power-state and interface specs and the competitor gaps, when docs/requirements/target-spec-sheet.md is opened or edited, when SPEC-NNN rows must trace to REQ IDs, or when the user asks for a spec sheet, key features, a block diagram or a comparison against the top competitors, for an NPU, a microcontroller, configurable soft IP or any other SoC.
+description: Use when creating or updating the target specification sheet at the end of S3, a datasheet-style summary of the chip's target parameters (Min, Typ, Max, unit, conditions) built from the SRS, the PPA budget, the power-state and interface specs and the competitor gaps, when docs/product-research/requirements/target-spec-sheet.md is opened or edited, when SPEC-NNN rows must trace to REQ IDs, or when the user asks for a spec sheet, key features, a block diagram or a comparison against the top competitors, for an NPU, a microcontroller, configurable soft IP or any other SoC.
 when_to_use: Trigger phrases include "target spec sheet", "spec sheet", "datasheet targets", "SPEC- rows", "key features", "compare our target with competitors", "preliminary datasheet".
-paths: docs/requirements/target-spec-sheet.md
+paths: docs/product-research/requirements/target-spec-sheet.md
 ---
 
 # Target spec sheet (S3)
@@ -19,18 +19,27 @@ The `chief-architect` owns the numbers (contract §8); the `requirements-enginee
 
 ## Inputs
 
-- `.npu/state.json` through `npu-state show --json`: `profile`, `pilot` (open-shuttle, fpga, commercial-shuttle or none), `business_model`.
-- `docs/requirements/srs.md`: every `REQ-` row (the trace target of each SPEC row); `Must` rows verified by `Test` need a SPEC row (`npu-trace matrix` warns otherwise).
-- `docs/requirements/ppa-budget.md`: root budgets and headroom (power, idle and retention power, area, SRAM capacity, bandwidth, latency).
-- `docs/requirements/power-states.md` and `docs/requirements/interfaces.md`: state list, retained memory, duty-cycle average power, interface standards, widths and rates.
-- `docs/competition/scorecard.md`, `docs/competition/competitive-brief.md`, `docs/competition/benchmarks.md`, `docs/competition/competitors.md`: top competitors, normalized values, gaps.
-- `docs/business/workload-catalogue.md`: `WL-` IDs used in conditions and as Basis.
-- `${CLAUDE_SKILL_DIR}/templates/target-spec-sheet.md`: template with header block, key features, Mermaid block diagram, production and pilot tables, categories not covered, comparison, open items.
+- `.npu/state.json` through `npu-state show --json`: `profile`, `pilot` (open-shuttle, fpga, commercial-shuttle or none), `business_model`, `pdk` (default `sky130`), `tile`, `automotive`.
+- `docs/product-research/concept/mrd.md`: the differentiators and the MVP scale it declares against the market references, if any.
+- `docs/product-research/requirements/srs.md`: every `REQ-` row (the trace target of each SPEC row); `Must` rows verified by `Test` need a SPEC row (`npu-trace matrix` warns otherwise).
+- `docs/product-research/requirements/ppa-budget.md`: root budgets and headroom (power, idle and retention power, area, SRAM capacity, bandwidth, latency).
+- `docs/product-research/requirements/power-states.md` and `docs/product-research/requirements/interfaces.md`: state list, retained memory, duty-cycle average power, interface standards, widths and rates.
+- `docs/product-research/competition/scorecard.md`, `docs/product-research/competition/competitive-brief.md`, `docs/product-research/competition/benchmarks.md`, `docs/product-research/competition/competitors.md`: top competitors, normalized values, gaps.
+- `docs/product-research/concept/workload-catalogue.md`: `WL-` IDs used in conditions and as Basis.
+- `${CLAUDE_SKILL_DIR}/templates/target-spec-sheet.md`: template with the control table, datasheet header block, key features, Mermaid block diagram, production and pilot tables, categories not covered, MVP scale, comparison, open items and revision history.
+- `${CLAUDE_PLUGIN_ROOT}/skills/system-requirements-spec/references/automotive-safety.md` (automotive profile only): ASIL, ISO 26262 metric targets, AEC-Q100 grades and EXAMPLE Safety rows.
 - `${CLAUDE_SKILL_DIR}/references/non-npu-socs.md`: success criteria first, parameter map for other SoCs, configurable soft IP, CoreMark reporting rules, security certification levels.
 
 ## Outputs
 
-`docs/requirements/target-spec-sheet.md` (contract §2). It **starts with a header block** naming `Product`, `Revision`, `Date` and `Status: Target` (not `Datasheet`), then: `## 1. Key features`, `## 2. Block diagram`, `## 3. Production target`, `## 4. Pilot tile target`, `## 5. Categories not covered`, `## 6. Comparison with top competitors`, `## 7. Open items`, `## 8. Revision history`, `## Sources`, `## Assumptions`.
+`docs/product-research/requirements/target-spec-sheet.md` (contract §2, layout v2). It starts with the H1 and the **document control table** (phase1-update-1 §4), then keeps the **datasheet header block** naming `Product`, `Revision` (equal to the control table's Version), `Date` and `Status: Target` (not `Datasheet`), then: `## 1. Key features`, `## 2. Block diagram`, `## 3. Production target`, `## 4. Pilot tile target`, `## 5. Categories not covered`, `## 6. MVP scale`, `## 7. Comparison with top competitors`, `## 8. Open items`, `## Sources`, `## Assumptions` and, last, `## Revision history`.
+
+```text
+| Document | Version | Status | Date | Owner |
+| {{DOC_PREFIX}}-PR-TARGET-SPEC-SHEET | 0.1 | Draft | <today> | chief-architect |
+```
+
+The control table's Status is the review state (Draft, Review, Approved, Frozen); `**Status:** Target` says what kind of datasheet this is. Both stay. `## Revision history` holds `| Version | Date | Author | Change |` with a row for the current Version.
 
 Spec tables use this exact header (contract §4):
 
@@ -41,7 +50,7 @@ Spec tables use this exact header (contract §4):
 | Column | Rule |
 | --- | --- |
 | `ID` | `SPEC-NNN`, unique across the file. Production rows use `SPEC-001` to `SPEC-499`, pilot rows `SPEC-501` to `SPEC-999` (the validator warns otherwise) |
-| `Category` | One of `Compute`, `Numerics`, `Memory`, `Interfaces`, `Power`, `Thermal`, `Process`, `Package`, `Area`, `Clock`, `Software`, `Security`, `Reliability`, `Debug` |
+| `Category` | One of `Compute`, `Numerics`, `Memory`, `Interfaces`, `Power`, `Thermal`, `Process`, `Package`, `Area`, `Clock`, `Software`, `Security`, `Reliability`, `Debug`, `Safety` |
 | `Parameter` | What is specified, with the workload or configuration when it matters ("Decode throughput, WL-01") |
 | `Min`, `Typ`, `Max` | At least one filled; empty cells are `—`. "At least" requirements go in Min, "at most" in Max, nominal values in Typ. Qualitative values (`PCI Express 4.0 x4`) go in Typ with Unit `—`. For configurable IP: default in Typ, range in Min and Max |
 | `Unit` | SI or customary unit; `—` for qualitative rows |
@@ -53,7 +62,7 @@ Spec tables use this exact header (contract §4):
 ## Procedure
 
 1. **Read the state and inputs.** Run `npu-state show --json`. Collect the SRS rows by scope, the budget roots, the power-state and interface tables, and the scorecard's top competitors (highest weighted totals; usually three).
-2. **Write the header block.** Product, revision, date (today, `YYYY-MM-DD`), `Status: Target`, owner and the input files.
+2. **Write the control table and the header block.** Start from `${CLAUDE_SKILL_DIR}/templates/target-spec-sheet.md`. Control table: Document `{{DOC_PREFIX}}-PR-TARGET-SPEC-SHEET` with `{{DOC_PREFIX}}` replaced by the prefix recorded in the project's `CLAUDE.md`, Version `0.1`, Status `Draft`, today's date (`YYYY-MM-DD`), Owner `chief-architect`, plus the first `## Revision history` row. Header block: product, `Revision` equal to the Version, date, `Status: Target` and the input files. Raise the minor version and add a revision row for each review round; the gate skill sets `Approved` and the next major version at G2.
 3. **Fill the production table** (when there is a production target). For each SRS requirement a customer would care about, add a SPEC row:
    - copy the number from the SRS row and cite that REQ in `Req`; list the number's source again in this file (tags are file-local); never introduce a new number here;
    - place it in Min, Typ or Max by the requirement's direction, with conditions from the `WL-` ID or the SRS acceptance criterion;
@@ -66,12 +75,14 @@ Spec tables use this exact header (contract §4):
    - **address width** of every bus port, next to its data width (from `interfaces.md`);
    - **configurable IP rows:** default versus maximum configuration of array geometry, VLEN, buffer and memory sizes and banking, and optional engines enabled or disabled;
    - **logic size** in kGE when size or readability is a success criterion.
-5. **Fill the pilot table** (when `pilot` is not `none`) the same way from `[Pilot]` and `[Both]` rows: process and PDK, tile footprint, clock, cycles per forward pass, SRAM, host link and pin budget, power, golden-model match, debug read-out, software, package, characterization conditions, flow runtime.
-6. **List the categories not covered.** For each table, every category of the fourteen with no row goes in `## 5. Categories not covered` as `n/a` (does not apply, for example Thermal, Package and Reliability for soft IP) or `deferred` (decided at a later stage), with the reason. Do not force a row to fill a category.
+5. **Fill the pilot table** (when `pilot` is not `none`) the same way from `[Pilot]` and `[Both]` rows: process and PDK (default SkyWater SKY130), tile footprint (the booked shape when `tile` is fixed), clock, cycles per forward pass, on-tile memory, host link and pin budget, power at the PDK's core voltage, golden-model match, debug read-out, software, package, characterization conditions, flow runtime.
+   - **Automotive profile (`automotive` true).** Add rows in category `Safety` from the `REQ-SAF` rows: the ASIL per safety-relevant function (for example "ASIL B"), SPFM and LFM as Min and PMHF as Max for that ASIL, and the AEC-Q100 grade with its ambient temperature range as Min and Max (for example "AEC-Q100 Grade 2", -40 °C to +105 °C); see the automotive reference for the cited values. G2's `automotive_requirements` check looks for a `Safety` row naming an ASIL and a row naming an AEC-Q100 grade. With `automotive` off, list Safety as `n/a` in step 6.
+   - **MVP scale.** When the MRD declares a scale against the market references, rows whose SRS requirement starts its Rationale with `MVP-scaled:` say `MVP-scaled` in `Conditions`, and `## 6. MVP scale` lists each with the MVP target, the market reference value and the scale. Reviewers judge those rows against the declared scale; unmarked rows are judged against the market references.
+6. **List the categories not covered.** For each table, every category of the fifteen with no row goes in `## 5. Categories not covered` as `n/a` (does not apply, for example Thermal, Package and Reliability for soft IP, or Safety when the automotive profile is off) or `deferred` (decided at a later stage), with the reason. Do not force a row to fill a category.
 7. **Set Basis and Confidence.** Basis is the evidence of the value itself (the `[S#]` or `[A#]` behind it, the `WL-` it is measured on, or the `COMP-` it was matched to). Confidence follows the definitions above; Low is honest, not a failure.
 8. **Write the key features.** Four to eight bullets, each pointing at SPEC IDs, leading with the differentiators from the MRD. No number that is not in a SPEC row.
 9. **Draw the block diagram** in Mermaid (`flowchart LR`): host link, interconnect, compute cluster, memories, control and security, debug. Keep it at the level of the PPA budget's blocks; the architecture spec (S4) replaces it with the real one.
-10. **Write the comparison.** Columns `OURS (target)` and the top `COMP-` IDs from the scorecard; rows for the scorecard's heaviest criteria. Take competitor values from `benchmarks.md` (normalized) or `competitors.md`, with their source tags, and say in `Basis` when a value is not normalized. Link `docs/competition/scorecard.md`.
+10. **Write the comparison.** Columns `OURS (target)` and the top `COMP-` IDs from the scorecard; rows for the scorecard's heaviest criteria. Take competitor values from `benchmarks.md` (normalized) or `competitors.md`, with their source tags, and say in `Basis` when a value is not normalized. Link `docs/product-research/competition/scorecard.md`.
 11. **List the open items.** Each with an ID, the question, owner, due gate and linked `RISK-`. Unresolved values stay out of the tables: use the best current value with Confidence `Low` and an open item, never a placeholder word.
 12. **Write `## Sources` and `## Assumptions`** for every tag used; cite external documents (URLs), not plugin files.
 13. **Validate** with the Quality checks, then hand the file to the `gate-reviewer` for G2 together with the SRS and the trace matrix.
@@ -79,16 +90,16 @@ Spec tables use this exact header (contract §4):
 ## Quality checks
 
 ```bash
-npu-trace validate docs/requirements/target-spec-sheet.md
+npu-trace validate docs/product-research/requirements/target-spec-sheet.md
 npu-trace matrix --write
 npu-gate check G2
 ```
 
-- `npu-trace validate docs/requirements/target-spec-sheet.md` enforces the contract rules: header block with Product, Revision, Date and Status `Target`; IDs `SPEC-NNN` unique; Category from the list; at least one of Min, Typ, Max; Req only `REQ-` IDs; Basis an `[S#]`, `[A#]`, `WL-` or `COMP-`; Confidence High, Medium or Low; no placeholder words. It warns on SPEC IDs outside the production and pilot ranges.
+- `npu-trace validate docs/product-research/requirements/target-spec-sheet.md` enforces the contract rules: header block with Product, Revision, Date and Status `Target`; IDs `SPEC-NNN` unique; Category from the list; at least one of Min, Typ, Max; Req only `REQ-` IDs; Basis an `[S#]`, `[A#]`, `WL-` or `COMP-`; Confidence High, Medium or Low; no placeholder words. It warns on SPEC IDs outside the production and pilot ranges.
 - `npu-trace matrix --write` reports orphan SPEC rows (Req not in the SRS) and `Must` + `Test` REQs with no SPEC row.
-- `npu-gate check G2` runs `spec_valid` with the other G2 checks.
+- `npu-gate check G2` runs `spec_valid`, `docs_versioned` (control table after the H1, revision row for the current Version) and `automotive_requirements` (passes with "automotive profile off" when the profile is off) with the other G2 checks.
 - Manual checks: every number equals its SRS, budget, power-state or interface value; production and pilot rows cite REQs of the matching scope; every category is either covered or listed as n/a or deferred; the comparison uses normalized competitor values or says it does not.
-- No template sample is left behind: the placeholder check flags any text still carrying the template's `EXAMPLE` marker, and `npu-gate check G2` fails on it.
+- No template sample is left behind: the placeholder check flags any text still carrying the template's `EXAMPLE` marker or `{{DOC_PREFIX}}`, and `npu-gate check G2` fails on it.
 
 ## Pitfalls
 
@@ -99,11 +110,14 @@ npu-gate check G2
 - **Unnormalized comparisons.** Competitor tokens/s on a different model, precision or sequence length is not comparable; say so in `Basis` or use `benchmarks.md`.
 - **Pilot and production mixed.** A pilot clock in the production table (or the reverse) breaks the trace scope; keep the two tables and ID ranges apart.
 - **Overconfidence.** `High` confidence on an estimate hides risk from G2 reviewers.
+- **Scaled rows with no mark.** A row set below the market references for the MVP but not marked `MVP-scaled` (and listed in section 6) reads as a shortfall in the quality review.
+- **Junction versus ambient.** AEC-Q100 grades are ambient ranges; a junction-temperature row belongs in Thermal with its own number.
 
 ## References
 
 - [S1] NXP product data sheet status table (Objective, Preliminary, Product), for example in the PN5331B3HN short data sheet: https://www.chipfind.net/static/pdf/nxp/pn5331b3hn.pdf
-- Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` §3 (trace chain), §4 (Spec table and header block), §6 (G2 `spec_valid`, `trace_complete`).
+- Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` §3 (trace chain), §4 (Spec table and header block), §6 (G2 `spec_valid`, `trace_complete`); amendment `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-update-1.md` §3 (layout v2), §4 (versioning), §5 (automotive), §8 (MVP examples and quality review).
+- AEC-Q100 temperature grades (ambient ranges): https://community.infineon.com/t5/Knowledge-Base-Articles/Meaning-of-AEC-Q100-KBA220733/ta-p/248018 ; ISO 26262-5 hardware metrics as tabulated by TI: https://www.ti.com/lit/SLOA294
 - Plugin research note: `${CLAUDE_PLUGIN_ROOT}/docs/research/references/npu-datasheets.md`, "What a production NPU datasheet must contain" and "Metrics an edge NPU requirements spec should pin down".
 - Plan: `${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, "Target chip envelope" (production envelope and pilot target).
 - MLPerf Client metrics: https://mlcommons.org/benchmarks/client/

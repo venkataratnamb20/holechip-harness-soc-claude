@@ -8,11 +8,11 @@ One or two sentences: where the project is and the single most important thing f
 
 ## Gates
 
-| Gate | Status | Mode | Decided | Record |
-| --- | --- | --- | --- | --- |
-| G0 Kickoff | | | | |
-| G1 Concept approval | | | | |
-| G2 Spec freeze | | | | |
+| Gate | Status | Mode | Decided | Record | Tag |
+| --- | --- | --- | --- | --- | --- |
+| G0 Kickoff | | | | | |
+| G1 Concept approval | | | | | |
+| G2 Spec freeze | | | | | |
 
 ## Next-gate blockers
 

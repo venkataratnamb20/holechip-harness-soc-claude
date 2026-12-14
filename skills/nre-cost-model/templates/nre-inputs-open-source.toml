@@ -2,7 +2,7 @@
 # project with an FPGA pilot, a recurring yearly course shuttle and no unit
 # revenue (business_model = open-source or academic in npu-state show --json).
 #
-# Copy to docs/business/nre-inputs.toml and replace every value. S1 is a
+# Copy to docs/product-research/concept/nre-inputs.toml and replace every value. S1 is a
 # published price (re-verify with the shuttle-selection skill); every [A#]
 # value is an illustrative EXAMPLE.
 #
@@ -13,7 +13,7 @@
 #     kits), next to one-off lines (course preparation)
 #   - [scenario.adoption]: cost per adopter instead of a break-even volume
 #
-# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/nre_model.py" docs/business/nre-inputs.toml
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/nre_model.py" docs/product-research/concept/nre-inputs.toml
 
 [meta]
 currency = "USD"

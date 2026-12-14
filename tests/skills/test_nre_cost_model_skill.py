@@ -22,8 +22,8 @@ def _lint():
 
 lint = _lint()
 SKILL = "nre-cost-model"
-OUTPUT = "docs/business/nre-cost-model.md"
-INPUTS = "docs/business/nre-inputs.toml"
+OUTPUT = "docs/product-research/concept/nre-cost-model.md"
+INPUTS = "docs/product-research/concept/nre-inputs.toml"
 
 
 def test_skill_follows_contract_conventions():
@@ -65,6 +65,7 @@ def test_reference_lists_every_cost_category_of_the_script():
         "IP licences",
         "Packaging",
         "Test",
+        "Qualification",
         "Boards",
         "Compute",
         "People",
@@ -101,3 +102,15 @@ def test_reference_covers_pilot_kinds_and_non_revenue_models():
     text = lint.reference_text(SKILL, "nre-cost-elements.md")
     for needle in ("fpga", "commercial-shuttle", "rounds", "minimum", "Cost per adopter"):
         assert needle in text, needle
+
+
+def test_template_is_versioned():
+    lint.assert_versioned(lint.template_text(SKILL, "nre-cost-model.md"), "nre-cost-model.md")
+
+
+def test_automotive_qualification_and_sky130_default():
+    text = lint.skill_text(SKILL)
+    for needle in ("Qualification", "AEC-Q100", "`automotive`", "sky130", "`shuttle`"):
+        assert needle in text, needle
+    reference = lint.reference_text(SKILL, "nre-cost-elements.md")
+    assert "**Qualification**" in reference and "AEC-Q100" in reference

@@ -49,7 +49,7 @@ The outputs of each sub-stage it runs (see `/npu:init`, `/npu:concept`, `/npu:co
    | Condition | Run next | Then |
    | --- | --- | --- |
    | No `.npu/state.json` | S0 (`init`) | stop at G0 |
-   | State exists, G0 not passed, `npu-gate check G0` fails | the rest of S0: `init` steps 2.3 to 5 only (never re-run `npu-state init`) | stop at G0 |
+   | State exists, G0 not passed, `npu-gate check G0` fails | the rest of S0: `npu-state begin S0 --command /npu:init`, then `init` steps 5 to 7 (never re-run `npu-state init`) | stop at G0 |
    | State exists, G0 not passed, `npu-gate check G0` green | nothing | stop at G0 |
    | G0 passed and `npu-gate check G1 --partial S1` fails | S1 (`concept`), then S2 (`compete`) | stop at G1 |
    | G0 passed, partial S1 check green, G1 not passed | S2 (`compete`) | stop at G1 |
@@ -60,14 +60,14 @@ The outputs of each sub-stage it runs (see `/npu:init`, `/npu:concept`, `/npu:co
 
 4. **Run each sub-stage** in order. Stage commands are user-invoked only, so you cannot call them as skills. For each one:
    1. Read its command file: `${CLAUDE_PLUGIN_ROOT}/skills/init/SKILL.md`, `${CLAUDE_PLUGIN_ROOT}/skills/concept/SKILL.md`, `${CLAUDE_PLUGIN_ROOT}/skills/compete/SKILL.md` or `${CLAUDE_PLUGIN_ROOT}/skills/requirements/SKILL.md`.
-   2. Follow its `## Procedure` exactly, steps 1 to 5. Run its step 1 yourself with the Bash tool (`npu-state show`), because the state-injection line in that file only runs when the user types the command. Wherever that file says `\$ARGUMENTS`, use the notes from this command's arguments (everything after the stage number); for `init`, pass on any `/npu:init` flags the user gave here (`--kind`, `--profile`, `--pdk`, `--pilot`, `--business-model`, `--as-of`, `--tracker`) and otherwise its defaults.
+   2. Follow its `## Procedure` exactly, every step (for `init` that includes asking the missing settings with `AskUserQuestion`). Run its step 1 yourself with the Bash tool (`npu-state show`), because the state-injection line in that file only runs when the user types the command. Wherever that file says `\$ARGUMENTS`, use the notes from this command's arguments (everything after the stage number); for `init`, pass on any `/npu:init` flags the user gave here (`--kind`, `--profile`, `--pdk`, `--pilot`, `--business-model`, `--as-of`, `--tracker`) and otherwise its defaults.
    3. If a sub-stage's entry check (`npu-state begin`) refuses (entry gate open, stage already closed, stage not built, or a different command active), stop and report its reason. A rerun of the same interrupted command resumes.
    4. S1 has no gate, so after `concept` finishes, go straight on to `compete`. If the partial S1 check is still red after the fix rounds, stop instead and report it.
 
 5. **Stop at the gate.** After the last sub-stage before a gate, stop. Do not run `npu-gate record` and do not review the gate yourself. Tell the user:
    - what ran and the files written;
    - the `npu-gate check G<n>` result;
-   - the command to close the gate: `/npu:gate G<n>` (configured mode) or `/npu:gate G<n> --mode approve`;
+   - the command to close the gate: `/npu:gate G<n>` (default `auto`; it approves, commits and tags the stage documents on a pass) or `/npu:gate G<n> --mode review` for an independent review;
    - that `/npu:stage 1` resumes after the gate passes.
 
 ## Quality checks

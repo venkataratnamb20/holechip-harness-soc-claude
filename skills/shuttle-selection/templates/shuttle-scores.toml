@@ -1,13 +1,13 @@
 # EXAMPLE scoring file for scripts/score_options.py (shuttle-selection skill).
 #
-# Copy to docs/business/shuttle-scores.toml and replace every value. Weights
+# Copy to docs/product-research/concept/shuttle-scores.toml and replace every value. Weights
 # are tagged judgements that sum to one; each option scores every criterion
 # with a whole number on the scale (1 to 5 by default) and names the tag behind
 # its scores. An option that fails a hard constraint (for example its deadline
 # is before the GDS-ready date, relative to as_of) gets excluded = "reason":
 # it is scored but not ranked. For an FPGA pilot, score FPGA boards the same way.
 #
-# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/score_options.py" docs/business/shuttle-scores.toml
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/score_options.py" docs/product-research/concept/shuttle-scores.toml
 
 [tags]
 A2 = "EXAMPLE: criterion weights agreed by the product manager and program manager; they sum to one."
@@ -43,21 +43,22 @@ weight = { value = 0.10, tag = "A2" }
 
 [[option]]
 id = "A"
-name = "EXAMPLE: Tiny Tapeout TTIHP27a"
+name = "EXAMPLE: Tiny Tapeout TTSKY27a (Sky130)"
 tag = "A3"
-scores = { "Deadline fit" = 5, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+scores = { "Deadline fit" = 4, "Area fit" = 5, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
 
 [[option]]
 id = "B"
-name = "EXAMPLE: IHP Free MPW (IHP-Open-DesignLib)"
+name = "EXAMPLE: ChipFoundry chipIgnite CI2705 (Sky130)"
 tag = "A3"
-scores = { "Deadline fit" = 2, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 2, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+scores = { "Deadline fit" = 4, "Area fit" = 2, "Cost per useful mm2" = 1, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
 
 [[option]]
 id = "C"
-name = "EXAMPLE: Europractice IHP SG13G2 open-source MPW"
+name = "EXAMPLE: Tiny Tapeout TTIHP27a (IHP SG13G2)"
 tag = "A3"
-scores = { "Deadline fit" = 2, "Area fit" = 4, "Cost per useful mm2" = 3, "Packaging and boards" = 2, "Terms" = 4, "Programme risk" = 4, "PDK fit" = 5 }
+scores = { "Deadline fit" = 1, "Area fit" = 3, "Cost per useful mm2" = 4, "Packaging and boards" = 5, "Terms" = 2, "Programme risk" = 4, "PDK fit" = 1 }
+excluded = "closes 2027-03-08, before the GDS-ready date, and a different PDK from the project"
 
 [[option]]
 id = "D"

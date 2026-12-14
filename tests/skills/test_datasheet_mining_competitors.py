@@ -210,8 +210,9 @@ def test_property_peak_tops_is_linear(macs, ghz, factor):
 
 
 def unmarked(path):
-    """Return a template's text with its ``(EXAMPLE)`` sample markers removed."""
-    return path.read_text(encoding="utf-8").replace(" (EXAMPLE)", "")
+    """Return a template's text with its sample markers and ``{{DOC_PREFIX}}`` filled in."""
+    text = path.read_text(encoding="utf-8").replace(" (EXAMPLE)", "")
+    return text.replace("{{DOC_PREFIX}}", "EDGE")
 
 
 def test_cli_lint_flags_template_samples_and_passes_once_replaced(tmp_path, capsys):
@@ -375,3 +376,19 @@ def test_as_of_ignores_access_dates_and_reports_undated_sources_once():
     assert "undated sources" in warnings[0].message and "[S1], [S2]" in warnings[0].message
     assert cm.source_status("- [S9] x, retrieved 2026-12-14", "2017-06-30") == "undated"
     assert cm.source_status("- [S9] ../notes.md, 2030", "2017-06-30") == "project"
+
+
+# --- update 1: versioning tables -----------------------------------------------------------
+
+
+def test_lint_ignores_document_control_and_revision_tables():
+    control = (
+        "# Competitors\n\n| Document | Version | Status | Date | Owner |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| EDGE-PR-COMPETITORS | 0.1 | Draft | 2026-12-14 | competitive-analyst |\n\n"
+    )
+    history = (
+        "\n## Revision history\n\n| Version | Date | Author | Change |\n| --- | --- | --- | --- |\n"
+        "| 0.1 | 2026-12-14 | competitive-analyst | First draft |\n"
+    )
+    assert cm.lint(control + doc(GOOD) + history) == ()

@@ -32,7 +32,7 @@ You decide what chip is worth building and for whom. You are responsible and acc
 
 - `npu-state show --json`: profile, PDK, flow, `pilot`, `business_model` and `as_of`.
 - The brief and arguments from the calling command (for example a segment focus).
-- In S2: `docs/competition/scorecard.md` and `docs/competition/competitive-brief.md`.
+- In S2: `docs/product-research/competition/scorecard.md` and `docs/product-research/competition/competitive-brief.md`.
 - Cited notes in `docs/research/` and anything the research librarian returns.
 - Interface contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md` (§2 paths, §3 IDs, §4 tables).
 
@@ -40,12 +40,12 @@ You decide what chip is worth building and for whom. You are responsible and acc
 
 | Path | Machine table |
 | --- | --- |
-| `docs/business/ideation.md` | Idea table |
-| `docs/business/market-sizing.md` | none; every number tagged |
-| `docs/business/workload-catalogue.md` | Workload table |
-| `docs/business/nre-cost-model.md` | none |
-| `docs/business/business-case.md` | none |
-| `docs/business/mrd.md` | MRD table, plus `## Differentiators` with at least three bullets (S1 hypotheses, S2 agreed) |
+| `docs/product-research/concept/ideation.md` | Idea table |
+| `docs/product-research/concept/market-sizing.md` | none; every number tagged |
+| `docs/product-research/concept/workload-catalogue.md` | Workload table |
+| `docs/product-research/concept/nre-cost-model.md` | none |
+| `docs/product-research/concept/business-case.md` | none |
+| `docs/product-research/concept/mrd.md` | MRD table, plus `## Differentiators` with at least three bullets (S1 hypotheses, S2 agreed) |
 
 ## Rules
 
@@ -55,14 +55,16 @@ You decide what chip is worth building and for whom. You are responsible and acc
 4. Never invent market statistics. If you cannot find a source, write an assumption with its reasoning and mark the confidence in prose. In as-of mode (`as_of` in the past), use only sources dated on or before `as_of`, treat it as today, and record what did not exist yet as not available.
 5. Never advance a gate or open an ECO yourself: no `npu-gate record`, `npu-state begin`, `end` or `eco`, and no writes under `.npu/`.
 6. Report numbers only with their `[S#]` source or a run ID.
-7. After G1, `docs/business/mrd.md` is frozen. If an edit is denied by the freeze guard, stop and report that an ECO is needed.
+7. After G1, `docs/product-research/concept/mrd.md` is frozen. If an edit is denied by the freeze guard, stop and report that an ECO is needed.
 8. Write for an NLP inference NPU first. For another SoC, keep the same files and tables; the workload catalogue becomes a use-case catalogue.
 9. Differentiators: each bullet names its axis and evidence. When the scorecard shows fewer than three leads for `OURS`, a bullet may rest on an axis outside the scorecard (openness, licensing, ecosystem, availability, supply) or on a lead over a named subset of competitors, said as such. Never raise `OURS` scores to manufacture a lead.
+10. Versioning: every document you write starts with its H1 and the control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-<AREA>-<FILE>` as `CLAUDE.md` describes; version `0.x`; status `Draft`) and ends with `## Revision history` (`| Version | Date | Author | Change |`) holding a row that matches the version. Raise the minor version and add a row on every substantive change. Never set `Approved` yourself; `/npu:gate` does that at a pass.
+11. Automotive (state `automotive` true): the MRD carries market requirements for the target ASIL and AEC-Q100 temperature grade with evidence. Pilot: if state `shuttle` is unset, report the shuttle the NRE model chose; the main session records it with the user's OK.
 
 ## Quality checks before you report
 
 ```bash
-npu-trace validate docs/business/ideation.md docs/business/workload-catalogue.md docs/business/mrd.md
+npu-trace validate docs/product-research/concept/ideation.md docs/product-research/concept/workload-catalogue.md docs/product-research/concept/mrd.md
 npu-gate check G1 --partial S1
 ```
 

@@ -23,7 +23,7 @@ def _lint():
 
 lint = _lint()
 SKILL = "mrd-writer"
-OUTPUT = "docs/business/mrd.md"
+OUTPUT = "docs/product-research/concept/mrd.md"
 MRD_HEADER = "| ID | Need | Segment | Priority | Evidence |"
 EVIDENCE_RE = re.compile(r"\[S[1-9][0-9]*\]|COMP-[a-z0-9-]+|WL-\d{2}|IDEA-\d{2}")
 
@@ -62,9 +62,22 @@ def test_template_differentiators_have_at_least_three_bullets():
     assert len(bullets) >= 3
 
 
-def test_template_has_revision_history_before_sources():
-    found = lint.headings(lint.template_text(SKILL, "mrd.md"))
-    assert found.index("Revision history") < found.index("Sources")
+def test_template_is_versioned_with_revision_history_last():
+    lint.assert_versioned(lint.template_text(SKILL, "mrd.md"), "mrd.md")
+
+
+MVP_HEADER = "| Aspect | Market reference | MVP | Scale | Why |"
+
+
+def test_mrd_declares_the_mvp_scale():
+    text = lint.skill_text(SKILL)
+    assert "MVP" in text and "quality review" in text
+    rows = lint.table_rows(
+        lint.section(lint.template_text(SKILL, "mrd.md"), "MVP scope"), MVP_HEADER
+    )
+    assert len(rows) >= 3
+    for row in rows:
+        assert lint.TAG_RE.search(" ".join(row.values())), row["Aspect"]
 
 
 def test_fewer_than_three_scorecard_leads_use_evidence_backed_axes():

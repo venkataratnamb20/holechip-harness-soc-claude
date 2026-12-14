@@ -46,7 +46,15 @@ HEADERS: dict[str, str] = {
     "interface": "| Interface | Type | Standard | Width/lanes | Rate | Purpose | Req |",
     "spec": "| ID | Category | Parameter | Min | Typ | Max | Unit | Conditions | Req |"
     " Basis | Confidence |",
+    # Document versioning (phase1-update-1 §4).
+    "doc_control": "| Document | Version | Status | Date | Owner |",
+    "revision": "| Version | Date | Author | Change |",
 }
+
+#: Layout v1 folders that skills must no longer name (phase1-update-1 §3).
+_V1_PATH = re.compile(r"(?<!product-research/)docs/(?:requirements|business|competition)/")
+_DOC_ID = re.compile(r"^[A-Z0-9]+(?:-[A-Z0-9]+)+$")
+_DOC_STATUS = ("Draft", "Review", "Approved", "Frozen")
 
 _FENCE = re.compile(r"^ {0,3}(?:`{3,}|~{3,})")
 _TAG = re.compile(r"\[[SA]\d+\]")
@@ -54,8 +62,15 @@ _DEFINED_TAG = re.compile(r"^\s*-\s*(\[[SA]\d+\])")
 _ALIGN = re.compile(r"^:?-+:?$")
 #: Template sample marker (shared interface decision: every sample row carries "EXAMPLE").
 _EXAMPLE_MARK = re.compile(r"\bEXAMPLE\b:?\s*")
-#: Markers the placeholder check flags in project files; templates must not use them either.
-_BAD_MARKERS = re.compile(r"\(example|<placeholder>|\(placeholder\)|\{\{", re.IGNORECASE)
+#: Document-ID prefix marker of the templates (phase1-update-1 §4); /npu:init records it.
+DOC_PREFIX = "{{DOC_PREFIX}}"
+#: Prefix a filled-in sample project uses in place of ``{{DOC_PREFIX}}``.
+SAMPLE_PREFIX = "NX1"
+#: Markers the placeholder check flags in project files; templates must not use them either
+#: (the ``{{DOC_PREFIX}}`` marker is the one allowed template field).
+_BAD_MARKERS = re.compile(
+    r"\(example|<placeholder>|\(placeholder\)|\{\{(?!DOC_PREFIX\}\})", re.IGNORECASE
+)
 #: Plugin-internal paths written without ``${CLAUDE_PLUGIN_ROOT}/`` (audit L17).
 _BARE_PLUGIN_PATH = re.compile(
     r"(?<!\{CLAUDE_PLUGIN_ROOT\}/)docs/(?:PLAN\.md|research/|dev/)|(?<![/\w])PLAN\.md"
@@ -203,15 +218,21 @@ def fill(text: str) -> str:
     """Simulate a filled-in project document by dropping the template's sample markers.
 
     ``EXAMPLE: Pilot tile`` becomes ``Pilot tile`` in every cell alike, so
-    parent links and IDs still match.
+    parent links and IDs still match, and ``{{DOC_PREFIX}}`` becomes the
+    sample project's prefix.
 
     Args:
         text: Template text.
 
     Returns:
-        The same text without ``EXAMPLE`` markers.
+        The same text without ``EXAMPLE`` markers or the prefix field.
     """
-    return _EXAMPLE_MARK.sub("", text)
+    return _EXAMPLE_MARK.sub("", text).replace(DOC_PREFIX, SAMPLE_PREFIX)
+
+
+def document_id(spec: SkillSpec) -> str:
+    """Template document ID: ``{{DOC_PREFIX}}-PR-<FILE>``, FILE the output stem upper-cased."""
+    return f"{DOC_PREFIX}-PR-{Path(spec.output).stem.upper()}"
 
 
 def bundle_files(spec: SkillSpec) -> list[Path]:
@@ -318,6 +339,43 @@ def check_plugin_paths_prefixed(spec: SkillSpec) -> None:
     assert "CLAUDE_PLUGIN_ROOT" not in spec.template_text
 
 
+def check_v2_paths_only(spec: SkillSpec) -> None:
+    """Skill, templates and references name only layout-v2 product-research paths."""
+    for path in bundle_files(spec):
+        match = _V1_PATH.search(path.read_text(encoding="utf-8"))
+        assert match is None, f"{path.name}: {match.group(0) if match else ''}"
+    assert spec.output.startswith("docs/product-research/requirements/")
+
+
+def check_template_versioning(spec: SkillSpec) -> None:
+    """H1, then the document control table; ends with a matching revision history.
+
+    The Document cell is exactly ``{{DOC_PREFIX}}-PR-<FILE>`` with no
+    ``EXAMPLE`` marker (phase1-update-1 §4); the SKILL names the same ID.
+    """
+    text = spec.template_text
+    lines = [line for line in body_lines(text) if line.strip()]
+    assert lines[0].startswith("# "), lines[0]
+    assert lines[1] == HEADERS["doc_control"], lines[1]
+    (control,) = rows(text, "doc_control")
+    assert control[0] == document_id(spec), control[0]
+    assert document_id(spec) in spec.skill_text
+    document, version, status, date, owner = rows(fill(text), "doc_control")[0]
+    assert _DOC_ID.match(document), document
+    assert re.fullmatch(r"\d+\.\d+", version), version
+    assert status in _DOC_STATUS and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) and owner
+    assert level2(text)[-1] == "Revision history"
+    history = rows("\n".join(section(text, "Revision history")), "revision")
+    assert history and version in [row[0] for row in history]
+    assert all(any("EXAMPLE" in cell for cell in row) for row in history)
+
+
+def check_template_passes_versioning_lib(spec: SkillSpec) -> None:
+    """The plugin's ``docs_versioned`` rules (lib/npu_harness/versioning) accept the filled file."""
+    versioning = pytest.importorskip("npu_harness.versioning")
+    assert versioning.problems(spec.output, fill(spec.template_text)) == ()
+
+
 def check_reads_state(spec: SkillSpec) -> None:
     """The skill reads the project state, including the pilot kind."""
     text = spec.skill_text
@@ -379,6 +437,9 @@ COMMON_CHECKS: tuple[Callable[[SkillSpec], None], ...] = (
     check_template_rows_marked_example,
     check_template_marker_style,
     check_plugin_paths_prefixed,
+    check_v2_paths_only,
+    check_template_versioning,
+    check_template_passes_versioning_lib,
     check_reads_state,
     check_template_tags,
     check_template_no_placeholders,

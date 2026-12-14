@@ -1,6 +1,10 @@
 # Benchmarks: <product name>
 
-Project: <project> · Segment: <segment from the MRD> · Revision: r1 · Date: <YYYY-MM-DD> · Owner: competitive-analyst
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-BENCHMARKS | 0.1 | Draft | <YYYY-MM-DD> | competitive-analyst |
+
+Project: <project> · Segment: <segment from the MRD> · As of: <as_of from npu-state show --json>
 
 <!-- Template from the benchmark-normalization skill. The rows of the Benchmark
      table are EXAMPLE rows: real vendor claims, checked against the cited pages
@@ -53,3 +57,9 @@ Project: <project> · Segment: <segment from the MRD> · Revision: r1 · Date: <
 
 - [A1] Normalized = Result ÷ the 2.5 W typical power of COMP-hailo-10h [S2]; the power was not measured during this workload, so the value is indicative only and the row drops from Medium to Low.
 - [A2] Normalized = 14 tokens/s ÷ the 6.5 W typical power of COMP-nxp-ara240 [S3]; same caveat as [A1].
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | <YYYY-MM-DD> | competitive-analyst | First draft (EXAMPLE) |

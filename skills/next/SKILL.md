@@ -35,15 +35,15 @@ A short answer in chat: the recommended command, why, and what it will produce. 
 
    | Situation | Recommend |
    | --- | --- |
-   | No `.npu/state.json` | `/npu:init` (with `--pdk`, `--profile` if the defaults ihp-sg13g2 and edge do not fit) |
+   | No `.npu/state.json` | `/npu:init` (it asks for segment, PDK and shuttle, tile size, tracker, automotive and EDA vendor when they are not passed) |
    | A command is active (`active` not null) | Resume or finish that command; if it was interrupted, rerun it |
    | Stage S0, `npu-gate check G0` red | `/npu:doctor --write-lock` if the lock is missing; otherwise rerun the missing S0 step (`/npu:stage 1` resumes it) |
    | Stage S0, G0 checks green, G0 open | `/npu:gate G0` |
    | G0 passed, `npu-gate check G1 --partial S1` red | `/npu:concept` |
    | S1 partial green, S2 files missing or G1 red | `/npu:compete` |
-   | G1 checks green, G1 open | `/npu:gate G1` (review) or `/npu:gate G1 --mode approve` |
+   | G1 checks green, G1 open | `/npu:gate G1` (default `auto`: you answer the human items; then approve, commit and tag) |
    | G1 passed, G2 red | `/npu:requirements` |
-   | G2 checks green, G2 open | `/npu:gate G2 --mode approve` |
+   | G2 checks green, G2 open | `/npu:gate G2` (default `auto`, including the change-control question) or `--mode review` for an independent review first |
    | G2 passed | Main stage 1 is complete; main stage 2 (`/npu:arch`) is not built yet (Phase 2+). Meanwhile: `/npu:status --write`, `/npu:risk review`, `/npu:review <file>` |
 
    Run `npu-gate check` for the gate in question if the context block does not already show its result.

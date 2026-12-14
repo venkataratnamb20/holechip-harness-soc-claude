@@ -35,13 +35,13 @@ Facts for `interface-spec`, with sources. Source tags [S#] refer to the list at 
 | Project ports | `ui_in[7:0]` dedicated inputs, `uo_out[7:0]` dedicated outputs, `uio_in[7:0]`, `uio_out[7:0]` and `uio_oe[7:0]` (active-high output enable) for the bidirectional pins, plus `ena`, `clk` and `rst_n` (active low) | [S4] |
 | IO count | 26 IO pins: clk, rst_n, 8 inputs, 8 outputs, 8 bidirectional | [S5] |
 | Pad limits | Maximum output frequency 33 MHz, maximum input frequency 66 MHz, 4 mA drive, IO supply 1.71 V to 5.5 V, inputs not 5 V tolerant; these figures are for the sky130 pad | [S5] |
-| Clock | From outside the chip; the demo board's RP2040 generates it; estimated project limit around 66 MHz from the sky130 pad rating; no IHP figure on that page | [S6] |
-| Tile size and shapes | A single IHP tile is about 202 × 155 µm; valid shapes 1x1 to 8x4 | [S7] |
+| Clock | From outside the chip; the demo board's RP2040 generates it; estimated project limit around 66 MHz from the sky130 pad rating | [S6] |
+| Tile size and shapes | Sky130 (default PDK): a single tile is about 167 × 108 µm, valid shapes 1x1 to 8x2 [S7]; IHP: about 202 × 155 µm, shapes up to 8x4 [S11] | [S7], [S11] |
 | Analog | Up to 6 analog pins `ua[0]`–`ua[5]`, used in order; analog projects are two tiles high | [S8] |
 | Peripherals | SPI, UART, I2C and QSPI Pmod pinouts use `uio[0]`–`uio[7]` | [S9] |
 | External memory | QSPI Pmod with a 16 MB flash and two 8 MB PSRAM chips; SPI RAM through the RP2040 (64 kB, slowest option) | [S10] |
 
-**Design consequence.** The pilot's whole host link, debug access, status and clocking must fit in 24 user pins plus clock and reset. A serial host link (SPI target on `uio`) leaves the dedicated inputs and outputs for mode, handshake and status. For any IHP-specific pad limit not on these pages, write an `[A#]` assumption and an open item.
+**Design consequence.** The pilot's whole host link, debug access, status and clocking must fit in 24 user pins plus clock and reset. A serial host link (SPI target on `uio`) leaves the dedicated inputs and outputs for mode, handshake and status. On a shuttle whose pads differ from sky130 (for example IHP), for any pad limit not on these pages write an `[A#]` assumption and an open item.
 
 ## 5. Microcontroller and root-of-trust peripherals
 
@@ -68,10 +68,11 @@ For every bus the chip exposes or masters (AXI, APB, OBI, TileLink), also record
 - [S1] D. Das Sharma, "What's the Difference Going from PCIe 3.0 to PCIe 6.0?", Electronic Design, 2020, https://www.electronicdesign.com/industrial-automation/article/21136215/whats-the-difference-going-from-pcie-30-to-pcie-60
 - [S2] JEDEC JESD209-5B announcement, Business Wire, https://www.businesswire.com/news/home/20210728005691/en/JEDEC-Publishes-New-and-Updated-Standards-for-Low-Power-Memory-Devices-Used-in-5G-and-AI-Applications
 - [S3] M. Williams, "Low Pin-count Debug Interfaces for Multi-device Systems", ARM, 2009, https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Low_Pin-Count_Debug_Interfaces_for_Multi-device_Systems.pdf
-- [S4] Tiny Tapeout IHP template, `src/project.v`, https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/src/project.v
+- [S4] Tiny Tapeout Sky130 template, `src/project.v`, https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/src/project.v
 - [S5] Tiny Tapeout GPIO specification, https://tinytapeout.com/specs/gpio
 - [S6] Tiny Tapeout clock specification, https://tinytapeout.com/specs/clock/
-- [S7] Tiny Tapeout IHP template, `info.yaml`, https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml
+- [S7] Tiny Tapeout Sky130 template, `info.yaml` ("A single tile is about 167x108 uM"), https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/info.yaml
 - [S8] Tiny Tapeout analog specification, https://tinytapeout.com/specs/analog/
 - [S9] Tiny Tapeout Pmod pinouts, https://tinytapeout.com/specs/pinouts/
 - [S10] Tiny Tapeout memory specification, https://tinytapeout.com/specs/memory/
+- [S11] Tiny Tapeout IHP template, `info.yaml` ("A single tile is about 202x155 uM"), https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/info.yaml

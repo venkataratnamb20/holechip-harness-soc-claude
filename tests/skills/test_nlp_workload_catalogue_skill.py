@@ -23,7 +23,7 @@ def _lint():
 
 lint = _lint()
 SKILL = "nlp-workload-catalogue"
-OUTPUT = "docs/business/workload-catalogue.md"
+OUTPUT = "docs/product-research/concept/workload-catalogue.md"
 WORKLOAD_HEADER = (
     "| ID | Workload | Model | Params | Precision | Seq in | Seq out | Batch | Metric | Target "
     "| Source |"
@@ -131,3 +131,16 @@ def test_non_ml_socs_rank_conflicting_success_criteria_and_size_memory():
 def test_reference_explains_the_as_of_citation_fallback():
     text = lint.reference_text(SKILL, "mlperf-and-reference-models.md")
     assert "dates the fact" in text and "confidence one step" in text
+
+
+def test_template_is_versioned():
+    lint.assert_versioned(
+        lint.template_text(SKILL, "workload-catalogue.md"), "workload-catalogue.md"
+    )
+
+
+def test_automotive_workloads_are_covered():
+    text = lint.skill_text(SKILL)
+    assert "`automotive`" in text and "AEC-Q100" in text
+    reference = lint.reference_text(SKILL, "mlperf-and-reference-models.md")
+    assert "Automotive" in reference and "Grade 1" in reference

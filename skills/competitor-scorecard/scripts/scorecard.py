@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Weighted competitor scorecard: validate, total, rank, gap and position.
 
-Reads the Scorecard machine table of ``docs/competition/scorecard.md``
+Reads the Scorecard machine table of ``docs/product-research/competition/scorecard.md``
 (contract section 4: ``| Criterion | Weight | <COMP- IDs...> | OURS |``) and:
 
 * checks that weights are non-negative and sum to 1.00 +/- 0.01, that scores
@@ -28,11 +28,11 @@ Standard library only (Python >= 3.11). Pure functions do the work; ``main``
 and the ``_read``/``_write`` helpers are the only I/O.
 
 Example:
-    python3 scorecard.py check docs/competition/scorecard.md
-    python3 scorecard.py totals docs/competition/scorecard.md \
-        --competitors docs/competition/competitors.md --write
-    python3 scorecard.py gaps docs/competition/scorecard.md
-    python3 scorecard.py quadrant docs/competition/scorecard.md --x Energy --y LLM
+    python3 scorecard.py check docs/product-research/competition/scorecard.md
+    python3 scorecard.py totals docs/product-research/competition/scorecard.md \
+        --competitors docs/product-research/competition/competitors.md --write
+    python3 scorecard.py gaps docs/product-research/competition/scorecard.md
+    python3 scorecard.py quadrant docs/product-research/competition/scorecard.md --x Energy --y LLM
 """
 
 from __future__ import annotations
@@ -69,6 +69,9 @@ PROFILES: tuple[str, ...] = ("edge", "client", "datacenter", "embedded")
 SCORECARD_PREFIX = ("Criterion", "Weight")
 EVIDENCE_PREFIX = ("Product", "Confidence")
 MULTIPLIER_HEADER = ("Confidence", "Multiplier")
+MVP_HEADER = ("Criterion", "MVP scaled", "Normalised basis")
+#: Criteria an automotive ADAS scorecard must name (ISO 26262 ASIL, AEC-Q100 grade).
+AUTOMOTIVE_TERMS: tuple[str, ...] = ("ASIL", "AEC-Q100")
 COMPETITOR_HEADER = (
     "ID",
     "Vendor",
@@ -563,6 +566,59 @@ def profile_from_state(state_json: str) -> str | None:
     return profile.casefold() if isinstance(profile, str) else None
 
 
+def automotive_from_state(state_json: str) -> bool:
+    """Read the ``automotive`` flag from ``.npu/state.json`` text.
+
+    Args:
+        state_json: The file's text.
+
+    Returns:
+        True only when the flag is the JSON value ``true``.
+    """
+    try:
+        state = json.loads(state_json)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(state, dict) and state.get("automotive") is True
+
+
+def missing_automotive_criteria(card: Scorecard) -> tuple[str, ...]:
+    """Return the automotive criteria the scorecard lacks.
+
+    An automotive ADAS scorecard needs a criterion naming ASIL capability and
+    one naming the AEC-Q100 grade.
+
+    Args:
+        card: The scorecard.
+
+    Returns:
+        ``ASIL`` and/or ``AEC-Q100`` when no criterion mentions them.
+    """
+    names = " ".join(c.name for c in card.criteria).casefold()
+    return tuple(term for term in AUTOMOTIVE_TERMS if term.casefold() not in names)
+
+
+def parse_mvp(text: str) -> dict[str, str]:
+    """Read the criteria the MVP scales on purpose.
+
+    Table ``| Criterion | MVP scaled | Normalised basis |`` (from the MRD's
+    MVP scale): rows with ``yes`` mark a deliberate MVP scaling.
+
+    Args:
+        text: The scorecard document.
+
+    Returns:
+        Criterion key to the normalised basis (for example ``per W``).
+    """
+    return {
+        criterion_key(row[0]): row[2]
+        for header, rows in iter_tables(text)
+        if header == MVP_HEADER
+        for row in rows
+        if row[1].casefold() in ("yes", "true", "y")
+    }
+
+
 # --- Validation ------------------------------------------------------------------
 
 
@@ -742,12 +798,18 @@ def adjusted_totals(
     return tuple(sorted(totals, key=lambda t: (-t.adjusted, t.product)))
 
 
-def gaps(card: Scorecard, band: float = DEFAULT_BAND) -> tuple[Gap, ...]:
+def gaps(
+    card: Scorecard,
+    band: float = DEFAULT_BAND,
+    mvp_scaled: Mapping[str, str] | None = None,
+) -> tuple[Gap, ...]:
     """Compare OURS with the best competitor on every criterion.
 
     Args:
         card: The scorecard.
         band: Lead or lag (score points) needed for ``Lead`` or ``Gap``.
+        mvp_scaled: Criterion keys the MVP scales on purpose (see
+            :func:`parse_mvp`); a gap there is ``Gap (MVP scale)``.
 
     Returns:
         One gap per criterion, in document order.
@@ -755,6 +817,7 @@ def gaps(card: Scorecard, band: float = DEFAULT_BAND) -> tuple[Gap, ...]:
     Raises:
         ScorecardError: When the card has no OURS column or no competitor.
     """
+    scaled = mvp_scaled or {}
     if OURS not in card.products or len(card.products) < 2:
         raise ScorecardError("gap analysis needs OURS and at least one competitor")
     ours_index = card.products.index(OURS)
@@ -764,6 +827,8 @@ def gaps(card: Scorecard, band: float = DEFAULT_BAND) -> tuple[Gap, ...]:
         best_index = max(rivals, key=lambda i: (c.scores[i], -i))
         delta = c.scores[ours_index] - c.scores[best_index]
         verdict = "Lead" if delta >= band - 1e-9 else "Gap" if delta <= -band + 1e-9 else "Parity"
+        if verdict == "Gap" and criterion_key(c.name) in scaled:
+            verdict = "Gap (MVP scale)"
         found.append(
             Gap(
                 c.name,
@@ -1190,13 +1255,22 @@ def _run(args: argparse.Namespace) -> int:
         return 0
     text = _read(args.path)
     if args.command == "gaps":
-        found = gaps(parse_scorecard(text), args.band)
+        scaled = parse_mvp(text)
+        found = gaps(parse_scorecard(text), args.band, scaled)
         leads = differentiators(found)
         print(render_gaps(found))
         print(f"Candidate differentiators (OURS leads the best competitor by >= {args.band:g}):")
         print(
             "\n".join(f"- {g.criterion} (+{g.gap:g} vs {g.best_product})" for g in leads) or "none"
         )
+        deliberate = [
+            f"- {g.criterion} ({scaled[criterion_key(g.criterion)]})"
+            for g in found
+            if g.verdict == "Gap (MVP scale)"
+        ]
+        if deliberate:
+            print("\nDeliberate MVP scaling (compare these on the normalised basis):")
+            print("\n".join(deliberate))
         return 0
     if args.command == "quadrant":
         print(quadrant_chart(parse_scorecard(text), args.x, args.y, args.title), end="")
@@ -1226,6 +1300,13 @@ def _run(args: argparse.Namespace) -> int:
         if section_text(text, TOTALS_HEADING) != section_text(section, TOTALS_HEADING):
             print(f"warning: {TOTALS_HEADING} is stale (run: scorecard.py totals --write)")
         card = parse_scorecard(text)
+        automotive = state.is_file() and automotive_from_state(_read(str(state)))
+        missing = missing_automotive_criteria(card) if automotive else ()
+        if missing:
+            print(
+                "warning: the automotive profile is on but no criterion names "
+                f"{' or '.join(missing)}; use the automotive ADAS criteria set"
+            )
         print(f"ok: {len(card.criteria)} criteria, {len(card.products)} products")
         return 0
     if errors:

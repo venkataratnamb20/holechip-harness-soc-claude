@@ -43,8 +43,8 @@ br = _load()
 
 
 def write_project(root: Path, rows: list[str], srs_ids: tuple[str, ...] = ()) -> Path:
-    """Write docs/requirements/ppa-budget.md (and srs.md when IDs are given)."""
-    req = root / "docs" / "requirements"
+    """Write docs/product-research/requirements/ppa-budget.md (and srs.md when IDs are given)."""
+    req = root / "docs" / "product-research" / "requirements"
     req.mkdir(parents=True)
     (req / "ppa-budget.md").write_text("\n".join(["# PPA budget", "", HEADER, DELIM, *rows, ""]))
     if srs_ids:
@@ -80,7 +80,7 @@ def test_main_default_path_under_project_dir(tmp_path, capsys):
     assert br.main(["--project-dir", str(project)]) == 0
     out = capsys.readouterr().out
     assert "PASS" in out
-    assert "docs/requirements/ppa-budget.md" in out
+    assert "docs/product-research/requirements/ppa-budget.md" in out
 
 
 def test_main_uses_claude_project_dir(tmp_path, capsys, monkeypatch):
@@ -91,7 +91,7 @@ def test_main_uses_claude_project_dir(tmp_path, capsys, monkeypatch):
 
 def test_main_absolute_path_and_violation(tmp_path, capsys):
     project = write_project(tmp_path, BAD_ROWS)
-    path = project / "docs" / "requirements" / "ppa-budget.md"
+    path = project / "docs" / "product-research" / "requirements" / "ppa-budget.md"
     assert br.main([str(path)]) == 1
     out = capsys.readouterr().out
     assert "FAIL" in out
@@ -110,11 +110,16 @@ def test_main_json(tmp_path, capsys):
 
 def test_main_srs_cross_check(tmp_path, capsys):
     project = write_project(tmp_path, GOOD_ROWS, srs_ids=("REQ-PWR-002",))
-    args = ["--project-dir", str(project), "--srs", "docs/requirements/srs.md"]
+    args = ["--project-dir", str(project), "--srs", "docs/product-research/requirements/srs.md"]
     assert br.main(args) == 1
     assert "REQ-PWR-001" in capsys.readouterr().out
     write_project(tmp_path / "second", GOOD_ROWS, srs_ids=("REQ-PWR-001",))
-    second = ["--project-dir", str(tmp_path / "second"), "--srs", "docs/requirements/srs.md"]
+    second = [
+        "--project-dir",
+        str(tmp_path / "second"),
+        "--srs",
+        "docs/product-research/requirements/srs.md",
+    ]
     assert br.main(second) == 0
 
 

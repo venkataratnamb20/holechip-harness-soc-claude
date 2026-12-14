@@ -36,6 +36,16 @@ PLUGIN_INTERNAL_RE = re.compile(
     r"(?<![\w}/])docs/(?:PLAN\.md|dev/|research/(?:competition|references|harness|lifecycle)/)"
 )
 HEADER_PLACEHOLDER_RE = re.compile(r"\((?:YYYY-MM-DD|product working name|project name)")
+# Layout v1 folders are gone (update-1 §3); only docs/product-research/... is allowed.
+V1_PATH_RE = re.compile(r"(?<![\w-])docs/(?:business|competition|requirements)/")
+CONTROL_HEADER = "| Document | Version | Status | Date | Owner |"
+REVISION_HEADER = "| Version | Date | Author | Change |"
+DOC_ID_RE = re.compile(r"^[A-Z0-9]+(-[A-Z0-9]+)+$")
+DOC_PREFIX = "{{DOC_PREFIX}}"
+LEGACY_DOC_ID_RE = re.compile(r"EXAMPLE-PR-|<PROJECT>-PR")
+VERSION_RE = re.compile(r"^\d+\.\d+$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+STATUSES = {"Draft", "Review", "Approved", "Frozen"}
 MAX_LINES = 500
 
 
@@ -144,8 +154,9 @@ def untagged_number_lines(text: str, ignore_headers: tuple[str, ...] = ()) -> li
     """
     body = re.sub(r"<!--.*?-->", "", strip_code(text), flags=re.DOTALL)
     body = re.split(r"^## (?:Sources|Assumptions)\s*$", body, flags=re.MULTILINE)[0]
+    headers = (*ignore_headers, CONTROL_HEADER, REVISION_HEADER)
     ignored_rows = {
-        " | ".join(row.values()) for header in ignore_headers for row in table_rows(text, header)
+        " | ".join(row.values()) for header in headers for row in table_rows(text, header)
     }
     problems = []
     for line in body.splitlines():
@@ -202,6 +213,21 @@ def assert_skill_shape(
     assert "npu-state show --json" in text, "read as_of, pilot and business_model from state"
     assert "as_of" in text, "as-of mode: sources and options dated on or before as_of"
     assert "Research budget" in text, "research-budget rule"
+    skill_files = [path for path in (SKILLS / skill).rglob("*") if path.is_file()]
+    for path in skill_files:
+        if path.suffix in {".md", ".toml", ".py"}:
+            content = path.read_text(encoding="utf-8")
+            assert not V1_PATH_RE.search(content), f"layout v1 path in {path.name}"
+            assert not LEGACY_DOC_ID_RE.search(content), f"old document ID form in {path.name}"
+    for needle in (
+        "document control table",
+        f"`{DOC_PREFIX}-PR-",
+        "`0.1`",
+        "`Draft`",
+        "`Approved`",
+        "Revision history",
+    ):
+        assert needle in text, f"versioning rule needs {needle!r}"
     # As-of fallback when no archived copy can be fetched (round-2 eval follow-up).
     assert "archived copy" in text and "dates the fact" in text, "as-of citation fallback"
     assert "confidence one step" in text, "lower confidence when the page does not date the fact"
@@ -251,6 +277,50 @@ def sample_rows_without_example(text: str) -> list[str]:
         is_row = stripped.startswith("|") and not set(stripped) <= {"|", "-", " ", ":"}
         following = lines[index + 1].strip() if index + 1 < len(lines) else ""
         is_header = following.startswith("|") and set(following) <= {"|", "-", " ", ":"}
-        if is_row and not is_header and "EXAMPLE" not in stripped:
+        is_control = stripped.startswith(f"| {DOC_PREFIX}-")
+        if is_row and not is_header and not is_control and "EXAMPLE" not in stripped:
             problems.append(stripped)
     return problems
+
+
+def doc_id_for(file_name: str) -> str:
+    """Return the template Document ID for a product-research file (update-1 §4).
+
+    Args:
+        file_name: The document's file name, e.g. ``business-case.md``.
+
+    Returns:
+        ``{{DOC_PREFIX}}-PR-<FILE>``, FILE being the stem upper-cased with its
+        hyphens kept, e.g. ``{{DOC_PREFIX}}-PR-BUSINESS-CASE``.
+    """
+    return f"{DOC_PREFIX}-PR-{Path(file_name).stem.upper()}"
+
+
+def assert_versioned(text: str, file_name: str) -> None:
+    """Assert the update-1 §4 document control table and revision history.
+
+    The H1 comes first, then the control table, whose Document cell is
+    ``{{DOC_PREFIX}}-PR-<FILE>`` (the ``{{`` placeholder marks the sample row);
+    the last section is ``## Revision history`` with a row whose Version
+    equals the control table's Version.
+
+    Args:
+        text: The template text.
+        file_name: The file name the template is written to in a project.
+    """
+    lines = [line for line in text.splitlines() if line.strip()]
+    assert lines[0].startswith("# "), "the template must start with its H1"
+    assert lines[1].strip() == CONTROL_HEADER, "the control table must follow the H1"
+    control = table_rows(text, CONTROL_HEADER)
+    assert len(control) == 1, "exactly one control row"
+    row = control[0]
+    assert row["Document"] == doc_id_for(file_name), row["Document"]
+    assert DOC_ID_RE.match(row["Document"].replace(DOC_PREFIX, "EDGELLMM2")), row["Document"]
+    assert VERSION_RE.match(row["Version"]) and row["Version"] == "0.1"
+    assert row["Status"] in STATUSES and row["Status"] == "Draft"
+    assert DATE_RE.match(row["Date"]) and row["Owner"]
+    assert headings(text)[-1] == "Revision history", "Revision history must be the last section"
+    history = table_rows(section(text, "Revision history"), REVISION_HEADER)
+    assert history, "revision history needs at least one row"
+    assert any(entry["Version"] == row["Version"] for entry in history)
+    assert all("EXAMPLE" in " ".join(entry.values()) for entry in history)

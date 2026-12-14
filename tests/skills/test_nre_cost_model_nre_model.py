@@ -650,3 +650,26 @@ def test_property_rounds_and_minimum_scale_costs(rounds, quantity, minimum):
     assert math.isclose(
         result.cost, max(quantity, minimum) * 10.0 * rounds, rel_tol=1e-12, abs_tol=1e-9
     )
+
+
+# --- automotive qualification (AEC-Q100) --------------------------------------------
+
+
+def test_qualification_is_a_cost_category_after_test():
+    assert "Qualification" in nre.CATEGORIES
+    assert nre.CATEGORIES.index("Qualification") == nre.CATEGORIES.index("Test") + 1
+    qual = line("Qualification", "AEC-Q100 stress tests", quantity=1, unit_cost=5000.0)
+    model = nre.parse_model(model_data(scenario=[scenario(line=[line(), qual])]))
+    result = nre.evaluate_scenario(model, model.scenarios[0])
+    assert result.by_category == (("Silicon", 1000.0), ("Qualification", 5000.0))
+
+
+def test_break_even_is_at_least_one_unit_for_any_positive_nre():
+    economics = nre.Economics(nre.Tagged(3113.0, ("A4",)), nre.Tagged(0.0, ("A5",)))
+    assert nre.break_even_units(1.5561285848141932e-06, economics)[0] == 1
+
+
+def test_break_even_ignores_floating_point_noise():
+    # 0.07 / 0.01 evaluates to 7.000000000000001, so a bare ceil gives 8.
+    economics = nre.Economics(nre.Tagged(0.01, ("A4",)), nre.Tagged(0.0, ("A5",)))
+    assert nre.break_even_units(0.07, economics)[0] == 7

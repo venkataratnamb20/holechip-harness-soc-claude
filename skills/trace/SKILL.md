@@ -18,14 +18,14 @@ Show whether every market need reaches a verifiable requirement and a spec-sheet
 
 - Arguments: `$ARGUMENTS`
   - An ID (`MR-NNN`, `PR-NNN`, `REQ-<AREA>-NNN`, `SPEC-NNN`): show that ID's chain.
-  - `--write`: regenerate `docs/requirements/traceability.md`.
+  - `--write`: regenerate `docs/product-research/requirements/traceability.md`.
   - `--fix`: delegate repairs to the requirements engineer.
-- `docs/business/mrd.md` and `docs/requirements/*.md`.
+- `docs/product-research/concept/mrd.md` and `docs/product-research/requirements/*.md`.
 
 ## Outputs
 
 - Chat report (default).
-- With `--write`: `docs/requirements/traceability.md` via `npu-trace matrix --write`.
+- With `--write`: `docs/product-research/requirements/traceability.md` via `npu-trace matrix --write`.
 - With `--fix`: edits by `npu:requirements-engineer` (and `npu:chief-architect` for spec rows) to the requirement files.
 
 ## Procedure
@@ -38,9 +38,9 @@ Show whether every market need reaches a verifiable requirement and a spec-sheet
 
    !`npu-trace matrix || echo "npu-trace matrix reported dangling references or uncovered MRs (see above)."`
 
-2. **One ID.** If the arguments name an ID, run `grep -n '<ID>' docs/business/mrd.md docs/requirements/*.md` and show the chain `MR → PR → REQ → SPEC` with `path:line` for each hop and the missing hop, if any.
+2. **One ID.** If the arguments name an ID, run `grep -n '<ID>' docs/product-research/concept/mrd.md docs/product-research/requirements/*.md` and show the chain `MR → PR → REQ → SPEC` with `path:line` for each hop and the missing hop, if any.
 3. **Explain the findings** with the table in the `traceability-matrix` skill: for each dangling reference, uncovered MR, orphan SPEC row and warning, give the fix and the owner.
-4. **`--fix`.** Check `npu-state show` for frozen paths first: if `docs/requirements/**` is frozen (after G2) and no open ECO lists the files, stop and say an ECO is needed; with the user's approval, open it with `npu-state eco open --paths <files> --reason "<why>"` (the harness asks them to confirm) and close it with `npu-state eco close ECO-NNN` after the fix. Otherwise delegate to `npu:requirements-engineer` (Agent tool, `subagent_type: "npu:requirements-engineer"`) with the matrix output and the instruction to fix the gaps per the `traceability-matrix` skill, asking `npu:chief-architect` for spec-row changes, then rerun `npu-trace matrix`.
+4. **`--fix`.** Check `npu-state show` for frozen paths first: if `docs/product-research/**` is frozen (after G2) and no open ECO lists the files, stop and say an ECO is needed; with the user's approval, open it with `npu-state eco open --paths <files> --reason "<why>"` (the harness asks them to confirm) and close it with `npu-state eco close ECO-NNN` after the fix. Otherwise delegate to `npu:requirements-engineer` (Agent tool, `subagent_type: "npu:requirements-engineer"`) with the matrix output and the instruction to fix the gaps per the `traceability-matrix` skill, asking `npu:chief-architect` for spec-row changes, then rerun `npu-trace matrix`.
 5. **`--write`.** Same frozen-path check, then run `npu-trace matrix --write` and show the result.
 6. **Report**: counts of dangling references, uncovered MRs, orphan SPEC rows and warnings; what changed, if anything; whether `trace_complete` would now pass (`npu-gate check G2` once S3 files exist).
 

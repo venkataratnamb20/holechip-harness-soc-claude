@@ -32,11 +32,11 @@ def _load():
 chk = _load()
 SPEC = chk.SkillSpec(
     name="system-requirements-spec",
-    output="docs/requirements/srs.md",
+    output="docs/product-research/requirements/srs.md",
     table="srs",
     template="srs.md",
     commands=(
-        "npu-trace validate docs/requirements/srs.md",
+        "npu-trace validate docs/product-research/requirements/srs.md",
         "npu-trace matrix --write",
         "npu-gate check G2",
     ),
@@ -139,6 +139,66 @@ def test_architecture_parameter_checklist_carries_s1_choices():
         assert word in procedure, word
 
 
+AUTOMOTIVE = SPEC.folder / "references" / "automotive-safety.md"
+
+
+def test_automotive_profile_is_covered_in_the_skill():
+    """phase1-update-1 §5: SAF area, Safety spec rows and the G2 automotive check."""
+    text = SPEC.skill_text
+    for word in ("`automotive`", "REQ-SAF", "ASIL", "AEC-Q100", "`automotive_requirements`"):
+        assert word in text, word
+    assert "${CLAUDE_SKILL_DIR}/references/automotive-safety.md" in text
+
+
+def test_automotive_reference_has_verified_thresholds_and_valid_rows():
+    text = AUTOMOTIVE.read_text(encoding="utf-8")
+    for fact in ("≥90%", "≥97%", "≥99%", "≥60%", "≥80%", "100 FIT", "10 FIT", "FTTI"):
+        assert fact in text, fact
+    for grade in (
+        "-40 °C to +150 °C",
+        "-40 °C to +125 °C",
+        "-40 °C to +105 °C",
+        "-40 °C to +85 °C",
+    ):
+        assert grade in text, grade
+    assert "ISO/SAE 21434" in text and "safe state" in text
+    saf = chk.rows(text, "srs")
+    assert saf and all(row[0].startswith("REQ-SAF-") for row in saf)
+    for row in saf:
+        assert len(re.findall(r"\bshall\b", row[2])) == 1
+        assert row[5] in PHASE1_AGENTS and row[6] in ("Must", "Should", "Could")
+    safety = [row for row in chk.rows(text, "spec") if row[1] == "Safety"]
+    assert any("ASIL" in " ".join(row) for row in safety)
+    assert any("AEC-Q100" in " ".join(row) for row in safety)
+    assert chk.tags_used(text) <= chk.tags_defined(text)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/product-research/requirements/srs.md",
+        "docs/product-research/requirements/target-spec-sheet.md",
+    ],
+)
+def test_automotive_example_rows_pass_the_shared_validator(path):
+    """The SAF and Safety example rows obey the lib's SRS and spec table rules."""
+    validators = pytest.importorskip("npu_harness.validators")
+    text = chk.fill(AUTOMOTIVE.read_text(encoding="utf-8"))
+    issues = validators.validate_document(path, text)
+    # The reference is not a whole spec sheet, so its document header is not checked.
+    errors = [i.render() for i in issues if i.severity == "error" and i.rule != "spec-header"]
+    assert errors == []
+
+
+def test_mvp_scaled_rows_are_marked_and_listed():
+    """phase1-update-1 §8: reviewers judge MVP-scaled rows against the declared scale."""
+    assert "declared scale" in SPEC.skill_text and "MVP" in SPEC.skill_text
+    scaled = [row[0] for row in ROWS if "MVP-scaled" in row[3]]
+    assert scaled
+    listed = "\n".join(chk.section(SPEC.template_text, "3. MVP scale"))
+    assert all(rid in listed for rid in scaled)
+
+
 def test_crypto_agility_prompt():
     """Opentitan #4: ask which algorithms are required and which may change."""
     patterns = (SPEC.folder / "references" / "area-patterns.md").read_text(encoding="utf-8")
@@ -166,7 +226,7 @@ def test_configurable_ip_and_headline_figure_patterns():
 def test_area_patterns_cover_all_areas_with_pilot_and_production():
     text = (SPEC.folder / "references" / "area-patterns.md").read_text(encoding="utf-8")
     headings = chk.level2(text)
-    for area in AREAS:
+    for area in (*AREAS, "SAF"):
         assert any(h.startswith(f"{area}:") for h in headings), area
-    assert text.count("| Topic | Pilot tile | Production | Verification |") == len(AREAS)
+    assert text.count("| Topic | Pilot tile | Production | Verification |") == len(AREAS) + 1
     assert chk.tags_used(text) <= chk.tags_defined(text)

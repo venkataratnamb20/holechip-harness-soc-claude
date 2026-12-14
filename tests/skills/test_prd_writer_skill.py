@@ -32,11 +32,11 @@ def _load():
 chk = _load()
 SPEC = chk.SkillSpec(
     name="prd-writer",
-    output="docs/requirements/prd.md",
+    output="docs/product-research/requirements/prd.md",
     table="prd",
     template="prd.md",
     commands=(
-        "npu-trace validate docs/requirements/prd.md",
+        "npu-trace validate docs/product-research/requirements/prd.md",
         "npu-trace matrix",
         "npu-gate check G2",
     ),

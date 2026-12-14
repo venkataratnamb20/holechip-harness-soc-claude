@@ -1,18 +1,18 @@
 # EXAMPLE assumptions file for scripts/market_model.py.
 #
-# Copy to docs/business/market-model.toml and replace every value. The [S#]
+# Copy to docs/product-research/concept/market-model.toml and replace every value. The [S#]
 # figures below are real published numbers (retrieved 2026-12-13) used to show
 # the format; every [A#] value is an illustrative EXAMPLE, not a forecast.
 #
 # Rules (checked by the script):
 #   - every number is { value = ..., tag = "S#" | "A#" }, and every tag is
 #     described in [tags]; copy the same descriptions into the ## Sources and
-#     ## Assumptions sections of docs/business/market-sizing.md
+#     ## Assumptions sections of docs/product-research/concept/market-sizing.md
 #   - attach_rate, serviceable_share, obtainable_share and scope_share are
 #     fractions between 0 and 1
 #   - money values are in meta.currency for meta.year
 #
-# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/market_model.py" docs/business/market-model.toml
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/market_model.py" docs/product-research/concept/market-model.toml
 
 [meta]
 currency = "USD"

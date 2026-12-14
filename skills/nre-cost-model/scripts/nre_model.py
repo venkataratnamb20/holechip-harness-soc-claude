@@ -23,11 +23,11 @@ academic or internal projects)::
     cost per adopter = total NRE / adopters
 
 Derived numbers are printed with the union of their input tags, so the output
-can be pasted into ``docs/business/nre-cost-model.md``.
+can be pasted into ``docs/product-research/concept/nre-cost-model.md``.
 
 Usage::
 
-    python3 nre_model.py docs/business/nre-inputs.toml [--json]
+    python3 nre_model.py docs/product-research/concept/nre-inputs.toml [--json]
 
 Exit codes follow contract §7: 0 success, 1 invalid inputs, 2 usage error
 (unreadable file or invalid TOML).
@@ -54,12 +54,14 @@ SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 # Fixed cost categories, in report order. "EDA tools" stays in the list even
 # for an open flow (licence cost zero) so the zero is explicit, not forgotten.
+# "Qualification" holds AEC-Q100 and similar stress-test campaigns (automotive).
 CATEGORIES: tuple[str, ...] = (
     "Silicon",
     "EDA tools",
     "IP licences",
     "Packaging",
     "Test",
+    "Qualification",
     "Boards",
     "Compute",
     "People",
@@ -823,13 +825,17 @@ def break_even_units(total: float, economics: Economics) -> tuple[int | None, fl
 
     Returns:
         ``(units, margin)``; ``units`` is ``None`` when the margin is not
-        positive. The quotient is rounded to 9 decimals before ``ceil`` so
-        floating-point noise does not add a unit.
+        positive. ``ceil`` can overshoot by one unit when the quotient carries
+        floating-point noise (100 / 0.1), so one unit is taken back when the
+        smaller volume already covers the NRE.
     """
     margin = economics.asp.value - economics.unit_cost.value
     if margin <= 0:
         return None, margin
-    return math.ceil(round(total / margin, 9)), margin
+    units = math.ceil(total / margin)
+    if units > 0 and (units - 1) * margin >= total:
+        units -= 1
+    return units, margin
 
 
 def _scenario_notes(scenario: Scenario, lines: Sequence[LineResult], units: int | None) -> Tags:
@@ -1218,7 +1224,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nre_model.py", description="NRE scenarios from a tagged inputs file (TOML)."
     )
-    parser.add_argument("inputs", help="inputs file, e.g. docs/business/nre-inputs.toml")
+    parser.add_argument(
+        "inputs", help="inputs file, e.g. docs/product-research/concept/nre-inputs.toml"
+    )
     parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     return parser
 

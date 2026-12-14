@@ -14,7 +14,7 @@ Record why the project chose what it chose, so that a later stage, a new teammat
 ## Inputs
 
 - The question to decide and who decides it (chief architect for technical choices, product manager for segment and price, program manager for schedule and shuttle logistics; the user agrees to `Accepted` decisions that change scope).
-- Evidence: tagged numbers from `docs/business/`, `docs/competition/`, `docs/requirements/`, research notes.
+- Evidence: tagged numbers from `docs/product-research/concept/`, `docs/product-research/competition/`, `docs/product-research/requirements/`, research notes.
 - Existing ADRs in `docs/decisions/`.
 - Template: `${CLAUDE_SKILL_DIR}/templates/adr.md`.
 
@@ -39,7 +39,7 @@ Record why the project chose what it chose, so that a later stage, a new teammat
 5. **Supersede, never rewrite.** To change an accepted decision, write a new ADR and set the old one's status line to `Superseded by ADR-NNNN`; change nothing else in the old file.
 6. **Link back.** Put the ADR ID in the prose of the affected documents (for example under the spec-sheet table) and in the risk register if it mitigates a risk.
 
-Typical Phase 1 decisions: target segment, profile and business model (S1); pilot form and node (open or commercial shuttle and PDK, FPGA board, or no build) (S1); number formats such as INT8 and INT4 when the product computes in reduced precision, else core ISA or datapath width (S3); host or system interface for the pilot and for production (S3); memory type and bandwidth class (S3); a workload target changed in S3 (old value, new value, why); toolchain container tag or FPGA flow (S0).
+Typical Phase 1 decisions: target segment, profile and business model (S1); pilot form and node (open or commercial shuttle and PDK, FPGA board, or no build) (S1); number formats such as INT8 and INT4 when the product computes in reduced precision, else core ISA or datapath width (S3); host or system interface for the pilot and for production (S3); memory type and bandwidth class (S3); a workload target changed in S3 (old value, new value, why); the tile fit plan when the tile size is fixed (S3); the target ASIL and AEC-Q100 grade when automotive is on (S1–S3); toolchain container tag or FPGA flow (S0). The EDA vendor preference needs no ADR in Phase 1; it is a deferred-track setting.
 
 ## Quality checks
 

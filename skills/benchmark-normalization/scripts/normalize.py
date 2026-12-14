@@ -2,7 +2,7 @@
 """Benchmark normalisation: units, derived metrics and a Benchmark-table lint.
 
 Puts MLPerf results and vendor claims on one basis so that
-``docs/competition/benchmarks.md`` compares like with like:
+``docs/product-research/competition/benchmarks.md`` compares like with like:
 
 * unit conversion within a dimension (power, energy, time, compute rate,
   bandwidth, area, token and sample rates, efficiencies);
@@ -26,7 +26,7 @@ Example:
     python3 normalize.py convert 2500 mW W
     python3 normalize.py derive --result 14 --unit tokens/s --watts 6.5
     python3 normalize.py ceiling --bandwidth-gb-s 100 --params-b 8 --bits 4
-    python3 normalize.py lint docs/competition/benchmarks.md
+    python3 normalize.py lint docs/product-research/competition/benchmarks.md
 """
 
 from __future__ import annotations
@@ -95,6 +95,9 @@ UNITS: Mapping[str, tuple[str, float]] = MappingProxyType(
         "ratio": ("ratio", 1.0),
         "%": ("ratio", 0.01),
         "x": ("speedup", 1.0),
+        # camera and ISP throughput (automotive and vision SoCs)
+        "MP/s": ("pixel_rate", 1e6),
+        "GP/s": ("pixel_rate", 1e9),
         # vision and tiny ML
         "frames/s": ("sample_rate", 1.0),
         "uJ/inference": ("energy_per_inference", 1e-6),
@@ -137,6 +140,8 @@ ALIASES: Mapping[str, str] = MappingProxyType(
         "IPS": "inferences/s",
         "$": "USD",
         "fps": "frames/s",
+        "Mpixel/s": "MP/s",
+        "Gpixel/s": "GP/s",
         "FPS": "frames/s",
         "µA": "uA",
         "μA": "uA",

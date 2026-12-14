@@ -1,11 +1,10 @@
 # Business case: EXAMPLE product name
 
-**Project:** EXAMPLE project name from `npu-state show --json`
-**Revision:** r1
-**Date:** EXAMPLE YYYY-MM-DD
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-BUSINESS-CASE | 0.1 | Draft | 2026-12-14 | product-manager |
+
 **As of:** EXAMPLE `as_of` from `npu-state show --json`; every source is dated on or before it
-**Status:** Draft
-**Owner:** product-manager
 **Decision requested at:** G1 Concept approval
 
 <!-- Template from the business-case skill. Lines and rows marked EXAMPLE show the
@@ -21,10 +20,19 @@ EXAMPLE: Laptop makers want private, offline assistants on AI PCs, forecast at 1
 
 EXAMPLE: One transformer engine with hardware softmax and norm units, sold two ways: an M.2 module for laptops (IDEA-01) and NPU IP for client SoCs (IDEA-05). It targets the chat, summarisation and speech workloads WL-01 to WL-08, starting with a pilot tile on an open PDK that runs WL-09 bit-exact [S2].
 
+## MVP scope
+
+EXAMPLE: The first product is a scaled-down module (declared in the ideation [S1] and carried into the MRD).
+
+| Aspect | Market reference | MVP | Scale | Why |
+| --- | --- | --- | --- | --- |
+| EXAMPLE: Peak compute | Hailo-10H: 20 TOPS INT8 [S8] | 5 TOPS INT8 [S1] | A quarter of the reference [S1] | Keeps the production NRE within the range costed [S4]; decode stays memory-bound [S1] |
+| EXAMPLE: Memory | Hailo-10H: LPDDR4/4X [S8] | LPDDR4X, one channel [S1] | Same type, narrower [S1] | Lower module cost; caps decode speed, which WL-01 accepts [S1][S2] |
+
 ## Why now
 
 - EXAMPLE: The MLPerf Client v2.5 base models are 8B-class and smaller, so buyers now compare client NPUs on these workloads [S6].
-- EXAMPLE: Open shuttles make a pilot tile affordable: USD 273.80 K to USD 461.83 K including people [S4].
+- EXAMPLE: Open shuttles make a pilot tile affordable: USD 273.11 K to USD 461.83 K including people [S4].
 
 ## Market
 
@@ -32,13 +40,13 @@ EXAMPLE: Module segment for the model year: TAM USD 57.25 M, SAM USD 22.90 M, SO
 
 ## Competition summary
 
-EXAMPLE (S1 draft): TI's NPU guide says its NPU supports CNNs and MLPs better than transformers [S5], and the team's competitor notes found no edge NPU that documents hardware softmax or normalisation [A3]. S2 completes this section from `docs/competition/competitive-brief.md` and the weighted totals in `docs/competition/scorecard.md`, naming the `COMP-` products that bound the opportunity.
+EXAMPLE (S1 draft): TI's NPU guide says its NPU supports CNNs and MLPs better than transformers [S5], and the team's competitor notes found no edge NPU that documents hardware softmax or normalisation [A3]. S2 completes this section from `docs/product-research/competition/competitive-brief.md` and the weighted totals in `docs/product-research/competition/scorecard.md`, naming the `COMP-` products that bound the opportunity.
 
 ## Costs
 
 | Item | Value | Source |
 | --- | --- | --- |
-| EXAMPLE: Pilot NRE, open PDK | USD 273.80 K to USD 461.83 K [S4] | NRE model, pilot scenarios |
+| EXAMPLE: Pilot NRE, open PDK | USD 273.11 K to USD 461.83 K [S4] | NRE model, pilot scenarios |
 | EXAMPLE: Production NRE, deferred track | USD 10.35 M to USD 14.82 M [S4] | NRE model, sensitivity table; estimates, not quotes |
 | EXAMPLE: Unit economics, production module | ASP USD 40, unit cost USD 15, margin USD 25 [S4] | NRE model, economics block |
 
@@ -66,7 +74,7 @@ Top risks, kept in `docs/program/risk-register.md`:
 
 ## S2 refresh
 
-- EXAMPLE: Refreshed after S2 from the competitive brief `docs/competition/competitive-brief.md` and the scorecard `docs/competition/scorecard.md`.
+- EXAMPLE: Refreshed after S2 from the competitive brief `docs/product-research/competition/competitive-brief.md` and the scorecard `docs/product-research/competition/scorecard.md`.
 - EXAMPLE: Weighted totals for the client profile: OURS 7.4 against 6.9 for the leading competitor, COMP-hailo-10h [S7].
 - EXAMPLE: Positioning: the only client NPU in the scorecard with hardware non-GEMM units and published tokens per joule, behind the leader on software maturity [S7].
 - EXAMPLE: What changed: the competition summary now cites the brief; the recommendation is unchanged, and RISK-005 (runtime support) moved up [S7].
@@ -80,16 +88,23 @@ EXAMPLE: **Go with conditions** for the pilot and **No-go** for the production t
 
 ## Sources
 
-- [S1] Project file `docs/business/ideation.md`, revision r1 (EXAMPLE), citing Gartner's AI PC forecast of 143 million units in 2026.
-- [S2] Project file `docs/business/workload-catalogue.md`, revision r1 (EXAMPLE): workloads WL-01 to WL-09.
-- [S3] Project file `docs/business/market-sizing.md`, revision r1 (EXAMPLE): segment ranges, SOM sensitivity from USD 0.57 M to USD 2.29 M.
-- [S4] Project file `docs/business/nre-cost-model.md`, revision r1 (EXAMPLE): pilot and production scenarios, sensitivity and economics.
+- [S1] Project file `docs/product-research/concept/ideation.md`, version 0.1 (EXAMPLE), citing Gartner's AI PC forecast of 143 million units in 2026.
+- [S2] Project file `docs/product-research/concept/workload-catalogue.md`, version 0.1 (EXAMPLE): workloads WL-01 to WL-09.
+- [S3] Project file `docs/product-research/concept/market-sizing.md`, version 0.1 (EXAMPLE): segment ranges, SOM sensitivity from USD 0.57 M to USD 2.29 M.
+- [S4] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.1 (EXAMPLE): pilot and production scenarios, sensitivity and economics.
 - [S5] Texas Instruments, Neural-Network Processing Unit (NPU) Guide, SDAA185, February 2026, read 2026-12-14: CNNs and MLPs with ReLU are better supported than complex architectures such as LSTMs or transformers. https://www.ti.com/lit/an/sdaa185/sdaa185.pdf
 - [S6] MLCommons, MLPerf Client page, retrieved 2026-12-13: v2.5 base models Qwen3 8B and Phi-4 Mini Instruct. https://mlcommons.org/benchmarks/client/
-- [S7] Project file `docs/competition/scorecard.md` and `docs/competition/competitive-brief.md`, revision r1 (EXAMPLE): weighted totals and positioning after S2.
+- [S7] Project file `docs/product-research/competition/scorecard.md` and `docs/product-research/competition/competitive-brief.md`, version 0.1 (EXAMPLE): weighted totals and positioning after S2.
+- [S8] Hailo, Hailo-10H product page, read 2026-12-14: 40 TOPS INT4 and 20 TOPS INT8, 2.5 W typical, LPDDR4/4X memory. https://hailo.ai/products/ai-accelerators/hailo-10h-ai-accelerator/
 
 ## Assumptions
 
 - [A1] Method: simple payback on gross profit, ignoring cost of capital, price erosion and ramp; rounded to two significant digits.
 - [A2] EXAMPLE: product life over which the NRE must be recovered, to be stated by the product manager.
 - [A3] EXAMPLE: the team's own competitor notes in `docs/research/`; S2 replaces this with COMP- evidence.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | product-manager | EXAMPLE: First draft from the template |

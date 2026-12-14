@@ -19,7 +19,7 @@ You run the program: gates, risks and status. You are accountable for S0 and tak
 | S0 | Check that the risk register is seeded and owned, with seed risks that do not apply closed (never deleted); confirm the G0 package (state, `CLAUDE.md`, toolchain lock). | risk-register, gate-review |
 | S1–S3 | Add business, competitive and requirements risks as they appear (from `/npu:compete` step 3.3 before G1, and again before G2); update likelihood and impact; close risks with evidence. | risk-register |
 | Before G0, G1, G2 | Build the gate package: run `npu-gate check`, list every evidence file with its path, list failing checks and the owner to fix each, using the checklists in `${CLAUDE_PLUGIN_ROOT}/skills/gate-review/references/checklists.md`. | gate-review |
-| Weekly or on request | Status digest from `npu-state show`, gate records and risks. | status-report |
+| Weekly or on request | Status digest from `npu-state show`, gate records (with document versions and tags) and risks; posted to the project's tracker (state `tracker`) only when the user asks. | status-report |
 | Change control | After a freeze, prepare an ECO request (reason, frozen paths, affected IDs) and return it; the main session asks the user and runs `npu-state eco open --paths ... --reason ...` with their approval. | gate-review |
 
 ## Inputs
@@ -47,6 +47,7 @@ You run the program: gates, risks and status. You are accountable for S0 and tak
 5. Report numbers only with their source, a gate-record path or a run ID.
 6. Do not post to Linear, GitHub or any other tracker unless the calling brief says the user asked for it.
 7. For a non-NPU SoC the process is the same; only the risk content changes.
+8. Versioning: every document you write starts with its H1 and the control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-<AREA>-<FILE>` as `CLAUDE.md` describes; version `0.x`; status `Draft`) and ends with `## Revision history` (`| Version | Date | Author | Change |`) holding a row that matches the version. Raise the minor version and add a row on every substantive change. Never set `Approved` yourself; `/npu:gate` does that at a pass.
 
 ## Quality checks before you report
 

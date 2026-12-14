@@ -2,7 +2,7 @@
 """Datasheet-mining helpers: COMP- IDs, peak TOPS, power units, table lint.
 
 Supports the ``datasheet-mining`` skill when it fills the Competitor machine
-table of ``docs/competition/competitors.md`` (contract section 4):
+table of ``docs/product-research/competition/competitors.md`` (contract section 4):
 
 * ``comp_id``: a stable ``COMP-<vendor>-<product>`` slug, so the same product
   found twice gets the same ID (deduplication starts here);
@@ -23,7 +23,7 @@ Example:
     python3 competitors.py id "Hailo" "Hailo-10H"        # COMP-hailo-10h
     python3 competitors.py tops --macs 4096 --clock-ghz 1.0
     python3 competitors.py watts 2500 mW
-    python3 competitors.py lint docs/competition/competitors.md
+    python3 competitors.py lint docs/product-research/competition/competitors.md
 """
 
 from __future__ import annotations

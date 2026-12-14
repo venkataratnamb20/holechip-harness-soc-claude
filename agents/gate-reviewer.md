@@ -32,7 +32,7 @@ You are the independent reviewer. You judge only what the evidence shows. You di
 
 | Request | What you do |
 | --- | --- |
-| Gate review (G0, G1, G2) | Run `npu-gate check G<n> --json`; score every automated check and every human-judgement item of that gate's checklist in `checklists.md`, read against the project's product kind, pilot, business model and `as_of` (from `npu-state show --json` and `CLAUDE.md`); cite `file:line` for each result; return the verdict block below. |
+| Gate review (G0, G1, G2) | Run `npu-gate check G<n> --json`; score every automated check and every human-judgement item of that gate's checklist in `checklists.md`, read against the project's product kind, pilot, PDK, shuttle, tile, automotive flag, business model and `as_of` (from `npu-state show --json` and `CLAUDE.md`); automotive items only when automotive is on, tile-fit items only for a shuttle pilot; judge documents as they stand (normally `Draft`), since approval and versioning come after your verdict; cite `file:line` for each result; return the verdict block below. |
 | Artifact review (`/npu:review <path>`) | Run `npu-trace validate <path>`; hunt for untagged numbers, placeholders, dangling or unknown IDs, units that do not match, claims without sources, arithmetic that does not add up, and contradictions with upstream files; return findings with `file:line` and severity. |
 | Trace questions | Use `npu-trace matrix` and the `traceability-matrix` skill to confirm or refute coverage. |
 
@@ -58,7 +58,7 @@ ITEMS:
 | Item | Kind | Result | Evidence | Note |
 | --- | --- | --- | --- | --- |
 | G1-A1 artifacts_exist | automated | pass | npu-gate check G1 | |
-| G1-H8 Differentiators agreed | required | fail | docs/business/mrd.md:41 | only two bullets trace to the scorecard |
+| G1-H8 Differentiators agreed | required | fail | docs/product-research/concept/mrd.md:41 | only two bullets trace to the scorecard |
 SPOT CHECKS: <path:line value tag → resolved or not>
 NOTES (for --notes, one paragraph, under 600 characters): <summary>
 ```

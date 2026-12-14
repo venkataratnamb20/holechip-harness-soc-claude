@@ -1,6 +1,6 @@
 # MRD writing guide
 
-Long-form guidance for the `mrd-writer` skill. No market statistics here; every number you write into `docs/business/mrd.md` needs its own `[S#]` or `[A#]` tag.
+Long-form guidance for the `mrd-writer` skill. No market statistics here; every number you write into `docs/product-research/concept/mrd.md` needs its own `[S#]` or `[A#]` tag.
 
 ## 1. Writing a need
 
@@ -31,7 +31,7 @@ Keep `Must` for the needs that define the product. If most rows are `Must`, revi
 
 ## 3. Evidence rules
 
-- Allowed: `[S#]` (a source listed in the file), `COMP-<slug>` (from `docs/competition/competitors.md`), `WL-NN` (from the workload catalogue), `IDEA-NN` (from ideation).
+- Allowed: `[S#]` (a source listed in the file), `COMP-<slug>` (from `docs/product-research/competition/competitors.md`), `WL-NN` (from the workload catalogue), `IDEA-NN` (from ideation).
 - Several items per cell, separated by commas.
 - An `[A#]` assumption alone does not count as evidence; pair it with a source or ID, or move the need to `## Questions for S2`.
 - Every referenced ID must exist; `npu-trace validate` and `npu-trace matrix` report dangling references.
@@ -56,11 +56,11 @@ When the scorecard shows fewer than three leads, do not promote targets to leads
 - [ ] Priorities revisited; new needs added with new `MR-` IDs only.
 - [ ] Questions for S2 answered or carried into S3 as open items.
 - [ ] Revision history updated.
-- [ ] `npu-trace validate docs/business/mrd.md` and `npu-gate check G1` pass.
+- [ ] `npu-trace validate docs/product-research/concept/mrd.md` and `npu-gate check G1` pass.
 
 ## 6. After G1
 
-`npu-gate record G1 --decision pass` appends `docs/business/mrd.md` to the frozen list. `npu-guard` then denies edits unless an open ECO lists the file. Never edit around the guard; raise an ECO with the reason.
+`npu-gate record G1 --decision pass` appends `docs/product-research/concept/mrd.md` to the frozen list. `npu-guard` then denies edits unless an open ECO lists the file. Never edit around the guard; raise an ECO with the reason.
 
 ## 7. Adapting to a non-ML SoC
 

@@ -1,14 +1,15 @@
 # Power states: NX-1
 
-**Product:** EXAMPLE: NX-1 edge NLP inference NPU
-**Revision:** 0.1
-**Date:** 2026-12-14
-**Status:** Draft
-**Owner:** requirements-engineer (numbers: chief-architect)
-**Integration:** EXAMPLE: PCIe module (production); Tiny Tapeout project (pilot)
-**Numbers from:** `docs/requirements/ppa-budget.md` (Power, Idle power, Retention power, SRAM capacity and transition-latency trees)
+| Document | Version | Status | Date | Owner |
+| --- | --- | --- | --- | --- |
+| {{DOC_PREFIX}}-PR-POWER-STATES | 0.1 | Draft | 2026-12-14 | requirements-engineer |
 
-> Template from the `power-state-spec` skill. Every row and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the Power-state table header exactly, link every row to `REQ-` IDs, and give every number an `[S#]` or `[A#]` tag.
+**Product:** EXAMPLE: NX-1 edge NLP inference NPU
+**Numbers:** chief-architect
+**Integration:** EXAMPLE: PCIe module (production); Tiny Tapeout Sky130 project (pilot)
+**Numbers from:** `docs/product-research/requirements/ppa-budget.md` (Power, Idle power, Retention power, SRAM capacity and transition-latency trees)
+
+> Template from the `power-state-spec` skill. Every row and assumption marked EXAMPLE shows the format only: replace it and delete the marker. Keep the Power-state table header exactly, link every row to `REQ-` IDs, and give every number an `[S#]` or `[A#]` tag. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Production device states
 
@@ -24,8 +25,8 @@
 | State | Description | Power | Unit | Entry latency | Exit latency | Wake sources | Req |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | EXAMPLE: Active (pilot) | Clock running; design enabled | 20 [A8] | mW | — | — | — | REQ-PWR-002 |
-| EXAMPLE: Clock-stopped (pilot) | Host stops the clock; registers and SRAM hold their values | 1 [A9] | mW | 1 clock cycle [A10] | 1 clock cycle [A10] | Host restarts the clock | REQ-PWR-004, REQ-DBG-002 |
-| EXAMPLE: Reset (pilot) | rst_n held low; registers cleared; SRAM contents not guaranteed | 1 [A9] | mW | 1 clock cycle [A10] | 1 clock cycle [A10] | Host releases rst_n | REQ-PWR-004 |
+| EXAMPLE: Clock-stopped (pilot) | Host stops the clock; registers and latch memory hold their values | 1 [A9] | mW | 1 clock cycle [A10] | 1 clock cycle [A10] | Host restarts the clock | REQ-PWR-004, REQ-DBG-002 |
+| EXAMPLE: Reset (pilot) | rst_n held low; registers cleared; latch memory contents not guaranteed | 1 [A9] | mW | 1 clock cycle [A10] | 1 clock cycle [A10] | Host releases rst_n | REQ-PWR-004 |
 | EXAMPLE: Off (pilot) | Project or chip unpowered; nothing kept | 0 [A6] | mW | <= 1 ms [A12] | <= 10 ms [A12] | Power applied, then reset | REQ-PWR-004 |
 
 ## 3. Host mapping
@@ -65,7 +66,7 @@ Average power = sum over states of (residency × state power). It is the always-
 | EXAMPLE: OPP-mid | 0.70 V [A11] | 700 MHz [A11] | 3000 mW [A11] | Decode at REQ-PERF-001 |
 | EXAMPLE: OPP-low | 0.60 V [A11] | 400 MHz [A11] | 1500 mW [A11] | Background tasks |
 
-EXAMPLE: The pilot tile has a single operating point: 1.2 V core [S3] at the REQ-CLK-001 clock.
+EXAMPLE: The pilot tile has a single operating point: 1.8 V core [S3] at the REQ-CLK-001 clock.
 
 ## 7. Platform hooks
 
@@ -77,7 +78,7 @@ EXAMPLE: The pilot tile has a single operating point: 1.2 V core [S3] at the REQ
 
 - [S1] Linux kernel documentation, "PCI Power Management" (D0, D3hot, D3cold, PME and auxiliary power), https://www.kernel.org/doc/html/v5.7/power/pci.html
 - [S2] Synopsys, "Using L1 Sub-States to Reduce Power Consumption in PCI Express-Based Devices" (L1.1, L1.2, LTR), https://www.synopsys.com/articles/reduce-power-consumption.html
-- [S3] IHP Open Source PDK README (SG13G2 1.2 V thin-oxide logic), https://github.com/IHP-GmbH/IHP-Open-PDK
+- [S3] SkyWater PDK documentation, foundry-provided standard cell libraries (sky130_fd_sc_hd at 1.8 V), https://skywater-pdk.readthedocs.io/en/main/contents/libraries/foundry-provided.html
 - [S4] Intel Core Ultra 200S Series Processors Datasheet, Volume 1 (doc 832586, rev 007), package C-states pp. 82–87 (entry depends on device LTR); online edition, https://edc.intel.com/content/www/us/en/design/products/platforms/details/arrow-lake-s/core-ultra-200s-series-processors-datasheet-volume-1-of-2/system-power-states-advanced-configuration-and-power-interface-acpi/
 
 ## Assumptions
@@ -97,3 +98,9 @@ EXAMPLE: The pilot tile has a single operating point: 1.2 V core [S3] at the REQ
 - [A13] EXAMPLE: Residency per state from the PRD's usage profile for a laptop assistant.
 - [A14] EXAMPLE: Retained SRAM size from the SRAM capacity (production) budget tree and REQ-MEM-004.
 - [A15] EXAMPLE: Average-power target from REQ-PWR-005.
+
+## Revision history
+
+| Version | Date | Author | Change |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-14 | requirements-engineer | EXAMPLE: First draft from PPA budget version 0.1 |

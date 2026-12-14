@@ -31,11 +31,12 @@ Keep one list of what could stop the chip, who owns each threat, what is being d
 - `Likelihood`, `Impact`: integers 1–5 on the scales in the file.
 - `Owner`: a subagent name, for example `chief-architect`, `program-manager`, `cad-engineer`.
 - `Status`: `Open`, `Mitigating` or `Closed`.
-- Below the tables: `## Assumptions` (`[A#]`) and `## Sources` (`[S#]`).
+- Before the risks: the document control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-PRG-RISK-REGISTER`).
+- Below the tables: `## Revision history` (`| Version | Date | Author | Change |`), `## Assumptions` (`[A#]`) and `## Sources` (`[S#]`).
 
 ## Procedure
 
-1. **Open or seed.** If the register is missing, copy the template and fill `{{PROJECT}}` and `{{CREATED}}` (today, `YYYY-MM-DD`). A seed row that does not fit this project (for example the shuttle-deadline risk when the pilot is `fpga` or `none`) is closed as in step 4 with the reason "does not apply", never deleted.
+1. **Open or seed.** If the register is missing, copy the template and fill `{{PROJECT}}`, `{{DOC_PREFIX}}` (project name upper-cased, letters and digits only) and `{{CREATED}}` (today, `YYYY-MM-DD`). A seed row that does not fit this project (for example the shuttle-deadline risk when the pilot is `fpga` or `none`) is closed as in step 4 with the reason "does not apply", never deleted.
 2. **Add a risk.**
    1. Next ID = highest existing `RISK-NNN` + 1, zero-padded to three digits.
    2. Write the risk as cause → event → consequence in one sentence ("Because X, Y may happen, which would Z").
@@ -45,7 +46,8 @@ Keep one list of what could stop the chip, who owns each threat, what is being d
 3. **Review.** For each `Open` or `Mitigating` risk: re-rate, update the mitigation, and move to `Mitigating` when the mitigation has started. Compute Score = Likelihood × Impact and band it: 15–25 High, 8–12 Medium, 1–6 Low. List High risks in the report.
 4. **Close.** Set `Status` to `Closed` only with evidence (a file path, gate record or ADR). Move the row under `## Closed risks` with the same table header, and add one line of evidence beneath it.
 5. **Gate refresh.** Before each gate, add risks found in that sub-stage (S1: market, cost and business model; S2: competitor moves, stale data, fewer real leads than differentiators; S3: budget margin, unproven IP, interface availability), then review all open risks. `/npu:compete` asks for this refresh before G1.
-6. **Validate** (see Quality checks) and report the top five risks by score with owners.
+6. **Version.** After any change, raise the control table's minor version (`0.1` → `0.2`; `1.0` → `1.1`), set its Date, and add a matching `## Revision history` row naming the change (for example "Added RISK-008 at S2").
+7. **Validate** (see Quality checks) and report the top five risks by score with owners.
 
 ## Quality checks
 

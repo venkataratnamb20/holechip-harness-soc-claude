@@ -54,7 +54,7 @@ NXP's i.MX RT700 note shows the cost of a host that must stay awake: CPU0 runs d
 
 ## 4. Pilot
 
-- **Tiny Tapeout (`pilot` open-shuttle):** a project has `clk`, `rst_n` and `ena` inputs; `ena` is always 1 when the design is powered [S5]. The demo board's RP2040 generates the project clock, settable from 1 Hz up to 66.5 MHz [S6], so the host can slow or stop the clock; the page's frequency limits come from the sky130 IO pad, so check the IHP pad data separately. Practical states: active, clock-stopped (state held), reset (`rst_n` low) and off. There is no on-tile DVFS or power gating unless the design adds it.
+- **Tiny Tapeout (`pilot` open-shuttle):** a project has `clk`, `rst_n` and `ena` inputs; `ena` is always 1 when the design is powered [S5]. The demo board's RP2040 generates the project clock, settable from 1 Hz up to 66.5 MHz [S6], so the host can slow or stop the clock; the page's frequency limits come from the sky130 IO pad (the default PDK), so check another shuttle's pad data separately. Practical states: active, clock-stopped (state held), reset (`rst_n` low) and off. There is no on-tile DVFS or power gating unless the design adds it.
 - **FPGA prototype (`pilot` fpga):** FPGA power says nothing about the chip; specify only the functional states (active, clock-stopped, reset) and their transitions.
 - **No pilot (`pilot` none):** leave the pilot section out.
 
@@ -72,6 +72,6 @@ From the Intel datasheet [S3]: a voltage-first V/F table with per-part calibrati
 - [S2] Synopsys, "Using L1 Sub-States to Reduce Power Consumption in PCI Express-Based Devices", https://www.synopsys.com/articles/reduce-power-consumption.html
 - [S3] Intel Core Ultra 200S Series Processors Datasheet, Volume 1 (doc 832586, rev 007), system power states, package C-states (pp. 82–87) and thermal management; online edition, https://edc.intel.com/content/www/us/en/design/products/platforms/details/arrow-lake-s/core-ultra-200s-series-processors-datasheet-volume-1-of-2/system-power-states-advanced-configuration-and-power-interface-acpi/
 - [S4] Microchip, SmartFusion 2 Microcontroller Subsystem User Guide, 2.7.2.6 System Control Register, https://onlinedocs.microchip.com/oxy/GUID-199548F4-607C-436B-80C7-E4F280C1CAD2-en-US-1/GUID-5F7243D9-E9FA-47BC-808F-91204CAE6552.html
-- [S5] Tiny Tapeout IHP template, `src/project.v`, https://github.com/TinyTapeout/ttihp-verilog-template/blob/main/src/project.v
+- [S5] Tiny Tapeout Sky130 template, `src/project.v` (ena "always 1 when the design is powered"), https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/src/project.v
 - [S6] Tiny Tapeout clock specification, https://tinytapeout.com/specs/clock/
 - [S7] NXP AN14700, "i.MX RT700 eIQ Neutron NPU Enablement and Performance", rev. 2.0, 10 November 2025, https://www.nxp.com/docs/en/application-note/AN14700.pdf

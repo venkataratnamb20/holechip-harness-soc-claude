@@ -1,7 +1,7 @@
 ---
 name: benchmark-normalization
-description: Use when MLPerf results or vendor performance claims (tokens/s, TTFT, TOPS, inferences/s, power) must be compared with each other or with our target - S2 competitor analysis under /npu:compete, writing or updating docs/competition/benchmarks.md, or whenever a benchmark number is about to be quoted. Puts each result on a fixed basis (model, sequence lengths, precision, accuracy target, scenario, SLO), derives tokens/s, TTFT, tokens/J, TOPS/W, inferences/s/W, per-mm2 and per-dollar figures and utilisation, and marks what cannot be compared.
-paths: "docs/competition/benchmarks.md"
+description: Use when MLPerf results or vendor performance claims (tokens/s, TTFT, TOPS, inferences/s, power) must be compared with each other or with our target - S2 competitor analysis under /npu:compete, writing or updating docs/product-research/competition/benchmarks.md, or whenever a benchmark number is about to be quoted. Puts each result on a fixed basis (model, sequence lengths, precision, accuracy target, scenario, SLO), derives tokens/s, TTFT, tokens/J, TOPS/W, inferences/s/W, per-mm2 and per-dollar figures and utilisation, and marks what cannot be compared.
+paths: "docs/product-research/competition/benchmarks.md"
 ---
 
 # Benchmark normalization
@@ -16,9 +16,9 @@ Adaptation for a non-ML SoC (for example a secure microcontroller): keep the sam
 
 | Input | What you take from it |
 | --- | --- |
-| `docs/business/workload-catalogue.md` | `WL-` rows: model, parameters, precision, sequence in/out, batch, metric, target |
-| `docs/business/mrd.md` | Segment and the SLOs the buyer cares about (TTFT, tokens/s, frames/s, power) |
-| `docs/competition/competitors.md` | `COMP-` IDs, peak TOPS, power basis and sources |
+| `docs/product-research/concept/workload-catalogue.md` | `WL-` rows: model, parameters, precision, sequence in/out, batch, metric, target |
+| `docs/product-research/concept/mrd.md` | Segment and the SLOs the buyer cares about (TTFT, tokens/s, frames/s, power) |
+| `docs/product-research/competition/competitors.md` | `COMP-` IDs, peak TOPS, power basis and sources |
 | `npu-state show --json` | `profile` and `as_of`: in as-of mode only results and suites published by `as_of` count; "no public benchmark existed" is a valid finding |
 | MLPerf result pages and rules | Audited results and the suite definitions (see References) |
 | Vendor briefs, press releases, papers | Claims, with their stated conditions |
@@ -27,9 +27,9 @@ Adaptation for a non-ML SoC (for example a secure microcontroller): keep the sam
 
 ## Outputs
 
-`docs/competition/benchmarks.md`, built from `${CLAUDE_SKILL_DIR}/templates/benchmarks.md`, with:
+`docs/product-research/competition/benchmarks.md`, built from `${CLAUDE_SKILL_DIR}/templates/benchmarks.md`, with:
 
-1. Header block (project, segment, revision, date, owner) and `## Method`.
+1. The H1, then the document control table `| Document | Version | Status | Date | Owner |` (ID such as `EDGELLMM2-PR-BENCHMARKS`), a line with project, segment and as-of date, and `## Method`. The file ends with `## Revision history` (`| Version | Date | Author | Change |`).
 2. `## Normalisation basis`: one row per suite or basis, naming model, sequence lengths, precision, accuracy target, scenarios and SLO, each with a source tag or `WL-` ID.
 3. The Benchmark machine table with the exact contract header (contract §4):
 
@@ -69,14 +69,14 @@ Adaptation for a non-ML SoC (for example a secure microcontroller): keep the sam
 6. **Sanity-check claims** against the decode bandwidth bound: `python3 "${CLAUDE_SKILL_DIR}/scripts/normalize.py" ceiling --bandwidth-gb-s <B> --params-b <N> --bits <b>`. A decode claim above the ceiling needs an explanation (batching, speculative decoding, a smaller model) or goes to Not comparable yet. Utilisation above 1 means the inputs are inconsistent.
 7. **Decide comparability.** Same model, lengths, precision, accuracy target and scenario: comparable, Normalized filled. Anything else: Normalized `n/a`, or a scaled value with an `[A#]` that states the scaling and Confidence Low.
 8. **Set confidence.** High = MLPerf-audited or a datasheet that states the conditions; Medium = vendor claim without conditions; Low = third party or estimate. Lower one level when Normalized combines figures measured under different conditions (for example typical power with a separate throughput claim).
-9. **Write** the basis table, rows, Not comparable yet, Sources and Assumptions; then run the Quality checks.
+9. **Write and version** the basis table, rows, Not comparable yet, Sources and Assumptions. Fill the document control table (Version `0.1`, Status `Draft` on first write); on every later revision bump the minor version (`0.2`, `0.3` …), update Date, and add a matching row to `## Revision history`. The gate sets `1.0` and `Approved`. Then run the Quality checks.
 10. **Report back:** rows by confidence, which products have no comparable result, and the claims that failed the sanity check.
 
 ## Quality checks
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/normalize.py" lint docs/competition/benchmarks.md   # reads as_of from .npu/state.json; --as-of overrides
-npu-trace validate docs/competition/benchmarks.md
+python3 "${CLAUDE_SKILL_DIR}/scripts/normalize.py" lint docs/product-research/competition/benchmarks.md   # reads as_of from .npu/state.json; --as-of overrides
+npu-trace validate docs/product-research/competition/benchmarks.md
 npu-gate check G1    # read the competitors_valid line: it covers the Competitor and Benchmark tables
 ```
 

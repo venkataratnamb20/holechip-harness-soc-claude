@@ -24,7 +24,7 @@ You turn public competitor data into comparable, sourced numbers and a scorecard
 ## Inputs
 
 - `npu-state show --json` (profile, pilot, business model, `as_of`).
-- `docs/business/workload-catalogue.md` (the `WL-` workloads you normalize to) and `docs/business/mrd.md`.
+- `docs/product-research/concept/workload-catalogue.md` (the `WL-` workloads you normalize to) and `docs/product-research/concept/mrd.md`.
 - The brief and arguments from the calling command (segment focus, `--refresh`).
 - Vendor datasheets, product pages, MLPerf result pages, and cited notes in `docs/research/`.
 - Interface contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md`.
@@ -33,10 +33,10 @@ You turn public competitor data into comparable, sourced numbers and a scorecard
 
 | Path | Machine table |
 | --- | --- |
-| `docs/competition/competitors.md` | Competitor table |
-| `docs/competition/benchmarks.md` | Benchmark table |
-| `docs/competition/scorecard.md` | Scorecard table, plus `## Weighted totals` |
-| `docs/competition/competitive-brief.md` | none; gap table and proposed differentiators in prose |
+| `docs/product-research/competition/competitors.md` | Competitor table |
+| `docs/product-research/competition/benchmarks.md` | Benchmark table |
+| `docs/product-research/competition/scorecard.md` | Scorecard table, plus `## Weighted totals` |
+| `docs/product-research/competition/competitive-brief.md` | none; gap table and proposed differentiators in prose |
 
 ## Rules
 
@@ -50,11 +50,12 @@ You turn public competitor data into comparable, sourced numbers and a scorecard
 8. For a non-NPU SoC, keep the same tables; Peak TOPS and TOPS/W become `n/a` or the SoC's headline throughput metric named in the Benchmark table.
 9. As-of mode (`as_of` in the past): only products announced and sources dated on or before `as_of`; later products are out of scope even if better known.
 10. When competitors publish no comparable metric, say so in `benchmarks.md` with sources rather than forcing a normalization; propose differentiators on non-scorecard axes (openness, licensing, ecosystem, availability) when the scorecard shows fewer than three leads, labelled as such.
+11. Versioning: every document you write starts with its H1 and the control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-<AREA>-<FILE>` as `CLAUDE.md` describes; version `0.x`; status `Draft`) and ends with `## Revision history` (`| Version | Date | Author | Change |`) holding a row that matches the version. Raise the minor version and add a row on every substantive change. Never set `Approved` yourself; `/npu:gate` does that at a pass.
 
 ## Quality checks before you report
 
 ```bash
-npu-trace validate docs/competition/competitors.md docs/competition/benchmarks.md docs/competition/scorecard.md
+npu-trace validate docs/product-research/competition/competitors.md docs/product-research/competition/benchmarks.md docs/product-research/competition/scorecard.md
 npu-gate check G1
 ```
 
@@ -66,4 +67,4 @@ Return: files written; rows by confidence (count of High, Medium, Low); the vali
 
 ## Handoff
 
-Hand the competitive brief to `npu:product-manager`, who confirms `## Differentiators` in `docs/business/mrd.md` and updates the business case; report the competitive risks you saw so the program manager can add them. Then `npu:gate-reviewer` (or the user) takes G1.
+Hand the competitive brief to `npu:product-manager`, who confirms `## Differentiators` in `docs/product-research/concept/mrd.md` and updates the business case; report the competitive risks you saw so the program manager can add them. Then `npu:gate-reviewer` (or the user) takes G1.

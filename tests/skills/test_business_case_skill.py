@@ -23,7 +23,7 @@ def _lint():
 
 lint = _lint()
 SKILL = "business-case"
-OUTPUT = "docs/business/business-case.md"
+OUTPUT = "docs/product-research/concept/business-case.md"
 
 
 def test_skill_follows_contract_conventions():
@@ -35,11 +35,11 @@ def test_skill_follows_contract_conventions():
 def test_skill_reads_every_s1_input_and_links_s2():
     text = lint.skill_text(SKILL)
     for path in (
-        "docs/business/ideation.md",
-        "docs/business/market-sizing.md",
-        "docs/business/workload-catalogue.md",
-        "docs/business/nre-cost-model.md",
-        "docs/competition/competitive-brief.md",
+        "docs/product-research/concept/ideation.md",
+        "docs/product-research/concept/market-sizing.md",
+        "docs/product-research/concept/workload-catalogue.md",
+        "docs/product-research/concept/nre-cost-model.md",
+        "docs/product-research/competition/competitive-brief.md",
         "docs/program/risk-register.md",
     ):
         assert path in text, path
@@ -59,6 +59,7 @@ def test_template_sections_risk_ids_and_recommendation():
         "Value scenarios",
         "Risks",
         "S2 refresh",
+        "MVP scope",
         "Recommendation",
     ):
         assert title in found
@@ -84,8 +85,23 @@ def test_skill_handles_non_revenue_business_models():
 def test_s2_refresh_links_the_competitive_brief_and_scorecard():
     text = lint.template_text(SKILL, "business-case.md")
     refresh = lint.section(text, "S2 refresh")
-    assert "docs/competition/competitive-brief.md" in refresh
+    assert "docs/product-research/competition/competitive-brief.md" in refresh
     assert "weighted total" in refresh.lower()
     assert "Positioning" in refresh
     procedure = lint.section(lint.skill_text(SKILL), "Procedure")
     assert "## S2 refresh" in procedure
+
+
+MVP_HEADER = "| Aspect | Market reference | MVP | Scale | Why |"
+
+
+def test_template_is_versioned():
+    lint.assert_versioned(lint.template_text(SKILL, "business-case.md"), "business-case.md")
+
+
+def test_business_case_justifies_the_mvp_scale():
+    assert "MVP" in lint.skill_text(SKILL)
+    rows = lint.table_rows(
+        lint.section(lint.template_text(SKILL, "business-case.md"), "MVP scope"), MVP_HEADER
+    )
+    assert rows
