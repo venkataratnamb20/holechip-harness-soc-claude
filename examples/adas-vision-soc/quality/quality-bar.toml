@@ -1,0 +1,444 @@
+# Market quality bar for the adas-vision-soc example (phase1-update-1.md §8, automotive profile on).
+# Written from public product pages, datasheets and press releases only, without seeing the example
+# project. Checked 2026-12-14. Every typical value is stated on a page in that row's `sources`.
+
+[meta]
+example = "adas-vision-soc"
+class = "Automotive ADAS front-camera vision SoC"
+mvp_note = """
+A minimum viable or scaled-down ADAS vision SoC must still state the safety and automotive fields
+that gate this market: the chip-level ASIL target (and whether a separate ASIL-D safety island or MCU
+domain exists), the AEC-Q100 qualification target and temperature range, the camera input (resolution
+and interface), deep-learning TOPS with precision, the application and real-time/lockstep CPUs, the
+external DRAM interface with its ECC scheme, security (secure boot, HSM, crypto), and the supported
+ADAS functions. It may scale TOPS, CPU core count, DRAM bandwidth, video codec, Ethernet/CAN counts,
+package size and power down, provided the spec sheet declares the MVP scope. A pilot on an open PDK
+shuttle cannot itself be AEC-Q100 qualified or ISO 26262 certified; the spec sheet must still state
+the target ASIL and AEC-Q100 grade as requirements and say how the pilot relates to them.
+"""
+sources = [
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://www.ti.com/about-ti/newsroom/news-releases/2020/2020-01-07-new-low-power--high-performance-ti-jacinto--7-processors-enable-mass-market-adoption-of-automotive-adas-and-gateway-technology.html",
+  "https://www.mobileye.com/technology/eyeq-chip/",
+  "https://www.mobileye.com/news/mobileye-eyeq6-lite-launches-to-speed-adas-upgrades-worldwide/",
+  "https://www.mobileye.com/blog/eyeq6-system-on-chip/",
+  "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/",
+  "https://news.samsung.com/global/samsung-electronics-world-class-5nm-technology-selected-by-ambarella-for-new-automotive-ai-central-domain-controller",
+]
+notes = """
+Unknowns: Mobileye publishes no absolute power, package size, DRAM type or CPU type for EyeQ6L, only
+relative claims (about 4.5x EyeQ4 Mid compute at similar power, about half the package size).
+Ambarella publishes no TOPS, power, camera count, memory or AEC-Q100 grade for CV3-AD685; its AI claim
+is '20x faster than CV2'. The CV3-AD685 is a central domain controller (L2+ to L4), a class above a
+front-camera SoC, so it sets the high end of CPU count and process node. TI states AEC-Q100
+qualification for TDA4VM-Q1 and an operating range of -40 to 125 C, but the AEC-Q100 temperature grade
+number is not stated on the product page fetched. Most rows are therefore anchored on TDA4VM, the only
+reference with a public datasheet.
+"""
+
+[[reference]]
+name = "EyeQ6 Lite (EyeQ6L)"
+vendor = "Mobileye"
+year = 2024
+datasheet = "https://www.mobileye.com/technology/eyeq-chip/"
+notes = "Launched 17 April 2024 as production-candidate hardware and software; engineering samples from 2022 (Mobileye blog)."
+
+[[reference]]
+name = "TDA4VM-Q1 (Jacinto 7)"
+vendor = "Texas Instruments"
+year = 2020
+datasheet = "https://www.ti.com/product/TDA4VM-Q1"
+notes = "Announced 7 January 2020. Datasheet: https://www.ti.com/lit/gpn/tda4vm"
+
+[[reference]]
+name = "CV3-AD685"
+vendor = "Ambarella"
+year = 2023
+datasheet = "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/"
+notes = "Announced 5 January 2023 (CES). No public datasheet; product facts come from the announcement and Samsung's foundry release."
+
+# ---------------------------------------------------------------- parameters
+
+[[parameter]]
+category = "Compute"
+parameter = "Deep-learning throughput (INT8)"
+aliases = ["TOPS", "DL TOPS", "INT8 TOPS", "AI performance", "MMA"]
+why = "Headline compute figure for ADAS vision SoCs"
+typical_min = "5"
+typical_max = "8"
+unit = "TOPS (INT8)"
+mvp_scalable = true
+sources = [
+  "https://www.mobileye.com/technology/eyeq-chip/",
+  "https://www.ti.com/product/TDA4VM-Q1",
+]
+notes = "EyeQ6L 5 DL TOPS (int8); TDA4VM up to 8 TOPS (8-bit) at 1.0 GHz. CV3-AD685 gives only '20x faster than CV2'. EyeQ6H (34 TOPS) shows the premium step."
+
+[[parameter]]
+category = "Numerics"
+parameter = "Deep-learning precision"
+aliases = ["INT8", "8-bit", "precision", "data type"]
+why = "TOPS figures in this class are quoted at 8-bit"
+typical_min = "INT8"
+typical_max = "INT8"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.mobileye.com/technology/eyeq-chip/",
+  "https://www.ti.com/product/TDA4VM-Q1",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "Application CPU cores"
+aliases = ["CPU", "Cortex-A72", "Cortex-A78AE", "application processor", "cores"]
+why = "Runs perception post-processing, tracking and the OS; every reference states it"
+typical_min = "2"
+typical_max = "12"
+unit = "cores"
+mvp_scalable = true
+sources = [
+  "https://www.mobileye.com/news/mobileye-eyeq6-lite-launches-to-speed-adas-upgrades-worldwide/",
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/",
+]
+notes = "EyeQ6L 'two CPU cores' (type not stated); TDA4VM 2x Cortex-A72 up to 2.0 GHz; CV3-AD685 12x Cortex-A78AE (domain-controller class)."
+
+[[parameter]]
+category = "Safety"
+parameter = "Real-time / lockstep safety CPUs"
+aliases = ["Cortex-R5F", "Cortex-R52", "lockstep", "MCU domain", "safety island"]
+why = "Safety monitoring and vehicle-network handling need lockstep real-time cores"
+typical_min = "6x Cortex-R5F (2 in an isolated MCU domain)"
+typical_max = "3 dual-core lockstep Cortex-R52 pairs"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/",
+]
+
+[[parameter]]
+category = "Safety"
+parameter = "Chip-level ASIL capability"
+aliases = ["ASIL", "ASIL-B", "ASIL-D", "ISO 26262", "functional safety"]
+why = "Required by the automotive profile; OEMs select ADAS SoCs by ASIL"
+typical_min = "ASIL-B"
+typical_max = "ASIL-B main domain with ASIL-D safety island / MCU domain"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.mobileye.com/news/mobileye-eyeq6-lite-launches-to-speed-adas-upgrades-worldwide/",
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/",
+]
+notes = "EyeQ6L ASIL-B; TDA4VM ASIL D/SIL 3 MCU domain and ASIL B/SIL 2 main domain; CV3-AD685 ASIL-B chip with ASIL-D safety island."
+
+[[parameter]]
+category = "Safety"
+parameter = "Functional-safety certification"
+aliases = ["ISO 26262 certified", "IEC 61508", "SIL", "TUV"]
+why = "Third-party certification of the development process is expected of safety SoCs"
+typical_min = "ISO 26262 up to ASIL D"
+typical_max = "ISO 26262 up to ASIL D and IEC 61508 up to SIL 3 (TUV SUD)"
+unit = "—"
+mvp_scalable = false
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single source (TDA4VM, select part numbers). Mobileye and Ambarella pages state ASIL targets but no certificate."
+
+[[parameter]]
+category = "Reliability"
+parameter = "AEC-Q100 qualification"
+aliases = ["AEC-Q100", "Q1", "automotive qualified", "grade"]
+why = "Required by the automotive profile; automotive OEMs accept only AEC-Q100 parts"
+typical_min = "AEC-Q100"
+typical_max = "AEC-Q100"
+unit = "—"
+mvp_scalable = false
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "TDA4VM variants ending in Q1 are AEC-Q100 qualified; the grade number is not on the page fetched. Mobileye and Ambarella pages do not state AEC-Q100."
+
+[[parameter]]
+category = "Thermal"
+parameter = "Operating temperature range"
+aliases = ["operating temperature", "junction temperature", "-40", "125"]
+why = "Front cameras sit behind the windshield; datasheets state the full range"
+typical_min = "-40"
+typical_max = "125"
+unit = "°C"
+mvp_scalable = false
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single source: TDA4VM-Q1 -40 to 125 C."
+
+[[parameter]]
+category = "Power"
+parameter = "SoC power for ADAS operation"
+aliases = ["power", "W", "power consumption", "TDP"]
+why = "Windshield camera modules are sealed and usually passively cooled"
+typical_min = "5"
+typical_max = "20"
+unit = "W"
+mvp_scalable = true
+sources = ["https://www.ti.com/about-ti/newsroom/news-releases/2020/2020-01-07-new-low-power--high-performance-ti-jacinto--7-processors-enable-mass-market-adoption-of-automotive-adas-and-gateway-technology.html"]
+notes = "TDA4VM runs ADAS at 5-20 W. EyeQ6L: 'similar levels of power consumption' to EyeQ4 Mid (no figure); CV3-AD685: 'low power consumption' (no figure)."
+
+[[parameter]]
+category = "Thermal"
+parameter = "Cooling requirement"
+aliases = ["passive cooling", "active cooling", "fan", "heatsink"]
+why = "Camera modules cannot use fans; the SoC must run without active cooling"
+typical_min = "no active cooling"
+typical_max = "no active cooling"
+unit = "—"
+mvp_scalable = false
+sources = ["https://www.ti.com/about-ti/newsroom/news-releases/2020/2020-01-07-new-low-power--high-performance-ti-jacinto--7-processors-enable-mass-market-adoption-of-automotive-adas-and-gateway-technology.html"]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Front-camera resolution supported"
+aliases = ["camera", "8MP", "megapixel", "resolution"]
+why = "Camera resolution sets detection range; every front-camera SoC states it"
+typical_min = "8"
+typical_max = "8"
+unit = "MP"
+mvp_scalable = true
+sources = [
+  "https://www.mobileye.com/news/mobileye-eyeq6-lite-launches-to-speed-adas-upgrades-worldwide/",
+  "https://www.ti.com/about-ti/newsroom/news-releases/2020/2020-01-07-new-low-power--high-performance-ti-jacinto--7-processors-enable-mass-market-adoption-of-automotive-adas-and-gateway-technology.html",
+]
+notes = "EyeQ6L: 8-megapixel camera with 120-degree lateral field of view. TDA4VM: one 8-MP front camera, or four to six 3-MP cameras."
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Camera input interface"
+aliases = ["CSI-2", "MIPI", "camera interface", "lanes", "Gbps"]
+why = "Defines how many sensors connect and at what bandwidth"
+typical_min = "2x 4-lane CSI-2 RX"
+typical_max = "2x 4-lane CSI-2 RX at 2.5 Gbps per lane"
+unit = "—"
+mvp_scalable = true
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single source (TDA4VM: 20 Gbps total RX, plus one 4-lane CSI-2 TX)."
+
+[[parameter]]
+category = "Memory"
+parameter = "External DRAM interface"
+aliases = ["LPDDR4", "DRAM", "memory interface", "MT/s", "bus width"]
+why = "Perception networks are bandwidth-bound; datasheets state type, rate and width"
+typical_min = "LPDDR4-4266, 32-bit"
+typical_max = "LPDDR4-4266, 32-bit"
+unit = "—"
+mvp_scalable = true
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single source (TDA4VM, with inline ECC). Mobileye and Ambarella do not publish memory type."
+
+[[parameter]]
+category = "Memory"
+parameter = "On-chip SRAM / L3"
+aliases = ["SRAM", "L3", "on-chip memory", "MSMC", "MB"]
+why = "On-chip memory size decides how much of a network stays local"
+typical_min = "8"
+typical_max = "8"
+unit = "MB (L3)"
+mvp_scalable = true
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single source: TDA4VM up to 8 MB on-chip L3 with ECC, plus a separate 512 KB on-chip SRAM with ECC."
+
+[[parameter]]
+category = "Reliability"
+parameter = "Memory ECC"
+aliases = ["ECC", "inline ECC", "error correction"]
+why = "Safety analysis needs ECC on on-chip and external memories"
+typical_min = "ECC on on-chip memories"
+typical_max = "ECC on L3 and SRAM, inline ECC on DRAM"
+unit = "—"
+mvp_scalable = false
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+
+[[parameter]]
+category = "Compute"
+parameter = "Image signal processor"
+aliases = ["ISP", "HDR", "image processing", "VPAC"]
+why = "Raw camera sensors need on-chip ISP with HDR for automotive lighting"
+typical_min = "on-chip ISP"
+typical_max = "on-chip ISP with HDR and low-light processing"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/",
+]
+notes = "TDA4VM VPAC with 7th-generation ISP; CV3-AD685 ISP with low-light and HDR. EyeQ6L ISP not stated (Mobileye names a dedicated ISP only for EyeQ6H)."
+
+[[parameter]]
+category = "Compute"
+parameter = "Video encode"
+aliases = ["H.264", "H.265", "codec", "video encoder"]
+why = "Recording and streaming camera video is a common add-on"
+typical_min = "H.264 1080p60"
+typical_max = "H.264 and H.265"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Vehicle network interfaces"
+aliases = ["CAN-FD", "Ethernet", "automotive Ethernet", "SGMII"]
+why = "The camera SoC sends object lists to the vehicle over CAN-FD or Ethernet"
+typical_min = "CAN-FD and Ethernet"
+typical_max = "16x CAN-FD, 8-port Ethernet switch up to 2.5G SGMII"
+unit = "—"
+mvp_scalable = true
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single source (TDA4VM)."
+
+[[parameter]]
+category = "Security"
+parameter = "Hardware security"
+aliases = ["HSM", "secure boot", "crypto", "AES", "SHA", "root key"]
+why = "Automotive SoCs are expected to boot securely and hold keys in an HSM (cybersecurity scope, optionally ISO/SAE 21434 in the automotive profile)"
+typical_min = "HSM"
+typical_max = "secure boot, root key RSA-4K or ECC-512, embedded HSM, AES/SHA/ECC/RNG accelerators"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://news.samsung.com/global/samsung-electronics-world-class-5nm-technology-selected-by-ambarella-for-new-automotive-ai-central-domain-controller",
+]
+notes = "TDA4VM security on select part numbers; CV3-AD685 includes an HSM."
+
+[[parameter]]
+category = "Process"
+parameter = "Process node"
+aliases = ["process", "nm", "FinFET", "node"]
+why = "Sets power, cost and the automotive-qualified foundry flow"
+typical_min = "16 nm FinFET"
+typical_max = "5 nm"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ti.com/product/TDA4VM-Q1",
+  "https://www.mobileye.com/technology/eyeq-chip/",
+  "https://www.ambarella.com/news/ambarella-expands-cv3-family-of-automotive-ai-domain-controllers-with-new-cv3-ad685/",
+]
+notes = "TDA4VM 16 nm FinFET; EyeQ6L 7 nm; CV3-AD685 Samsung 5 nm automotive process."
+
+[[parameter]]
+category = "Package"
+parameter = "Package"
+aliases = ["FCBGA", "BGA", "package", "pins", "pitch"]
+why = "Board designers need package type, size and ball pitch"
+typical_min = "827-pin FCBGA, 24 x 24 mm, 0.8 mm pitch"
+typical_max = "827-pin FCBGA, 24 x 24 mm, 0.8 mm pitch"
+unit = "—"
+mvp_scalable = true
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single numeric source (TDA4VM). EyeQ6L package is 'roughly half the physical space' of EyeQ4M (no dimensions)."
+
+[[parameter]]
+category = "Software"
+parameter = "Operating systems supported"
+aliases = ["OS", "QNX", "Linux", "AUTOSAR", "RTOS", "SafeRTOS"]
+why = "Tier-1s need a safety RTOS plus a rich OS"
+typical_min = "Linux and an RTOS"
+typical_max = "FreeRTOS, INTEGRITY, Linux, QNX, SafeRTOS, VxWorks"
+unit = "—"
+mvp_scalable = true
+sources = ["https://www.ti.com/product/TDA4VM-Q1"]
+notes = "Single source (TDA4VM)."
+
+[[parameter]]
+category = "Software"
+parameter = "ADAS functions supported"
+aliases = ["AEB", "LKA", "ACC", "lane keeping", "speed sign", "NCAP"]
+why = "Front-camera SoCs are bought to pass NCAP with a defined function set"
+typical_min = "AEB, lane keeping, ACC"
+typical_max = "AEB, lane-keeping assist, automated lane change, ACC, speed-sign reading"
+unit = "—"
+mvp_scalable = true
+sources = ["https://www.mobileye.com/news/mobileye-eyeq6-lite-launches-to-speed-adas-upgrades-worldwide/"]
+notes = "Single source (EyeQ6L launch). TDA4VM release names front-camera drive assist and automated parking."
+
+# ---------------------------------------------------------------- documents
+
+[[document]]
+path = "docs/product-research/concept/ideation.md"
+table = "idea"
+min_rows = 5
+why = "Alternatives across L1/L2 front camera, surround view, and a scaled MVP, with safety scope stated"
+
+[[document]]
+path = "docs/product-research/concept/workload-catalogue.md"
+table = "workload"
+min_rows = 6
+why = "Object detection, lane detection, traffic-sign recognition, segmentation, depth or optical flow, tracking; each with camera resolution and frame rate"
+
+[[document]]
+path = "docs/product-research/concept/mrd.md"
+table = "mrd"
+min_rows = 15
+why = "NCAP functions, ASIL, AEC-Q100, temperature, camera, compute, power, security and cost needs"
+
+[[document]]
+path = "docs/product-research/competition/competitors.md"
+table = "competitor"
+min_rows = 6
+why = "The three references plus at least three other automotive vision SoCs"
+
+[[document]]
+path = "docs/product-research/competition/benchmarks.md"
+table = "benchmark"
+min_rows = 6
+why = "TOPS and power per reference, normalised to TOPS/W and per-camera throughput where published"
+
+[[document]]
+path = "docs/product-research/competition/scorecard.md"
+table = "scorecard"
+min_rows = 8
+why = "Criteria: TOPS, ASIL, AEC-Q100, power, camera support, CPU, security, ecosystem/software"
+
+[[document]]
+path = "docs/product-research/requirements/prd.md"
+table = "prd"
+min_rows = 15
+why = "Each Must MR traced, including safety and cybersecurity requirements"
+
+[[document]]
+path = "docs/product-research/requirements/srs.md"
+table = "srs"
+min_rows = 35
+why = "PERF, PWR, MEM, IF, SEC, REL, PKG, SW and SAF areas; at least five REQ-SAF rows (safety goals, ASIL, safety island, ECC, FTTI)"
+
+[[document]]
+path = "docs/product-research/requirements/ppa-budget.md"
+table = "budget"
+min_rows = 12
+why = "Area and power for DL accelerator, ISP, CPUs, safety island, SRAM, DRAM PHY, camera and network I/O"
+
+[[document]]
+path = "docs/product-research/requirements/power-states.md"
+table = "power_state"
+min_rows = 4
+why = "Off, standby with safety island alive, active perception, and degraded/safe state"
+
+[[document]]
+path = "docs/product-research/requirements/interfaces.md"
+table = "interface"
+min_rows = 8
+why = "CSI-2 camera input, DRAM, CAN-FD, Ethernet, PCIe or display, boot flash, debug (JTAG), and safety error signalling"
+
+[[document]]
+path = "docs/product-research/requirements/target-spec-sheet.md"
+table = "spec"
+min_rows = 25
+why = "Every parameter of this quality bar, including a Safety row naming the ASIL and a row naming the AEC-Q100 grade"
+
+[[document]]
+path = "docs/program/risk-register.md"
+table = "risk"
+min_rows = 12
+why = "Safety-certification, qualification, thermal, camera-bandwidth, software, schedule and supply risks"

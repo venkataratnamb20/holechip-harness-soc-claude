@@ -1,0 +1,546 @@
+# Quality bar for the secure-iot-mcu example (docs/dev/phase1-update-1.md section 8).
+# Written from public product pages and press releases read on 2026-12-14; the
+# example project itself was not read. Ranges span the reference parts; where a
+# figure comes from fewer than all references, `sources` names the ones used.
+
+[meta]
+example = "secure-iot-mcu"
+class = "Secure 2.4 GHz wireless IoT microcontroller (Bluetooth LE and IEEE 802.15.4)"
+mvp_note = """
+The example is a minimum viable, scaled-down product (an open-PDK pilot), so it is judged against the declared scale, not against 22 nm or 40 nm production parts.
+An MVP must still STATE, with a value and a basis: the CPU core and its ISA class, the maximum clock, NVM and SRAM sizes, the radio standard it targets (on chip or as a companion radio), \
+TX power and RX sensitivity targets if the radio is on chip, active run efficiency and a retention-sleep current, the supply voltage range, the hardware isolation scheme, \
+secure boot and debug lock, the crypto set (AES, hash, public key, TRNG), the debug port and the operating temperature range.
+An MVP MAY SCALE (and say so): clock, CoreMark, memory sizes, TX power, sensitivity, sleep and radio currents (an open 130 nm class PDK leaks far more than 22 nm or 40 nm), \
+serial-interface and GPIO counts, package, process node, side-channel resistance and the certification level (a target, not a certificate). An ML accelerator is optional for the class.
+"""
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u5-series.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[reference]]
+name = "nRF54L15"
+vendor = "Nordic Semiconductor"
+year = 2024        # launch release dated 2024-11; series announced 2023-10
+datasheet = "https://www.nordicsemi.com/Products/nRF54L15"
+announcement = "https://www.nordicsemi.com/Nordic-news/2024/11/Nordic-Semiconductor-launches-nRF54L15-nRF54L10-and-nRF54L05-next-generation-wireless-SoCs"
+
+[[reference]]
+name = "STM32U585AI (STM32U5 series)"
+vendor = "STMicroelectronics"
+year = 2021        # series revealed 2021-02-25
+datasheet = "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html"
+announcement = "https://www.eejournal.com/industry_news/stmicroelectronics-reveals-extreme-low-power-stm32u5-microcontrollers-with-advanced-performance-and-cybersecurity/"
+note = "Secure low-power MCU without a radio; its wireless sibling is the STM32WBA."
+
+[[reference]]
+name = "STM32WBA55CG (STM32WBA series)"
+vendor = "STMicroelectronics"
+# year not verified in this research pass
+datasheet = "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html"
+
+[[reference]]
+name = "EFR32MG24"
+vendor = "Silicon Labs"
+year = 2022        # announced 2022-01-24
+datasheet = "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs"
+announcement = "https://news.silabs.com/2022-01-24-Silicon-Labs-Brings-AI-and-Machine-Learning-to-the-Edge-with-Matter-Ready-Platform"
+
+# ---------------------------------------------------------------- parameters
+
+[[parameter]]
+category = "Compute"
+parameter = "CPU core"
+aliases = ["CPU", "core", "Cortex-M33", "RV32", "RISC-V", "ISA"]
+why = "Every reference leads with an Arm Cortex-M33 with DSP and FPU; nRF54L15 adds a 128 MHz RISC-V coprocessor"
+typical_min = "Arm Cortex-M33"
+typical_max = "Arm Cortex-M33 plus 128 MHz RISC-V coprocessor"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Clock"
+parameter = "CPU maximum frequency"
+aliases = ["MHz", "max clock", "CPU clock", "frequency"]
+why = "Stated on every product page: 78 MHz (EFR32MG24), 100 MHz (STM32WBA55), 128 MHz (nRF54L15), 160 MHz (STM32U585)"
+typical_min = "78"
+typical_max = "160"
+unit = "MHz"
+mvp_scalable = true
+sources = [
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "CoreMark score"
+aliases = ["CoreMark", "CoreMark/MHz", "EEMBC"]
+why = "Vendors quote CoreMark: 410 (STM32WBA55, 4.10/MHz), 503 (nRF54L15), 651 (STM32U585, 4.07/MHz)"
+typical_min = "410"
+typical_max = "651"
+unit = "CoreMark"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+]
+
+[[parameter]]
+category = "Memory"
+parameter = "Non-volatile code memory (flash or RRAM)"
+aliases = ["flash", "RRAM", "NVM", "non-volatile"]
+why = "1 MB (STM32WBA55CG), 1.5 MB (nRF54L15; EFR32MG24 up to 1536 kB), 2 MB (STM32U585AI); the STM32U5 family reaches 4 MB"
+typical_min = "1"
+typical_max = "2"
+unit = "MB"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u5-series.html",
+]
+
+[[parameter]]
+category = "Memory"
+parameter = "SRAM"
+aliases = ["SRAM", "RAM", "KB RAM"]
+why = "128 KB (STM32WBA55CG), 256 KB (nRF54L15, EFR32MG24), 786 KB (STM32U585AI)"
+typical_min = "128"
+typical_max = "786"
+unit = "KB"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Radio protocols"
+aliases = ["Bluetooth LE", "BLE", "802.15.4", "Thread", "Zigbee", "Matter", "radio"]
+why = "The wireless references all support Bluetooth LE plus IEEE 802.15.4 (Thread, Zigbee) and Matter; STM32U585 has no radio"
+typical_min = "Bluetooth LE 5.4"
+typical_max = "Bluetooth LE 6.0 with Channel Sounding, IEEE 802.15.4 (Thread, Zigbee), Matter"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Maximum radio TX output power"
+aliases = ["TX power", "output power", "dBm"]
+why = "+7 dBm (nRF54L15 QFN; +8 dBm CSP), +10 dBm (STM32WBA55), +19.5 dBm (EFR32MG24)"
+typical_min = "7"
+typical_max = "19.5"
+unit = "dBm"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "RX sensitivity, Bluetooth LE 1 Mbps"
+aliases = ["sensitivity", "RX sensitivity", "dBm"]
+why = "-96 dBm (nRF54L15, STM32WBA55), -97.6 dBm (EFR32MG24); 802.15.4 sensitivity is quoted too (-97.5 to -105.4 dBm)"
+typical_min = "-97.6"
+typical_max = "-96"
+unit = "dBm"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Power"
+parameter = "Radio RX current"
+aliases = ["RX current", "receive current", "mA"]
+why = "3.4 mA (nRF54L15 at 3 V), 4.4 mA (STM32WBA55, EFR32MG24 at 1 Mbps)"
+typical_min = "3.4"
+typical_max = "4.4"
+unit = "mA"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Power"
+parameter = "Radio TX current at 0 dBm"
+aliases = ["TX current", "transmit current", "mA"]
+why = "4.8 mA (nRF54L15 at 3 V), 5 mA (EFR32MG24), 5.2 mA (STM32WBA55)"
+typical_min = "4.8"
+typical_max = "5.2"
+unit = "mA"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+]
+
+[[parameter]]
+category = "Power"
+parameter = "Sleep current with RAM retention"
+aliases = ["sleep current", "System OFF", "EM2", "Stop", "Standby", "retention", "uA"]
+why = "0.7 to 2.9 uA sleep (nRF54L15; retention conditions not given on its product page), 0.9 uA standby with 64 KB SRAM (STM32WBA55), 1.3 uA EM2 with 16 kB RAM (EFR32MG24), 1.9 uA Stop 3 with 16 KB SRAM (STM32U585)"
+typical_min = "0.7"
+typical_max = "2.9"
+unit = "uA"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+]
+
+[[parameter]]
+category = "Power"
+parameter = "Active run efficiency"
+aliases = ["uA/MHz", "run current", "active current", "CoreMark/mA"]
+why = "19.5 uA/MHz (STM32U585 at 3.3 V), 23 uA/MHz (STM32WBA55 at 3.3 V); nRF54L15 quotes 193 CoreMark/mA instead"
+typical_min = "19.5"
+typical_max = "23"
+unit = "uA/MHz"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+]
+
+[[parameter]]
+category = "Power"
+parameter = "Supply voltage range"
+aliases = ["supply", "VDD", "voltage range", "V"]
+why = "1.7 to 3.6 V (nRF54L15), 1.71 to 3.6 V (STM32U585, STM32WBA55), 1.71 to 3.8 V (EFR32MG24): direct coin-cell and Li battery operation"
+typical_min = "1.7"
+typical_max = "3.8"
+unit = "V"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Thermal"
+parameter = "Operating temperature range"
+aliases = ["temperature", "operating temperature", "ambient", "junction"]
+why = "-40 to 85 or 105 C (STM32WBA55), -40 to 105 C (nRF54L15), -40 to 85 or 125 C (STM32U585), -40 to 125 C (EFR32MG24)"
+typical_min = "-40 to 85"
+typical_max = "-40 to 125"
+unit = "°C"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "ADC resolution"
+aliases = ["ADC", "bit ADC", "IADC", "analog"]
+why = "12-bit (STM32WBA55, 16-bit with oversampling; EFR32MG24 12-bit at 1 Msps or 16-bit at 76.9 ksps), 14-bit (nRF54L15 with oversampling, STM32U585)"
+typical_min = "12"
+typical_max = "16"
+unit = "bits"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Serial interface instances (UART, SPI, I2C)"
+aliases = ["UART", "SPI", "I2C", "TWI", "USART", "serial"]
+why = "5 (nRF54L15: one high-speed SPI/UART plus four SPI/TWI/UART), 7 (STM32WBA55: 3 UART, 2 SPI, 2 I2C), 13 (STM32U585: 6 UART, 3 SPI, 4 I2C)"
+typical_min = "5"
+typical_max = "13"
+unit = "instances"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "GPIO count"
+aliases = ["GPIO", "I/O", "pins"]
+why = "24 to 35 by package (nRF54L15), up to 32 (EFR32MG24), up to 35 (STM32WBA55)"
+typical_min = "24"
+typical_max = "35"
+unit = "pins"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+]
+
+[[parameter]]
+category = "Security"
+parameter = "Hardware isolation"
+aliases = ["TrustZone", "isolation", "secure world", "PMP"]
+why = "All four references isolate secure code with Arm TrustZone; an open RISC-V MVP needs an equivalent (for example PMP-based) and must say which"
+typical_min = "Arm TrustZone"
+typical_max = "Arm TrustZone"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Security"
+parameter = "Crypto acceleration and side-channel protection"
+aliases = ["AES", "SHA", "HASH", "PKA", "TRNG", "DPA", "side-channel", "crypto"]
+why = "STM32U585 and STM32WBA55: AES (one DPA-resistant), DPA-resistant PKA, HASH, NIST SP800-90B TRNG; nRF54L15: crypto engine with side-channel leakage protection; EFR32MG24: crypto acceleration, TRNG, DPA countermeasures"
+typical_min = "AES, hash, public-key accelerator, TRNG"
+typical_max = "AES, hash, public-key accelerator, TRNG, with DPA or side-channel resistance"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Security"
+parameter = "Secure boot, secure update and debug lock"
+aliases = ["secure boot", "debug lock", "secure debug", "firmware update", "tamper", "attestation"]
+why = "nRF54L15: secure boot, secure firmware update, secure storage, tamper detection; STM32WBA55: secure firmware installation, password-protected debug unlock, active tamper; EFR32MG24: secure boot, secure debug unlock, PUF key management, attestation"
+typical_min = "secure boot, secure firmware update, tamper detection"
+typical_max = "secure boot, secure debug unlock, PUF-based keys, secure attestation, active tamper"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Security"
+parameter = "Security certification target"
+aliases = ["PSA Certified", "SESIP", "Secure Vault", "certification"]
+why = "STM32U585: PSA Level 3 and SESIP3 assurance target; STM32WBA55: SESIP level 3 target; EFR32MG24: Secure Vault High (B-series)"
+typical_min = "SESIP level 3 target"
+typical_max = "PSA Certified Level 3 and SESIP3 target"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Process"
+parameter = "Process node"
+aliases = ["nm", "process", "node", "PDK"]
+why = "22 nm low-leakage (nRF54L series), 40 nm (STM32U5); the other references do not state it on the pages read"
+typical_min = "22"
+typical_max = "40"
+unit = "nm"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.eejournal.com/industry_news/stmicroelectronics-reveals-extreme-low-power-stm32u5-microcontrollers-with-advanced-performance-and-cybersecurity/",
+]
+
+[[parameter]]
+category = "Package"
+parameter = "Package and body size"
+aliases = ["package", "QFN", "CSP", "WLCSP", "UFQFPN", "mm"]
+why = "CSP47 2.45 x 2.25 mm and QFN40 5 x 5 mm to QFN52 6 x 6 mm (nRF54L15), QFN40 5 x 5 mm and QFN48 6 x 6 mm (EFR32MG24), UFQFPN48 7 x 7 mm (STM32WBA55CG)"
+typical_min = "CSP47, 2.45 x 2.25"
+typical_max = "UFQFPN48, 7 x 7"
+unit = "mm"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+]
+
+[[parameter]]
+category = "Debug"
+parameter = "Debug and trace port"
+aliases = ["SWD", "JTAG", "ETM", "trace", "debug"]
+why = "SWD and JTAG with password-protected unlock (STM32WBA55); SWD, JTAG and ETM trace (STM32U585)"
+typical_min = "SWD"
+typical_max = "SWD, JTAG and ETM trace"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+]
+
+[[parameter]]
+category = "Reliability"
+parameter = "Memory ECC and flash endurance"
+aliases = ["ECC", "parity", "endurance", "cycles"]
+why = "STM32U585: ECC on flash and SRAM; STM32WBA55: flash ECC, 256 KB rated for 100k cycles, SRAM parity"
+typical_min = "ECC on flash"
+typical_max = "ECC on flash and SRAM; 100k-cycle flash region"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u585ai.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32u5-series.html",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+]
+
+[[parameter]]
+category = "Software"
+parameter = "Protocol stacks and secure firmware"
+aliases = ["Matter", "Thread", "Zigbee", "stack", "SDK", "TF-M"]
+why = "Matter, Thread and Zigbee stacks on all three wireless references; STM32WBA55 adds TF-M support"
+typical_min = "Bluetooth LE, Thread, Zigbee and Matter stacks"
+typical_max = "Bluetooth LE, Thread, Zigbee and Matter stacks plus TF-M secure firmware"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.nordicsemi.com/Products/nRF54L15",
+  "https://www.st.com/en/microcontrollers-microprocessors/stm32wba55cg.html",
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "ML accelerator (optional for the class)"
+aliases = ["AI", "ML", "accelerator", "MVP", "NPU"]
+why = "EFR32MG24 offers an AI/ML hardware accelerator on select part numbers; the other references have none, so it is optional"
+typical_min = "none"
+typical_max = "integrated AI/ML accelerator on select parts"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs",
+  "https://news.silabs.com/2022-01-24-Silicon-Labs-Brings-AI-and-Machine-Learning-to-the-Edge-with-Matter-Ready-Platform",
+]
+
+# ---------------------------------------------------------------- documents
+
+[[document]]
+path = "docs/product-research/concept/ideation.md"
+table = "idea"
+min_rows = 6
+why = "The product-ideation skill asks for at least six scored ideas across segments and business models"
+
+[[document]]
+path = "docs/product-research/concept/workload-catalogue.md"
+table = "workload"
+min_rows = 8
+why = "As a use-case catalogue: advertising, connection, Thread join, secure boot, secure OTA update, crypto operations, sensor sampling, sleep-wake cycle, each with a metric"
+
+[[document]]
+path = "docs/product-research/concept/mrd.md"
+table = "mrd"
+min_rows = 10
+why = "Needs for radio, battery life, security certification, memory, peripherals, cost and software stacks, each with evidence"
+
+[[document]]
+path = "docs/product-research/competition/competitors.md"
+table = "competitor"
+min_rows = 5
+why = "The four references plus at least one more secure wireless MCU"
+
+[[document]]
+path = "docs/product-research/competition/benchmarks.md"
+table = "benchmark"
+min_rows = 8
+why = "CoreMark, run efficiency, sleep current, RX and TX current and sensitivity for at least two references each"
+
+[[document]]
+path = "docs/product-research/competition/scorecard.md"
+table = "scorecard"
+min_rows = 6
+why = "Criteria for compute, energy, radio, security, memory and peripherals, ecosystem; one row per criterion"
+
+[[document]]
+path = "docs/product-research/requirements/prd.md"
+table = "prd"
+min_rows = 12
+why = "Product requirements for radio, battery life, security, memory, interfaces and software, each traced to an MR"
+
+[[document]]
+path = "docs/product-research/requirements/srs.md"
+table = "srs"
+min_rows = 30
+why = "System requirements across PERF, PWR, MEM, IF, SEC, SW, DBG, CLK, PKG, REL and PROC with a pilot and a production view"
+
+[[document]]
+path = "docs/product-research/requirements/ppa-budget.md"
+table = "budget"
+min_rows = 10
+why = "At least power and area trees for the pilot and production scopes, each root with three or more leaves"
+
+[[document]]
+path = "docs/product-research/requirements/power-states.md"
+table = "power_state"
+min_rows = 4
+why = "Run, sleep, deep sleep with RAM retention and off or shutdown, the modes every reference publishes"
+
+[[document]]
+path = "docs/product-research/requirements/interfaces.md"
+table = "interface"
+min_rows = 8
+why = "Radio, UART, SPI, I2C, ADC, GPIO, debug port and clock sources (crystals)"
+
+[[document]]
+path = "docs/product-research/requirements/target-spec-sheet.md"
+table = "spec"
+min_rows = 25
+why = "Enough rows to cover the parameters above for the production target plus the pilot"
+
+[[document]]
+path = "docs/program/risk-register.md"
+table = "risk"
+min_rows = 8
+why = "Seed risks plus radio, certification, sleep-leakage and side-channel risks found in S1 to S3"

@@ -1,0 +1,416 @@
+# Market quality bar for the edge-llm-m2 example (phase1-update-1.md §8).
+# Written from public product pages and datasheets only, without seeing the example project.
+# Checked 2026-12-14. Every typical value is stated on a page in that row's `sources`.
+
+[meta]
+example = "edge-llm-m2"
+class = "Edge LLM / generative-AI accelerator, M.2 module"
+mvp_note = """
+A minimum viable or scaled-down M.2 accelerator must still state the same datasheet fields as the
+market references: peak TOPS with its precision, typical and maximum module power, on-module DRAM
+type and size, host interface (PCIe generation and lanes), M.2 key and size, operating temperature
+range, supported frameworks, host OS and CPU architectures, and at least one LLM or CNN throughput
+figure with its model and conditions. It may scale throughput, DRAM capacity, PCIe lane count,
+power and benchmark results down, provided the spec sheet declares the scale factor or the MVP
+scope. Form factor (M.2 Key M, 2242 or 2280), the PCIe host link and a stated temperature range are
+not scalable: an MVP that drops them is no longer this product class.
+"""
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-ai-accelerator/",
+  "https://hailo.ai/files/hailo-10h-m-2-et-product-brief-en/",
+  "https://www.cnx-software.com/2024/04/04/hailo-10-m-2-key-m-module-brings-generative-ai-to-the-edge-with-up-to-40-tops-of-performance/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.hackster.io/news/axelera-ai-s-compact-m-2-accelerator-promises-214-tops-of-compute-at-just-15-tops-w-cf27dde82712",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+  "https://docs.radxa.com/en/aicore/dx-m1?Product=DX-M1M",
+  "https://view.asiae.co.kr/en/article/2024080809415632212",
+]
+notes = """
+Unknowns: no reference page states the accelerator chip's process node, die area, clock frequency
+or on-chip SRAM size (DeepX built prototypes on Samsung 5, 14 and 28 nm, but the DX-M1 node is not
+confirmed). Axelera's 214 TOPS and DeepX's 25 TOPS do not name the precision; DeepX says it uses
+'IQ8' (integer 8-bit) quantization. Only Hailo publishes an INT4 figure and an LLM token rate, and
+the latter is a vendor claim reported by CNX Software. Power figures differ between pages for the same
+product (Hailo-10H: 2.5 W chip typical, under 3.5 W module typical; DX-M1: 1-5 W on DigiKey, 3-5 W
+on Radxa); the ranges below span both.
+"""
+
+[[reference]]
+name = "Hailo-10H M.2"
+vendor = "Hailo"
+year = 2024
+datasheet = "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/"
+notes = "Announced April 2024 (CNX Software); samples Q2 2024."
+
+[[reference]]
+name = "Metis M.2"
+vendor = "Axelera AI"
+year = 2023
+datasheet = "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf"
+notes = "Pre-orders opened early 2023 (Hackster). Four AI cores per Metis AIPU, each with a RISC-V control core."
+
+[[reference]]
+name = "DX-M1 M.2"
+vendor = "DEEPX"
+year = 2024
+datasheet = "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module"
+notes = "Mass production with customers from H2 2024 (Asia Economy, 2024-08-08)."
+
+# ---------------------------------------------------------------- parameters
+
+[[parameter]]
+category = "Compute"
+parameter = "Peak AI throughput (headline TOPS)"
+aliases = ["TOPS", "peak throughput", "INT8 TOPS", "AI performance"]
+why = "Headline figure on every datasheet in the class"
+typical_min = "20"
+typical_max = "214"
+unit = "TOPS"
+mvp_scalable = true
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+]
+notes = "Hailo-10H 20 TOPS INT8; DX-M1 25 TOPS; Metis M.2 up to 214 TOPS (precision not stated by Axelera or DEEPX)."
+
+[[parameter]]
+category = "Numerics"
+parameter = "Low-precision (INT4) throughput"
+aliases = ["INT4", "INT4 TOPS", "4-bit"]
+why = "LLM-oriented modules quote INT4 throughput for weight-quantised models"
+typical_min = "40"
+typical_max = "40"
+unit = "TOPS"
+mvp_scalable = true
+sources = ["https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/"]
+notes = "Single source: only Hailo publishes an INT4 figure."
+
+[[parameter]]
+category = "Numerics"
+parameter = "Supported inference precisions"
+aliases = ["precision", "INT8", "INT4", "data types", "quantization"]
+why = "Buyers need to know which quantised model formats run natively"
+typical_min = "INT8"
+typical_max = "INT4 and INT8"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.radxa.com/en/aicore/dx-m1?Product=DX-M1M",
+]
+notes = "DEEPX names its scheme 'IQ8 (Intelligent Quantization Integer 8)'."
+
+[[parameter]]
+category = "Power"
+parameter = "Typical module power"
+aliases = ["typical power", "power consumption", "W typical", "average power"]
+why = "Every reference states a typical power; it decides passive vs active cooling in the host"
+typical_min = "2.5"
+typical_max = "9"
+unit = "W"
+mvp_scalable = true
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://hailo.ai/files/hailo-10h-m-2-et-product-brief-en/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://docs.radxa.com/en/aicore/dx-m1?Product=DX-M1M",
+]
+notes = "Hailo-10H 2.5 W typical (chip page), under 3.5 W typical (module brief); DX-M1 3-5 W (Radxa); Metis M.2 typical 3.5-9 W."
+
+[[parameter]]
+category = "Power"
+parameter = "Maximum / TDP module power"
+aliases = ["TDP", "max power", "peak power", "maximum power"]
+why = "Host designers size the 3.3 V M.2 supply and cooling from the maximum"
+typical_min = "5"
+typical_max = "11.55"
+unit = "W"
+mvp_scalable = true
+sources = [
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+  "https://www.cnx-software.com/2024/04/04/hailo-10-m-2-key-m-module-brings-generative-ai-to-the-edge-with-up-to-40-tops-of-performance/",
+]
+notes = "Metis M.2: TDP 10 W, max average 11.55 W (3500 mA at 3.3 V), peak 23.1 W over 100 us. DX-M1 up to 5 W. Hailo LLM tests run under 5 W."
+
+[[parameter]]
+category = "Power"
+parameter = "Energy efficiency"
+aliases = ["TOPS/W", "efficiency", "performance per watt"]
+why = "Key differentiator for battery and fanless hosts"
+typical_min = "15"
+typical_max = "15"
+unit = "TOPS/W"
+mvp_scalable = true
+sources = ["https://www.hackster.io/news/axelera-ai-s-compact-m-2-accelerator-promises-214-tops-of-compute-at-just-15-tops-w-cf27dde82712"]
+notes = "Single source (Axelera, 'at full utilization'). Hailo and DEEPX state TOPS and W but no TOPS/W figure."
+
+[[parameter]]
+category = "Memory"
+parameter = "On-module DRAM capacity"
+aliases = ["DRAM", "LPDDR", "on-board memory", "memory capacity", "GB"]
+why = "LLM weights must fit on the module; capacity bounds the largest model"
+typical_min = "1"
+typical_max = "8"
+unit = "GB"
+mvp_scalable = true
+sources = [
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+]
+notes = "Metis M.2 1 GB; DX-M1 4 GB; Hailo-10H M.2 4 or 8 GB."
+
+[[parameter]]
+category = "Memory"
+parameter = "On-module DRAM type"
+aliases = ["LPDDR4", "LPDDR4X", "LPDDR5", "memory type"]
+why = "Sets bandwidth per pin and power; decides LLM token rate"
+typical_min = "LPDDR4/4X"
+typical_max = "LPDDR5"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Host interface"
+aliases = ["PCIe", "host link", "Gen3", "lanes"]
+why = "All three references use the M.2 PCIe link to the host"
+typical_min = "PCIe Gen3 x4"
+typical_max = "PCIe Gen3 x4"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+]
+notes = "An MVP may use fewer lanes or a lower generation if declared; the PCIe link itself is not optional. Axelera states up to 4 GB/s."
+
+[[parameter]]
+category = "Package"
+parameter = "M.2 form factor"
+aliases = ["M.2", "2280", "2242", "Key M", "form factor"]
+why = "Defines mechanical fit in the host"
+typical_min = "M.2 2242 Key M"
+typical_max = "M.2 2280 Key M"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+]
+
+[[parameter]]
+category = "Package"
+parameter = "Module height / thickness"
+aliases = ["height", "thickness", "dimensions", "mm"]
+why = "Thin laptops and embedded boxes limit component height"
+typical_min = "4.1"
+typical_max = "7.2"
+unit = "mm"
+mvp_scalable = true
+sources = [
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+]
+notes = "DX-M1 22 x 80 x 4.1 mm; Metis M.2 board max height 7.2 mm, and its heatsink option is 25.1 mm to top."
+
+[[parameter]]
+category = "Thermal"
+parameter = "Operating temperature, low limit"
+aliases = ["operating temperature", "min temperature", "industrial", "commercial"]
+why = "Every reference states its operating range; it sets the market (commercial vs industrial)"
+typical_min = "-40"
+typical_max = "0"
+unit = "°C"
+mvp_scalable = false
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+]
+notes = "Hailo-10H M.2 -40 C (industrial); Metis M.2 -20 C ambient; DX-M1 0 C (commercial)."
+
+[[parameter]]
+category = "Thermal"
+parameter = "Operating temperature, high limit"
+aliases = ["operating temperature", "max temperature", "ambient"]
+why = "Pairs with the low limit; decides cooling needs"
+typical_min = "70"
+typical_max = "85"
+unit = "°C"
+mvp_scalable = false
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+]
+notes = "Hailo-10H M.2 85 C; Metis M.2 70 C ambient; DX-M1 70 C."
+
+[[parameter]]
+category = "Thermal"
+parameter = "Cooling solution"
+aliases = ["heatsink", "fan", "active cooling", "passive cooling"]
+why = "Higher-power modules ship with or require a heatsink or fan"
+typical_min = "passive"
+typical_max = "active heatsink with fan"
+unit = "—"
+mvp_scalable = true
+sources = ["https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf"]
+notes = "Metis M.2 weighs 15 g without cooling and 100 g with active cooling. Hailo and DEEPX pages do not state a cooling requirement."
+
+[[parameter]]
+category = "Reliability"
+parameter = "Storage temperature and humidity"
+aliases = ["storage temperature", "humidity", "non-condensing"]
+why = "Standard environmental line on module datasheets"
+typical_min = "-40"
+typical_max = "85"
+unit = "°C"
+mvp_scalable = false
+sources = ["https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf"]
+notes = "Single source: Metis M.2 storage -40 to 85 C, 0-85 % RH non-condensing."
+
+[[parameter]]
+category = "Software"
+parameter = "Supported ML frameworks"
+aliases = ["frameworks", "PyTorch", "ONNX", "TensorFlow", "SDK", "compiler"]
+why = "Model import path is a purchase criterion; every reference lists it"
+typical_min = "PyTorch, ONNX, TensorFlow"
+typical_max = "PyTorch, ONNX, TensorFlow, TensorFlow Lite, Keras"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.radxa.com/en/aicore/dx-m1?Product=DX-M1M",
+  "https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf",
+]
+notes = "Axelera points to its Voyager SDK rather than listing frameworks."
+
+[[parameter]]
+category = "Software"
+parameter = "Host operating systems and CPU architectures"
+aliases = ["OS", "Linux", "Windows", "Android", "x86", "ARM", "host"]
+why = "Drivers decide which hosts can use the module"
+typical_min = "Linux on ARM"
+typical_max = "Linux, Windows, Android on x86 and ARM"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://hailo.ai/products/ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/",
+  "https://docs.radxa.com/en/aicore/dx-m1?Product=DX-M1M",
+  "https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "LLM token generation rate"
+aliases = ["tokens/s", "tokens per second", "LLM throughput", "Llama"]
+why = "The class is sold on generative-AI performance; buyers compare token rates"
+typical_min = "10"
+typical_max = "10"
+unit = "tokens/s (Llama2-7B)"
+mvp_scalable = true
+sources = ["https://www.cnx-software.com/2024/04/04/hailo-10-m-2-key-m-module-brings-generative-ai-to-the-edge-with-up-to-40-tops-of-performance/"]
+notes = "Single source and a vendor claim: Hailo-10H up to 10 tokens/s on Llama2-7B under 5 W. Axelera and DEEPX pages give no LLM figure."
+
+[[parameter]]
+category = "Compute"
+parameter = "CNN benchmark throughput"
+aliases = ["ResNet-50", "FPS", "frames per second", "YOLO"]
+why = "Vision throughput is the second benchmark every buyer asks for"
+typical_min = "3200"
+typical_max = "3200"
+unit = "frames/s (ResNet-50)"
+mvp_scalable = true
+sources = ["https://www.hackster.io/news/axelera-ai-s-compact-m-2-accelerator-promises-214-tops-of-compute-at-just-15-tops-w-cf27dde82712"]
+notes = "Single source: Axelera Metis M.2. Hailo and DEEPX module pages give no absolute FPS."
+
+# ---------------------------------------------------------------- documents
+
+[[document]]
+path = "docs/product-research/concept/ideation.md"
+table = "idea"
+min_rows = 5
+why = "Enough alternatives (e.g. LLM-only, vision+LLM, different memory sizes) to make the Pursue choice credible"
+
+[[document]]
+path = "docs/product-research/concept/workload-catalogue.md"
+table = "workload"
+min_rows = 6
+why = "At least two LLM sizes, one VLM, one CNN/detector, plus INT4 and INT8 variants of the main model"
+
+[[document]]
+path = "docs/product-research/concept/mrd.md"
+table = "mrd"
+min_rows = 12
+why = "One need per datasheet field above (throughput, power, DRAM, PCIe, form factor, temperature, software) plus segment needs"
+
+[[document]]
+path = "docs/product-research/competition/competitors.md"
+table = "competitor"
+min_rows = 6
+why = "The three references plus at least three more M.2 or PCIe edge-AI modules"
+
+[[document]]
+path = "docs/product-research/competition/benchmarks.md"
+table = "benchmark"
+min_rows = 6
+why = "LLM token rate and a CNN figure for each reference, normalised to TOPS/W or tokens/s per W"
+
+[[document]]
+path = "docs/product-research/competition/scorecard.md"
+table = "scorecard"
+min_rows = 8
+why = "Criteria covering throughput, efficiency, DRAM, power, form factor, temperature, software and price"
+
+[[document]]
+path = "docs/product-research/requirements/prd.md"
+table = "prd"
+min_rows = 12
+why = "Each Must MR traced to at least one product requirement"
+
+[[document]]
+path = "docs/product-research/requirements/srs.md"
+table = "srs"
+min_rows = 25
+why = "PERF, PWR, MEM, IF, SW, PKG, NUM and REL areas each need several measurable shall-statements"
+
+[[document]]
+path = "docs/product-research/requirements/ppa-budget.md"
+table = "budget"
+min_rows = 10
+why = "Area and power split across compute array, SRAM, DRAM PHY, PCIe and control, with module-level power"
+
+[[document]]
+path = "docs/product-research/requirements/power-states.md"
+table = "power_state"
+min_rows = 4
+why = "At least off, idle (link in low power), active inference and peak; PCIe ASPM/L1 entry and exit latencies"
+
+[[document]]
+path = "docs/product-research/requirements/interfaces.md"
+table = "interface"
+min_rows = 4
+why = "PCIe host link, DRAM interface, M.2 sideband/power, and a debug or management port"
+
+[[document]]
+path = "docs/product-research/requirements/target-spec-sheet.md"
+table = "spec"
+min_rows = 20
+why = "Must cover every parameter of this quality bar plus the declared MVP scale"
+
+[[document]]
+path = "docs/program/risk-register.md"
+table = "risk"
+min_rows = 10
+why = "Technical (DRAM bandwidth, thermal, compiler), market, schedule and supply risks"

@@ -1,0 +1,533 @@
+# Quality bar for the smart-camera-soc example (docs/dev/phase1-update-1.md section 8).
+# Written from public product briefs, datasheets and product pages read on 2026-12-14;
+# the example project itself was not read. Ranges span the reference parts; where a
+# figure comes from fewer than all references, `sources` names the ones used.
+# Third reference: TI AM62A7 (a smart-camera vision SoC with a full product page);
+# no datasheet-grade Novatek or SigmaStar source was found in this research pass.
+
+[meta]
+example = "smart-camera-soc"
+class = "Smart-camera vision SoC (ISP, video encoder, NPU, application CPU)"
+mvp_note = """
+The example is a minimum viable, scaled-down product (an open-PDK pilot of the vision path), so it is judged against the declared scale, not against 10 nm or 16 nm production parts.
+An MVP must still STATE, with a value and a basis: the application CPU (or controller) class, the NPU's INT8 throughput and data types, the ISP's supported resolution and frame rate \
+(or pixel rate), whether it encodes video and with which codec, the camera input (MIPI CSI-2 lanes or a parallel sensor port), the DRAM interface or the on-chip frame memory, \
+secure boot and crypto, the debug port, the operating temperature range and a power target.
+An MVP MAY SCALE (and say so): CPU core count and clock, NPU TOPS, ISP resolution and pixel rate, encoder resolution, frame rate and stream count, HDR, the number of sensors, \
+lane rate, DRAM type and capacity, Ethernet and USB, audio, package, and process node. The references publish no absolute power figure on the pages read \
+(only low-power claims and a power-estimation tool), so the MVP's power target is judged on its own stated basis.
+"""
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://investor.ambarella.com/node/10966",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[reference]]
+name = "CV25S (CV25 family)"
+vendor = "Ambarella"
+year = 2019        # CV25 introduced 2019-01-07
+datasheet = "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf"
+announcement = "https://investor.ambarella.com/node/10966"
+
+[[reference]]
+name = "RV1106 (G2 and G3)"
+vendor = "Rockchip"
+# launch year not verified; the datasheet read is revision 1.8 of 2025-03-12
+datasheet = "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf"
+note = "Rockchip datasheet revision 1.8 hosted by the distributor LCSC"
+
+[[reference]]
+name = "AM62A7"
+vendor = "Texas Instruments"
+# launch year not verified in this research pass
+datasheet = "https://www.ti.com/product/AM62A7"
+
+# ---------------------------------------------------------------- parameters
+
+[[parameter]]
+category = "Compute"
+parameter = "Application CPU"
+aliases = ["CPU", "Cortex-A53", "Cortex-A7", "application processor", "cores"]
+why = "One Cortex-A7 (RV1106) to four Cortex-A53 (CV25S, AM62A7); every brief leads with the CPU"
+typical_min = "1x Arm Cortex-A7"
+typical_max = "4x Arm Cortex-A53"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Clock"
+parameter = "CPU maximum frequency"
+aliases = ["GHz", "MHz", "CPU clock", "frequency"]
+why = "Up to 1 GHz (CV25S), up to 1.4 GHz (AM62A7); the RV1106 datasheet read gives no CPU clock"
+typical_min = "1.0"
+typical_max = "1.4"
+unit = "GHz"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "NPU INT8 throughput"
+aliases = ["TOPS", "NPU", "CVflow", "deep learning", "AI"]
+why = "0.5 TOPS (RV1106G2), 1.0 TOPS (RV1106G3), up to 2 TOPS 8-bit (AM62A7); CV25S gives CNN acceleration with no TOPS figure"
+typical_min = "0.5"
+typical_max = "2"
+unit = "TOPS"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+]
+
+[[parameter]]
+category = "Numerics"
+parameter = "NPU data types"
+aliases = ["INT8", "INT4", "INT16", "precision", "data types"]
+why = "INT4, INT8 and INT16 (RV1106); 8-bit (AM62A7 NPU), with floating point on its C7 DSP"
+typical_min = "INT8"
+typical_max = "INT4, INT8, INT16"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "ISP pixel rate"
+aliases = ["ISP", "MPixel/s", "pixel rate", "throughput"]
+why = "About 159 MPixel/s (RV1106G2: 3072 x 1728 at 30 fps, arithmetic from the datasheet), 315 MPixel/s (AM62A7), 504 MPixel/s input (CV25S)"
+typical_min = "159"
+typical_max = "504"
+unit = "MPixel/s"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "Maximum sensor resolution and frame rate"
+aliases = ["resolution", "MP", "fps", "4K", "5M", "8M"]
+why = "5 MP at 30 fps (RV1106G2), 8 MP at 15 fps (RV1106G3), 5 MP at 60 fps (AM62A7)"
+typical_min = "5 MP at 30 fps"
+typical_max = "8 MP at 15 fps or 5 MP at 60 fps"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "HDR and wide dynamic range"
+aliases = ["HDR", "WDR", "tone mapping", "dynamic range"]
+why = "Multi-exposure line-interleaved HDR and WDR with local tone mapping (CV25S), HDR-MGE and HDR-DRC (RV1106), WDR (AM62A7)"
+typical_min = "WDR"
+typical_max = "multi-exposure HDR with local tone mapping"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "Video encoder"
+aliases = ["H.265", "HEVC", "H.264", "AVC", "encode", "MJPEG", "streams"]
+why = "H.265 and H.264 at level 5.0 up to 5 MP at 30 fps (RV1106G2); H.265 and H.264 at level 5.1, 4Kp30+ and up to eight streams (CV25S); AM62A7 lists MJPEG encode up to 4K"
+typical_min = "H.264 and H.265, 5 MP at 30 fps"
+typical_max = "H.264 and H.265, 4Kp30+, up to eight streams"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://investor.ambarella.com/node/10966",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Number of camera sensors"
+aliases = ["sensors", "cameras", "multi-sensor", "inputs"]
+why = "Up to three independent sensors (CV25S), one to two cameras (AM62A7), two 2-lane or one 4-lane MIPI input (RV1106)"
+typical_min = "1"
+typical_max = "3"
+unit = "sensors"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "MIPI CSI-2 lane rate (4 lanes)"
+aliases = ["MIPI", "CSI-2", "D-PHY", "lanes", "Gbps"]
+why = "Four D-PHY lanes in total at 1.5 Gbps per lane (RV1106) or 2.5 Gbps per lane (AM62A7); CV25S lists MIPI CSI-2 without a lane count"
+typical_min = "1.5"
+typical_max = "2.5"
+unit = "Gbps per lane"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+]
+
+[[parameter]]
+category = "Memory"
+parameter = "DRAM interface type and width"
+aliases = ["DDR", "LPDDR4", "DDR3L", "DRAM", "memory interface", "bus width"]
+why = "16-bit DDR3L in package (RV1106), 32-bit LPDDR4, LPDDR4x or DDR4 up to 1.6 GHz (CV25S), 32-bit LPDDR4 up to 3733 MT/s with inline ECC (AM62A7)"
+typical_min = "16-bit DDR3L"
+typical_max = "32-bit LPDDR4 or LPDDR4x"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Memory"
+parameter = "DRAM capacity"
+aliases = ["MB", "GB", "Gb", "DRAM size", "memory size", "SiP"]
+why = "1 Gb (RV1106G2) or 2 Gb (RV1106G3) DDR3L in package; up to 8 GB addressable (AM62A7)"
+typical_min = "1"
+typical_max = "64"
+unit = "Gb"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Memory"
+parameter = "On-chip SRAM and L2 cache"
+aliases = ["SRAM", "L2", "cache", "on-chip memory"]
+why = "1 MB CPU L2 (CV25S); up to 2.29 MB of on-chip SRAM including a 1.25 MB NPU L2 (AM62A7)"
+typical_min = "1"
+typical_max = "2.29"
+unit = "MB"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Ethernet"
+aliases = ["Ethernet", "RGMII", "RMII", "MAC", "PHY"]
+why = "10/100 MAC with embedded PHY (RV1106), 10/100/1000 RMII or RGMII (CV25S), two-port switch up to 1000 Mbps with TSN (AM62A7)"
+typical_min = "100"
+typical_max = "1000"
+unit = "Mbps"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "USB 2.0 ports"
+aliases = ["USB", "USB 2.0", "OTG"]
+why = "One USB 2.0 host or device port (RV1106, CV25S), two USB 2.0 dual-role ports (AM62A7)"
+typical_min = "1"
+typical_max = "2"
+unit = "ports"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Storage and boot interfaces"
+aliases = ["eMMC", "SD", "SPI NOR", "NAND", "boot", "flash"]
+why = "eMMC 4.51, SD 3.0 and serial flash (RV1106); three SD controllers and boot from SPI NOR, SLC NAND, USB or eMMC (CV25S)"
+typical_min = "eMMC, SD and SPI flash"
+typical_max = "three SD controllers; boot from SPI NOR, SLC NAND, USB or eMMC"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+]
+
+[[parameter]]
+category = "Interfaces"
+parameter = "Audio"
+aliases = ["audio", "I2S", "PDM", "codec", "microphone"]
+why = "I2S and digital microphone (PDM) input (CV25S); integrated codec with two 24-bit ADC channels and one 24-bit DAC channel (RV1106)"
+typical_min = "I2S and PDM microphone input"
+typical_max = "integrated 24-bit audio codec"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+]
+
+[[parameter]]
+category = "Compute"
+parameter = "Real-time or control microcontroller"
+aliases = ["MCU", "Cortex-R5F", "real-time core", "companion core"]
+why = "An MCU with 16 KB cache in the core domain (RV1106); two Cortex-R5F cores up to 800 MHz (AM62A7)"
+typical_min = "one small MCU"
+typical_max = "2x Arm Cortex-R5F at 800 MHz"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Security"
+parameter = "Secure boot and trusted execution"
+aliases = ["secure boot", "TrustZone", "TEE", "OTP", "HSM", "root of trust"]
+why = "Secure boot with TrustZone and OTP (CV25S), TrustZone, secure OTP, secure boot and debug (RV1106), secure boot with hardware root of trust, TrustZone TEE and an HSM (AM62A7)"
+typical_min = "secure boot, TrustZone, OTP"
+typical_max = "secure boot with hardware root of trust, TrustZone TEE, HSM"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Security"
+parameter = "Crypto acceleration"
+aliases = ["AES", "SHA", "PKA", "RSA", "ECC", "TRNG", "crypto"]
+why = "AES, SHA-1, SHA2-256 and TRNG (CV25S); AES, DES, SHA, HMAC, PKA for RSA, ECC and SM2, RNG (RV1106); AES-128/192/256, SHA-2, DRBG with TRNG, PKA (AM62A7)"
+typical_min = "AES, SHA-2, TRNG"
+typical_max = "AES, SHA-2, RSA and ECC public-key accelerator, TRNG"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Process"
+parameter = "Process node"
+aliases = ["nm", "process", "node", "FinFET", "PDK"]
+why = "10 nm low-power CMOS (CV25S), 16 nm FinFET (AM62A7); the RV1106 datasheet read does not state it"
+typical_min = "10"
+typical_max = "16"
+unit = "nm"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Package"
+parameter = "Package and body size"
+aliases = ["package", "BGA", "QFN", "balls", "mm"]
+why = "QFN128 12.3 x 12.3 mm (RV1106), FC TFBGA 361 balls 13 x 13 mm (CV25S), 484-ball 18 x 18 mm FCBGA or FCCSP (AM62A7)"
+typical_min = "QFN128, 12.3 x 12.3"
+typical_max = "484-ball BGA, 18 x 18"
+unit = "mm"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Thermal"
+parameter = "Operating temperature range"
+aliases = ["temperature", "operating temperature", "ambient", "junction"]
+why = "-20 to 85 C ambient with 125 C maximum junction (RV1106), -25 to 85 C (CV25S), -40 to 125 C (AM62A7)"
+typical_min = "-20 to 85"
+typical_max = "-40 to 125"
+unit = "°C"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Power"
+parameter = "Core supply voltage"
+aliases = ["VDD", "core voltage", "supply", "V"]
+why = "CPU core 0.85 to 1.05 V and logic 0.81 to 0.95 V recommended (RV1106); the other pages read give no rail values"
+typical_min = "0.81"
+typical_max = "1.05"
+unit = "V"
+mvp_scalable = true
+sources = [
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+]
+
+[[parameter]]
+category = "Power"
+parameter = "Low-power operation"
+aliases = ["power", "battery", "low power", "power consumption", "W", "mW"]
+why = "CV25 is described as extremely low power for wire-free, battery cameras; AM62A7 points to a power-estimation tool; no absolute figures on the pages read"
+typical_min = "low-power claim without a figure"
+typical_max = "battery-powered wire-free camera class"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://investor.ambarella.com/node/10966",
+  "https://www.ti.com/product/AM62A7",
+]
+
+[[parameter]]
+category = "Software"
+parameter = "Linux SDK and neural-network toolchain"
+aliases = ["Linux", "SDK", "toolkit", "Caffe", "TensorFlow", "ONNX", "BSP"]
+why = "Linux 4.14 or later SDK, ISP and video libraries, tuning tools, and a CNN toolkit for Caffe, TensorFlow and ONNX (CV25S); secure OS support (RV1106)"
+typical_min = "Linux BSP with ISP and encoder drivers"
+typical_max = "Linux SDK, tuning tools, NN toolkit for Caffe, TensorFlow and ONNX"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+]
+
+[[parameter]]
+category = "Debug"
+parameter = "Debug port"
+aliases = ["JTAG", "debug"]
+why = "JTAG (CV25S); JTAG debug controller in the core domain (RV1106)"
+typical_min = "JTAG"
+typical_max = "JTAG"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://atta.szlcsc.com/upload/public/pdf/source/20250728/0F25565987B346BAFAE15AD3F3BED3E9.pdf",
+]
+
+[[parameter]]
+category = "Reliability"
+parameter = "DRAM protection"
+aliases = ["ECC", "inline ECC", "scrambling", "DRAM protection"]
+why = "DRAM scrambling (CV25S); inline ECC on the LPDDR4 interface (AM62A7)"
+typical_min = "DRAM scrambling"
+typical_max = "inline DRAM ECC"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.ambarella.com/wp-content/uploads/Ambarella_CV25S_Product_Brief.pdf",
+  "https://www.ti.com/product/AM62A7",
+]
+
+# ---------------------------------------------------------------- documents
+
+[[document]]
+path = "docs/product-research/concept/ideation.md"
+table = "idea"
+min_rows = 6
+why = "The product-ideation skill asks for at least six scored ideas across segments and business models"
+
+[[document]]
+path = "docs/product-research/concept/workload-catalogue.md"
+table = "workload"
+min_rows = 8
+why = "Detection, classification and face models plus ISP, encode and multi-stream use cases, each with a speed and an accuracy row"
+
+[[document]]
+path = "docs/product-research/concept/mrd.md"
+table = "mrd"
+min_rows = 12
+why = "Needs for image quality, resolution, AI, encoding, streams, connectivity, security, power and cost, each with evidence"
+
+[[document]]
+path = "docs/product-research/competition/competitors.md"
+table = "competitor"
+min_rows = 5
+why = "The three references plus at least two more camera SoCs"
+
+[[document]]
+path = "docs/product-research/competition/benchmarks.md"
+table = "benchmark"
+min_rows = 6
+why = "NPU TOPS, ISP pixel rate and encoder capability on one basis for at least three products"
+
+[[document]]
+path = "docs/product-research/competition/scorecard.md"
+table = "scorecard"
+min_rows = 7
+why = "Criteria for ISP, AI, encode, memory, connectivity, security and software or cost; one row per criterion"
+
+[[document]]
+path = "docs/product-research/requirements/prd.md"
+table = "prd"
+min_rows = 14
+why = "Product requirements for image path, AI, encode, interfaces, security, power and software, each traced to an MR"
+
+[[document]]
+path = "docs/product-research/requirements/srs.md"
+table = "srs"
+min_rows = 35
+why = "System requirements across PERF, PWR, AREA, MEM, NUM, IF, SW, SEC, PKG, REL, DBG, CLK and PROC for pilot and production"
+
+[[document]]
+path = "docs/product-research/requirements/ppa-budget.md"
+table = "budget"
+min_rows = 12
+why = "Power and area trees for pilot and production with ISP, NPU, encoder, CPU, memory and IO blocks"
+
+[[document]]
+path = "docs/product-research/requirements/power-states.md"
+table = "power_state"
+min_rows = 4
+why = "Streaming, AI-active, standby with wake on motion or event, and off"
+
+[[document]]
+path = "docs/product-research/requirements/interfaces.md"
+table = "interface"
+min_rows = 10
+why = "MIPI CSI-2, DRAM, Ethernet, USB, SD or eMMC, SPI flash, audio, I2C sensor control, GPIO and debug"
+
+[[document]]
+path = "docs/product-research/requirements/target-spec-sheet.md"
+table = "spec"
+min_rows = 30
+why = "Enough rows to cover the parameters above for the production target plus the pilot"
+
+[[document]]
+path = "docs/program/risk-register.md"
+table = "risk"
+min_rows = 8
+why = "Seed risks plus ISP tuning, encoder IP, DRAM bandwidth, image-quality and security risks found in S1 to S3"

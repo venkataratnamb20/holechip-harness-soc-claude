@@ -1,0 +1,407 @@
+# Market quality bar for the client-npu-ip example (phase1-update-1.md §8).
+# Written from public product pages, spec databases and vendor briefings only, without seeing the
+# example project. Checked 2026-12-14. Every typical value is stated on a page in that row's `sources`.
+
+[meta]
+example = "client-npu-ip"
+class = "Client PC NPU, licensable IP"
+mvp_note = """
+A minimum viable or scaled-down NPU IP must still state what licensees and PC OEMs read first: peak
+INT8 TOPS at a stated clock, MACs per cycle, supported precisions (INT8 plus at least one 16-bit or
+floating-point mode, or a stated reason for none), sparsity support, internal SRAM size, the system
+bus interface, the software and framework path, operator coverage for transformers, power-management
+features, and the host-SoC context it is meant for (process class, memory type). It may scale TOPS,
+MAC count, SRAM and engine count down, as Arm's Ethos-U85 configurations do (128 to 2048 MACs),
+provided the spec sheet declares the configuration. The Windows Copilot+ bar (40 TOPS NPU) applies to
+the full product, not to a declared MVP configuration, but the spec sheet must say how the IP scales
+to reach it.
+"""
+sources = [
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://www.intel.com/content/www/us/en/products/sku/241060/specifications.html",
+  "https://intel.com/content/www/us/en/products/docs/processors/core-ultra/core-ultra-series-2-mobile-product-brief.html",
+  "https://techpowerup.com/review/intel-lunar-lake-technical-deep-dive/6.html",
+  "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-9-hx-370.html",
+  "https://www.tomshardware.com/pc-components/cpus/amd-deep-dives-zen-5-ryzen-9000-and-strix-point-cpu-rdna-35-gpu-and-xdna-2-architectures/5",
+  "https://www.tomshardware.com/pc-components/cpus/amd-unwraps-ryzen-ai-300-series-strix-point-processors-50-tops-of-ai-performance-zen-5c-density-cores-come-to-ryzen-9-for-the-first-time",
+  "https://www.arm.com/products/silicon-ip-cpu/ethos/ethos-u85",
+  "https://newsroom.arm.com/blog/ethos-u85",
+  "https://www.cnx-software.com/2024/04/09/arm-ethos-u85-npu-delivers-up-to-4-tops-for-edge-ai-applications-in-cortex-m7-to-cortex-a520-socs/",
+  "https://www.qualcomm.com/news/onq/2024/06/what-on-earth-is-a-copilot-plus-pc",
+]
+notes = """
+Unknowns: none of the references publishes NPU silicon area, an absolute TOPS/W figure, the NPU
+clock (Intel, AMD) or the NPU SRAM size in bytes (Intel, AMD; AMD states only '1.6x more' on-chip
+memory than XDNA 1). Efficiency claims are relative only (Intel 2x perf/W over NPU 3, AMD 2x over
+XDNA 1, Arm 20% over Ethos-U55/U65). The Intel and AMD NPUs are not sold as IP; they are the
+in-SoC NPUs a licensable client NPU must compete with. Ethos-U85 is licensable IP but targets
+MCU/MPU-class SoCs, so it sets the low end of the scale range. The Microsoft support page for the
+Copilot+ requirement could not be fetched; the 40 TOPS bar is cited from Qualcomm's June 2024 article.
+The Intel techpowerup figure of 2048 INT8 MAC/cycle does not say whether it is per engine or total.
+"""
+
+[[reference]]
+name = "Intel NPU 4 (Core Ultra 200V, Lunar Lake; Core Ultra 7 258V)"
+vendor = "Intel"
+year = 2024
+datasheet = "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html"
+notes = "Launch Q3'24. Six neural compute engines (techpowerup)."
+
+[[reference]]
+name = "Intel NPU (Core Ultra 200S, Arrow Lake; Core Ultra 9 285K)"
+vendor = "Intel"
+year = 2024
+datasheet = "https://www.intel.com/content/www/us/en/products/sku/241060/specifications.html"
+notes = "Launch Q4'24. Desktop part; lower-TOPS NPU than Lunar Lake."
+
+[[reference]]
+name = "AMD XDNA 2 (Ryzen AI 300, Strix Point; Ryzen AI 9 HX 370)"
+vendor = "AMD"
+year = 2024
+datasheet = "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-9-hx-370.html"
+notes = "Announced 3 June 2024, laptops from July 2024 (Tom's Hardware). The AMD page lists launch date 7/28/2025 for this SKU page."
+
+[[reference]]
+name = "Arm Ethos-U85"
+vendor = "Arm"
+year = 2024
+datasheet = "https://www.arm.com/products/silicon-ip-cpu/ethos/ethos-u85"
+notes = "Announced 9 April 2024. Licensable NPU IP, 128-2048 MACs/cycle."
+
+# ---------------------------------------------------------------- parameters
+
+[[parameter]]
+category = "Compute"
+parameter = "NPU peak INT8 throughput"
+aliases = ["TOPS", "NPU TOPS", "INT8 TOPS", "peak throughput"]
+why = "Headline NPU figure on every client processor spec page"
+typical_min = "13"
+typical_max = "50"
+unit = "TOPS (INT8)"
+mvp_scalable = true
+sources = [
+  "https://www.intel.com/content/www/us/en/products/sku/241060/specifications.html",
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-9-hx-370.html",
+  "https://www.tomshardware.com/pc-components/cpus/amd-unwraps-ryzen-ai-300-series-strix-point-processors-50-tops-of-ai-performance-zen-5c-density-cores-come-to-ryzen-9-for-the-first-time",
+]
+notes = "Arrow Lake 285K 13; Lunar Lake 258V 47 (48 in Intel's product brief); XDNA 2 up to 50 INT8. Ethos-U85 IP spans 0.256-4 TOPS at 1 GHz (scaled low end)."
+
+[[parameter]]
+category = "Compute"
+parameter = "Windows Copilot+ PC NPU threshold"
+aliases = ["Copilot+", "40 TOPS", "AI PC"]
+why = "Market entry bar for premium Windows laptops; OEMs filter NPUs on it"
+typical_min = "40"
+typical_max = "40"
+unit = "TOPS"
+mvp_scalable = true
+sources = ["https://www.qualcomm.com/news/onq/2024/06/what-on-earth-is-a-copilot-plus-pc"]
+notes = "Microsoft requires 'an NPU with 40 TOPS, 16GB of memory and 256GB of storage' (Qualcomm, 2024-06-05). An MVP may sit below it if it states the scaling path."
+
+[[parameter]]
+category = "Compute"
+parameter = "MACs per cycle (INT8)"
+aliases = ["MACs", "MAC/cycle", "MAC array", "multiply-accumulate"]
+why = "IP datasheets quote the MAC array size; it sets TOPS at a given clock"
+typical_min = "128"
+typical_max = "2048"
+unit = "MACs/cycle"
+mvp_scalable = true
+sources = [
+  "https://newsroom.arm.com/blog/ethos-u85",
+  "https://techpowerup.com/review/intel-lunar-lake-technical-deep-dive/6.html",
+]
+notes = "Ethos-U85 configurable 128-2048 MACs/cycle; Intel NPU 4 '2048 MAC/cycle INT8, or 1024 MAC/cycle FP16' (per-engine or total not stated)."
+
+[[parameter]]
+category = "Compute"
+parameter = "Compute engines / tiles"
+aliases = ["engines", "tiles", "NCE", "AI Engine tiles", "cores"]
+why = "Engine count describes the scaling unit and partitioning of the IP"
+typical_min = "6"
+typical_max = "32"
+unit = "engines or tiles"
+mvp_scalable = true
+sources = [
+  "https://techpowerup.com/review/intel-lunar-lake-technical-deep-dive/6.html",
+  "https://www.tomshardware.com/pc-components/cpus/amd-deep-dives-zen-5-ryzen-9000-and-strix-point-cpu-rdna-35-gpu-and-xdna-2-architectures/5",
+]
+notes = "Intel NPU 4: 6 neural compute engines; AMD XDNA 2: 32 AI Engine tiles. The units differ in size, so compare as a scaling unit only."
+
+[[parameter]]
+category = "Compute"
+parameter = "Concurrent isolated workloads (spatial partitioning)"
+aliases = ["partitioning", "multi-tenant", "concurrent streams", "spatial"]
+why = "Client OSes run several AI features at once (camera effects, assistants)"
+typical_min = "8"
+typical_max = "8"
+unit = "streams"
+mvp_scalable = true
+sources = ["https://www.tomshardware.com/pc-components/cpus/amd-deep-dives-zen-5-ryzen-9000-and-strix-point-cpu-rdna-35-gpu-and-xdna-2-architectures/5"]
+notes = "Single source: XDNA 2 supports up to eight concurrent isolated streams."
+
+[[parameter]]
+category = "Numerics"
+parameter = "Integer precisions"
+aliases = ["INT8", "INT16", "integer", "weights", "activations", "precision"]
+why = "Quantised client models run in INT8; IP must state weight/activation widths"
+typical_min = "INT8 weights, INT8 activations"
+typical_max = "INT8 weights, INT8 or INT16 activations"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://newsroom.arm.com/blog/ethos-u85",
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://www.tomshardware.com/pc-components/cpus/amd-unwraps-ryzen-ai-300-series-strix-point-processors-50-tops-of-ai-performance-zen-5c-density-cores-come-to-ryzen-9-for-the-first-time",
+]
+
+[[parameter]]
+category = "Numerics"
+parameter = "16-bit floating-point support"
+aliases = ["FP16", "BF16", "Block FP16", "floating point"]
+why = "PC NPUs run unquantised or lightly quantised models; FP16-class support is now expected"
+typical_min = "none (integer only)"
+typical_max = "FP16 and Block FP16"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://techpowerup.com/review/intel-lunar-lake-technical-deep-dive/6.html",
+  "https://www.tomshardware.com/pc-components/cpus/amd-deep-dives-zen-5-ryzen-9000-and-strix-point-cpu-rdna-35-gpu-and-xdna-2-architectures/5",
+  "https://newsroom.arm.com/blog/ethos-u85",
+]
+notes = "Intel NPU 4 FP16 at 1024 MAC/cycle; AMD XDNA 2 Block FP16 (also called Block BF16); Ethos-U85 integer only."
+
+[[parameter]]
+category = "Compute"
+parameter = "Sparsity support"
+aliases = ["sparsity", "2:4", "structured sparsity"]
+why = "Spec pages list NPU sparsity support; it doubles effective throughput"
+typical_min = "yes"
+typical_max = "yes (2/4 structured, doubles throughput)"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://newsroom.arm.com/blog/ethos-u85",
+]
+notes = "AMD's pages fetched here do not state sparsity support."
+
+[[parameter]]
+category = "Clock"
+parameter = "NPU clock for the rated throughput"
+aliases = ["clock", "frequency", "GHz", "MHz"]
+why = "IP throughput is only meaningful at a stated clock"
+typical_min = "1"
+typical_max = "1"
+unit = "GHz"
+mvp_scalable = true
+sources = ["https://newsroom.arm.com/blog/ethos-u85"]
+notes = "Single source: Ethos-U85 TOPS quoted at 1 GHz. Intel and AMD do not publish the NPU clock."
+
+[[parameter]]
+category = "Memory"
+parameter = "NPU internal SRAM"
+aliases = ["SRAM", "local memory", "scratchpad", "on-chip memory", "KB"]
+why = "Internal SRAM sets DRAM traffic and area; IP datasheets state it per configuration"
+typical_min = "29"
+typical_max = "267"
+unit = "KB"
+mvp_scalable = true
+sources = [
+  "https://newsroom.arm.com/blog/ethos-u85",
+  "https://www.cnx-software.com/2024/04/09/arm-ethos-u85-npu-delivers-up-to-4-tops-for-edge-ai-applications-in-cortex-m7-to-cortex-a520-socs/",
+]
+notes = "Ethos-U85 range. Intel and AMD do not publish NPU SRAM size; AMD says XDNA 2 has 1.6x the on-chip memory of XDNA 1."
+
+[[parameter]]
+category = "Memory"
+parameter = "Weight compression"
+aliases = ["compression", "weight decoder", "bandwidth reduction"]
+why = "Reduces DRAM bandwidth for large models; IP vendors list it as a feature"
+typical_min = "standard weight decoder"
+typical_max = "standard and fast weight decoders, extended compression"
+unit = "—"
+mvp_scalable = true
+sources = ["https://newsroom.arm.com/blog/ethos-u85"]
+notes = "Single source (Ethos-U85)."
+
+[[parameter]]
+category = "Memory"
+parameter = "Host-SoC system memory"
+aliases = ["LPDDR5X", "DDR5", "memory speed", "MT/s", "system memory"]
+why = "The NPU shares SoC DRAM; its bandwidth bounds LLM token rate"
+typical_min = "8000"
+typical_max = "8533"
+unit = "MT/s (LPDDR5X)"
+mvp_scalable = true
+sources = [
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-9-hx-370.html",
+]
+notes = "Lunar Lake up to LPDDR5X-8533 (max 32 GB); Ryzen AI 9 HX 370 LPDDR5X-8000 or DDR5-5600."
+
+[[parameter]]
+category = "Interfaces"
+parameter = "System bus interface"
+aliases = ["AXI", "AXI5", "bus interface", "interconnect", "AMBA"]
+why = "Licensees integrate the IP through standard bus ports; width and count set bandwidth"
+typical_min = "128-bit AXI5"
+typical_max = "up to six 128-bit AXI5 interfaces"
+unit = "—"
+mvp_scalable = true
+sources = ["https://newsroom.arm.com/blog/ethos-u85"]
+notes = "Single source (Ethos-U85). Intel and AMD NPU fabric interfaces are internal and not published; Intel states 2x DMA and fabric bandwidth over NPU 3."
+
+[[parameter]]
+category = "Software"
+parameter = "Supported AI frameworks and runtimes"
+aliases = ["OpenVINO", "ONNX Runtime", "DirectML", "WindowsML", "WebNN", "TFLite", "ExecuTorch", "SDK"]
+why = "A client NPU without the Windows AI runtimes cannot be used by applications"
+typical_min = "TensorFlow Lite Micro"
+typical_max = "OpenVINO, WindowsML, DirectML, ONNX Runtime, WebNN"
+unit = "—"
+mvp_scalable = false
+sources = [
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://newsroom.arm.com/blog/ethos-u85",
+]
+notes = "Arm lists TFLite Micro now and ExecuTorch as future support. AMD's software stack was not stated on the pages fetched."
+
+[[parameter]]
+category = "Software"
+parameter = "Transformer operator support"
+aliases = ["transformer", "MATMUL", "GATHER", "TRANSPOSE", "operators", "LLM"]
+why = "Client AI is LLM- and transformer-led; native operator support is a buying criterion"
+typical_min = "native transformer operators"
+typical_max = "native transformer operators (TRANSPOSE, GATHER, MATMUL, RESIZE BILINEAR, ARGMAX) plus elementwise chaining"
+unit = "—"
+mvp_scalable = false
+sources = ["https://newsroom.arm.com/blog/ethos-u85"]
+notes = "Single source with an operator list (Ethos-U85). Intel and AMD state LLM workloads but no operator list on the pages fetched."
+
+[[parameter]]
+category = "Power"
+parameter = "Power-management granularity"
+aliases = ["power gating", "clock gating", "per-column", "low power"]
+why = "Sustained AI offload for battery life is the reason a PC has an NPU"
+typical_min = "NPU-level power gating"
+typical_max = "per-column power gating"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.tomshardware.com/pc-components/cpus/amd-deep-dives-zen-5-ryzen-9000-and-strix-point-cpu-rdna-35-gpu-and-xdna-2-architectures/5",
+  "https://intel.com/content/www/us/en/products/docs/processors/core-ultra/core-ultra-series-2-mobile-product-brief.html",
+]
+notes = "AMD: per-column power gating. Intel: NPU 'ideal for sustained AI workloads and AI offload for battery life' (no mechanism stated)."
+
+[[parameter]]
+category = "Power"
+parameter = "Host-SoC power envelope"
+aliases = ["TDP", "base power", "cTDP", "W"]
+why = "The NPU's power budget is a slice of the laptop SoC envelope"
+typical_min = "8"
+typical_max = "54"
+unit = "W"
+mvp_scalable = true
+sources = [
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-9-hx-370.html",
+]
+notes = "Lunar Lake 258V base 17 W, minimum assured 8 W; Ryzen AI 9 HX 370 default 28 W, cTDP 15-54 W. Whole-SoC figures; no NPU-only power is published."
+
+[[parameter]]
+category = "Process"
+parameter = "Process node of the host SoC"
+aliases = ["process", "nm", "TSMC", "N3B", "N4", "node"]
+why = "PPA claims for IP are judged against the node of the SoCs it must compete in"
+typical_min = "TSMC 4 nm"
+typical_max = "TSMC N3B"
+unit = "—"
+mvp_scalable = true
+sources = [
+  "https://www.intel.com/content/www/us/en/products/sku/240957/specifications.html",
+  "https://www.intel.com/content/www/us/en/products/sku/241060/specifications.html",
+  "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-9-hx-370.html",
+]
+notes = "Intel lists CPU lithography TSMC N3B for both SKUs; AMD lists TSMC 4nm FinFET. An MVP on an open PDK must state its node and scale its PPA claims accordingly."
+
+# ---------------------------------------------------------------- documents
+
+[[document]]
+path = "docs/product-research/concept/ideation.md"
+table = "idea"
+min_rows = 5
+why = "Alternatives across IP scale points (MCU-class, mainstream laptop, Copilot+ class) and business models"
+
+[[document]]
+path = "docs/product-research/concept/workload-catalogue.md"
+table = "workload"
+min_rows = 8
+why = "Client AI mix: LLM prefill and decode, speech recognition, image generation, camera effects, vision, each with precision and target"
+
+[[document]]
+path = "docs/product-research/concept/mrd.md"
+table = "mrd"
+min_rows = 12
+why = "Licensee needs (TOPS, MACs, precision, SRAM, bus, software, operators, power gating, area) plus OEM needs (Copilot+)"
+
+[[document]]
+path = "docs/product-research/competition/competitors.md"
+table = "competitor"
+min_rows = 6
+why = "The four references plus at least two other client or licensable NPUs"
+
+[[document]]
+path = "docs/product-research/competition/benchmarks.md"
+table = "benchmark"
+min_rows = 6
+why = "TOPS normalised per MAC and per watt, plus at least one LLM or transformer benchmark per reference where published"
+
+[[document]]
+path = "docs/product-research/competition/scorecard.md"
+table = "scorecard"
+min_rows = 8
+why = "Criteria: TOPS, efficiency, precision coverage, software ecosystem, operator coverage, scalability, area, licensing terms"
+
+[[document]]
+path = "docs/product-research/requirements/prd.md"
+table = "prd"
+min_rows = 12
+why = "Each Must MR traced, including configuration scaling and the software stack"
+
+[[document]]
+path = "docs/product-research/requirements/srs.md"
+table = "srs"
+min_rows = 25
+why = "PERF, NUM, MEM, IF, SW, PWR, AREA and DBG areas, with per-configuration acceptance criteria"
+
+[[document]]
+path = "docs/product-research/requirements/ppa-budget.md"
+table = "budget"
+min_rows = 10
+why = "Area and power per block (MAC array, SRAM, DMA, control, bus ports) for at least the MVP configuration"
+
+[[document]]
+path = "docs/product-research/requirements/power-states.md"
+table = "power_state"
+min_rows = 4
+why = "Off (power-gated), retention, idle, active, with entry and exit latencies a host OS driver can use"
+
+[[document]]
+path = "docs/product-research/requirements/interfaces.md"
+table = "interface"
+min_rows = 4
+why = "Data bus manager port(s), configuration port, interrupt, and debug/trace"
+
+[[document]]
+path = "docs/product-research/requirements/target-spec-sheet.md"
+table = "spec"
+min_rows = 20
+why = "Every parameter of this quality bar, stated per declared configuration"
+
+[[document]]
+path = "docs/program/risk-register.md"
+table = "risk"
+min_rows = 10
+why = "Software-ecosystem, operator-coverage, PPA-versus-incumbent, licensing and schedule risks"

@@ -10,6 +10,7 @@ How Phase 1 of the `npu` plugin is evaluated on real open-source designs.
 | `reports/phase1/` | [report.md](reports/phase1/report.md) (the Phase 1 evaluation report), `audit.md` (independent audit and re-audit), `summary-round1.md`, `summary-round1-first-scorer.md` and `summary-round2.md` |
 | `score_phase1.py` | Scores one run out of 100: gates 25, category coverage 10, accuracy 40, evidence 10, trace 15 |
 | `aggregate_phase1.py` | Re-scores every run of one round and writes a summary with verdicts, findings and skill ratings |
+| `score_quality.py` | Scores one example project in `examples/<name>/` against its market quality bar out of 100: gates 20, datasheet completeness 20, plausibility 25, document depth 10, evidence 10, trace 5, versioning 10 |
 
 Each run folder is a complete Phase 1 project (`.npu/`, `docs/`, `CLAUDE.md`) plus the evaluator's files:
 
@@ -25,5 +26,21 @@ python3 evals/score_phase1.py evals/runs/round2/croc evals/socs/croc            
 python3 evals/aggregate_phase1.py --runs evals/runs/round2 \
     --out evals/reports/phase1/summary-round2.md                               # one round
 ```
+
+## Example quality
+
+The examples in `examples/<name>/` are complete Phase 1 projects for scaled-down versions of real product classes. Each keeps its quality evidence in `quality/`:
+
+- `quality-bar.toml` is written by a research agent from market datasheets and product pages. It lists the reference products, the parameters their datasheets state with typical ranges, and how deep each document should go. The example's author never sees it.
+- `quality-review.md` is written by an independent reviewer. It gives one verdict per parameter (`in range`, `scaled`, `justified`, `unjustified`, `missing`, `n/a`) and a 1–5 rubric per document.
+- `quality-score.json` and `quality-score.md` come from the scorer.
+
+```bash
+python3 evals/score_quality.py examples/edge-llm-m2 --write   # add --json to print JSON
+```
+
+Grades: 80 or more is datasheet-grade, 65 to 80 a usable draft, below 65 needs work. The reviewer's rubric mean is reported beside the score, not inside it.
+
+## Blind runs
 
 Blind runs read only their own `brief.md`. They must not open `socs/README.md`, any `ground_truth.toml`, `skills/datasheet-mining/references/open-ip-landscape.md`, or earlier runs until their G2 is recorded.

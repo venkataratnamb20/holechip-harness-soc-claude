@@ -328,3 +328,12 @@ def test_accuracy_ignores_verdict_tables_without_a_parameter_or_category(tmp_pat
     assert sp.comparison_entries(table) == (("", "MACs", "match"), ("Memory", "", "off"))
     result = sp.accuracy(tmp_path, sp.load_ground_truth(soc_dir))
     assert result["scored_rows"] == 2
+
+
+def test_layout2_runs_score_like_layout1():
+    v2 = GOOD.parent / "phase1_good_v2"
+    gates = sp.gate_results(v2, ROOT)
+    assert gates["ratio"] == 1.0 and gates["total"] == 3 + 12 + 11
+    assert sp.trace_health(v2)["ratio"] == 1.0
+    assert sp.phase1_document_count(v2) == sp.phase1_document_count(GOOD) == 17
+    assert sp.evidence_defects(v2) == {}

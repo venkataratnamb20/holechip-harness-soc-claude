@@ -263,7 +263,7 @@ def evidence_defects(run_dir: Path) -> dict[str, int]:
         Path to defect count, for documents with at least one defect.
     """
     found: dict[str, int] = {}
-    for rel in layout.phase1_documents():
+    for rel in layout.for_project(run_dir).documents():
         path = run_dir / rel
         if path.is_file():
             total = sum(count for _, count in untagged_numbers(path.read_text(encoding="utf-8")))
@@ -279,9 +279,10 @@ def phase1_document_count(run_dir: Path) -> int:
         run_dir: The run's project root.
 
     Returns:
-        How many of the contract's Phase 1 Markdown documents exist.
+        How many of the contract's Phase 1 Markdown documents (in the run's
+        layout) exist.
     """
-    return sum((run_dir / rel).is_file() for rel in layout.phase1_documents())
+    return sum((run_dir / rel).is_file() for rel in layout.for_project(run_dir).documents())
 
 
 def evidence_ratio(defects: int) -> float:
@@ -304,7 +305,7 @@ def evidence_ratio(defects: int) -> float:
 def _inputs_present(gate: gates.GateDef, check_id: str, snap: checks.Snapshot) -> bool:
     """Return True when every file a check reads exists (so a pass is not vacuous)."""
     spec = checks.REGISTRY[check_id]
-    needed = gate.artifacts if spec.scoped else spec.reads
+    needed = gate.artifacts if spec.scoped else tuple(snap.layout.path(key) for key in spec.reads)
     return all(path in snap.files for path in needed)
 
 
@@ -391,12 +392,13 @@ def trace_health(run_dir: Path) -> dict[str, Any]:
         ``ratio`` (mean of four sub-scores; 0 when no MRD, PRD, SRS or spec
         sheet rows exist) and the raw counts.
     """
+    sources = trace.sources_for(layout.for_project(run_dir))
     docs = {
         s.path: (run_dir / s.path).read_text(encoding="utf-8")
-        for s in trace.SOURCES
+        for s in sources
         if (run_dir / s.path).is_file()
     }
-    report = trace.build_report(trace.collect_nodes(docs))
+    report = trace.build_report(trace.collect_nodes(docs, sources))
     kinds = {k: [n for n in report.nodes if n.kind == k] for k in trace.KINDS}
     musts = [n for n in kinds["REQ"] if n.priority == "Must"]
     parts = (
