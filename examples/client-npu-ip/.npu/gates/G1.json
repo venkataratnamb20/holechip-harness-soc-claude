@@ -1,0 +1,93 @@
+{
+  "gate": "G1",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "example product owner",
+  "decided_at": "2026-12-14T14:40:21Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "10 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "10 documents have a control table and revision history"
+    },
+    {
+      "id": "ideas_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/ideation.md valid"
+    },
+    {
+      "id": "workloads_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/workload-catalogue.md valid"
+    },
+    {
+      "id": "mrd_valid",
+      "passed": true,
+      "detail": "docs/product-research/concept/mrd.md valid"
+    },
+    {
+      "id": "mrd_differentiators",
+      "passed": true,
+      "detail": "5 differentiators"
+    },
+    {
+      "id": "competitors_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/competitors.md, docs/product-research/competition/benchmarks.md valid"
+    },
+    {
+      "id": "scorecard_valid",
+      "passed": true,
+      "detail": "docs/product-research/competition/scorecard.md valid"
+    },
+    {
+      "id": "business_case_refreshed",
+      "passed": true,
+      "detail": "business-case.md has a '## S2 refresh' section"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "nothing frozen yet"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 10 documents"
+    }
+  ],
+  "notes": "G1 auto: 12/12 checks green. Human-judgement items G1-H1 to G1-H11 confirmed by the example's product owner (no interactive user; settings preset). Known weaknesses: OURS ranks 8th of 9 on the scorecard; differentiators rest on one +1 lead (licence terms), subset leads and an ecosystem axis; production remains Go with conditions.",
+  "freeze": [
+    "docs/product-research/concept/mrd.md"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/concept/mrd.md": "c0d4f8d22fb716edac2602137d4aa2660ccc21f3879cb3210061263484184774"
+  },
+  "doc_versions": {
+    "docs/product-research/concept/ideation.md": "1.0",
+    "docs/product-research/concept/market-sizing.md": "1.0",
+    "docs/product-research/concept/workload-catalogue.md": "1.0",
+    "docs/product-research/concept/nre-cost-model.md": "1.0",
+    "docs/product-research/concept/business-case.md": "1.0",
+    "docs/product-research/concept/mrd.md": "1.0",
+    "docs/product-research/competition/competitors.md": "1.0",
+    "docs/product-research/competition/benchmarks.md": "1.0",
+    "docs/product-research/competition/scorecard.md": "1.0",
+    "docs/product-research/competition/competitive-brief.md": "1.0"
+  },
+  "git": {
+    "commit": "2809b64a8bdcd1b96726eaebb015af2d015e6d33",
+    "dirty": false
+  },
+  "tag": "npu/client-npu-ip/G1"
+}
