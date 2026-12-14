@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-INTERFACES | 0.1 | Draft | 2026-12-14 | requirements-engineer |
+| CLIENTNPUIP-PR-INTERFACES | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Reads:** `docs/product-research/requirements/ppa-budget.md` (0.1) for widths and bandwidth [S1], `docs/product-research/requirements/srs.md` (0.2) for the IF rows [S2], ADR-0004 for the integration interface choice [S6].
 
@@ -73,3 +73,4 @@ All 24 [S3] pins are used; none is left for growth, which matches the fixed 4x2 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | requirements-engineer | First draft: six production interfaces and five pilot interfaces with the pin map, from the PPA budget and SRS |
+| 1.0 | 2026-12-14 | example product owner | Approved for G2 (auto) |

@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-POWER-STATES | 0.1 | Draft | 2026-12-14 | requirements-engineer |
+| CLIENTNPUIP-PR-POWER-STATES | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Integration:** CN-4K is an IP block inside a licensee's client SoC. It has no host-visible PCI power states of its own; the SoC power controller moves it between the states below through the request and acknowledge handshake of REQ-IF-004, and the Windows or Linux driver asks the SoC for those moves. Power and latency numbers come from `docs/product-research/requirements/ppa-budget.md` [S1]; the pilot states come from its pilot trees.
 
@@ -79,3 +79,4 @@ One operating point is specified for the MVP: 1.25 [S1] GHz at nominal voltage o
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | requirements-engineer | First draft: four production states and two pilot states from the PPA budget, transitions, call duty cycle |
+| 1.0 | 2026-12-14 | example product owner | Approved for G2 (auto) |

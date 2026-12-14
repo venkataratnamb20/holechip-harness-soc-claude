@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-PRD | 0.1 | Draft | 2026-12-14 | requirements-engineer |
+| CLIENTNPUIP-PR-PRD | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Product:** CN-4K, the MVP configuration of a licensable client NPU IP core (IDEA-01)
 **Accountable:** chief-architect
@@ -114,3 +114,4 @@ MR-016 (licence terms for second-tier vendors) is a commercial term, not a produ
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | requirements-engineer | First draft: 21 product requirements covering every Must MR; pilot and production scope |
+| 1.0 | 2026-12-14 | example product owner | Approved for G2 (auto) |

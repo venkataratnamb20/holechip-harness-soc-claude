@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-SRS | 0.3 | Draft | 2026-12-14 | requirements-engineer |
+| CLIENTNPUIP-PR-SRS | 1.0 | Approved | 2026-12-14 | requirements-engineer |
 
 **Product:** CN-4K, the MVP configuration of a licensable client NPU IP core
 **Accountable:** chief-architect
@@ -214,3 +214,4 @@ The MRD declares CN-4K a minimum viable, scaled-down configuration of its market
 | 0.1 | 2026-12-14 | requirements-engineer | First draft: 63 requirements in 12 areas from PR-001 to PR-021; pilot and production sets |
 | 0.2 | 2026-12-14 | requirements-engineer | Self-check done; rows set to Proposed for the chief architect's review; budget-derived caps (power, area, SRAM, bandwidth) aligned with ppa-budget.md |
 | 0.3 | 2026-12-14 | requirements-engineer | REQ-PWR-008 added for the pilot clock-stop state; 63 rows set to Approved after the chief architect's review of the PPA budget and spec sheet |
+| 1.0 | 2026-12-14 | example product owner | Approved for G2 (auto) |

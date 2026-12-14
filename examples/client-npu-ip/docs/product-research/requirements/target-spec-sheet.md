@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-TARGET-SPEC-SHEET | 0.1 | Draft | 2026-12-14 | chief-architect |
+| CLIENTNPUIP-PR-TARGET-SPEC-SHEET | 1.0 | Approved | 2026-12-14 | chief-architect |
 
 **Product:** CN-4K, licensable client NPU IP core (MVP configuration) and its Sky130 pilot tile
 **Revision:** 0.1
@@ -182,3 +182,4 @@ The MRD declares CN-4K a minimum viable, scaled-down configuration. Scaled rows:
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | chief-architect | First draft: 52 production rows and 16 pilot rows, each traced to REQ- IDs; chief architect sign-off line |
+| 1.0 | 2026-12-14 | example product owner | Approved for G2 (auto) |

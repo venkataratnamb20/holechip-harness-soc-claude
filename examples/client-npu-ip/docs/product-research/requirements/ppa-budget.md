@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-PR-PPA-BUDGET | 0.1 | Draft | 2026-12-14 | chief-architect |
+| CLIENTNPUIP-PR-PPA-BUDGET | 1.0 | Approved | 2026-12-14 | chief-architect |
 
 **Product:** CN-4K, the MVP configuration of a licensable client NPU IP core
 **Inputs:** `docs/product-research/requirements/srs.md` (0.2), `docs/product-research/concept/workload-catalogue.md` (1.0), `docs/product-research/concept/nre-cost-model.md` (1.0), ADR-0001
@@ -300,3 +300,4 @@ Result: PASS (0 errors, 0 warnings)
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | chief-architect | First draft: pilot trees with the fixed 4x2 root (area, power, idle power, latency) and production trees (power, idle, retention, off, transition latencies, area, SRAM, DRAM bandwidth, time per token, TTFT) |
+| 1.0 | 2026-12-14 | example product owner | Approved for G2 (auto) |
