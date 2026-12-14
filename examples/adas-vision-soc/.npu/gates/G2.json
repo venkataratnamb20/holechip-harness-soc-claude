@@ -1,0 +1,107 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "product-owner",
+  "decided_at": "2026-12-14T14:37:48Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "6 documents have a control table and revision history"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/target-spec-sheet.md, docs/product-research/requirements/power-states.md, docs/product-research/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "109 budget rows in 18 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 20, PR 23, REQ 82, SPEC 84)"
+    },
+    {
+      "id": "automotive_requirements",
+      "passed": true,
+      "detail": "automotive profile: 18 REQ-SAF requirements; ASIL in SPEC-054; AEC-Q100 grade in SPEC-059"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "frozen files unchanged (1 hashed)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "G2 auto: 11/11 checks green incl. automotive_requirements (18 REQ-SAF rows, ASIL B in SPEC-054, AEC-Q100 Grade 2 in SPEC-059); human items G2-H1 to G2-H13 confirmed by the example's product owner, who accepts change control (docs/product-research/** frozen, ECO procedure in CLAUDE.md); ADR-0001 to ADR-0005",
+  "freeze": [
+    "docs/product-research/**"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/competition/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/competition/benchmarks.md": "633ddbf52db9e62888506d83fd7851f76c91b25d018814d891f2a3da8e4b1dd7",
+    "docs/product-research/competition/competitive-brief.md": "dff7aad9708a2ba63e7ee83bc810922e74c56c116dc99e85b75416be3920f51c",
+    "docs/product-research/competition/competitors.md": "7ca59f56dabbe411e058a621becebc0a7fe7186fc467ce74db90bd89f798d8b5",
+    "docs/product-research/competition/scorecard.md": "1f331a02c0673512b0d268504196c0a19c293b96e1cec0a104dc2d0ca9b409e5",
+    "docs/product-research/concept/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/concept/business-case.md": "9961eae13922ba6f8dbf5fee70f7cff9fe24ac695108ebef2713d5384d78fc96",
+    "docs/product-research/concept/ideation.md": "69a3da71684d969f2277ad33cb9da22e76bb74ab45e6787a0dde01c74048cf6a",
+    "docs/product-research/concept/market-model.toml": "074d9642fc3461493c1799417845bbdb04ebe01d8d195f12a14e95ec77115c14",
+    "docs/product-research/concept/market-sizing.md": "27d2ae6c63421a59459ffa88c3b2ac5926d44e35993fdaa90a75bab306125689",
+    "docs/product-research/concept/mrd.md": "11e14e2080eeaac0b66d0c6c39255edaa53c4aa3ff0403c625796f0c782caf50",
+    "docs/product-research/concept/nre-cost-model.md": "965914c9a1b02f9102232a83f5e105061e8da88d0323c48b091a04b178e4ce45",
+    "docs/product-research/concept/nre-inputs.toml": "693f21e20e609811cd52f2a18e048408ac5f15bfae9d48c36fe3f503b3e07033",
+    "docs/product-research/concept/shuttle-scores.toml": "0c8f939abfff3172c5a61bde23c12e198323e790887b03677e4d53d5c128e9c6",
+    "docs/product-research/concept/tile-fit.toml": "4a118316c7a9809a589acbac5ddc81e25ed92c4dd068bddcfa800840b9b8e21f",
+    "docs/product-research/concept/workload-catalogue.md": "1c474de1776e4966fa6e103c44e5a65b0e40f84edfacb2913b606b90220c98d6",
+    "docs/product-research/requirements/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/requirements/interfaces.md": "6cb8e94f933b0bda90666c00bba115115f9e6264555bdc146f4e65c1f5bfdaae",
+    "docs/product-research/requirements/power-states.md": "b46fa56afab3a0936e72733d595980ebe1114c312a822cdb77c857ba03bf3347",
+    "docs/product-research/requirements/ppa-budget.md": "d5754c586f45995f044c83a6d9de9f7b749d4d545c2bacd5eaf147e79e8d06b7",
+    "docs/product-research/requirements/prd.md": "68b01f8bdd17337349b541d6875659072204afe97dd63e2e43dd45ae1ae20afa",
+    "docs/product-research/requirements/srs.md": "495abbaeca346d761f5c4ade840b0bd362f0993f003a22a541e46bcc16155b5e",
+    "docs/product-research/requirements/target-spec-sheet.md": "daffb1b9a6700c8bcde2b255417e484d25cd36678ffa2e441f8e9b729e1739b0",
+    "docs/product-research/requirements/traceability.md": "035b654b3708f5ec4cd21dbf84f1e1ce346fd24bcd37aa191030b6e98e4f244e"
+  },
+  "doc_versions": {
+    "docs/product-research/requirements/prd.md": "1.0",
+    "docs/product-research/requirements/srs.md": "1.0",
+    "docs/product-research/requirements/ppa-budget.md": "1.0",
+    "docs/product-research/requirements/power-states.md": "1.0",
+    "docs/product-research/requirements/interfaces.md": "1.0",
+    "docs/product-research/requirements/target-spec-sheet.md": "1.0"
+  },
+  "git": {
+    "commit": "cd4bf6cc0f98fb1680b082325b73d3847d407544",
+    "dirty": false
+  },
+  "tag": "npu/adas-vision-soc/G2"
+}
