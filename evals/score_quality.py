@@ -53,7 +53,8 @@ sys.path[:0] = [] if str(_EVALS) in sys.path else [str(_EVALS)]
 
 import score_phase1  # noqa: E402  (also puts lib/ on sys.path)
 
-from npu_harness import ids, layout  # noqa: E402
+from npu_harness import evidence as lint  # noqa: E402
+from npu_harness import layout  # noqa: E402
 from npu_harness.layout import HEADERS, SCORECARD_PREFIX  # noqa: E402
 from npu_harness.tables import (  # noqa: E402
     Table,
@@ -541,39 +542,14 @@ def depth(bar: QualityBar, project: Path) -> dict[str, Any]:
 
 # ------------------------------------------------------------------- evidence
 
-_EVIDENCE_TAG = re.compile(r"\[[SA]\d+\]")
-# Text that contains digits but states no numeric claim.
-_NON_CLAIMS = (
-    # a document version cited after its path: `docs/.../srs.md` (0.2, frozen)
-    re.compile(r"`[^`\n]*`[ \t]*\(\d+\.\d+[^)\n]*\)"),
-    # standard designations: ISO 26262, ISO/SAE 21434, IEC 61508-2, IEEE 802.15.4
-    re.compile(r"\b(?:ISO/SAE|ISO|IEC|IEEE|JESD)[ \t]*\d+(?:[-:.]\d+)*", re.IGNORECASE),
-    # qualification grades: AEC-Q100 Grade 2
-    re.compile(r"\bGrade[ \t]+\d\b"),
-)
-
-
-def strip_non_claims(text: str) -> str:
-    """Remove standard names, qualification grades and version citations.
-
-    Args:
-        text: Markdown text.
-
-    Returns:
-        The text with those spans blanked; line breaks are kept.
-    """
-    for pattern in _NON_CLAIMS:
-        text = pattern.sub(" ", text)
-    return text
-
 
 def evidence(project: Path) -> dict[str, Any]:
     """Measure how many numeric prose lines carry evidence.
 
-    A prose line with a number is evidenced when it carries an ``[S#]`` or
-    ``[A#]`` tag, or cites a trace ID (SPEC-, REQ-, ADR- …) whose row holds
-    the evidence. Tables are checked by the validators, so only prose counts,
-    as in ``score_phase1``; ``## Sources`` and ``## Assumptions`` are skipped.
+    Uses the plugin's own lint (``npu_harness.evidence``, the engine of
+    ``npu-trace evidence``): a prose line with a number is evidenced when it
+    carries an ``[S#]`` or ``[A#]`` tag or cites a trace ID whose row holds the
+    evidence; standard names, grades and version citations are not numbers.
 
     Args:
         project: Project root.
@@ -583,17 +559,11 @@ def evidence(project: Path) -> dict[str, Any]:
         ``numeric_lines``, ``untraced_lines`` and up to ten ``examples``
         (``path:line``).
     """
-    numeric = 0
-    untraced: list[str] = []
-    for rel in layout.for_project(project).documents():
-        text = strip_non_claims(_read(project / rel))
-        lines = text.splitlines()
-        numeric += len(score_phase1.untagged_numbers(_EVIDENCE_TAG.sub(" ", text)))
-        untraced.extend(
-            f"{rel}:{number}"
-            for number, _ in score_phase1.untagged_numbers(text)
-            if not ids.find_ids(lines[number - 1])
-        )
+    scans = [
+        lint.scan(rel, _read(project / rel)) for rel in layout.for_project(project).documents()
+    ]
+    numeric = sum(doc.numeric_lines for doc in scans)
+    untraced = [f"{doc.path}:{finding.line}" for doc in scans for finding in doc.findings]
     return {
         "ratio": 1 - len(untraced) / numeric if numeric else 0.0,
         "numeric_lines": numeric,

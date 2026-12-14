@@ -104,4 +104,13 @@ The reviews found gaps the gates do not catch: missing security floors (three of
 
 ## Fix round
 
-See [examples-findings.md](examples-findings.md) for the status of each finding after the fix round.
+Two agents fixed the findings: one in the harness library and CLIs, one in the skills. Of 62 findings, 60 are fixed, 1 is partly fixed (commercial-node density anchors) and 1 is open (owner defaults per segment). [examples-findings.md](examples-findings.md) gives each status, and `docs/dev/phase1-update-1.md` §9 maps each finding to its change. The main changes:
+
+- **Gate versioning:** a new `npu-gate approve-docs` sets each document to Approved at the next major version and adds the revision row. Gates commit path-limited, so projects nested in another repo work, and they commit the gate record afterwards. `npu-gate record` tags the latest commit that touched the project. The risk register is versioned from G0, and gate records list every versioned document.
+- **Plugin upgrades:** `npu-gate ci` re-runs the checks each gate recorded. Checks added later are advisory, except `state_valid` and `frozen_intact`, which are always required. A plugin can now gain checks without failing frozen projects.
+- **Stricter checks, without false positives:** `npu-trace evidence` lints untagged numbers in prose. `npu-trace validate` warns about dangling IDs cited anywhere in a document. The business-case refresh and MRD differentiator checks look at content, not headings. OURS benchmark rows may cite WL-/MR-/ADR- IDs as their source. "(example)" in prose and quoted "TBD" no longer count as placeholders.
+- **Per-PDK tile data** from Tiny Tapeout's own files. Sky130 and IHP offer shapes up to 8x2, and IHP and GF180 also offer four-row shapes; a single tile is 161.00 × 111.52 µm on Sky130, 346.64 × 160.72 µm on GF180 and 202.08 × 154.98 µm on IHP. `tile_fit.py` supports `selected` and `exclusive_group` options in one file.
+- **Product-class coverage:** scorecard criteria sets for edge LLM modules, wireless MCUs and camera SoCs. The seed landscape gains secure wireless MCUs and camera SoCs. There are pixel-rate and model-size scaling helpers, licence-fee and royalty modelling for `ip-licensing`, a time-to-silicon shuttle criterion, and Low-confidence commercial-node anchors.
+- **Unattended runs:** the reviewer is recorded as `<role> (unattended)`, and every human item is listed as "pending human confirmation".
+
+The five examples were not edited after G2. Their remaining weaknesses, above, would be fixed through ECOs in a later round. After the fix round, 2,674 tests pass with 100 % line and branch coverage, and all five examples and all eight eval runs pass `npu-gate ci`. ADAS shows one `dangling-reference` warning.

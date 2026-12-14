@@ -390,14 +390,6 @@ def test_evidence_without_numbers_is_zero(tmp_path: Path) -> None:
     assert result == {"ratio": 0.0, "numeric_lines": 0, "untraced_lines": 0, "examples": []}
 
 
-@given(st.integers(min_value=1, max_value=999), st.sampled_from(["ISO", "IEC", "ISO/SAE"]))
-def test_standard_names_are_not_numbers(number: int, body: str) -> None:
-    """A standard's designation never counts as a numeric claim."""
-    assert (
-        sq.strip_non_claims(f"Developed to {body} {number}.").strip(" .").endswith("Developed to")
-    )
-
-
 # --------------------------------------------------------------- versioning
 
 
