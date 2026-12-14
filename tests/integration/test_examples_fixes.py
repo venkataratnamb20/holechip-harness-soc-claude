@@ -1,4 +1,4 @@
-"""End-to-end checks, through the ``bin/`` launchers, of the fixes the example builds asked for.
+"""End-to-end checks, through the ``scripts/cli/`` launchers, of the example fixes.
 
 The five examples under ``examples/`` were built to test the plugin; their
 findings (``evals/reports/phase1/examples-findings.md``) drove these fixes:

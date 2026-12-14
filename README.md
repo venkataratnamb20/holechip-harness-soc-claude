@@ -16,12 +16,24 @@ This is a Claude Code plugin (`npu`) that takes an NLP inference NPU (transforme
 
 ## Install
 
+**Claude Code** (terminal, desktop Code tab, IDE extensions): run these in a Claude Code session. The marketplace is named `holechip` and the plugin `npu`.
+
 ```text
 /plugin marketplace add venkataratnamb20/holechip-harness-soc-claude
 /plugin install npu@holechip
 ```
 
-The hooks and CLIs need Python 3.11 or later; they use the standard library only.
+From a shell: `claude plugin marketplace add venkataratnamb20/holechip-harness-soc-claude`, then `claude plugin install npu@holechip`.
+
+**Claude app and claude.ai (chat and Cowork)**: Customize > Plugins > Personal plugins > + > Add marketplace > Add from a repository, enter `venkataratnamb20/holechip-harness-soc-claude`, then install `npu`. Chat loads the skills and command skills; agents and hooks load in Cowork and Claude Code only.
+
+**The CLIs anywhere** (`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`): Claude Code puts the plugin's `scripts/cli/` on PATH through a SessionStart hook. Any other tool or shell can install them with
+
+```bash
+pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude
+```
+
+The hooks and CLIs need Python 3.11 or later; they use the standard library only. The plugin has no top-level `bin/` folder on purpose: claude.ai and Cowork refuse a plugin that has one.
 
 ## Quick start
 
@@ -44,7 +56,7 @@ The hooks and CLIs need Python 3.11 or later; they use the standard library only
 | Capability skills | 23 | `skills/<name>/` with templates, references and scripts |
 | Subagents | 8 | `agents/` (cad-engineer, product-manager, competitive-analyst, requirements-engineer, chief-architect, program-manager, gate-reviewer, research-librarian) |
 | Hooks | 6 | `hooks/hooks.json`: state context, freeze guard for Write/Edit and Bash, table validation, stage exit check, state-change notice |
-| CLIs | 4 | `bin/npu-state`, `npu-gate`, `npu-guard`, `npu-trace` (library in `lib/npu_harness/`) |
+| CLIs | 4 | `scripts/cli/npu-state`, `npu-gate`, `npu-guard`, `npu-trace` (library in `lib/npu_harness/`; also `pip install`-able) |
 | Gate definitions | G0–G2 active | `config/gates.toml` (G3–G12 are stubs and are refused) |
 
 The design principles are:
@@ -94,8 +106,7 @@ holechip-harness-soc-claude/
 ├── agents/                # 8 Phase 1 subagents
 ├── skills/                # 13 command skills + 23 capability skills
 ├── hooks/hooks.json       # 6 hooks
-├── bin/                   # npu-state, npu-gate, npu-guard, npu-trace
-├── lib/npu_harness/       # shared library (stdlib only)
+├── lib/npu_harness/       # shared library (stdlib only); setup.py + pyproject.toml make it pip-installable
 ├── config/gates.toml      # gate definitions
 ├── schemas/               # JSON Schemas for state, gate records and table rows
 ├── evals/                 # see evals/README.md
@@ -107,6 +118,7 @@ holechip-harness-soc-claude/
 │   ├── aggregate_phase1.py
 │   └── score_quality.py   # example quality scorer
 ├── examples/              # five example projects; see examples/README.md
+├── scripts/cli/           # npu-state, npu-gate, npu-guard, npu-trace (put on PATH by a SessionStart hook)
 ├── scripts/plugin_health.py
 ├── tests/                 # see tests/README.md
 │   ├── unit/              # library modules

@@ -31,7 +31,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from npu_harness import checks, doctor, gates, hookio, integrity, layout
+from npu_harness import checks, doctor, envhook, gates, hookio, integrity, layout
 from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
@@ -222,6 +222,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     context = sub.add_parser("context", help="print a short context block for Claude")
     context.add_argument("--hook", action="store_true", help="SessionStart/FileChanged mode")
+
+    env = sub.add_parser("env", help="print the line that puts the plugin's CLIs on PATH")
+    env.add_argument(
+        "--hook", action="store_true", help="SessionStart: append it to CLAUDE_ENV_FILE"
+    )
 
     begin = sub.add_parser("begin", help="mark a stage command as running")
     begin.add_argument("stage", type=stage_id, help="sub-stage, for example S1")
@@ -714,10 +719,27 @@ def cmd_eco(args: argparse.Namespace, io: Io) -> int:
     return 0
 
 
+def cmd_env(args: argparse.Namespace, io: Io) -> int:
+    """Print, or with ``--hook`` persist, the PATH line for ``scripts/cli``.
+
+    Args:
+        args: Parsed arguments (``hook``).
+        io: I/O bundle.
+
+    Returns:
+        0 (the hook never fails a session).
+    """
+    if args.hook:
+        return envhook.run_hook(io.env, io.plugin_root, io.stderr)
+    emit(io, envhook.path_line(envhook.cli_dir(io.env, io.plugin_root)))
+    return 0
+
+
 _COMMANDS = {
     "init": cmd_init,
     "show": cmd_show,
     "context": cmd_context,
+    "env": cmd_env,
     "begin": cmd_begin,
     "end": cmd_end,
     "set": cmd_set,

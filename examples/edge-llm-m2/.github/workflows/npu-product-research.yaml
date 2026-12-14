@@ -47,7 +47,7 @@ jobs:
 
       - name: Put the npu CLIs on PATH
         shell: bash
-        run: echo "$GITHUB_WORKSPACE/.npu-plugin/bin" >> "$GITHUB_PATH"
+        run: echo "$GITHUB_WORKSPACE/.npu-plugin/scripts/cli" >> "$GITHUB_PATH"
 
       - name: Product research checks
         shell: bash

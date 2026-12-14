@@ -1,4 +1,4 @@
-"""Old-Python guard for the ``bin/`` launchers.
+"""Old-Python guard for the ``scripts/cli/`` launchers.
 
 The launchers import this module before anything else, so it must run on the
 ``python3`` that macOS and older Linux releases ship (3.7 and later): no

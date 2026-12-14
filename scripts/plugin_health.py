@@ -18,7 +18,9 @@ Checks whatever exists, so it works while the plugin is being built:
   ``description``, ``model`` in opus/sonnet/haiku/inherit, and every listed
   skill exists;
 * ``hooks/hooks.json`` is valid, uses known events, and every
-  ``${CLAUDE_PLUGIN_ROOT}/bin/...`` command exists and is executable;
+  ``${CLAUDE_PLUGIN_ROOT}/scripts/cli/...`` command exists and is executable;
+* there is no top-level ``bin/`` folder: claude.ai and Cowork refuse a plugin
+  that has one, so the CLIs live in ``scripts/cli/``;
 * ``claude plugin validate --strict`` passes, when the ``claude`` binary is
   on PATH (skipped with ``--no-claude``).
 
@@ -87,7 +89,7 @@ HOOK_EVENTS = frozenset(
 _KEY = re.compile(r"^([A-Za-z0-9_-]+):\s*(.*)$")
 _ITEM = re.compile(r"^\s+-\s*(.*)$")
 _SKILL_REF = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/([A-Za-z0-9_./-]+)")
-_BIN_REF = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/(bin/[A-Za-z0-9_.-]+)")
+_BIN_REF = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/((?:scripts/cli|bin)/[A-Za-z0-9_.-]+)")
 _HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 
 
@@ -365,6 +367,28 @@ def check_hooks(root: Path) -> tuple[Finding, ...]:
     return tuple(dict.fromkeys(found))
 
 
+def check_layout(root: Path) -> tuple[Finding, ...]:
+    """Check the plugin's top-level layout for what claude.ai refuses.
+
+    claude.ai and Cowork refuse the whole plugin when it has executables in a
+    top-level ``bin/`` folder (Claude Code would accept it), so the plugin
+    keeps its CLIs in ``scripts/cli/``.
+
+    Args:
+        root: Plugin root.
+
+    Returns:
+        Findings.
+    """
+    if (root / "bin").is_dir():
+        message = (
+            "claude.ai and Cowork refuse a plugin with a top-level bin/ folder; "
+            "keep executables in scripts/cli/"
+        )
+        return (Finding("error", "bin/", message),)
+    return ()
+
+
 def check_plugin(root: Path) -> tuple[Finding, ...]:
     """Run every static check.
 
@@ -376,6 +400,7 @@ def check_plugin(root: Path) -> tuple[Finding, ...]:
     """
     return (
         check_manifest(root)
+        + check_layout(root)
         + check_skills(root)
         + check_agents(root, skill_names(root))
         + check_hooks(root)

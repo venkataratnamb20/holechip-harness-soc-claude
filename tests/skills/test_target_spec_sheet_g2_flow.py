@@ -10,7 +10,7 @@ The skills write layout v2 paths (``docs/product-research/...``,
 phase1-update-1 §3). The shared library resolves artifact paths itself, so the
 test places the documents where the library in this checkout expects them:
 v2 once ``npu_harness.layout`` knows the v2 paths, v1 before that. The test is
-skipped when the ``bin/`` launchers are not present.
+skipped when the ``scripts/cli/`` launchers are not present.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-BIN = REPO / "bin"
+BIN = REPO / "scripts" / "cli"
 HELPER = Path(__file__).with_name("_s3_skill_checks.py")
 TEMPLATES = {
     "prd-writer/templates/prd.md": "prd.md",
@@ -68,7 +68,7 @@ MRD = """# MRD (test fixture)
 """
 
 pytestmark = pytest.mark.skipif(
-    not (BIN / "npu-gate").is_file(), reason="bin/ launchers not built yet"
+    not (BIN / "npu-gate").is_file(), reason="scripts/cli/ launchers not built yet"
 )
 
 

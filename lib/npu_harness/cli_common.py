@@ -28,8 +28,27 @@ from typing import Any, TextIO
 from npu_harness import guard, hookio
 from npu_harness.state import format_timestamp
 
-#: The plugin root: ``lib/npu_harness/`` lives two levels below it.
-PLUGIN_ROOT = Path(__file__).resolve().parents[2]
+
+def find_plugin_root(module_file: Path) -> Path:
+    """Return the folder that holds ``config/gates.toml`` and ``schemas/``.
+
+    In the plugin or a source checkout, ``lib/npu_harness/`` sits two levels
+    below that folder. After ``pip install`` the two are shipped inside the
+    package as ``npu_harness/_data/`` (see ``setup.py``).
+
+    Args:
+        module_file: The path of a module inside the ``npu_harness`` package.
+
+    Returns:
+        The plugin root.
+    """
+    package = module_file.resolve().parent
+    checkout = package.parents[1]
+    return checkout if (checkout / "config" / "gates.toml").is_file() else package / "_data"
+
+
+#: The plugin root (``schemas/`` and ``config/gates.toml``).
+PLUGIN_ROOT = find_plugin_root(Path(__file__))
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 

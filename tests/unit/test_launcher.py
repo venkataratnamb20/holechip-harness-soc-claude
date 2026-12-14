@@ -1,4 +1,4 @@
-"""Tests for the old-Python guard used by the bin/ launchers (npu_harness.launcher)."""
+"""Tests for the old-Python guard used by the scripts/cli/ launchers (npu_harness.launcher)."""
 
 from __future__ import annotations
 

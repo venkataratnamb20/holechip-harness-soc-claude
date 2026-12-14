@@ -26,7 +26,7 @@ def test_workflow_runs_every_required_step():
         'node-version: "22"',
         "npm i -g @anthropic-ai/claude-code",
         "claude plugin validate --strict .",
-        'bin/npu-gate ci --project-dir "${project}" --summary "$GITHUB_STEP_SUMMARY"',
+        'scripts/cli/npu-gate ci --project-dir "${project}" --summary "$GITHUB_STEP_SUMMARY"',
     ):
         assert needle in text, needle
     assert "\t" not in text
@@ -37,7 +37,7 @@ def test_example_loop_skips_gracefully(tmp_path):
     start = text.index("shopt -s nullglob")
     end = text.index('exit "${status}"') + len('exit "${status}"')
     script = "\n".join(line.strip() for line in text[start:end].splitlines())
-    script = script.replace("bin/npu-gate", f"{PLUGIN_ROOT}/bin/npu-gate")
+    script = script.replace("scripts/cli/npu-gate", f"{PLUGIN_ROOT}/scripts/cli/npu-gate")
     env = {"PATH": "/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md")}
     absent = subprocess.run(
         ["bash", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True, check=False
@@ -57,7 +57,7 @@ def test_example_loop_runs_npu_gate_ci(tmp_path, good_project_v2, bad_project_v2
     start = text.index("shopt -s nullglob")
     end = text.index('exit "${status}"') + len('exit "${status}"')
     script = "\n".join(line.strip() for line in text[start:end].splitlines())
-    script = script.replace("bin/npu-gate", f"{PLUGIN_ROOT}/bin/npu-gate")
+    script = script.replace("scripts/cli/npu-gate", f"{PLUGIN_ROOT}/scripts/cli/npu-gate")
     summary = tmp_path / "summary.md"
     env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(summary)}
     work = tmp_path / "repo"

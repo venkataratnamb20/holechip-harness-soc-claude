@@ -769,3 +769,20 @@ def test_init_and_set_accept_ip_licensing(run_cli, tmp_path, plugin_root):
     assert state_cli(run_cli, tmp_path, "set", "--business-model", "commercial").code == 0
     back = state_cli(run_cli, tmp_path, "set", "--business-model", "ip-licensing")
     assert back.code == 0 and "business_model: commercial -> ip-licensing" in back.out
+
+
+def test_env_hook_puts_the_plugin_cli_on_path(run_cli, tmp_path):
+    """SessionStart: npu-state env --hook appends the PATH line to CLAUDE_ENV_FILE."""
+    env_file = tmp_path / "env.sh"
+    env = {"CLAUDE_ENV_FILE": str(env_file), "CLAUDE_PLUGIN_ROOT": str(tmp_path / "plug")}
+    result = run_cli(cli_state.main, ["env", "--hook"], env=env)
+    assert result.code == 0
+    assert result.out == ""
+    assert f'export PATH="{tmp_path}/plug/scripts/cli:$PATH"' in env_file.read_text("utf-8")
+
+
+def test_env_prints_the_path_line_for_other_shells(run_cli, tmp_path):
+    """Without --hook it prints the line, for `eval "$(npu-state env)"`."""
+    result = run_cli(cli_state.main, ["env"], env={"CLAUDE_PLUGIN_ROOT": str(tmp_path)})
+    assert result.code == 0
+    assert result.out == f'export PATH="{tmp_path}/scripts/cli:$PATH"\n'

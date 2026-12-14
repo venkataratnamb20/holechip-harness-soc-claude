@@ -129,3 +129,25 @@ def test_every_cli_ends_silently_on_a_closed_pipe(good_project):
         argv = [*argv, "--project-dir", str(good_project)]
         assert cli_common.guarded(main, argv, bundle, silence=lambda: None) == 141
         assert err.getvalue() == ""
+
+
+def test_plugin_root_is_the_checkout_when_it_holds_the_gate_config(tmp_path):
+    """In the plugin or a source checkout, the root is three levels above the module."""
+    module = tmp_path / "lib" / "npu_harness" / "cli_common.py"
+    module.parent.mkdir(parents=True)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "gates.toml").write_text("", encoding="utf-8")
+    assert cli_common.find_plugin_root(module) == tmp_path
+
+
+def test_plugin_root_falls_back_to_the_packaged_data(tmp_path):
+    """After `pip install`, config/ and schemas/ ship inside the package as _data/."""
+    module = tmp_path / "site-packages" / "npu_harness" / "cli_common.py"
+    module.parent.mkdir(parents=True)
+    assert cli_common.find_plugin_root(module) == module.parent / "_data"
+
+
+def test_the_real_plugin_root_has_the_gate_config():
+    """The running library finds config/gates.toml and the schemas."""
+    assert (cli_common.PLUGIN_ROOT / "config" / "gates.toml").is_file()
+    assert (cli_common.PLUGIN_ROOT / "schemas" / "state.schema.json").is_file()

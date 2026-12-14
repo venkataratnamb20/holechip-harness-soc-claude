@@ -21,7 +21,7 @@ skills/<name>/templates/        # artifact templates owned by that skill
 skills/<name>/references/       # long reference material (optional)
 skills/<name>/scripts/          # helper scripts (Python, stdlib only)
 hooks/hooks.json
-bin/npu-state  bin/npu-gate  bin/npu-guard  bin/npu-trace   # Python launchers
+scripts/cli/npu-state  npu-gate  npu-guard  npu-trace   # Python launchers (no top-level bin/: claude.ai refuses it)
 lib/npu_harness/*.py            # shared library, stdlib only, Python >= 3.11
 config/gates.toml               # default gate definitions
 schemas/*.schema.json           # JSON Schemas (documentation and validation)
@@ -244,7 +244,7 @@ S1 has no gate of its own; `/npu:concept` ends with `npu-gate check G1 --partial
 
 Check IDs are implemented in `lib/npu_harness/checks.py`; each returns `(passed: bool, detail: str)`. A file that exists but cannot be read is reported as `unreadable: <reason>`, not as missing.
 
-## 7. CLI interfaces (`bin/`)
+## 7. CLI interfaces (`scripts/cli/`)
 
 All CLIs: `--project-dir DIR` (default: `$CLAUDE_PROJECT_DIR`, else the nearest folder at or above the current directory, or the hook's `cwd`, that holds `.npu/state.json`); `--json` for machine output where listed; exit 0 on success, 1 on a failed check or refused action, 2 on usage error (including a malformed stage, date, project name or enum value). Every `--hook` mode reads the hook JSON from stdin, **exits 0 silently when `.npu/state.json` does not exist** (the plugin is installed globally, so its hooks fire in non-chip projects too), and never crashes on malformed input (it exits 0 and writes the problem to stderr). Under a `python3` older than 3.11 the launchers exit 0 in hook mode, and a SessionStart hook prints a `systemMessage` that the npu hooks are inactive. A closed stdout (for example `| head`) ends every CLI silently (nothing on stderr) with exit code 141. That is 128 + SIGPIPE, the code a shell reports for a process killed by SIGPIPE.
 
@@ -309,7 +309,7 @@ Utility commands in Phase 1: `stage`, `status`, `next`, `gate`, `trace`, `risk`,
 - Python ≥ 3.11, **standard library only at runtime** (`tomllib`, `json`, `re`, `pathlib`, `argparse`, `fnmatch`). Dev-only: pytest, hypothesis, pytest-cov, ruff.
 - Functional style: pure functions, immutable data (`dataclass(frozen=True)`, tuples), I/O at the edges (`main()` and small `read_*`/`write_*` functions).
 - Google-style docstrings on every module, function and dataclass; type hints everywhere.
-- Tests first (TDD): unit tests, property-based tests with Hypothesis (parsers, validators, glob matching, weight sums), integration tests that run the `bin/` launchers as subprocesses with sample hook JSON, and behavioural tests for full flows (init → check → record). Target: 100% line and branch coverage of `lib/npu_harness`.
+- Tests first (TDD): unit tests, property-based tests with Hypothesis (parsers, validators, glob matching, weight sums), integration tests that run the `scripts/cli/` launchers as subprocesses with sample hook JSON, and behavioural tests for full flows (init → check → record). Target: 100% line and branch coverage of `lib/npu_harness`.
 - `ruff check` and `ruff format --check` clean with the settings in `pyproject.toml`.
 
 ## 12. Evals
@@ -344,4 +344,4 @@ Utility commands in Phase 1: `stage`, `status`, `next`, `gate`, `trace`, `risk`,
 
   Verdicts are normalised as in `evals/aggregate_phase1.py` (`match`, `within 2x` or `within-2x`, `off`, `missing`, `n/a`, `post-concept`; anything else scores 0). Post-concept rows are rows with the `post-concept` verdict plus rows whose `GT parameter` equals (trimmed, case ignored) the `parameter` of a `[[spec]]` row with `post_concept = true`.
 - The scorer reads a run in its own document layout (§2): `evals/runs/round1` and `round2` are layout 1, new runs may be layout 2. Gate checks, document counts, evidence and trace use the run's layout.
-- **Plugin CI.** `.github/workflows/ci.yaml` runs on push, pull request and manual dispatch: a Python 3.11 and 3.13 matrix with `ruff check .`, `ruff format --check .`, pytest with `--cov=lib/npu_harness --cov=skills --cov=evals --cov=scripts --cov-branch --cov-fail-under=100`, `scripts/plugin_health.py --no-claude`, and `bin/npu-gate ci` for every `examples/*/` project that has `.npu/state.json` (no `examples/` folder, or a project still without a state, is skipped with a notice); and a Node 22 job that installs `@anthropic-ai/claude-code` and runs `claude plugin validate --strict .`.
+- **Plugin CI.** `.github/workflows/ci.yaml` runs on push, pull request and manual dispatch: a Python 3.11 and 3.13 matrix with `ruff check .`, `ruff format --check .`, pytest with `--cov=lib/npu_harness --cov=skills --cov=evals --cov=scripts --cov-branch --cov-fail-under=100`, `scripts/plugin_health.py --no-claude`, and `scripts/cli/npu-gate ci` for every `examples/*/` project that has `.npu/state.json` (no `examples/` folder, or a project still without a state, is skipped with a notice); and a Node 22 job that installs `@anthropic-ai/claude-code` and runs `claude plugin validate --strict .`.

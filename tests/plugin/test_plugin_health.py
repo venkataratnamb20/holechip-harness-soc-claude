@@ -73,8 +73,8 @@ def make_plugin(root: Path) -> Path:
     (root / "agents" / "lead.md").write_text(
         AGENT.format(name="lead", model="sonnet").replace(", missing-skill", "")
     )
-    (root / "bin").mkdir()
-    tool = root / "bin" / "npu-state"
+    (root / "scripts" / "cli").mkdir(parents=True)
+    tool = root / "scripts" / "cli" / "npu-state"
     tool.write_text("#!/bin/sh\n")
     tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
     (root / "hooks").mkdir()
@@ -86,7 +86,9 @@ def make_plugin(root: Path) -> Path:
                     "hooks": [
                         {
                             "type": "command",
-                            "command": '"${CLAUDE_PLUGIN_ROOT}/bin/npu-state" context --hook',
+                            "command": (
+                                '"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-state" context --hook'
+                            ),
                         }
                     ],
                 }
@@ -232,17 +234,20 @@ def test_hook_problems(tmp_path):
     hooks["hooks"]["Stop"] = [
         {
             "hooks": [
-                {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/npu-gate exit-check"}
+                {
+                    "type": "command",
+                    "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-gate exit-check",
+                }
             ]
         },
         {"hooks": [{"type": "prompt", "prompt": "x"}]},
     ]
     (root / "hooks" / "hooks.json").write_text(json.dumps(hooks))
-    (root / "bin" / "npu-state").chmod(0o644)
+    (root / "scripts" / "cli" / "npu-state").chmod(0o644)
     messages = sorted(f.message for f in ph.check_hooks(root))
     assert messages == [
-        "bin/npu-gate does not exist",
-        "bin/npu-state is not executable",
+        "scripts/cli/npu-gate does not exist",
+        "scripts/cli/npu-state is not executable",
         "unknown hook event 'Bogus'",
     ]
 
@@ -308,3 +313,15 @@ def test_main_runs_claude_validate_when_available(tmp_path, monkeypatch):
     out = io.StringIO()
     assert ph.main([str(root)], out) == 0
     assert "claude plugin validate: passed" in out.getvalue()
+
+
+def test_a_top_level_bin_folder_is_an_error(tmp_path):
+    """claude.ai and Cowork refuse the whole plugin when it has a top-level bin/."""
+    root = make_plugin(tmp_path / "p")
+    assert ph.check_layout(root) == ()
+    (root / "bin").mkdir()
+    (findings,) = ph.check_layout(root)
+    assert findings.level == "error"
+    assert findings.where == "bin/"
+    assert "claude.ai" in findings.message
+    assert findings in ph.check_plugin(root)

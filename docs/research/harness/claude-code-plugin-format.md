@@ -26,6 +26,8 @@ hooks/hooks.json             # wraps the event map in {"hooks": {...}}
 bin/                         # added to the Bash tool's PATH while the plugin is enabled
 ```
 
+- **claude.ai and Cowork refuse a plugin with executables in a top-level `bin/`** (it is marked "Can't be installed" in Anthropic's [platform support table](https://claude.com/docs/plugins/platform-support)); Claude Code accepts it. This plugin keeps its CLIs in `scripts/cli/` and puts them on PATH from a SessionStart hook through `CLAUDE_ENV_FILE`.
+
 - A `CLAUDE.md` at the plugin root is **not** loaded; put that guidance in skills.
 - Validate with `claude plugin validate [--strict]`.
 

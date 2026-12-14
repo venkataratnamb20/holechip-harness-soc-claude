@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Launcher for npu-guard: put ../../lib on sys.path and run npu_harness.entry.guard.
+
+The CLIs live in scripts/cli/, not a top-level bin/, because claude.ai and
+Cowork refuse a plugin with a top-level bin/ folder. A SessionStart hook
+(npu-state env --hook) puts this folder on PATH in Claude Code; other tools
+get the same commands from `pip install`.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+
+from npu_harness.entry import guard  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(guard())

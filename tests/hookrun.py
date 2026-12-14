@@ -1,4 +1,4 @@
-"""Subprocess helpers for running the ``bin/`` launchers and configured hooks."""
+"""Subprocess helpers for running the ``scripts/cli/`` launchers and configured hooks."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = ROOT / "bin"
+BIN = ROOT / "scripts" / "cli"
 HOOKS = json.loads((ROOT / "hooks" / "hooks.json").read_text())
 
 
@@ -23,7 +23,7 @@ def clean_env(project: Path | None = None) -> dict[str, str]:
 
 
 def run_bin(name: str, *args: str, stdin: str = "", project: Path | None = None, cwd=None):
-    """Run a bin/ launcher as a subprocess."""
+    """Run a scripts/cli/ launcher as a subprocess."""
     return subprocess.run(
         [str(BIN / name), *args],
         input=stdin,
@@ -36,21 +36,31 @@ def run_bin(name: str, *args: str, stdin: str = "", project: Path | None = None,
     )
 
 
-def hook_command(event: str) -> list[str]:
-    """Return the configured command for an event, with the plugin root expanded."""
-    command = HOOKS["hooks"][event][0]["hooks"][0]["command"]
+def hook_command(event: str, index: int = -1) -> list[str]:
+    """Return a configured command for an event, with the plugin root expanded.
+
+    SessionStart runs two commands (the PATH hook, then the context hook); the
+    default picks the last one, which is the only one for every other event.
+    """
+    command = HOOKS["hooks"][event][0]["hooks"][index]["command"]
     return shlex.split(command.replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT)))
 
 
-def run_hook(event: str, payload: dict | str, project: Path | None = None):
-    """Run the command hooks.json registers for an event, feeding it JSON on stdin."""
+def run_hook(
+    event: str,
+    payload: dict | str,
+    project: Path | None = None,
+    index: int = -1,
+    extra_env: dict[str, str] | None = None,
+):
+    """Run a command hooks.json registers for an event, feeding it JSON on stdin."""
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
     return subprocess.run(
-        hook_command(event),
+        hook_command(event, index),
         input=stdin,
         capture_output=True,
         text=True,
-        env=clean_env(project),
+        env={**clean_env(project), **(extra_env or {})},
         cwd=ROOT,
         timeout=60,
         check=False,

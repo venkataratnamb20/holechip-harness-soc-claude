@@ -444,7 +444,7 @@ There are 35 commands: 21 stage commands and 14 utilities. Claude Code has [merg
 
 Eighteen hooks in `hooks/hooks.json` enforce the gates, keep code clean as it is written, and guard NDA data. They use 13 of the [35 hook events](https://code.claude.com/docs/en/hooks) the docs list.
 
-- **Handlers.** Most handlers are small Python CLIs in `bin/`, which the plugin adds to PATH. One is a prompt hook.
+- **Handlers.** Most handlers are small Python CLIs in `scripts/cli/`, which a SessionStart hook adds to PATH (a top-level `bin/` would make claude.ai refuse the plugin). One is a prompt hook.
 - **Blocking.** Exit code 2 blocks, or a JSON decision does.
 - **MCP matchers.** These must use the full tool name, `mcp__plugin_npu_<server>__<tool>`.
 
@@ -518,7 +518,7 @@ Apart from agents, skills, hooks and servers, the plugin needs eight other kinds
 | Config defaults | `config/` | `gates.yaml` (thresholds and mode per gate), `flow.yaml` (open by default, commercial deferred; edge, client or datacenter profile), `pdk.yaml`, `budgets.yaml` |
 | User config | `plugin.json` → `userConfig` | PDK, flow, Linear team, default gate mode, container image, automotive profile; tokens marked `sensitive` |
 | Output styles | `output-styles/` | `silicon-review` (evidence first: numbers with units and run IDs, no adjectives) and `exec-brief` (one page for G1 and G12) |
-| CLI helpers | `bin/` | `npu-state`, `npu-guard`, `npu-gate`, `npu-trace`, `npu-metrics`; Python, functional style, Google docstrings, tests first |
+| CLI helpers | `scripts/cli/` | `npu-state`, `npu-guard`, `npu-gate`, `npu-trace`, `npu-metrics`; Python, functional style, Google docstrings, tests first |
 | Evals | `evals/` | Per skill: input fixtures with checks on schema, required sections and numbers. Per hook: pytest cases with sample tool-input JSON. Per subagent: golden tasks scored by `gate-reviewer`. End to end: a small reference design (an INT8 MAC array plus a softmax unit) through S0 to S12 on sky130 in CI |
 | Project state | `.npu/` in the project | `state.json`, `gates/`, `eco/`, `waivers/`, `logs/`, `compact/`. Caches go in `${CLAUDE_PLUGIN_DATA}`, never in `${CLAUDE_PLUGIN_ROOT}`, which [changes on update](https://code.claude.com/docs/en/plugins-reference) |
 
@@ -540,7 +540,7 @@ holes-plugin-nlp-npu-silicon/
 │       └── references/
 ├── hooks/hooks.json         # 18 hooks
 ├── .mcp.json                # existing and custom servers
-├── bin/                     # npu-state, npu-guard, npu-gate, npu-trace, npu-metrics
+├── scripts/cli/             # npu-state, npu-guard, npu-gate, npu-trace, npu-metrics
 ├── output-styles/
 ├── templates/
 ├── schemas/

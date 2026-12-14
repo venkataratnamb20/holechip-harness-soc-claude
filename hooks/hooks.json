@@ -1,5 +1,5 @@
 {
-  "description": "npu Phase 1 hooks: inject stage and gate state at session start, deny Write/Edit/NotebookEdit/Bash changes to project state and frozen paths (and ask the user before gate decisions and ECOs run in Bash), validate Phase 1 machine tables after each write, keep a stage command working until its gate checks pass, and announce state changes. Every handler exits 0 silently outside an npu project (no .npu/state.json).",
+  "description": "npu Phase 1 hooks: put the plugin's scripts/cli on PATH and inject stage and gate state at session start, deny Write/Edit/NotebookEdit/Bash changes to project state and frozen paths (and ask the user before gate decisions and ECOs run in Bash), validate Phase 1 machine tables after each write, keep a stage command working until its gate checks pass, and announce state changes. Every handler exits 0 silently outside an npu project (no .npu/state.json).",
   "hooks": {
     "SessionStart": [
       {
@@ -7,7 +7,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-state\" context --hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-state\" env --hook",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-state\" context --hook",
             "timeout": 30
           }
         ]
@@ -19,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-guard\" --hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-guard\" --hook",
             "timeout": 15
           }
         ]
@@ -29,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-guard\" --hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-guard\" --hook",
             "timeout": 15
           }
         ]
@@ -41,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-trace\" validate --hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-trace\" validate --hook",
             "timeout": 30
           }
         ]
@@ -52,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-gate\" exit-check --hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-gate\" exit-check --hook",
             "timeout": 60
           }
         ]
@@ -64,7 +69,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/npu-state\" context --hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-state\" context --hook",
             "timeout": 30
           }
         ]

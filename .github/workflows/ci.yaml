@@ -60,7 +60,7 @@ jobs:
               continue
             fi
             echo "::group::npu-gate ci ${project}"
-            bin/npu-gate ci --project-dir "${project}" --summary "$GITHUB_STEP_SUMMARY" || status=1
+            scripts/cli/npu-gate ci --project-dir "${project}" --summary "$GITHUB_STEP_SUMMARY" || status=1
             echo "::endgroup::"
           done
           exit "${status}"

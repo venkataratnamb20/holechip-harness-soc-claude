@@ -1,4 +1,4 @@
-"""Integration tests: run the ``bin/`` launchers as subprocesses with hook JSON.
+"""Integration tests: run the ``scripts/cli/`` launchers as subprocesses with hook JSON.
 
 These exercise the exact commands that ``hooks/hooks.json`` registers, with
 ``${CLAUDE_PLUGIN_ROOT}`` expanded the way Claude Code expands it.
@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from tests.hookrun import BIN, HOOKS, run_bin, run_hook
+from tests.hookrun import BIN, HOOKS, ROOT, run_bin, run_hook
 
 
 def test_launchers_are_executable_python():
@@ -117,6 +118,27 @@ def test_sessionstart_injects_context(good_project):
     assert specific["hookEventName"] == "SessionStart"
     assert "stage S4" in specific["additionalContext"]
     assert all(Path(p).is_absolute() for p in specific["watchPaths"])
+
+
+def test_sessionstart_puts_the_plugin_cli_on_path(tmp_path):
+    """The first SessionStart hook puts scripts/cli on PATH, so bash then finds npu-gate."""
+    env_file = tmp_path / "env.sh"
+    payload = {"hook_event_name": "SessionStart", "cwd": str(tmp_path), "source": "startup"}
+    done = run_hook(
+        "SessionStart",
+        payload,
+        index=0,
+        extra_env={"CLAUDE_ENV_FILE": str(env_file), "CLAUDE_PLUGIN_ROOT": str(ROOT)},
+    )
+    assert done.returncode == 0
+    assert done.stdout == ""
+    found = subprocess.run(
+        ["bash", "-c", f". '{env_file}' && command -v npu-gate"],
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin"},
+    )
+    assert found.stdout.strip() == str(ROOT / "scripts" / "cli" / "npu-gate")
 
 
 def test_filechanged_announces_state_change(good_project):
