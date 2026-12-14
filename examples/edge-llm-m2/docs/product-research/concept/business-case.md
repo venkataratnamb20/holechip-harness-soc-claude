@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| EDGELLMM2-PR-BUSINESS-CASE | 0.1 | Draft | 2026-12-14 | product-manager |
+| EDGELLMM2-PR-BUSINESS-CASE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 **Decision requested at:** G1 Concept approval.
@@ -23,7 +23,7 @@ The declaration lives in the ideation [S1] and is carried into the MRD; this sec
 | Aspect | Market reference | MVP | Scale | Why |
 | --- | --- | --- | --- | --- |
 | Peak compute | Hailo-10H: 40 TOPS INT4, 20 TOPS INT8 [S7] | 20 TOPS INT4, 10 TOPS INT8 [S1] | Half of Hailo-10H [S1] | Saves die area and unit cost; decode of 1-3B models is memory-bound, so it gives up little on the lead workload; it gives up vision throughput (YOLO11m target of 50 frames/s [S2]) |
-| Memory | Hailo-10H: 4 or 8 GB LPDDR4/4X [S7] | 4 GB LPDDR4X on a 64-bit bus, about 34.1 GB/s [S1] | Capacity at the lower option; bandwidth not scaled [S1] | Keeps the decode lead; 8 GB and 7B-class models are given up |
+| Memory | Hailo-10H: 4 or 8 GB LPDDR4/4X [S7] | 4 GB LPDDR4X on a 64-bit bus, about 34.1 GB/s [S1] | Capacity at the lower option; bandwidth not scaled [S1] | Keeps the decode lead; 8 GB [S7] and 7B-class models [S11] are given up |
 | Host interface and form factor | PCIe Gen3 x4, M.2 2242 and 2280 [S7] | PCIe Gen3 x4, M.2 2280 only [S1] | 2242 removed [S1] | Saves a second module design; loses 2242-only slots |
 | Power | Hailo-10H 2.5 W typical [S7] | At most 3 W typical, 5 W maximum [S1] | Same class [S1] | Passive cooling; a larger node than the leaders costs efficiency |
 | Temperature and hosts | Hailo-10H: -40 to 85 °C; Linux, Windows, Android [S7] | -20 to 70 °C; Linux only [S1] | Narrowed [S1] | Saves qualification and driver NRE; industrial grade and Windows wait for a second SKU |
@@ -41,11 +41,7 @@ Base case for the model year 2026: TAM USD 55.5 M, SAM USD 23.5 M, year-3 SOM US
 
 ## Competition summary
 
-S1 draft, from the team's notes; S2 completes it from `docs/product-research/competition/competitive-brief.md` and `scorecard.md`.
-
-- LLM-capable M.2 modules: Hailo-10H (40 TOPS INT4, 4 or 8 GB, 2.5 W typical [S7]); NXP Ara240 (up to 40 eTOPS, up to 16 GB LPDDR4, 6.5 W typical, Llama2-7B at 14 tokens/s [S11]); EdgeCortix SAKURA-II (60 TOPS INT8, 16 GB at up to 68 GB/s, 10 W typical [S12]); Axelera Metis M.2 Max (up to 16 GB, 6.5 W typical average [S13]).
-- Vision-first M.2 modules: DEEPX DX-M1 (25 TOPS, 4 GB LPDDR5, USD 180 [S14]); Axelera Metis M.2 (up to 214 TOPS, 1 GB [S15]); MemryX MX3 (24 TOPS, no DRAM, USD 149 [S16]).
-- The gap the MVP aims at: decode speed on 3B models per module at a lower price than the LLM-capable leaders, not peak TOPS.
+From the S2 competitive brief [S17]: seven M.2-module products sell into the segment. COMP-nxp-ara240 (Llama2-7B at 14 tokens/s claimed, up to 16 GB, 6.5 W typical) and COMP-axelera-ai-metis (vision-first, M.2 Max with up to 16 GB) lead the adjusted totals; COMP-hailo-10h is the closest product to the MVP (LLM-capable, 2.5 W typical, USD 130 as a HAT) but measured 2.60 tokens/s on Llama 3.2 3B, slower than the host CPU in the same review [S6][S17]. No product publishes an MLPerf result. The MVP leads on price and, against the priced LLM modules and the 5 W class, on 3B decode per dollar and per module; it trails on vision throughput, memory size, software and host OS coverage, partly by design (MVP scale) and partly not (software, integration).
 
 ## Costs
 
@@ -78,10 +74,16 @@ Top risks, kept in `docs/program/risk-register.md` [S5]:
 - RISK-008: TTSKY27a has only a planned deadline month and the pilot needs the largest 8x2 tile configuration.
 - RISK-010: DRAM price swings move the module unit cost.
 - RISK-011: reference-model licences (Llama 3.2 Community License, AGPL-3.0 YOLO11) constrain bundled demos.
+- RISK-012 (S2): a Hailo-10H software update closes the 3B decode gap the MVP targets.
+- RISK-013 (S2): the new runtime trails the competitors' SDKs (software score 3 against 8), slowing design wins.
+- RISK-014 (S2): vision-first modules deliver about 2.4 times more YOLO11m-equivalent frames per dollar, so camera-heavy boxes choose them [S18].
 
 ## S2 refresh
 
-S2 has not run at this version; `/npu:compete` fills this section with the competitive brief link, the weighted totals of `OURS` and the leading `COMP-` products, a positioning statement and what changed.
+- **Refreshed** on 2026-12-14 from the competitive brief `docs/product-research/competition/competitive-brief.md` and the scorecard `docs/product-research/competition/scorecard.md` [S17][S18].
+- **Weighted totals (edge profile):** adjusted COMP-nxp-ara240 5.91, COMP-axelera-ai-metis 5.29, COMP-hailo-10h 4.37, COMP-edgecortix-sakura-ii 4.18, COMP-deepx-dx-m1 4.16, OURS 3.48, COMP-hailo-8 2.95, COMP-memryx-mx3 2.22; raw OURS 4.97 (fourth) behind COMP-nxp-ara240 6.95, COMP-axelera-ai-metis 6.23 and COMP-hailo-10h 5.14 [S18]. OURS carries the Low multiplier because its scores are targets.
+- **Positioning:** the lowest-cost way to run 1-3B assistants on the module in a fanless M.2 2280 slot, with camera analytics alongside, for Linux edge boxes and IPCs; 6.8 tokens/s per USD 100 on Llama 3.2 3B against 2.0 for COMP-hailo-10h, and a list-equivalent price of USD 117 against USD 130 and up [S17][S18]. 16 GB modules run larger models and vision-first modules run more cameras; the MVP does not compete there.
+- **What changed:** the competition summary now cites the brief; the differentiators in the MRD were narrowed to one scorecard lead (price), two subset leads and one non-scorecard axis (openness) [S17]; the software and runtime gap (score 3 against 8) became the largest gap that is not MVP scale, so MR-018 (an open runtime backend) was added and RISK-013 opened; the Hailo firmware threat (RISK-012) and the vision-per-dollar gap (RISK-014) were added. The market, cost and value scenarios are unchanged, and so is the recommendation: the competitive evidence does not raise volume expectations enough to change the production condition.
 
 ## Recommendation
 
@@ -96,7 +98,7 @@ S2 has not run at this version; `/npu:compete` fills this section with the compe
 - [S2] Project file `docs/product-research/concept/workload-catalogue.md`, version 0.1: WL-01 to WL-18, including the 8 tokens/s target of WL-01 and the 50 frames/s target of WL-11.
 - [S3] Project file `docs/product-research/concept/market-sizing.md`, version 0.1: TAM USD 55.5 M, SAM USD 23.5 M, year-3 SOM USD 1.05 M (about 11,600 modules a year), low case about USD 0.41 M at an ASP of USD 60, high case about USD 2.75 M at USD 130.
 - [S4] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.2: pilot USD 343.24 K (USD 230.74 K to 568.24 K), chipIgnite USD 472.81 K, production USD 16.77 M (USD 14.63 M to 19.11 M), unit cost USD 48, break-even 399,286 modules.
-- [S5] Project file `docs/program/risk-register.md`, version 0.2: RISK-001 to RISK-011.
+- [S5] Project file `docs/program/risk-register.md`, version 0.3: RISK-001 to RISK-014.
 - [S6] CNX Software, Raspberry Pi AI HAT+ 2 review, 2026-01-20, read 2026-12-14: Hailo-10H measured 2.60 tokens/s on Llama3.2 3B. https://www.cnx-software.com/2026/01/20/raspberry-pi-ai-hat-2-review-a-40-tops-ai-accelerator-tested-with-computer-vision-llm-and-vlm-workloads/
 - [S7] Hailo, Hailo-10H M.2 module page, read 2026-12-14: 40 TOPS INT4, 20 TOPS INT8, 2.5 W typical, 4 or 8 GB LPDDR4/4X, PCIe Gen3 x4, M.2 2242 and 2280, -40 to 85 °C, Linux, Windows and Android. https://hailo.ai/products/generative-ai-accelerators/hailo-10h-m-2-generative-ai-acceleration-module/
 - [S8] Meta, Llama 3.2 3B Instruct model card, read 2026-12-14: MMLU 63.4 in BF16 and 62 with SpinQuant for the 3B model. https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
@@ -108,6 +110,8 @@ S2 has not run at this version; `/npu:compete` fills this section with the compe
 - [S14] DigiKey, DEEPX DX-M1 M.2 module product highlight, read 2026-12-14: 25 TOPS, 4 GB LPDDR5, USD 180. https://www.digikey.com/en/product-highlight/d/deepx/dx-m1-m2-ai-acceleration-module
 - [S15] Axelera AI, Metis M.2 datasheet issue 9, 2025-07-25, read 2026-12-14: up to 214 TOPS, 1 GB LPDDR4X. https://docs.axelera.ai/assets/files/metis-m2-datasheet-7aaabc0fd72cba4edff377cbbe276c09.pdf
 - [S16] Tom's Hardware, MemryX MX3 M.2 launch, 2024-12-20, read 2026-12-14: 24 TOPS, no onboard DRAM, USD 149. https://www.tomshardware.com/tech-industry/artificial-intelligence/memryx-launches-usd149-mx3-m-2-ai-accelerator-module-capable-of-24-tops-compute-power
+- [S17] Project file `docs/product-research/competition/competitive-brief.md`, version 0.1: landscape, threats, gaps, MVP-scale comparison and four differentiators.
+- [S18] Project file `docs/product-research/competition/scorecard.md`, version 0.1: weighted totals, Cost lead of +1.0 over COMP-hailo-10h, MVP comparison per W and per dollar.
 
 ## Assumptions
 
@@ -119,3 +123,6 @@ S2 has not run at this version; `/npu:compete` fills this section with the compe
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: problem, MVP justification, market, costs, value scenarios and a Go-with-conditions recommendation (pilot Go, production No-go as costed) |
+| 0.2 | 2026-12-14 | product-manager | S2 refresh: competition summary from the competitive brief, weighted totals, positioning; recommendation unchanged; new risks RISK-012 to RISK-014 |
+| 0.3 | 2026-12-14 | product-manager | Pre-gate review: evidence tags added to the MVP-scope table |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

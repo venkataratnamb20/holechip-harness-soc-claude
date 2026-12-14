@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| EDGELLMM2-PR-WORKLOAD-CATALOGUE | 0.1 | Draft | 2026-12-14 | product-manager |
+| EDGELLMM2-PR-WORKLOAD-CATALOGUE | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 
@@ -105,3 +105,4 @@ WL-18 is the only workload the pilot tile runs. It is a single-head attention an
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: 18 workloads (LLM chat and summarisation, vision detection and classification, energy, concurrency, pilot) with sizing checks |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

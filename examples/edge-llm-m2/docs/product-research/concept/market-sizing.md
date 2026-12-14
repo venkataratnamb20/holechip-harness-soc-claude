@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| EDGELLMM2-PR-MARKET-SIZING | 0.1 | Draft | 2026-12-14 | product-manager |
+| EDGELLMM2-PR-MARKET-SIZING | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every source is dated on or before it.
 **Model year and currency:** 2026 [S1][S2], USD. Mode: revenue (`business_model` = commercial).
@@ -120,3 +120,4 @@ The base case is a TAM of USD 55.5 M, a SAM of USD 23.5 M and a year-3 SOM of US
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: two segments, two top-down anchors, sensitivity on attach rate and ASP |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

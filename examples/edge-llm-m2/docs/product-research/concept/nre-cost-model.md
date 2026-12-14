@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| EDGELLMM2-PR-NRE-COST-MODEL | 0.2 | Draft | 2026-12-14 | product-manager |
+| EDGELLMM2-PR-NRE-COST-MODEL | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14; every price is dated on or before it.
 **Base currency:** USD. **Inputs:** `docs/product-research/concept/nre-inputs.toml`, `shuttle-scores.toml`, `tile-fit.toml` (regenerate the tables with the bundled scripts).
@@ -324,3 +324,4 @@ People dominate every scenario: 98% of the TTSKY27a subtotal and 42% of the prod
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | Document created from the template before shuttle selection |
 | 0.2 | 2026-12-14 | product-manager | Shuttle options for TTSKY27a (primary), TTSKY27b (backup) and chipIgnite CI2709 (fallback); four scenarios costed; people plan, break-even and sensitivity |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |

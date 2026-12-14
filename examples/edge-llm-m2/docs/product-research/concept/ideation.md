@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| EDGELLMM2-PR-IDEATION | 0.1 | Draft | 2026-12-14 | product-manager |
+| EDGELLMM2-PR-IDEATION | 1.0 | Approved | 2026-12-14 | product-manager |
 
 **As of:** 2026-12-14 (`as_of` from `npu-state show --json`); every source below is dated on or before it.
 
@@ -77,9 +77,9 @@ IDEA-01 and IDEA-02 are one scaled-down first product. Market references: Hailo-
 | Peak compute | Hailo-10H: 40 TOPS INT4, 20 TOPS INT8 [S3]; DX-M1: 25 TOPS INT8 [S7]; Metis: up to 214 TOPS [S6] | 20 TOPS INT4, 10 TOPS INT8 [A4] | Half of Hailo-10H; 40% of DX-M1 [S3][S7][A4] | Decode of 1-3B models is memory-bound [A1]; half the MAC array cuts die area, unit cost and NRE |
 | Memory capacity and type | Hailo-10H: 4 or 8 GB LPDDR4/4X [S3]; DX-M1: 4 GB LPDDR5 [S7] | 4 GB LPDDR4X [A4] | Kept at the lower reference option [S3][A4] | Holds a 3B model at 4-bit (2,435 MB [S10]) plus KV cache |
 | Memory bandwidth | Hailo-10H: not published [S3]; SAKURA-II: up to 68 GB/s [S12] | 64-bit LPDDR4X at 4266 MT/s, about 34.1 GB/s [S13][A1] | Not scaled: the decode lever [A4] | Bounds decode at about 14 tokens/s on a 3B model [S10][A1] |
-| Largest model | Ara240: Llama2-7B at 14 tokens/s with up to 16 GB [S11]; Hailo-10H: 2B-class claims [S4] | 3B-class models at 4-bit [A4] | Scaled to the brief's 1-3B range [A4] | Fits in 4 GB with headroom for context |
+| Largest model | Ara240: Llama2-7B at 14 tokens/s with up to 16 GB [S11]; Hailo-10H: 2B-class claims [S4] | 3B-class models at 4-bit [A4] | Scaled to the brief's 1-3B range [A4] | Fits in 4 GB with headroom for context [S10][A4] |
 | Host interface | PCIe Gen3 x4 on Hailo-10H, Metis and DX-M1 [S3][S6][S7] | PCIe Gen3 x4 [A4] | Kept [A4] | Standard M.2 M-key host link |
-| Form factor | Hailo-10H: M.2 2242 and 2280 [S3]; Metis and DX-M1: M.2 2280 [S6][S7] | M.2 2280 M-key only [A4] | 2242 variant removed [A4] | Two DRAM packages and the heatsink need the 80 mm length |
+| Form factor | Hailo-10H: M.2 2242 and 2280 [S3]; Metis and DX-M1: M.2 2280 [S6][S7] | M.2 2280 M-key only [A4] | 2242 variant removed [A4] | Two DRAM packages and the heatsink need the 80 mm length [A4] |
 | Module power | Hailo-10H: 2.5 W typical [S3]; DX-M1: 2 to 5 W [S7]; Metis: 10 W TDP [S6] | At most 3 W typical and 5 W maximum [A4] | Same class as DX-M1 [S7][A4] | Passive cooling in an M.2 slot |
 | Operating temperature | Hailo-10H: -40 to 85 °C [S3]; Metis: -20 to 70 °C [S6] | -20 to 70 °C ambient [A4] | Narrowed to the Metis standard range [S6][A4] | Industrial grade is a later SKU; it adds qualification cost |
 | Host software | Hailo-10H: Linux, Windows and Android hosts [S3] | Linux on x86-64 and Arm64 hosts [A4] | Windows and Android removed from the MVP [A4] | Driver and runtime effort of a first product |
@@ -116,3 +116,5 @@ IDEA-01 and IDEA-02 are one scaled-down first product. Market references: Hailo-
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-14 | product-manager | First draft: eight ideas scored; IDEA-01 and IDEA-02 pursued; MVP scope declared against Hailo-10H, Metis M.2 and DX-M1 |
+| 0.2 | 2026-12-14 | product-manager | Pre-gate review: evidence tags added to two MVP-scope cells |
+| 1.0 | 2026-12-14 | product-owner | Approved for G1 (auto) |
