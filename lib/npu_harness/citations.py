@@ -1,0 +1,178 @@
+"""Trace IDs cited anywhere in a document, and those no project document defines.
+
+The trace check (:mod:`npu_harness.trace`) reads the ``Source`` and ``Req``
+cells of the MRD, PRD, SRS and spec sheet. A document can also cite an ID in
+prose ("see SPEC-517") or in any other table; if that ID does not exist, every
+gate still passed (review finding R1). This module finds such citations:
+
+* :func:`cited` lists every trace ID in a document, with its line, outside
+  code blocks and HTML comments (inline code spans count: they cite too).
+* :func:`defined` collects the IDs each defining document holds: the ``ID``
+  column of its machine table, and the ``ADR-NNNN`` of each file under
+  ``docs/decisions/``.
+* :func:`dangling` keeps the citations whose kind has a defining document in
+  the project and whose ID that document does not hold. Kinds whose document
+  does not exist yet (for example ``REQ-`` before the SRS is written) are not
+  reported.
+
+``npu-trace validate`` reports them as ``dangling-reference`` warnings; they
+never fail a gate. Everything here is pure.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+
+from npu_harness import ids
+from npu_harness.layout import HEADERS, Layout
+from npu_harness.tables import find_tables, mask_ignored_lines
+
+#: Folder of the decision records (``ADR-NNNN-<slug>.md``).
+DECISIONS_DIR = "docs/decisions"
+
+#: Every citable ID kind: the contract's IDs plus benchmark rows (``BM-NN``).
+PATTERNS: Mapping[str, str] = MappingProxyType({**ids.ID_PATTERNS, "BM": r"BM-\d{2,}"})
+
+#: ``(kind, artifact key, table kind)``: where each kind's IDs are defined.
+DEFINING: tuple[tuple[str, str, str], ...] = (
+    ("IDEA", "ideation", "idea"),
+    ("WL", "workloads", "workload"),
+    ("MR", "mrd", "mrd"),
+    ("COMP", "competitors", "competitor"),
+    ("BM", "benchmarks", "benchmark"),
+    ("PR", "prd", "prd"),
+    ("REQ", "srs", "srs"),
+    ("SPEC", "spec", "spec"),
+    ("RISK", "risk_register", "risk"),
+)
+
+#: Any citable ID as a whole word.
+ANY_ID = re.compile(
+    r"(?<![\w-])(?:" + "|".join(f"(?:{p})" for p in PATTERNS.values()) + r")(?![\w-])"
+)
+#: The SPEC numbering scheme ("SPEC-001 to SPEC-499", "SPEC-501 to SPEC-999", as the
+#: spec-sheet template states it) names ranges, not rows. Any other range cites both bounds.
+_SCHEME = re.compile(
+    r"(?<![\w-])`?SPEC-(?:001`?[ \t]*(?:to|through|\u2013|-|\.\.)[ \t]*`?SPEC-499"
+    r"|501`?[ \t]*(?:to|through|\u2013|-|\.\.)[ \t]*`?SPEC-999)`?(?![\w-])"
+)
+_FULL = tuple((kind, re.compile(rf"^{pattern}$")) for kind, pattern in PATTERNS.items())
+_ADR_FILE = re.compile(r"^(ADR-\d{4,})(?:-[^/]*)?\.md$")
+
+#: Kind to ``(where its IDs are defined, the IDs defined there)``.
+Known = Mapping[str, tuple[str, frozenset[str]]]
+
+
+@dataclass(frozen=True)
+class Citation:
+    """One trace ID cited in a document.
+
+    Attributes:
+        ref: The ID, for example ``SPEC-517``.
+        kind: Its kind, for example ``SPEC``.
+        line: 1-based line of the citation.
+    """
+
+    ref: str
+    kind: str
+    line: int
+
+
+def kind_of(ref: str) -> str:
+    """Return the kind of a citable ID.
+
+    Args:
+        ref: An ID found by :func:`cited`.
+
+    Returns:
+        Its kind (``BM`` for benchmark rows).
+    """
+    return next(kind for kind, pattern in _FULL if pattern.match(ref))
+
+
+def cited(text: str) -> tuple[Citation, ...]:
+    """Find every trace ID cited in a document.
+
+    Args:
+        text: Markdown document.
+
+    Returns:
+        The citations in document order, each ID once per line; code blocks
+        and HTML comments are skipped, and so is the statement of the SPEC
+        numbering scheme ("SPEC-001 to SPEC-499", "SPEC-501 to SPEC-999").
+        Any other range ("SPEC-501 to SPEC-517") cites both of its bounds.
+    """
+    return tuple(
+        Citation(ref, kind_of(ref), number)
+        for number, line in enumerate(mask_ignored_lines(text), start=1)
+        for ref in dict.fromkeys(ANY_ID.findall(_SCHEME.sub(" ", line)))
+    )
+
+
+def adr_ids(names: Iterable[str]) -> frozenset[str]:
+    """Return the decision-record IDs named by files in ``docs/decisions/``.
+
+    Args:
+        names: File names (not paths), for example ``ADR-0002-pilot-pdk.md``.
+
+    Returns:
+        The ``ADR-NNNN`` IDs of the Markdown files named that way.
+    """
+    return frozenset(m.group(1) for m in map(_ADR_FILE.match, names) if m)
+
+
+def defined(docs: Mapping[str, str], lay: Layout, adr_names: Iterable[str]) -> Known:
+    """Collect the IDs the project defines, per kind.
+
+    Args:
+        docs: Project-relative path to text of the documents read.
+        lay: The project's document layout.
+        adr_names: File names in ``docs/decisions/`` (empty when the folder is
+            missing).
+
+    Returns:
+        For each kind whose defining document is in ``docs`` (and always for
+        ``ADR``): the defining path and the IDs of its machine table's ``ID``
+        column.
+    """
+    known: dict[str, tuple[str, frozenset[str]]] = {}
+    for kind, key, table in DEFINING:
+        path = lay.path(key)
+        if path in docs:
+            rows = (row for found in find_tables(docs[path], HEADERS[table]) for row in found.rows)
+            known[kind] = (path, frozenset(row[0] for row in rows))
+    known["ADR"] = (DECISIONS_DIR, adr_ids(adr_names))
+    return MappingProxyType(known)
+
+
+def where(known: Known, kind: str) -> str:
+    """Return where IDs of a kind are defined.
+
+    Args:
+        known: From :func:`defined`.
+        kind: An ID kind present in ``known``.
+
+    Returns:
+        The defining document, or ``docs/decisions`` for ADRs.
+    """
+    return known[kind][0]
+
+
+def dangling(text: str, known: Known) -> tuple[Citation, ...]:
+    """Find citations of IDs that no project document defines.
+
+    Args:
+        text: Markdown document.
+        known: From :func:`defined`.
+
+    Returns:
+        The citations whose kind is in ``known`` and whose ID is not.
+    """
+    return tuple(
+        found
+        for found in cited(text)
+        if found.kind in known and found.ref not in known[found.kind][1]
+    )

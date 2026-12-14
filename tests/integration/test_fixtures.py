@@ -105,7 +105,7 @@ def test_bad_fixture_shows_budget_and_example_defects():
     g2 = results(BAD, "G2")
     assert "children of 'NPU chip'" in g2["budget_valid"].detail
     assert "parent 'NPU' has no row" in g2["budget_valid"].detail
-    assert "interfaces.md row Debug (example row): template example row left in" in (
+    assert "interfaces.md row Debug (EXAMPLE row): template example row left in" in (
         g2["no_placeholders"].detail
     )
 

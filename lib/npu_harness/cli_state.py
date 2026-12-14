@@ -21,7 +21,6 @@ Subcommands (contract section 7):
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import json
 import platform
 import re
@@ -39,6 +38,7 @@ from npu_harness.cli_common import (
     add_project_dir,
     default_io,
     emit,
+    iso_date,
     parse_args,
     project_dir,
     relative_path,
@@ -48,7 +48,6 @@ from npu_harness.cli_common import (
 
 _DETAIL_LIMIT = 160
 _PROJECT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PHASE_GATES = ("G0", "G1", "G2")
 
 
@@ -73,27 +72,6 @@ def project_name(text: str) -> str:
         raise argparse.ArgumentTypeError(
             f"invalid project name '{text}': use 1-64 letters, digits, '.', '_' or '-'"
         )
-    return text
-
-
-def iso_date(text: str) -> str:
-    """Validate a calendar date written ``YYYY-MM-DD``.
-
-    Args:
-        text: The ``--as-of`` value.
-
-    Returns:
-        The date text.
-
-    Raises:
-        argparse.ArgumentTypeError: For anything that is not a real date.
-    """
-    try:
-        valid = bool(_DATE.match(text)) and bool(dt.date.fromisoformat(text))
-    except ValueError:
-        valid = False
-    if not valid:
-        raise argparse.ArgumentTypeError(f"invalid date '{text}': use YYYY-MM-DD")
     return text
 
 
@@ -440,8 +418,12 @@ def _gate_names(root: Path, io: Io) -> dict[str, str]:
 def cmd_init(args: argparse.Namespace, io: Io) -> int:
     """Create ``.npu/`` and the initial state (validated against the schema first)."""
     root = project_dir(args.project_dir, io)
-    defs = gates.read_gates(root, io.plugin_root)
     tile = args.tile or st.ESTIMATE
+    problem = st.tile_pdk_problem(args.pdk, tile)
+    if problem:
+        warn(io, f"npu-state init: {problem}")
+        return 2
+    defs = gates.read_gates(root, io.plugin_root)
     state = st.new_state(
         args.project,
         args.profile,
@@ -599,7 +581,14 @@ def cmd_set(args: argparse.Namespace, io: Io) -> int:
         warn(io, f"npu-state set: give at least one of {_SET_FLAGS}")
         return 2
     root, state = _load(args, io)
-    new, changes = st.amend(state, _requested(args, state))
+    values = _requested(args, state)
+    tile = args.tile or state.tile
+    problem = st.tile_pdk_problem(args.pdk or state.pdk, tile)
+    if problem:
+        keep = "" if args.tile is not None else " (the current tile is kept; give --tile too)"
+        warn(io, f"npu-state set: {problem}{keep}")
+        return 2
+    new, changes = st.amend(state, values)
     if not changes:
         emit(io, "Nothing changed: the state already has these values.")
         return 0

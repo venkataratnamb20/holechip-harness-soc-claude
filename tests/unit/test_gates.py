@@ -46,7 +46,7 @@ def test_project_override_may_only_tighten(plugin_root, tmp_path):
     g0, g1, g2, g3 = (gates.gate_by_id(defs, g) for g in ("G0", "G1", "G2", "G3"))
     assert g1.mode == "approve"
     assert g1.artifacts[-1] == "docs/extra.md" and len(g1.artifacts) == 11
-    assert g0.checks == ("artifacts_exist", "state_valid", "toolchain_lock")
+    assert g0.checks == ("artifacts_exist", "state_valid", "toolchain_lock", "docs_versioned")
     assert g0.mode == "review"
     assert "trace_complete" in g2.checks and g2.freeze == (
         "docs/requirements/**",

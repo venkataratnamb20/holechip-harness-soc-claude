@@ -129,3 +129,23 @@ def test_a_control_table_without_headings_or_rows():
     found = v.problems("d.md", header_only)
     assert any("exactly one row" in p for p in found)
     assert v.control(header_only) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "parsed"),
+    [
+        ("1.0", (1, 0)),
+        (" 2.13 ", (2, 13)),
+        ("0.0", (0, 0)),
+        ("01.2", None),
+        ("1", None),
+        ("v1.0", None),
+    ],
+)
+def test_parse_version(text, parsed):
+    assert v.parse_version(text) == parsed
+
+
+@given(st.integers(0, 10_000), st.integers(0, 10_000))
+def test_parse_version_round_trips(major, minor):
+    assert v.parse_version(f"{major}.{minor}") == (major, minor)

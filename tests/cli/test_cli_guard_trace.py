@@ -358,7 +358,8 @@ def test_validate_prints_warnings_without_failing(run_cli, good_project):
     assert result.code == 0, result.out
     assert "warning: [title-scope]" in result.out
     assert "warning: [scorecard-unknown-comp]" in result.out
-    assert "0 errors, 2 warnings" in result.out
+    assert "warning: [dangling-reference] COMP-ghost is cited" in result.out
+    assert "0 errors, 3 warnings" in result.out
 
 
 def test_validate_scorecard_alone_reads_the_competitor_list(run_cli, good_project):
@@ -514,3 +515,137 @@ def test_validate_layout2_scorecard_alone_reads_the_competitors(run_cli, good_pr
     )
     assert "scorecard-unknown-comp" in result.out
     assert "docs/product-research/competition/competitors.md" in result.out
+
+
+# ---------------------------------------------------------------- dangling references in prose (R1)
+
+SHEET = "docs/product-research/requirements/target-spec-sheet.md"
+
+
+def test_validate_warns_about_ids_cited_in_prose_that_do_not_exist(run_cli, good_project_v2):
+    sheet = good_project_v2 / SHEET
+    sheet.write_text(sheet.read_text() + "\nThe pilot row SPEC-517 follows ADR-0042.\n")
+    result = run_cli(cli_trace.main, ["validate", "--json", "--project-dir", str(good_project_v2)])
+    assert result.code == 0
+    found = [i for i in result.json()["issues"] if i["rule"] == "dangling-reference"]
+    assert [(i["path"], i["severity"]) for i in found] == [(SHEET, "warning")] * 2
+    assert found[0]["message"] == f"SPEC-517 is cited, but {SHEET} does not define it"
+    assert found[1]["message"] == "ADR-0042 is cited, but no docs/decisions/ADR-0042-*.md exists"
+    (good_project_v2 / "docs" / "decisions").mkdir()
+    (good_project_v2 / "docs" / "decisions" / "ADR-0042-pilot.md").write_text("# ADR-0042\n")
+    one = run_cli(cli_trace.main, ["validate", SHEET, "--project-dir", str(good_project_v2)])
+    assert f"{SHEET}:" in one.out and "[dangling-reference] SPEC-517" in one.out
+    assert "ADR-0042" not in one.out
+
+
+def test_matrix_lists_ids_cited_in_prose_that_do_not_exist(run_cli, good_project_v2):
+    sheet = good_project_v2 / SHEET
+    lines = sheet.read_text().splitlines()
+    sheet.write_text("\n".join([*lines, "", "See SPEC-517."]) + "\n")
+    text = run_cli(cli_trace.main, ["matrix", "--project-dir", str(good_project_v2)])
+    assert text.code == 0
+    assert (
+        f"warning: dangling reference in prose: {SHEET}:{len(lines) + 2} cites SPEC-517, "
+        f"which {SHEET} does not define"
+    ) in text.err
+    data = run_cli(cli_trace.main, ["matrix", "--json", "--project-dir", str(good_project_v2)])
+    assert data.json()["cited_dangling"] == [
+        {"path": SHEET, "line": len(lines) + 2, "ref": "SPEC-517", "defined_in": SHEET}
+    ]
+    assert data.json()["ok"] is True
+
+
+def test_matrix_on_a_clean_project_lists_no_prose_references(run_cli, good_project_v2):
+    data = run_cli(cli_trace.main, ["matrix", "--json", "--project-dir", str(good_project_v2)])
+    assert data.json()["cited_dangling"] == []
+
+
+def test_matrix_names_missing_decision_records(run_cli, good_project_v2):
+    sheet = good_project_v2 / SHEET
+    sheet.write_text(sheet.read_text() + "\nSee ADR-0042.\n")
+    text = run_cli(cli_trace.main, ["matrix", "--project-dir", str(good_project_v2)])
+    assert "cites ADR-0042, but no docs/decisions/ADR-0042-*.md exists" in text.err
+
+
+def test_unreadable_documents_do_not_break_the_prose_check(run_cli, good_project_v2):
+    mrd = good_project_v2 / "docs" / "product-research" / "concept" / "mrd.md"
+    mrd.write_bytes(b"\xff\xfe broken")
+    srs = "docs/product-research/requirements/srs.md"
+    result = run_cli(cli_trace.main, ["validate", srs, "--project-dir", str(good_project_v2)])
+    assert result.code == 0, result.out
+
+
+# ---------------------------------------------------------------- PATH resolution (I2/C9/N6)
+
+
+def test_validate_resolves_paths_from_the_current_directory_first(run_cli, good_project_v2):
+    repo = good_project_v2.parent
+    rel = f"{good_project_v2.name}/{SHEET}"
+    result = run_cli(
+        cli_trace.main,
+        ["validate", rel, "--project-dir", str(good_project_v2)],
+        cwd=str(repo),
+    )
+    assert result.code == 0, result.out
+    assert result.out.strip().endswith("1 files checked, 0 errors, 0 warnings.")
+    project_relative = run_cli(
+        cli_trace.main,
+        ["validate", SHEET, "--project-dir", str(good_project_v2)],
+        cwd=str(repo),
+    )
+    assert project_relative.code == 0 and "unreadable" not in project_relative.out
+    missing = run_cli(
+        cli_trace.main,
+        ["validate", "nope.md", "--project-dir", str(good_project_v2)],
+        cwd=str(repo),
+    )
+    assert missing.code == 1 and "nope.md:0: error: [unreadable]" in missing.out
+
+
+# ---------------------------------------------------------------- npu-trace evidence (A11/E9/C3)
+
+
+def test_evidence_warns_by_default_and_fails_with_strict(run_cli, good_project_v2):
+    case = good_project_v2 / "docs" / "product-research" / "concept" / "business-case.md"
+    case.write_text(case.read_text() + "\nThe pilot costs 12 k USD.\nISO 26262 applies.\n")
+    lines = len(case.read_text().splitlines())
+    rel = "docs/product-research/concept/business-case.md"
+    plain = run_cli(cli_trace.main, ["evidence", "--project-dir", str(good_project_v2)])
+    assert plain.code == 0
+    assert (
+        f"{rel}:{lines - 1}: warning: [evidence] 1 untagged number: The pilot costs 12 k USD."
+    ) in plain.out
+    assert "ISO 26262" not in plain.out
+    assert plain.out.splitlines()[-1].startswith("17 files checked, ")
+    assert plain.out.splitlines()[-1].endswith("1 without an evidence tag or a trace ID.")
+    strict = run_cli(
+        cli_trace.main, ["evidence", rel, "--strict", "--project-dir", str(good_project_v2)]
+    )
+    assert strict.code == 1
+    data = run_cli(
+        cli_trace.main,
+        ["evidence", rel, "--strict", "--json", "--project-dir", str(good_project_v2)],
+    ).json()
+    assert data["ok"] is False and data["strict"] is True and data["files"] == [rel]
+    assert data["untagged_lines"] == 1 and data["numeric_lines"] > 1
+    assert data["issues"][0] == {
+        "path": rel,
+        "line": lines - 1,
+        "rule": "evidence",
+        "message": "1 untagged number: The pilot costs 12 k USD.",
+        "severity": "warning",
+    }
+
+
+def test_evidence_on_a_clean_project_passes_strict(run_cli, good_project_v2):
+    result = run_cli(
+        cli_trace.main, ["evidence", "--strict", "--json", "--project-dir", str(good_project_v2)]
+    )
+    assert result.code == 0 and result.json()["ok"] is True and result.json()["issues"] == []
+
+
+def test_evidence_reports_unreadable_files_as_errors(run_cli, good_project_v2):
+    result = run_cli(
+        cli_trace.main, ["evidence", "missing.md", "--project-dir", str(good_project_v2)]
+    )
+    assert result.code == 1 and "missing.md:0: error: [unreadable]" in result.out

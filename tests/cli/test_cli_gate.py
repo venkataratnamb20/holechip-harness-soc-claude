@@ -453,12 +453,18 @@ def test_record_stores_versions_git_and_tags(run_cli, repo):
     assert f"Tag: npu/p/G0 on {head[:12]}." in g0.out
     record = record_json(repo, "G0")
     assert record["git"] == {"commit": head, "dirty": False}
-    assert record["tag"] == "npu/p/G0" and record["doc_versions"] == {}
+    # The risk register is versioned from G0 on (A5/I10/C4/N7); every versioned
+    # document present is recorded (this fixture already holds all 17).
+    assert record["tag"] == "npu/p/G0"
+    assert record["doc_versions"]["docs/program/risk-register.md"] == "1.0"
+    assert len(record["doc_versions"]) == 17
     assert git(repo, "cat-file", "-t", "npu/p/G0") == "tag"
     assert gate(run_cli, repo, "record", "G1", "--decision", "pass", "--reviewer", "a").code == 0
     g1 = record_json(repo, "G1")
     assert g1["doc_versions"]["docs/product-research/concept/mrd.md"] == "1.0"
-    assert len(g1["doc_versions"]) == 10 and g1["tag"] == "npu/p/G1"
+    # Every versioned document present at the gate is listed, not only the stage's (I9).
+    assert len(g1["doc_versions"]) == 17 and g1["tag"] == "npu/p/G1"
+    assert g1["doc_versions"]["docs/product-research/requirements/srs.md"] == "1.0"
 
 
 def test_record_warns_about_uncommitted_documents_and_honours_no_tag(run_cli, repo):
@@ -468,7 +474,9 @@ def test_record_warns_about_uncommitted_documents_and_honours_no_tag(run_cli, re
         run_cli, repo, "record", "G0", "--decision", "pass", "--reviewer", "a", "--no-tag"
     )
     assert result.code == 0
-    assert "warning: uncommitted changes in product-research documents" in result.err
+    assert "npu-gate record (p): warning: uncommitted changes in product-research documents" in (
+        result.err
+    )
     assert "docs/product-research/concept/mrd.md" in result.err
     record = record_json(repo, "G0")
     assert record["git"]["dirty"] is True and "tag" not in record
@@ -528,5 +536,287 @@ def test_tag_creation_failure_is_a_warning(run_cli, repo, monkeypatch):
     monkeypatch.setattr(gitinfo, "create_tag", lambda *args, **kwargs: None)
     result = gate(run_cli, repo, "record", "G0", "--decision", "pass", "--reviewer", "a")
     assert result.code == 0
-    assert "warning: could not create tag npu/p/G0" in result.err
+    assert "npu-gate record (p): warning: could not create tag npu/p/G0" in result.err
     assert "tag" not in record_json(repo, "G0")
+
+
+def test_record_lists_the_files_to_commit_in_text_and_json(run_cli, repo):
+    text = gate(run_cli, repo, "record", "G0", "--decision", "pass", "--reviewer", "a")
+    assert text.out.splitlines()[0] == "p: G0 Kickoff: passed by a."
+    assert "To commit: .npu/state.json, .npu/gates/G0.json" in text.out
+    data = gate(
+        run_cli,
+        repo,
+        "record",
+        "G1",
+        "--decision",
+        "pass",
+        "--reviewer",
+        "a",
+        "--json",
+    ).json()
+    head = git(repo, "rev-parse", "HEAD")
+    assert data == {
+        "project": "p",
+        "gate": "G1",
+        "name": "Concept approval",
+        "decision": "pass",
+        "status": "passed",
+        "reviewer": "a",
+        "mode": "auto",
+        "record": ".npu/gates/G1.json",
+        "stage": "S3",
+        "git": {"commit": head, "dirty": False},
+        "nested": False,
+        "tag": "npu/p/G1",
+        "reopened": [],
+        "frozen": ["docs/product-research/concept/mrd.md"],
+        "warnings": [],
+        "to_commit": [".npu/state.json", ".npu/gates/G1.json"],
+    }
+
+
+def test_record_json_without_git(run_cli, fresh, monkeypatch):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(fresh.parent))
+    data = gate(
+        run_cli, fresh, "record", "G0", "--decision", "fail", "--reviewer", "a", "--json"
+    ).json()
+    assert data["git"] is None and data["tag"] is None and data["status"] == "failed"
+    assert data["to_commit"] == [".npu/state.json", ".npu/gates/G0.json"]
+
+
+def test_record_keeps_an_unattended_reviewer_and_the_notes_as_given(run_cli, repo):
+    notes = (
+        'Unattended run (A10).\nHuman judgement: G1-H8 agreed; G1-H3 needs\n  a re-check, "later".'
+    )
+    result = gate(
+        run_cli,
+        repo,
+        "record",
+        "G0",
+        "--decision",
+        "pass",
+        "--reviewer",
+        "product-owner (unattended)",
+        "--notes",
+        notes,
+    )
+    assert result.code == 0, result.err
+    record = record_json(repo, "G0")
+    assert record["reviewer"] == "product-owner (unattended)" and record["notes"] == notes
+    assert "passed by product-owner (unattended)." in result.out
+    message = git(repo, "tag", "-l", "--format=%(contents)", "npu/p/G0")
+    assert "by product-owner (unattended)" in message
+
+
+@pytest.fixture
+def nested(tmp_path, run_cli, good_project_v2, monkeypatch):
+    """A plugin-like repo with the project in examples/demo/ and a later unrelated commit."""
+    for key, value in GIT_ENV.items():
+        monkeypatch.setenv(key, value)
+    top = tmp_path / "plugin"
+    project = top / "examples" / "demo"
+    project.mkdir(parents=True)
+    assert (
+        run_cli(cli_state.main, ["init", "--project", "demo", "--project-dir", str(project)]).code
+        == 0
+    )
+    for name in ("CLAUDE.md", "config", "docs"):
+        source = good_project_v2 / name
+        if source.is_dir():
+            shutil.copytree(source, project / name)
+        else:
+            shutil.copy(source, project / name)
+    (top / "README.md").write_text("plugin\n")
+    git(top, "init", "-q")
+    git(top, "add", ".")
+    git(top, "commit", "-q", "-m", "docs(demo): approve for G0")
+    touched = git(top, "rev-parse", "HEAD")
+    (top / "other.md").write_text("another project's commit\n")
+    git(top, "add", "other.md")
+    git(top, "commit", "-q", "-m", "docs(other): unrelated")
+    return top, project, touched
+
+
+def test_a_nested_project_records_and_tags_its_own_latest_commit(run_cli, nested):
+    top, project, touched = nested
+    head = git(top, "rev-parse", "HEAD")
+    (top / "other.md").write_text("uncommitted work elsewhere\n")
+    result = gate(run_cli, project, "record", "G0", "--decision", "pass", "--reviewer", "a")
+    assert result.code == 0, result.err
+    record = record_json(project, "G0")
+    assert record["git"] == {"commit": touched, "dirty": False}
+    assert git(top, "rev-list", "-n", "1", "npu/demo/G0") == touched
+    assert f"Tag: npu/demo/G0 on {touched[:12]}." in result.out
+    assert "npu-gate record (demo): warning:" in result.err
+    assert f"recorded and tagged {touched[:12]}" in result.err and head[:12] in result.err
+    assert "examples/demo" in result.err
+    data = gate(
+        run_cli,
+        project,
+        "record",
+        "G0",
+        "--decision",
+        "pass",
+        "--reviewer",
+        "a",
+        "--reopen",
+        "--notes",
+        "again",
+        "--json",
+    ).json()
+    assert data["nested"] is True and data["tag"] == "npu/demo/G0-r1"
+    assert any("not HEAD" in w for w in data["warnings"])
+
+
+def test_a_nested_project_at_head_needs_no_warning(run_cli, nested):
+    top, project, _ = nested
+    (project / "notes.md").write_text("touch the project\n")
+    git(top, "add", ".")
+    git(top, "commit", "-q", "-m", "docs(demo): notes")
+    result = gate(run_cli, project, "record", "G0", "--decision", "pass", "--reviewer", "a")
+    assert result.code == 0 and "not HEAD" not in result.err
+
+
+def test_a_nested_project_never_committed_gets_no_commit_or_tag(run_cli, nested):
+    top, project, _ = nested
+    fresh = top / "examples" / "fresh"
+    shutil.copytree(project, fresh, ignore=shutil.ignore_patterns(".git"))
+    data = gate(
+        run_cli, fresh, "record", "G0", "--decision", "pass", "--reviewer", "a", "--json"
+    ).json()
+    assert data["git"] is None and data["tag"] is None
+    assert "git" not in record_json(fresh, "G0")
+    assert any("no commit touches examples/fresh" in w for w in data["warnings"])
+
+
+# ---------------------------------------------------------------- approve-docs (A4)
+
+IDEATION = ("docs", "product-research", "concept", "ideation.md")
+
+
+def draft(root, *parts, version="0.3"):
+    """Turn an approved fixture document back into a draft at ``version``."""
+    path = root.joinpath(*parts)
+    text = path.read_text()
+    text = text.replace("| 1.0 | Approved |", f"| {version} | Draft |", 1)
+    lines = text.split("\n")
+    last = max(i for i, line in enumerate(lines) if line.startswith("| 1.0 | 20"))
+    lines.insert(last + 1, f"| {version} | 2026-12-11 | product-manager | Edited |")
+    path.write_text("\n".join(lines))
+    return path
+
+
+def test_approve_docs_approves_drafts_and_skips_settled_documents(run_cli, fresh):
+    path = draft(fresh, *IDEATION)
+    before = {p: p.read_text() for p in (fresh / "docs").rglob("*.md")}
+    dry = gate(run_cli, fresh, "approve-docs", "G1", "--dry-run", "--date", "2026-12-15")
+    assert dry.code == 0, dry.err
+    assert "would approve 1 documents" in dry.out
+    assert {p: p.read_text() for p in (fresh / "docs").rglob("*.md")} == before
+    result = gate(
+        run_cli, fresh, "approve-docs", "G1", "--reviewer", "product-owner", "--date", "2026-12-15"
+    )
+    assert result.code == 0, result.err
+    lines = result.out.splitlines()
+    assert lines[0] == "p: G1 Concept approval: approved 1 documents (2026-12-15)."
+    assert "  docs/product-research/concept/ideation.md: 0.3 Draft -> 1.0 Approved" in lines
+    assert "Changed (not committed): docs/product-research/concept/ideation.md" in result.out
+    assert "| 1.0 | Approved | 2026-12-15 |" in path.read_text()
+    assert "| 1.0 | 2026-12-15 | product-owner | Approved for G1 |" in path.read_text()
+    again = gate(run_cli, fresh, "approve-docs", "G1", "--json").json()
+    assert again["changed"] == [] and again["files"] == []
+
+
+def test_approve_docs_json_shape(run_cli, fresh):
+    draft(fresh, "docs", "program", "risk-register.md", version="0.4")
+    data = gate(run_cli, fresh, "approve-docs", "G0", "--json", "--date", "2026-12-15").json()
+    assert data == {
+        "project": "p",
+        "gate": "G0",
+        "dry_run": False,
+        "date": "2026-12-15",
+        "reviewer": None,
+        "changed": [
+            {
+                "path": "docs/program/risk-register.md",
+                "from": "0.4",
+                "to": "1.0",
+                "status_from": "Draft",
+            }
+        ],
+        "skipped": [],
+        "problems": [],
+        "files": ["docs/program/risk-register.md"],
+    }
+    text = (fresh / "docs" / "program" / "risk-register.md").read_text()
+    assert "| 1.0 | 2026-12-15 | program-manager | Approved for G0 |" in text
+
+
+def test_approve_docs_g2_reapproves_concept_documents_changed_since_g1(run_cli, fresh):
+    draft(fresh, *IDEATION, version="1.1")
+    data = gate(run_cli, fresh, "approve-docs", "G2", "--json", "--date", "2026-12-15").json()
+    assert [c["path"] for c in data["changed"]] == ["docs/product-research/concept/ideation.md"]
+    assert data["changed"][0]["to"] == "2.0"
+
+
+def test_approve_docs_refuses_problems_and_writes_nothing(run_cli, fresh):
+    path = draft(fresh, *IDEATION)
+    broken = fresh / "docs" / "product-research" / "concept" / "market-sizing.md"
+    broken.write_text("# Market sizing\n\nNo control table.\n")
+    result = gate(run_cli, fresh, "approve-docs", "G1")
+    assert result.code == 1
+    assert "market-sizing.md: no document control table" in result.err
+    assert "| 0.3 | Draft |" in path.read_text()
+
+
+def test_approve_docs_refuses_frozen_documents_without_an_eco(run_cli, good_project_v2):
+    draft(good_project_v2, *IDEATION, version="1.1")
+    result = gate(run_cli, good_project_v2, "approve-docs", "G2")
+    assert result.code == 1 and "is frozen" in result.err
+
+
+def test_approve_docs_usage_errors_and_other_gates(run_cli, fresh, good_project):
+    assert gate(run_cli, fresh, "approve-docs", "G77").code == 2
+    bad_date = gate(run_cli, fresh, "approve-docs", "G1", "--date", "2026-13-01")
+    assert bad_date.code == 2 and "invalid date" in bad_date.err
+    later = gate(run_cli, fresh, "approve-docs", "G3")
+    assert later.code == 1 and "approve-docs covers G0, G1 and G2" in later.err
+    v1 = gate(run_cli, good_project, "approve-docs", "G1")
+    assert v1.code == 0 and "layout 1" in v1.out
+
+
+def test_approve_docs_never_commits(run_cli, repo):
+    head = git(repo, "rev-parse", "HEAD")
+    draft(repo, *IDEATION)
+    assert gate(run_cli, repo, "approve-docs", "G1").code == 0
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert "ideation.md" in git(repo, "status", "--porcelain")
+
+
+def test_g0_records_the_risk_register_alone_when_it_is_the_only_document(run_cli, tmp_path):
+    root = tmp_path / "solo"
+    root.mkdir()
+    assert run_cli(cli_state.main, ["init", "--project", "s", "--project-dir", str(root)]).code == 0
+    (root / "CLAUDE.md").write_text("# s\n")
+    (root / "config").mkdir()
+    (root / "config" / "toolchain.lock").write_text(
+        '[tools.python]\nfound = true\nversion = "3.12.3"\n\n[tools.git]\nfound = true\n'
+    )
+    (root / "docs" / "program").mkdir(parents=True)
+    risks = (
+        "# Risk register\n\n| Document | Version | Status | Date | Owner |\n"
+        "| --- | --- | --- | --- | --- |\n| S-PRG-RISK | 0.1 | Draft | 2026-12-14 | pm |\n\n"
+        "| ID | Risk | Likelihood | Impact | Owner | Mitigation | Trigger | Status |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        "| RISK-001 | r | 1 | 1 | pm | m | t | Open |\n\n"
+        "## Revision history\n\n| Version | Date | Author | Change |\n| --- | --- | --- | --- |\n"
+        "| 0.1 | 2026-12-14 | pm | First draft |\n"
+    )
+    (root / "docs" / "program" / "risk-register.md").write_text(risks)
+    check = gate(run_cli, root, "check", "G0")
+    assert "✓ docs_versioned: 1 documents have a control table" in check.out
+    assert gate(run_cli, root, "approve-docs", "G0", "--date", "2026-12-14").code == 0
+    result = gate(run_cli, root, "record", "G0", "--decision", "pass", "--reviewer", "a")
+    assert result.code == 0, result.err + check.out
+    assert record_json(root, "G0")["doc_versions"] == {"docs/program/risk-register.md": "1.0"}

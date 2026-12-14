@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ from npu_harness.state import format_timestamp
 
 #: The plugin root: ``lib/npu_harness/`` lives two levels below it.
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,27 @@ def utc_now() -> str:
 def default_io() -> Io:
     """Build the real-process :class:`Io`."""
     return Io(sys.stdin, sys.stdout, sys.stderr, os.environ, os.getcwd(), utc_now, PLUGIN_ROOT)
+
+
+def iso_date(text: str) -> str:
+    """Validate a calendar date written ``YYYY-MM-DD``.
+
+    Args:
+        text: A date option value (``--as-of``, ``--date``).
+
+    Returns:
+        The date text.
+
+    Raises:
+        argparse.ArgumentTypeError: For anything that is not a real date.
+    """
+    try:
+        valid = bool(_DATE.match(text)) and bool(dt.date.fromisoformat(text))
+    except ValueError:
+        valid = False
+    if not valid:
+        raise argparse.ArgumentTypeError(f"invalid date '{text}': use YYYY-MM-DD")
+    return text
 
 
 def add_project_dir(parser: argparse.ArgumentParser) -> None:

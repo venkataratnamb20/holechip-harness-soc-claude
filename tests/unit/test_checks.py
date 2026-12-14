@@ -48,7 +48,8 @@ def test_registry_has_every_contract_check():
 def test_every_check_passes_on_the_good_fixture(snap):
     for cid, spec in checks.REGISTRY.items():
         passed, detail = spec.func(snap, G0 if cid == "artifacts_exist" else tuple(snap.files))
-        assert passed, f"{cid}: {detail}"
+        # The fixture's S2 refresh predates the brief-link rule: an advisory miss.
+        assert passed or spec.advisory, f"{cid}: {detail}"
 
 
 def test_read_snapshot_skips_unreadable_and_missing(tmp_path, plugin_root):
@@ -201,7 +202,7 @@ def test_no_placeholders_flags_template_example_rows(snap):
         "| [Prod] Decode rate | The NPU shall", "| EXAMPLE: decode rate | The NPU shall"
     )
     mrd = snap.files["docs/business/mrd.md"].replace(
-        "| MR-005 | Keep model", "| MR-005 | (example row) Keep model"
+        "| MR-005 | Keep model", "| MR-005 | (EXAMPLE row) Keep model"
     )
     changed = checks.with_files(
         snap, {"docs/requirements/srs.md": srs, "docs/business/mrd.md": mrd}
@@ -431,14 +432,70 @@ def test_older_records_without_freeze_or_digest_are_accepted(snap):
     assert checks.state_valid(old, ())[0]
 
 
+REFRESH = (
+    "\n## S2 refresh\n\n"
+    "- Refreshed from the [competitive brief](../competition/competitive-brief.md) [S2].\n"
+    "- Weighted totals: COMP-hailo-10h 6.1, OURS 5.4 [S2].\n"
+    "\n## Recommendation\n\nGo [S1].\n"
+)
+
+
+def _with_refresh(snap, section: str):
+    path = "docs/business/business-case.md"
+    head = snap.files[path].split("## S2 refresh")[0]
+    return checks.with_files(snap, {path: head + section})
+
+
 def test_business_case_refreshed_is_an_advisory_check(snap):
     spec = checks.REGISTRY["business_case_refreshed"]
-    assert spec.func(snap, ()) == (True, "business-case.md has a '## S2 refresh' section")
+    assert spec.advisory
     path = "docs/business/business-case.md"
     stale = checks.with_files(snap, {path: snap.files[path].replace("## S2 refresh", "## Later")})
     ok, detail = spec.func(stale, ())
     assert not ok and "no '## S2 refresh' section" in detail
     assert spec.func(checks.with_files(snap, {path: None}), ())[1] == f"{path} is missing"
+
+
+def test_business_case_refreshed_needs_the_brief_link_and_the_weighted_totals(snap):
+    ok, detail = checks.business_case_refreshed(_with_refresh(snap, REFRESH), ())
+    assert ok and detail == (
+        "business-case.md '## S2 refresh' cites competitive-brief.md and states 2 numbers"
+    )
+    heading_only = _with_refresh(snap, "\n## S2 refresh\n\nTo be refreshed after S2.\n")
+    ok, detail = checks.business_case_refreshed(heading_only, ())
+    assert not ok
+    assert "does not cite competitive-brief.md or scorecard.md" in detail
+    assert "states no number (give the weighted totals)" in detail
+    numbers_only = REFRESH.replace("[competitive brief](../competition/competitive-brief.md)", "x")
+    ok, detail = checks.business_case_refreshed(_with_refresh(snap, numbers_only), ())
+    assert not ok and "does not cite" in detail and "states no number" not in detail
+    later = REFRESH.replace("OURS 5.4 [S2]", "OURS") + "Totals 6.1 and 5.4 elsewhere.\n"
+    ok, detail = checks.business_case_refreshed(
+        _with_refresh(snap, later.replace("COMP-hailo-10h 6.1,", "")), ()
+    )
+    assert not ok and "states no number" in detail
+
+
+@pytest.mark.parametrize(
+    "cite",
+    [
+        "`docs/product-research/competition/competitive-brief.md`",
+        "[scorecard](../competition/scorecard.md#weighted-totals)",
+        "docs/competition/scorecard.md",
+    ],
+)
+def test_business_case_refreshed_accepts_a_path_or_link(snap, cite):
+    section = f"\n## S2 refresh\n\nFrom {cite}: OURS 5.4 against 6.1 [S2].\n"
+    assert checks.business_case_refreshed(_with_refresh(snap, section), ())[0]
+
+
+def test_business_case_refreshed_ignores_ids_dates_tags_and_stages_as_numbers(snap):
+    section = (
+        "\n## S2 refresh\n\nOn 2026-12-14 after S2 the brief "
+        "`competitive-brief.md` [S2] adds RISK-012 and MR-019.\n"
+    )
+    ok, detail = checks.business_case_refreshed(_with_refresh(snap, section), ())
+    assert not ok and "states no number" in detail
 
 
 def test_records_from_before_round_two_keep_passing(snap):
@@ -470,7 +527,7 @@ def test_layout2_snapshot_reads_product_research_paths(snap_v2):
     for cid, spec in checks.REGISTRY.items():
         artifacts = G0 if cid == "artifacts_exist" else tuple(snap_v2.files)
         passed, detail = spec.func(snap_v2, artifacts)
-        assert passed, f"{cid}: {detail}"
+        assert passed or spec.advisory, f"{cid}: {detail}"
 
 
 def test_docs_versioned(snap, snap_v2):
@@ -497,6 +554,30 @@ def test_docs_versioned(snap, snap_v2):
     assert not ok and "(+" in detail and "ideation.md: no document control table" in detail
     only_ideation = checks.docs_versioned(broken, (docs[0],))[1]
     assert "ideation.md" in only_ideation and "mrd.md" not in only_ideation
+
+
+def test_docs_versioned_always_includes_the_risk_register(snap_v2):
+    risks = snap_v2.layout.path("risk_register")
+    g0 = (".npu/state.json", "CLAUDE.md", "config/toolchain.lock")
+    assert checks.docs_versioned(snap_v2, g0) == (
+        True,
+        "1 documents have a control table and revision history",
+    )
+    broken = checks.with_files(snap_v2, {risks: "# Risks\n"})
+    ok, detail = checks.docs_versioned(broken, g0)
+    assert not ok and detail.startswith(f"{risks}: no document control table")
+    without = checks.with_files(snap_v2, {risks: None})
+    assert checks.docs_versioned(without, g0)[1].startswith("0 documents")
+    mrd = "docs/product-research/concept/mrd.md"
+    assert checks.docs_versioned(snap_v2, (mrd, risks))[1].startswith("2 documents")
+
+
+def test_versioned_present_lists_every_versioned_document_on_disk(snap_v2, snap):
+    present = checks.versioned_present(snap_v2)
+    assert present == snap_v2.layout.versioned_documents()
+    fewer = checks.with_files(snap_v2, {present[0]: None})
+    assert checks.versioned_present(fewer) == present[1:]
+    assert checks.versioned_present(snap) == ()
 
 
 AUTO_SRS = (

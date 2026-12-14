@@ -17,6 +17,11 @@ def test_ci_passes_a_healthy_project_and_reports_the_next_gate(run_cli, good_pro
     assert result.out.startswith("# npu product research CI: hole-n1\n\n**Result: passed**")
     assert "| Validate documents | ✓ | 17 files, 0 errors, 0 warnings |" in result.out
     assert "| G2 Spec freeze (passed) | ✓ | 11/11 checks pass |" in result.out
+    # docs_versioned joined G0 after this record was written: run, reported as new.
+    assert (
+        "| G0 Kickoff (passed) | ✓ | 3/3 checks pass; new since the decision (advisory): "
+        "docs_versioned ✓ |"
+    ) in result.out
     assert "No open gate is built after G2" in result.out
 
 
@@ -38,7 +43,7 @@ def test_ci_json_shape(run_cli, good_project_v2):
     g1 = data["decided_gates"][1]
     assert list(g1) == ["gate", "name", "status", "ok", "checks"]
     assert g1["gate"] == "G1" and g1["ok"] is True
-    assert list(g1["checks"][0]) == ["id", "passed", "detail", "waived"]
+    assert list(g1["checks"][0]) == ["id", "passed", "detail", "waived", "new", "retired"]
     assert data["summary_file"] is None
 
 
@@ -129,3 +134,102 @@ def test_ci_on_a_fresh_project_runs_the_next_gate_for_information(run_cli, tmp_p
     assert data["decided_gates"] == [] and data["next_gate"]["gate"] == "G0"
     assert data["ok"] is True
     assert data["validation"]["files"] == 0
+
+
+# ---------------------------------------------------------------- recorded checks (plugin upgrades)
+
+
+def edit_record(root, gid, change):
+    path = root / ".npu" / "gates" / f"{gid}.json"
+    record = json.loads(path.read_text())
+    change(record)
+    path.write_text(json.dumps(record, indent=2))
+
+
+def test_ci_reruns_the_recorded_checks_and_reports_new_ones_as_advisory(run_cli, good_project_v2):
+    edit_record(
+        good_project_v2,
+        "G0",
+        lambda r: r.update(checks=[c for c in r["checks"] if c["id"] != "toolchain_lock"]),
+    )
+    (good_project_v2 / "config" / "toolchain.lock").write_text("[tools]\n")
+    result = ci(run_cli, good_project_v2, "--json")
+    data = result.json()
+    assert result.code == 0 and data["ok"] is True
+    g0 = data["decided_gates"][0]
+    assert [c["id"] for c in g0["checks"]] == [
+        "artifacts_exist",
+        "state_valid",
+        "toolchain_lock",
+        "docs_versioned",
+    ]
+    lock = g0["checks"][2]
+    assert lock["passed"] is False and lock["new"] is True and lock["waived"] is False
+    assert g0["ok"] is True
+    text = ci(run_cli, good_project_v2).out
+    assert "new since the decision (advisory): toolchain_lock ✗, docs_versioned ✓" in text
+    assert "## Advisory (does not fail CI)" in text and "G0 toolchain_lock" in text
+
+
+def test_ci_fails_when_a_recorded_check_fails(run_cli, good_project_v2):
+    (good_project_v2 / "config" / "toolchain.lock").write_text("[tools]\n")
+    data = ci(run_cli, good_project_v2, "--json").json()
+    lock = next(c for c in data["decided_gates"][0]["checks"] if c["id"] == "toolchain_lock")
+    assert lock["new"] is False and lock["passed"] is False and data["ok"] is False
+
+
+def test_ci_reports_retired_checks_without_failing(run_cli, good_project_v2):
+    edit_record(
+        good_project_v2,
+        "G1",
+        lambda r: r["checks"].append({"id": "old_check", "passed": True, "detail": "x"}),
+    )
+    data = ci(run_cli, good_project_v2, "--json").json()
+    assert data["ok"] is True
+    g1 = data["decided_gates"][1]
+    retired = next(c for c in g1["checks"] if c["id"] == "old_check")
+    assert retired["retired"] is True and retired["new"] is False
+    assert "retired (not in this plugin version): old_check" in ci(run_cli, good_project_v2).out
+
+
+def test_ci_without_a_record_runs_every_current_check(run_cli, good_project_v2):
+    (good_project_v2 / ".npu" / "gates" / "G2.json").unlink()
+    data = ci(run_cli, good_project_v2, "--json").json()
+    g2 = data["decided_gates"][2]
+    assert data["ok"] is False and data["state_valid"]["passed"] is False
+    assert len(g2["checks"]) == 11 and not any(c["new"] for c in g2["checks"])
+
+
+def test_recorded_checks_reads_ids_in_record_order():
+    from npu_harness import ci as ci_module
+
+    record = {"checks": [{"id": "b"}, {"id": "a"}, "junk", {"id": "b"}, {"passed": True}]}
+    assert ci_module.recorded_checks(record) == ("b", "a")
+    assert ci_module.recorded_checks({}) is None
+    assert ci_module.recorded_checks({"checks": "x"}) is None
+
+
+def _drop_integrity(record):
+    record["checks"] = [
+        c for c in record["checks"] if c["id"] not in ("frozen_intact", "state_valid")
+    ]
+
+
+def test_integrity_checks_stay_required_when_an_older_record_omits_them(run_cli, good_project_v2):
+    for gid in ("G1", "G2"):
+        edit_record(good_project_v2, gid, _drop_integrity)
+    clean = ci(run_cli, good_project_v2, "--json").json()
+    assert clean["ok"] is True
+    for gate in clean["decided_gates"][1:]:
+        integrity = [c for c in gate["checks"] if c["id"] in ("frozen_intact", "state_valid")]
+        assert [c["id"] for c in integrity] == ["state_valid", "frozen_intact"]
+        assert not any(c["new"] for c in integrity)
+    mrd = good_project_v2 / "docs" / "product-research" / "concept" / "mrd.md"
+    mrd.write_text(mrd.read_text() + "\nA late edit.\n")
+    result = ci(run_cli, good_project_v2, "--json")
+    data = result.json()
+    assert result.code == 1 and data["ok"] is False
+    frozen = [c for g in data["decided_gates"] for c in g["checks"] if c["id"] == "frozen_intact"]
+    assert frozen and all(not c["passed"] and not c["new"] for c in frozen)
+    text = ci(run_cli, good_project_v2).out
+    assert "failing: frozen_intact" in text and "## Problems" in text

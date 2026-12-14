@@ -333,7 +333,7 @@ def test_accuracy_ignores_verdict_tables_without_a_parameter_or_category(tmp_pat
 def test_layout2_runs_score_like_layout1():
     v2 = GOOD.parent / "phase1_good_v2"
     gates = sp.gate_results(v2, ROOT)
-    assert gates["ratio"] == 1.0 and gates["total"] == 3 + 12 + 11
+    assert gates["ratio"] == 1.0 and gates["total"] == 4 + 12 + 11
     assert sp.trace_health(v2)["ratio"] == 1.0
     assert sp.phase1_document_count(v2) == sp.phase1_document_count(GOOD) == 17
     assert sp.evidence_defects(v2) == {}

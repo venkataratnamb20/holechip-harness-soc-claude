@@ -18,7 +18,8 @@ Check meanings:
 * ``toolchain_lock``: ``config/toolchain.lock`` records Python >= 3.11 and git.
 * ``ideas_valid``, ``workloads_valid``, ``mrd_valid``, ``prd_valid``,
   ``srs_valid``: the machine table of that document passes its rules.
-* ``mrd_differentiators``: the MRD has ``## Differentiators`` with 3+ bullets.
+* ``mrd_differentiators``: the MRD has ``## Differentiators`` with 3+ top-level
+  items that do not start with "Dropped".
 * ``competitors_valid``: the Competitor table and the Benchmark table.
 * ``scorecard_valid``: scorecard table rules plus ``## Weighted totals``.
 * ``spec_valid``: the target spec sheet (table and header block) and the
@@ -32,12 +33,15 @@ Check meanings:
 * ``frozen_intact``: every file hashed in a gate record (``frozen_hashes``)
   is unchanged, and no file was added under a frozen glob since the gate was
   decided (the hashes are the manifest), unless an open ECO lists it.
-* ``no_placeholders``: no ``TBD``/``TBC``/``TODO``/``XXX`` or lone ``?`` in
-  the gate's Markdown artifacts, outside code blocks and HTML comments, and no
-  machine-table row with a cell containing the whole word ``example`` (a
-  template sample row left in).
+* ``no_placeholders``: no ``TBD``/``TBC``/``TODO``/``XXX`` (outside quoted
+  text) or lone ``?`` in the gate's Markdown artifacts, outside code blocks and
+  HTML comments, and no template sample marker (the upper-case ``EXAMPLE``
+  token, or a machine-table cell that is exactly ``example``).
+* ``docs_versioned``: the gate's versioned documents, and the risk register at
+  every gate, have a control table and a matching revision history (layout 2).
 * ``business_case_refreshed`` (advisory): ``business-case.md`` has a
-  ``## S2 refresh`` section. An advisory check never fails a gate: a miss is
+  ``## S2 refresh`` section that cites the competitive brief or the scorecard
+  and states a number. An advisory check never fails a gate: a miss is
   reported as a passing result whose detail starts with ``warning:``.
 """
 
@@ -54,6 +58,7 @@ from typing import Any
 from npu_harness import (
     budget,
     doctor,
+    evidence,
     ids,
     integrity,
     layout,
@@ -416,22 +421,39 @@ def frozen_intact(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, st
     return True, f"frozen files unchanged ({hashed} hashed)"
 
 
-_REFRESH_HEADING = "## S2 refresh"
+_REFRESH_TITLE = "S2 refresh"
+_REFRESH_HEADING = f"## {_REFRESH_TITLE}"
+_BRIEF_CITE = re.compile(r"(?:competitive-brief|scorecard)\.md")
 
 
 def business_case_refreshed(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check (advisory) that the business case was refreshed after S2 research."""
+    """Check (advisory) that the business case was refreshed after S2 research.
+
+    The ``## S2 refresh`` section must cite the competitive brief or the
+    scorecard (``competitive-brief.md`` or ``scorecard.md``, as a link or a
+    path) and state at least one number (the weighted totals); a heading over
+    a placeholder line is not a refresh.
+    """
     path = snap.layout.path("business_case")
     text = snap.files.get(path)
     if text is None:
         return False, _absent(snap, path)
-    lines = (line.strip() for line in text.splitlines())
-    if any(line == _REFRESH_HEADING for line in lines):
-        return True, f"business-case.md has a '{_REFRESH_HEADING}' section"
-    return False, (
-        f"business-case.md has no '{_REFRESH_HEADING}' section; refresh the numbers with the "
-        "S2 competition and benchmark results"
-    )
+    section = validators.section_text(text, _REFRESH_TITLE)
+    if section is None:
+        return False, (
+            f"business-case.md has no '{_REFRESH_HEADING}' section; refresh the numbers with the "
+            "S2 competition and benchmark results"
+        )
+    cites = _BRIEF_CITE.search(section)
+    numbers = evidence.count_numbers(section)
+    if cites and numbers:
+        return True, (
+            f"business-case.md '{_REFRESH_HEADING}' cites {cites.group(0)} and states "
+            f"{numbers} numbers"
+        )
+    missing = [] if cites else ["does not cite competitive-brief.md or scorecard.md"]
+    missing += [] if numbers else ["states no number (give the weighted totals)"]
+    return False, f"business-case.md '{_REFRESH_HEADING}' " + " and ".join(missing)
 
 
 def toolchain_lock(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
@@ -526,12 +548,30 @@ def trace_complete(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
     return True, "; ".join([f"trace complete ({counts})", *warnings])
 
 
+def versioned_present(snap: Snapshot) -> tuple[str, ...]:
+    """Return the versioned documents of the layout that exist in the snapshot.
+
+    Args:
+        snap: Project snapshot.
+
+    Returns:
+        Their paths in layout order (empty in layout 1).
+    """
+    return tuple(path for path in snap.layout.versioned_documents() if path in snap.files)
+
+
 def docs_versioned(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the control table and revision history of the gate's present documents."""
+    """Check the control table and revision history of the gate's present documents.
+
+    The risk register is a versioned document from G0 on, so it is checked at
+    every gate when it exists, whatever the gate's artifacts.
+    """
     if snap.layout.version < 2:
         return True, "layout 1: documents carry no control table"
     versioned = set(snap.layout.versioned_documents())
-    docs = [a for a in artifacts if a in versioned and a in snap.files]
+    risks = snap.layout.path("risk_register")
+    wanted = dict.fromkeys((*artifacts, risks))
+    docs = [a for a in wanted if a in versioned and a in snap.files]
     problems = [p for path in docs for p in versioning.problems(path, snap.files[path])]
     if problems:
         more = f" (+{len(problems) - _SHOWN_ERRORS} more)" if len(problems) > _SHOWN_ERRORS else ""

@@ -2,14 +2,22 @@
 
 * ``validate [PATH ...] [--json] [--hook]``: validate the machine tables (and
   document-level rules) of the given files, or of every Phase 1 document of
-  the project's layout that exists. ``--hook`` is the PostToolUse hook for
+  the project's layout that exists. A relative PATH is read from the current
+  directory when it exists there, else from the project root. Trace IDs cited
+  anywhere in a document (prose included) that no project document defines
+  are ``dangling-reference`` warnings. ``--hook`` is the PostToolUse hook for
   ``Write|Edit``: it validates only files under the layout's document folders
   (``docs/product-research/`` in layout 2; ``docs/business/``,
   ``docs/competition/`` and ``docs/requirements/`` in layout 1) and prints
   ``{"decision": "block", "reason": ...}`` on errors so Claude fixes them.
 * ``matrix [--write] [--json]``: build MR -> PR -> REQ -> SPEC; ``--write``
   writes the layout's ``traceability.md``. Exit 1 on dangling references or
-  uncovered ``Must`` MRs.
+  uncovered ``Must`` MRs. IDs cited in prose that do not exist are listed as
+  warnings (stderr; ``cited_dangling`` in JSON) and do not change the exit code
+  or the written matrix.
+* ``evidence [PATH ...] [--strict] [--json]``: lint prose for numbers without
+  an ``[S#]``/``[A#]`` tag or a trace ID (see :mod:`npu_harness.evidence`).
+  Warnings by default; ``--strict`` exits 1 when any line is untagged.
 """
 
 from __future__ import annotations
@@ -19,7 +27,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from npu_harness import hookio, layout, trace, validators
+from npu_harness import citations, evidence, hookio, layout, trace, validators
 from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
@@ -50,25 +58,91 @@ def build_parser() -> argparse.ArgumentParser:
     matrix = sub.add_parser("matrix", help="build the traceability matrix")
     matrix.add_argument("--write", action="store_true", help="write traceability.md")
     matrix.add_argument("--json", action="store_true")
-    for subparser in (validate, matrix):
+    lint = sub.add_parser("evidence", help="numbers in prose without an evidence tag")
+    lint.add_argument("paths", nargs="*", help="files (default: all Phase 1 documents)")
+    lint.add_argument("--strict", action="store_true", help="exit 1 when a line is untagged")
+    lint.add_argument("--json", action="store_true")
+    for subparser in (validate, matrix, lint):
         add_project_dir(subparser)
     return parser
 
 
-def _targets(paths: Sequence[str], root: Path) -> tuple[tuple[str, Path], ...]:
+def _resolve(raw: str, root: Path, cwd: Path | None) -> Path:
+    """Place a requested path: absolute as is, else the current directory first, else the root."""
+    if Path(raw).is_absolute():
+        return Path(raw)
+    here = cwd / raw if cwd is not None else None
+    return here if here is not None and here.exists() else root / raw
+
+
+def _targets(
+    paths: Sequence[str], root: Path, cwd: Path | None = None
+) -> tuple[tuple[str, Path], ...]:
     """Map requested paths to ``(display/rel path, file path)`` pairs."""
     if not paths:
         documents = layout.for_project(root).documents()
         return tuple((rel, root / rel) for rel in documents if (root / rel).is_file())
-    pairs = []
-    for raw in paths:
-        file = Path(raw) if Path(raw).is_absolute() else root / raw
-        pairs.append((relative_path(str(file), root) or raw, file))
-    return tuple(pairs)
+    files = ((raw, _resolve(raw, root, cwd)) for raw in paths)
+    return tuple((relative_path(str(file), root) or raw, file) for raw, file in files)
+
+
+def _read(path: Path) -> str | None:
+    """Read a UTF-8 file, or return None when it cannot be read."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def known_ids(root: Path, docs: dict[str, str]) -> citations.Known:
+    """Collect the IDs the project defines (its documents and decision records).
+
+    Args:
+        root: Project root.
+        docs: Documents already read (path to text); the others are read here.
+
+    Returns:
+        See :func:`npu_harness.citations.defined`.
+    """
+    lay = layout.for_project(root)
+    texts = {rel: docs.get(rel) or _read(root / rel) for rel in lay.documents()}
+    folder = root / citations.DECISIONS_DIR
+    names = sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
+    return citations.defined({k: v for k, v in texts.items() if v}, lay, names)
+
+
+def _defined_in(known: citations.Known, ref: str, kind: str) -> str:
+    """Say where a missing ID should have been defined."""
+    if kind == "ADR":
+        return f"no {citations.DECISIONS_DIR}/{ref}-*.md exists"
+    return f"{citations.where(known, kind)} does not define it"
+
+
+def dangling_issues(path: str, text: str, known: citations.Known) -> tuple[validators.Issue, ...]:
+    """Warn about IDs a document cites that no project document defines.
+
+    Args:
+        path: Project-relative path of the document.
+        text: Its text.
+        known: From :func:`known_ids`.
+
+    Returns:
+        One ``dangling-reference`` warning per citation.
+    """
+    return tuple(
+        validators.Issue(
+            path,
+            found.line,
+            "dangling-reference",
+            f"{found.ref} is cited, but {_defined_in(known, found.ref, found.kind)}",
+            "warning",
+        )
+        for found in citations.dangling(text, known)
+    )
 
 
 def validate_files(
-    paths: Sequence[str], root: Path
+    paths: Sequence[str], root: Path, cwd: Path | None = None
 ) -> tuple[tuple[str, ...], tuple[validators.Issue, ...]]:
     """Validate files from disk.
 
@@ -76,16 +150,19 @@ def validate_files(
         paths: Requested paths (empty for every Phase 1 document of the
             project's layout that is present).
         root: Project root.
+        cwd: Current directory; a relative path that exists there is read
+            from there, else from ``root``.
 
     Returns:
         ``(checked paths, issues)``; in a layout-2 project the versioned
-        documents also get ``versioning`` warnings.
+        documents also get ``versioning`` warnings, and every document gets
+        ``dangling-reference`` warnings for IDs no project document defines.
     """
     checked: list[str] = []
     issues: list[validators.Issue] = []
     docs: dict[str, str] = {}
     versioned = set(layout.for_project(root).versioned_documents())
-    for rel, file in _targets(paths, root):
+    for rel, file in _targets(paths, root, cwd):
         checked.append(rel)
         try:
             text = file.read_text(encoding="utf-8")
@@ -96,6 +173,8 @@ def validate_files(
         issues.extend(validators.validate_document(rel, text))
         issues.extend(validators.versioning_issues(rel, text) if rel in versioned else ())
     issues.extend(validators.cross_document_issues(_with_competitors(docs, root)))
+    known = known_ids(root, docs) if docs else None
+    issues.extend(i for rel, text in docs.items() for i in dangling_issues(rel, text, known))
     return tuple(checked), tuple(issues)
 
 
@@ -115,7 +194,7 @@ def _with_competitors(docs: dict[str, str], root: Path) -> dict[str, str]:
 def cmd_validate(args: argparse.Namespace, io: Io) -> int:
     """Validate files and print the issues."""
     root = project_dir(args.project_dir, io)
-    checked, issues = validate_files(args.paths, root)
+    checked, issues = validate_files(args.paths, root, Path(io.cwd))
     errors = validators.errors(issues)
     if args.json:
         data = {
@@ -204,14 +283,92 @@ def cmd_matrix(args: argparse.Namespace, io: Io) -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
         warn(io, f"wrote {lay.traceability}")
+    cited = _cited_dangling(root, lay)
     if args.json:
-        emit(io, json.dumps(trace.report_to_dict(report), indent=2))
+        data = trace.report_to_dict(report)
+        data["cited_dangling"] = [
+            {"path": path, "line": found.line, "ref": found.ref, "defined_in": where}
+            for path, found, where in cited
+        ]
+        emit(io, json.dumps(data, indent=2))
     else:
         emit(io, text.rstrip())
+        for path, found, where in cited:
+            what = (
+                f"but no {where}/{found.ref}-*.md exists"
+                if found.kind == "ADR"
+                else f"which {where} does not define"
+            )
+            warn(
+                io,
+                f"warning: dangling reference in prose: {path}:{found.line} cites {found.ref}, "
+                f"{what}",
+            )
     return 0 if report.ok else 1
 
 
-_COMMANDS = {"validate": cmd_validate, "matrix": cmd_matrix}
+def _cited_dangling(
+    root: Path, lay: layout.Layout
+) -> tuple[tuple[str, citations.Citation, str], ...]:
+    """Find IDs cited anywhere in the project's documents that no document defines."""
+    docs = {rel: text for rel in lay.documents() if (text := _read(root / rel)) is not None}
+    known = known_ids(root, docs)
+    return tuple(
+        (path, found, citations.where(known, found.kind))
+        for path, text in docs.items()
+        for found in citations.dangling(text, known)
+    )
+
+
+def cmd_evidence(args: argparse.Namespace, io: Io) -> int:
+    """Lint prose for numbers without an evidence tag or a trace ID."""
+    root = project_dir(args.project_dir, io)
+    checked: list[str] = []
+    issues: list[validators.Issue] = []
+    numeric = 0
+    for rel, file in _targets(args.paths, root, Path(io.cwd)):
+        checked.append(rel)
+        text = _read(file)
+        if text is None:
+            issues.append(validators.Issue(rel, 0, "unreadable", "cannot read the file"))
+            continue
+        found = evidence.scan(rel, text)
+        numeric += found.numeric_lines
+        issues.extend(evidence.issues(found))
+    unreadable = validators.errors(issues)
+    untagged = len(issues) - len(unreadable)
+    ok = not unreadable and not (args.strict and untagged)
+    if args.json:
+        data = {
+            "ok": ok,
+            "strict": args.strict,
+            "files": checked,
+            "numeric_lines": numeric,
+            "untagged_lines": untagged,
+            "issues": [
+                {
+                    "path": i.path,
+                    "line": i.line,
+                    "rule": i.rule,
+                    "message": i.message,
+                    "severity": i.severity,
+                }
+                for i in issues
+            ],
+        }
+        emit(io, json.dumps(data, indent=2))
+    else:
+        for issue in issues:
+            emit(io, issue.render())
+        emit(
+            io,
+            f"{len(checked)} files checked, {numeric} numeric prose lines, {untagged} without "
+            "an evidence tag or a trace ID.",
+        )
+    return 0 if ok else 1
+
+
+_COMMANDS = {"validate": cmd_validate, "matrix": cmd_matrix, "evidence": cmd_evidence}
 
 
 def main(argv: Sequence[str] | None = None, io: Io | None = None) -> int:

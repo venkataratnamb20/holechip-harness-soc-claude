@@ -38,8 +38,16 @@ from npu_harness.tables import (
 _PLACEHOLDER = re.compile(
     r"(?<![\w])(?:TBD|TBC|TODO|XXX)(?![\w])|<placeholder>|\(placeholder\)|\{\{", re.IGNORECASE
 )
-# Template sample markers: the upper-case token EXAMPLE, "(example ...", "..., example)".
-_EXAMPLE = re.compile(r"(?<![\w])EXAMPLE(?![\w])|(?i:\(\s*example\b|,\s*example\s*\))")
+# Template sample marker: the upper-case token EXAMPLE ("EXAMPLE:", "(EXAMPLE)",
+# "(pilot, EXAMPLE)"). Lower-case "(example)" is prose, such as an author cell
+# "product owner (example)".
+_EXAMPLE = re.compile(r"(?<![\w])EXAMPLE(?![\w])")
+# Quoted text (vendor wording such as a datasheet's "TBD") is not our placeholder.
+# A straight quote opens only after a non-word character, so the inch marks in
+# '5" screen ... 7"' do not hide what lies between them.
+_QUOTED = re.compile(r"(?<![\w\"])\"(?=\S)[^\"\n]*?(?<=\S)\"(?!\w)|\u201c[^\u201d\n]*\u201d")
+_DROPPED = re.compile(r"^[*_\s]*dropped(?![a-z])", re.IGNORECASE)
+_TOP_BULLET = re.compile(r"^ ?(?:[-*+]|\d+[.)])\s+(\S.*)$")
 _TITLE_SCOPE = re.compile(r"^\[(?:Pilot|Prod|Both)\]\s*\S")
 _METRIC_SCOPE = re.compile(r"^\S.*\s\((?:pilot|production)\)$")
 _BENCHMARK_ID = re.compile(r"^BM-\d{2,}$")
@@ -47,7 +55,6 @@ _MEASURABLE = re.compile(r"\d|>=|<=|[<>=±≥≤]|\bpass\b", re.IGNORECASE)
 _SHALL = re.compile(r"\bshall\b", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+")
 _INT = re.compile(r"^\d+$")
-_BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _EMPTY_VALUES = frozenset({"", "—", "–", "-", "n/a", "N/A"})
 _WEIGHT_TOLERANCE = 0.01
@@ -97,6 +104,27 @@ class ColumnRule:
     severity: str = "error"
 
 
+#: A row-aware cell check: ``(cell, {column: cell})`` to an error message or None.
+RowCheck = Callable[[str, Mapping[str, str]], str | None]
+
+
+@dataclass(frozen=True)
+class RowRule:
+    """A check of one column's non-blank cells that also sees the rest of the row.
+
+    Attributes:
+        column: Header text of the column.
+        rule: Rule name reported on failure.
+        check: Function of the cell and the whole row (by header).
+        severity: ``"error"`` or ``"warning"``.
+    """
+
+    column: str
+    rule: str
+    check: RowCheck
+    severity: str = "error"
+
+
 TableCheck = Callable[[str, tuple[Table, ...]], tuple[Issue, ...]]
 
 
@@ -110,6 +138,7 @@ class TableRules:
         columns: Per-cell checks.
         table_checks: Checks over all rows of all tables of this kind.
         blank_hint: Advice appended to ``required`` messages.
+        row_rules: Per-cell checks that depend on other cells of the row.
     """
 
     kind: str
@@ -117,6 +146,7 @@ class TableRules:
     columns: tuple[ColumnRule, ...] = ()
     table_checks: tuple[TableCheck, ...] = ()
     blank_hint: str = ""
+    row_rules: tuple[RowRule, ...] = ()
 
 
 # --------------------------------------------------------------------------
@@ -124,12 +154,25 @@ class TableRules:
 # --------------------------------------------------------------------------
 
 
+def unquoted(text: str) -> str:
+    """Blank out quoted text: ``"..."`` and curly double quotes.
+
+    Args:
+        text: Cell or line text.
+
+    Returns:
+        The text with each quoted span replaced by a space.
+    """
+    return _QUOTED.sub(" ", text)
+
+
 def is_placeholder(cell: str) -> bool:
     """Return True for placeholder text.
 
     Placeholders are the words ``TBD``, ``TBC``, ``TODO`` and ``XXX`` (any case),
     ``<placeholder>``, ``(placeholder)``, a ``{{`` template marker, or a lone
-    ``?``.
+    ``?``. Text inside double quotes is quoted vendor wording (a datasheet that
+    says "TBD"), not ours, so it does not count.
 
     Args:
         cell: Cell or line text.
@@ -137,16 +180,17 @@ def is_placeholder(cell: str) -> bool:
     Returns:
         Whether the text is, or contains, a placeholder.
     """
-    return cell.strip() == "?" or bool(_PLACEHOLDER.search(cell))
+    return cell.strip() == "?" or bool(_PLACEHOLDER.search(unquoted(cell)))
 
 
 def is_example(cell: str) -> bool:
     """Return True for a template sample marker.
 
-    Templates mark sample rows with the upper-case token ``EXAMPLE``, with
-    ``(example ...)`` or ``(..., example)``, or with a cell that is exactly
-    ``example``; such a row left in a project file is a defect. Ordinary prose
-    such as "the MLPerf example workload" is not a marker.
+    Templates mark sample rows with the upper-case token ``EXAMPLE`` (as in
+    ``EXAMPLE:``, ``(EXAMPLE)`` or ``(pilot, EXAMPLE)``), or with a cell that is
+    exactly ``example``; such a row left in a project file is a defect. Prose
+    such as "the MLPerf example workload" or an author "product owner
+    (example)" is not a marker.
 
     Args:
         cell: Cell text.
@@ -274,6 +318,23 @@ def _source_check(cell: str) -> str | None:
     if _URL.search(cell) or ids.has_source_tag(cell):
         return None
     return f"'{cell}' must be a URL or an [S#] source tag"
+
+
+#: ID kinds an ``OURS`` benchmark row may cite as its source (its targets come
+#: from the workload catalogue, the MRD or a decision record).
+OURS_SOURCE_KINDS: tuple[str, ...] = ("WL", "MR", "ADR")
+
+
+def _benchmark_source_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check a benchmark Source cell; ``OURS`` rows may cite WL-, MR- or ADR- IDs.
+
+    This matches the benchmark-normalization skill and its ``normalize.py lint``.
+    """
+    if _source_check(cell) is None:
+        return None
+    if row.get("Product") == layout.OURS and ids.find_ids(cell, OURS_SOURCE_KINDS):
+        return None
+    return f"'{cell}' must be a URL or an [S#] source tag (OURS rows may cite WL-, MR- or ADR- IDs)"
 
 
 def _basis_check(cell: str) -> str | None:
@@ -429,11 +490,11 @@ RULES: Mapping[str, TableRules] = MappingProxyType(
             required=tuple(c for c in _ALL["benchmark"] if not c.startswith("Normalized")),
             columns=(
                 ColumnRule("ID", "benchmark-id", _benchmark_id_check, "warning"),
-                ColumnRule("Source", "source", _source_check),
                 ColumnRule("Confidence", "enum", _enum_check(layout.CONFIDENCE)),
             ),
             table_checks=(_unique_ids,),
             blank_hint=" (write n/a for an unknown value)",
+            row_rules=(RowRule("Source", "source", _benchmark_source_check),),
         ),
         "prd": TableRules(
             "prd",
@@ -521,12 +582,16 @@ def _cell_issues(path: str, rules: TableRules, table: Table) -> tuple[Issue, ...
     checks: dict[str, list[ColumnRule]] = {}
     for rule in rules.columns:
         checks.setdefault(rule.column, []).append(rule)
+    row_checks: dict[str, list[RowRule]] = {}
+    for row_rule in rules.row_rules:
+        row_checks.setdefault(row_rule.column, []).append(row_rule)
     for row, line, raw_width in zip(table.rows, table.row_lines, table.widths, strict=True):
         if raw_width != width:
             message = f"row has {raw_width} cells, header has {width} (escape literal pipes as \\|)"
             issues.append(Issue(path, line, "row-width", message))
         if any(is_example(cell) for cell in row):
             issues.append(_example_issue(path, row, line))
+        cells = dict(zip(table.header, row, strict=True))
         for column, cell in zip(table.header, row, strict=True):
             if is_placeholder(cell):
                 message = f"{column}: placeholder '{cell}' is not allowed in a machine table"
@@ -536,11 +601,15 @@ def _cell_issues(path: str, rules: TableRules, table: Table) -> tuple[Issue, ...
                     message = f"{column} must not be blank{rules.blank_hint}"
                     issues.append(Issue(path, line, "required", message))
             else:
-                for rule in checks.get(column, ()):
-                    message = rule.check(cell)
-                    if message:
-                        text = f"{column}: {message}"
-                        issues.append(Issue(path, line, rule.rule, text, rule.severity))
+                found = [(r.rule, r.check(cell), r.severity) for r in checks.get(column, ())]
+                found += [
+                    (r.rule, r.check(cell, cells), r.severity) for r in row_checks.get(column, ())
+                ]
+                issues.extend(
+                    Issue(path, line, rule, f"{column}: {message}", severity)
+                    for rule, message, severity in found
+                    if message
+                )
     return tuple(issues)
 
 
@@ -675,6 +744,22 @@ def _section_lines(text: str, title: str) -> tuple[str, ...] | None:
     return None if start is None else lines[start:]
 
 
+def section_text(text: str, title: str) -> str | None:
+    """Return the body of the level-2 section ``## <title>``.
+
+    Args:
+        text: Document text.
+        title: Exact heading text after ``## ``.
+
+    Returns:
+        The lines up to the next level-1 or level-2 heading (code blocks and
+        HTML comments blanked), joined by newlines; None when the section is
+        absent.
+    """
+    lines = _section_lines(text, title)
+    return None if lines is None else "\n".join(lines)
+
+
 def has_section(text: str, title: str) -> bool:
     """Return True when the document has a ``## <title>`` heading.
 
@@ -689,16 +774,22 @@ def has_section(text: str, title: str) -> bool:
 
 
 def differentiator_count(text: str) -> int:
-    """Count the bullet points under ``## Differentiators``.
+    """Count the differentiators listed under ``## Differentiators``.
+
+    A differentiator is a top-level bullet or numbered item of the section
+    (nested items are details of the one above). Items that start with
+    "Dropped" (emphasis and case ignored), such as "**Dropped from S1:** ...",
+    record a claim that was given up and do not count.
 
     Args:
         text: MRD text.
 
     Returns:
-        Number of bullet or numbered list items in the section; 0 if absent.
+        Number of differentiators in the section; 0 if absent.
     """
     section = _section_lines(text, "Differentiators") or ()
-    return sum(1 for line in section if _BULLET.match(line))
+    items = (match.group(1) for match in map(_TOP_BULLET.match, section) if match)
+    return sum(1 for item in items if not _DROPPED.match(item))
 
 
 def _plain(text: str) -> str:
@@ -798,8 +889,9 @@ def placeholder_issues(path: str, text: str) -> tuple[Issue, ...]:
     issues = []
     for number, line in enumerate(mask_ignored_lines(text), start=1):
         cells = line.split("|") if "|" in line else ()
-        marked = _PLACEHOLDER.search(line) or _EXAMPLE.search(line)
-        if marked or any(cell.strip() == "?" for cell in cells):
+        parts = cells or (line,)
+        marked = any(_PLACEHOLDER.search(unquoted(part)) for part in parts)
+        if marked or _EXAMPLE.search(line) or any(cell.strip() == "?" for cell in cells):
             issues.append(Issue(path, number, "placeholder", f"placeholder in: {line.strip()}"))
     return tuple(issues)
 

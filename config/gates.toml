@@ -24,7 +24,8 @@
 #
 # Every built gate runs state_valid (records present, schema-valid, matching
 # the decision and the state's frozen_digest); gates after G0 also run
-# frozen_intact. business_case_refreshed is advisory: a miss is a warning in
+# frozen_intact. Every built gate runs docs_versioned: the risk register is a
+# versioned document from G0 on, so it is checked at G0, G1 and G2 (layout 2). business_case_refreshed is advisory: a miss is a warning in
 # the check output and never fails G1.
 #
 # A project's config/gates.toml may only tighten these defaults: its
@@ -38,7 +39,7 @@ closes = "S0"
 next_stage = "S1"
 mode = "auto"
 artifacts = [".npu/state.json", "CLAUDE.md", "config/toolchain.lock"]
-checks = ["artifacts_exist", "state_valid", "toolchain_lock"]
+checks = ["artifacts_exist", "state_valid", "toolchain_lock", "docs_versioned"]
 freeze = []
 
 [G1]

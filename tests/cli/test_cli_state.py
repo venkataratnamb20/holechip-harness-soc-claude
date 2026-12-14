@@ -717,3 +717,55 @@ def test_context_with_a_chosen_eda_vendor(run_cli, tmp_path):
     init(run_cli, tmp_path, "--eda-vendor", "siemens")
     context = state_cli(run_cli, tmp_path, "context").out
     assert "EDA vendor siemens;" in context and "ask the user" not in context
+
+
+# ---------------------------------------------------------------- tiles per PDK (A1/I11)
+
+
+@pytest.mark.parametrize(
+    ("pdk", "tile", "ok"),
+    [
+        ("gf180mcu", "3x4", True),
+        ("gf180mcu", "4x4", True),
+        ("gf180mcu", "6x2", False),
+        ("gf180mcu", "8x2", False),
+        ("sky130", "8x2", True),
+        ("sky130", "4x4", False),
+        ("ihp-sg13g2", "6x2", True),
+        ("ihp-sg13g2", "3x4", True),
+        ("sky130", "8x4", False),
+        ("other", "8x2", True),
+        ("none", "3x4", False),
+        ("gf180mcu", "0.5mm2", True),
+        ("gf180mcu", "estimate", True),
+    ],
+)
+def test_init_checks_the_tile_against_the_pdk_shuttle(run_cli, tmp_path, pdk, tile, ok):
+    result = init(run_cli, tmp_path, "--pdk", pdk, "--tile", tile)
+    assert (result.code == 0) is ok, result.err
+    if not ok:
+        assert result.code == 2 and f"tile {tile} is not offered on {pdk}" in result.err
+        assert not (tmp_path / ".npu" / "state.json").exists()
+
+
+def test_set_checks_the_tile_against_the_new_or_current_pdk(run_cli, tmp_path, plugin_root):
+    init(run_cli, tmp_path, "--pdk", "sky130", "--tile", "6x2")
+    moved = state_cli(run_cli, tmp_path, "set", "--pdk", "gf180mcu")
+    assert moved.code == 2
+    assert "tile 6x2 is not offered on gf180mcu (Tiny Tapeout TTGF)" in moved.err
+    assert "give --tile too" in moved.err
+    assert st.read_state(tmp_path, plugin_root).pdk == "sky130"
+    bad = state_cli(run_cli, tmp_path, "set", "--tile", "4x4")
+    assert bad.code == 2 and "give --tile too" not in bad.err
+    both = state_cli(run_cli, tmp_path, "set", "--pdk", "gf180mcu", "--tile", "4x4")
+    assert both.code == 0, both.err
+    assert st.read_state(tmp_path, plugin_root).tile == st.Tile("fixed", tiles="4x4")
+    assert state_cli(run_cli, tmp_path, "set", "--tracker", "github").code == 0
+
+
+def test_init_and_set_accept_ip_licensing(run_cli, tmp_path, plugin_root):
+    assert init(run_cli, tmp_path, "--business-model", "ip-licensing").code == 0
+    assert st.read_state(tmp_path, plugin_root).business_model == "ip-licensing"
+    assert state_cli(run_cli, tmp_path, "set", "--business-model", "commercial").code == 0
+    back = state_cli(run_cli, tmp_path, "set", "--business-model", "ip-licensing")
+    assert back.code == 0 and "business_model: commercial -> ip-licensing" in back.out

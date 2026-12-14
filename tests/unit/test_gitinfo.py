@@ -34,7 +34,7 @@ def git(root, *args):
 def test_inspect_a_clean_repo(repo):
     info = gitinfo.inspect(repo, ("docs/product-research/",))
     head = git(repo, "rev-parse", "HEAD").stdout.strip()
-    assert info == gitinfo.GitInfo(head, False, ())
+    assert info == gitinfo.GitInfo(head, False, (), head)
     assert gitinfo.to_record(info) == {"commit": head, "dirty": False}
 
 
@@ -83,4 +83,120 @@ def test_inspect_with_an_injected_runner(tmp_path):
     def fake(args, cwd):
         return answers.get(tuple(args[:2]), (1, "fatal"))
 
-    assert gitinfo.inspect(tmp_path, ("docs/",), fake) == gitinfo.GitInfo("a" * 40, False, ())
+    assert gitinfo.inspect(tmp_path, ("docs/",), fake) == gitinfo.GitInfo(
+        "a" * 40, False, (), "a" * 40
+    )
+
+
+# ---------------------------------------------------------------- nested projects (E1/I1/N2)
+
+
+@pytest.fixture
+def nested(tmp_path, monkeypatch):
+    """A repo whose project lives in examples/demo/, with a later unrelated commit."""
+    for key, value in {
+        "GIT_AUTHOR_NAME": "Tester",
+        "GIT_AUTHOR_EMAIL": "tester@example.invalid",
+        "GIT_COMMITTER_NAME": "Tester",
+        "GIT_COMMITTER_EMAIL": "tester@example.invalid",
+    }.items():
+        monkeypatch.setenv(key, value)
+    top = tmp_path / "plugin"
+    project = top / "examples" / "demo"
+    (project / "docs" / "product-research").mkdir(parents=True)
+    (project / "docs" / "product-research" / "a.md").write_text("a\n")
+    (top / "README.md").write_text("plugin\n")
+    git(top, "init", "-q")
+    git(top, "add", ".")
+    git(top, "commit", "-q", "-m", "project")
+    touched = git(top, "rev-parse", "HEAD").stdout.strip()
+    (top / "other.txt").write_text("another agent's work\n")
+    git(top, "add", ".")
+    git(top, "commit", "-q", "-m", "unrelated")
+    return top, project, touched
+
+
+def test_nested_project_records_the_latest_commit_that_touched_it(nested):
+    top, project, touched = nested
+    head = git(top, "rev-parse", "HEAD").stdout.strip()
+    info = gitinfo.inspect(project, ("docs/product-research/",))
+    assert info.commit == touched and info.head == head and info.nested
+    assert info.behind_head and not info.dirty
+    assert gitinfo.to_record(info) == {"commit": touched, "dirty": False}
+    assert info.path == "examples/demo"
+
+
+def test_nested_dirty_counts_only_the_project_documents(nested):
+    top, project, _ = nested
+    (top / "other.txt").write_text("changed outside the project\n")
+    assert not gitinfo.inspect(project, ("docs/product-research/",)).dirty
+    (project / "docs" / "product-research" / "a.md").write_text("edited\n")
+    info = gitinfo.inspect(project, ("docs/product-research/",))
+    assert info.dirty and info.changed == ("examples/demo/docs/product-research/a.md",)
+
+
+def test_tag_lands_on_the_recorded_commit(nested):
+    top, project, touched = nested
+    info = gitinfo.inspect(project, ("docs/",))
+    assert gitinfo.create_tag(project, "npu/demo/G1", "G1 passed", info.commit) == "npu/demo/G1"
+    assert git(top, "rev-list", "-n", "1", "npu/demo/G1").stdout.strip() == touched
+
+
+def test_a_nested_project_without_a_commit_has_no_commit(nested):
+    top, _, _ = nested
+    fresh = top / "examples" / "fresh"
+    fresh.mkdir()
+    (fresh / "x.md").write_text("x\n")
+    info = gitinfo.inspect(fresh, ("docs/",))
+    assert info.commit == "" and info.nested and info.behind_head
+
+
+def test_the_project_at_the_top_level_is_not_nested(repo):
+    info = gitinfo.inspect(repo, ("docs/",))
+    assert not info.nested and not info.behind_head and info.path == ""
+    assert info.commit == info.head
+
+
+def test_a_failing_toplevel_query_counts_as_not_nested(tmp_path):
+    answers = {
+        ("rev-parse", "--is-inside-work-tree"): (0, "true\n"),
+        ("rev-parse", "HEAD"): (0, "b" * 40 + "\n"),
+        ("rev-parse", "--show-toplevel"): (1, "fatal"),
+    }
+
+    def fake(args, cwd):
+        return answers.get(tuple(args[:2]), (0, ""))
+
+    info = gitinfo.inspect(tmp_path, ("docs/",), fake)
+    assert info.commit == "b" * 40 and not info.nested
+
+
+@pytest.mark.parametrize("top", ["\n", "/somewhere/else\n"])
+def test_an_empty_or_unrelated_toplevel_counts_as_not_nested(tmp_path, top):
+    answers = {
+        ("rev-parse", "--is-inside-work-tree"): (0, "true\n"),
+        ("rev-parse", "HEAD"): (0, "c" * 40 + "\n"),
+        ("rev-parse", "--show-toplevel"): (0, top),
+    }
+
+    def fake(args, cwd):
+        return answers.get(tuple(args[:2]), (0, ""))
+
+    info = gitinfo.inspect(tmp_path, ("docs/",), fake)
+    assert not info.nested and info.path == "" and info.commit == "c" * 40
+
+
+def test_a_failing_rev_list_leaves_no_commit(tmp_path):
+    (tmp_path / "sub").mkdir()
+    answers = {
+        ("rev-parse", "--is-inside-work-tree"): (0, "true\n"),
+        ("rev-parse", "HEAD"): (0, "d" * 40 + "\n"),
+        ("rev-parse", "--show-toplevel"): (0, f"{tmp_path}\n"),
+        ("rev-list", "-1"): (128, "fatal"),
+    }
+
+    def fake(args, cwd):
+        return answers.get(tuple(args[:2]), (0, ""))
+
+    info = gitinfo.inspect(tmp_path / "sub", ("docs/",), fake)
+    assert info.nested and info.path == "sub" and info.commit == ""

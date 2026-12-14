@@ -119,6 +119,19 @@ def version_of(text: str) -> str | None:
     return found.version if found else None
 
 
+def parse_version(version: str) -> tuple[int, int] | None:
+    """Parse a ``MAJOR.MINOR`` version.
+
+    Args:
+        version: Version text such as ``1.2``.
+
+    Returns:
+        ``(major, minor)``, or None for anything else (``01.2``, ``1``, ``v1.0``).
+    """
+    match = _VERSION.match(version.strip())
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
 def next_major(version: str | None) -> str:
     """Return the version a document takes when a gate approves it.
 

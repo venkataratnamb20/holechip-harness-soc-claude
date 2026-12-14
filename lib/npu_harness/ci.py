@@ -7,6 +7,17 @@ gate's checks for information. A check that already failed when a gate was
 *waived* (the waive record lists it as failed) is reported as ``waived`` and
 does not fail the build; any other failure does.
 
+A decided gate is judged by the checks its record lists, the checks it was
+decided on, plus the integrity checks it defines (``state_valid`` and
+``frozen_intact``), which are always required even when an older record does
+not list them: drift in frozen files must fail CI. Any other check the gate
+has now but the record does not list (the plugin added it after the decision)
+is run and reported as ``new``: advisory, it never fails the build. A
+recorded check this plugin version no longer has is reported as ``retired``
+and not run. So a plugin upgrade cannot fail a frozen project for a new check;
+the project sees the new checks' results and can act on them. A gate
+without a record (``state_valid`` fails then) runs all its current checks.
+
 This module is pure: :func:`build_report` takes data the CLI has read, and
 :func:`report_to_dict` and :func:`render_summary` turn the report into the
 ``--json`` output and the Markdown summary.
@@ -15,13 +26,23 @@ This module is pure: :func:`build_report` takes data the CLI has read, and
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from npu_harness import checks, gates, integrity, validators
 from npu_harness import state as st
 
 _SHOWN_PROBLEMS = 20
+
+
+#: Roles of a check in a CI run: decided on (``required``), a failure the
+#: waiver accepted (``waived``), added after the decision (``new``), or no
+#: longer in this plugin version (``retired``). Only ``required`` failures fail.
+REQUIRED, WAIVED, NEW, RETIRED = "required", "waived", "new", "retired"
+#: Integrity checks: always required for a decided gate that defines them,
+#: whether or not its record lists them (they never become ``new``).
+ALWAYS_REQUIRED: tuple[str, ...] = ("state_valid", "frozen_intact")
+_ADVISORY_ROLES = frozenset({WAIVED, NEW, RETIRED})
 
 
 @dataclass(frozen=True)
@@ -32,15 +53,16 @@ class GateRun:
         gate: Gate ID.
         name: Gate name.
         status: The gate's status in ``state.json``.
-        ok: True when every check passes or failed only as the waiver accepted.
-        checks: ``(result, waived)`` pairs in gate order.
+        ok: True when every required check passes.
+        checks: ``(result, role)`` pairs: recorded checks in record order, then
+            new ones in gate order (see :data:`REQUIRED` and the other roles).
     """
 
     gate: str
     name: str
     status: str
     ok: bool
-    checks: tuple[tuple[gates.CheckResult, bool], ...]
+    checks: tuple[tuple[gates.CheckResult, str], ...]
 
 
 @dataclass(frozen=True)
@@ -95,27 +117,75 @@ def accepted_failures(record: Mapping[str, Any]) -> frozenset[str]:
     )
 
 
+def recorded_checks(record: Mapping[str, Any]) -> tuple[str, ...] | None:
+    """Return the check IDs a gate record lists, in record order.
+
+    Args:
+        record: Gate record data.
+
+    Returns:
+        The distinct IDs, or None when the record lists no checks (no record).
+    """
+    listed = record.get("checks")
+    if not isinstance(listed, list):
+        return None
+    found = (row.get("id") for row in listed if isinstance(row, dict))
+    return tuple(dict.fromkeys(str(cid) for cid in found if cid))
+
+
+def _role(result: gates.CheckResult, accepted: frozenset[str]) -> str:
+    """Return a recorded check's role: waived when the waiver accepted its failure."""
+    return WAIVED if not result.passed and result.id in accepted else REQUIRED
+
+
 def gate_run(
     gate: gates.GateDef,
     status: str,
-    results: Sequence[gates.CheckResult],
+    snap: checks.Snapshot,
     record: Mapping[str, Any],
+    registry: Mapping[str, checks.CheckSpec] = checks.REGISTRY,
 ) -> GateRun:
-    """Judge one gate's fresh check results.
+    """Re-run one gate the way CI judges it.
 
     Args:
-        gate: The gate.
+        gate: The gate (its current definition).
         status: Its status in the state.
-        results: Fresh check results.
+        snap: Project snapshot.
         record: Its gate record (empty when there is none).
+        registry: Check registry (injectable for tests).
 
     Returns:
-        The run; failures the waiver accepted are marked ``waived``.
+        The run: the recorded checks, and the gate's integrity checks
+        (:data:`ALWAYS_REQUIRED`) even when the record omits them, are required
+        (failures a waiver accepted are ``waived``); the gate's other checks
+        are ``new`` and recorded IDs unknown to the registry are ``retired``.
+        Without a record every current check is required.
     """
     accepted = accepted_failures(record) if status == "waived" else frozenset()
-    pairs = tuple((result, not result.passed and result.id in accepted) for result in results)
-    ok = all(result.passed or waived for result, waived in pairs)
-    return GateRun(gate.id, gate.name, status, ok, pairs)
+    recorded = recorded_checks(record)
+    if recorded is None:
+        results = gates.run_gate(gate, snap, registry=registry)
+        pairs = tuple((r, _role(r, accepted)) for r in results)
+    else:
+        unlisted = tuple(cid for cid in gate.checks if cid not in recorded)
+        integrity = tuple(cid for cid in unlisted if cid in ALWAYS_REQUIRED)
+        added = tuple(cid for cid in unlisted if cid not in ALWAYS_REQUIRED)
+        known = (*(cid for cid in recorded if cid in registry), *integrity)
+        required = gates.run_gate(replace(gate, checks=known), snap, registry=registry)
+        fresh = gates.run_gate(replace(gate, checks=added), snap, registry=registry)
+        by_id = {r.id: (r, _role(r, accepted)) for r in required}
+        retired = {
+            cid: (gates.CheckResult(cid, False, "not run: not in this plugin version"), RETIRED)
+            for cid in recorded
+            if cid not in registry
+        }
+        pairs = (
+            *(by_id.get(cid) or retired[cid] for cid in recorded),
+            *(by_id[cid] for cid in integrity),
+            *((r, NEW) for r in fresh),
+        )
+    ok = all(result.passed or role in _ADVISORY_ROLES for result, role in pairs)
+    return GateRun(gate.id, gate.name, status, ok, tuple(pairs))
 
 
 def build_report(
@@ -145,16 +215,12 @@ def build_report(
         return found.status if found else "open"
 
     decided = tuple(
-        gate_run(gate, status(gate), gates.run_gate(gate, snap), records.get(gate.id, {}))
+        gate_run(gate, status(gate), snap, records.get(gate.id, {}))
         for gate in built
         if status(gate) in st.PASSED_STATUSES
     )
     upcoming = next((gate for gate in built if status(gate) not in st.PASSED_STATUSES), None)
-    following = (
-        gate_run(upcoming, status(upcoming), gates.run_gate(upcoming, snap), {})
-        if upcoming is not None
-        else None
-    )
+    following = gate_run(upcoming, status(upcoming), snap, {}) if upcoming is not None else None
     return CiReport(
         state.project,
         state.layout_version,
@@ -174,8 +240,15 @@ def _run_to_dict(run: GateRun) -> dict[str, Any]:
         "status": run.status,
         "ok": run.ok,
         "checks": [
-            {"id": r.id, "passed": r.passed, "detail": r.detail, "waived": waived}
-            for r, waived in run.checks
+            {
+                "id": r.id,
+                "passed": r.passed,
+                "detail": r.detail,
+                "waived": role == WAIVED,
+                "new": role == NEW,
+                "retired": role == RETIRED,
+            }
+            for r, role in run.checks
         ],
     }
 
@@ -230,15 +303,22 @@ def _mark(ok: bool) -> str:
 
 
 def _run_detail(run: GateRun) -> str:
-    """Summarise a gate run: counts, waived checks and failures."""
-    passed = sum(result.passed for result, _ in run.checks)
-    parts = [f"{passed}/{len(run.checks)} checks pass"]
-    waived = [result.id for result, flag in run.checks if flag]
-    failing = [result.id for result, flag in run.checks if not result.passed and not flag]
+    """Summarise a gate run: counts, waived, failing, new and retired checks."""
+    decided = [(r, role) for r, role in run.checks if role in (REQUIRED, WAIVED)]
+    passed = sum(result.passed for result, _ in decided)
+    parts = [f"{passed}/{len(decided)} checks pass"]
+    waived = [result.id for result, role in run.checks if role == WAIVED]
+    failing = [r.id for r, role in run.checks if role == REQUIRED and not r.passed]
+    new = [f"{r.id} {_mark(r.passed)}" for r, role in run.checks if role == NEW]
+    retired = [result.id for result, role in run.checks if role == RETIRED]
     if waived:
         parts.append("waived at the decision: " + ", ".join(waived))
     if failing:
         parts.append("failing: " + ", ".join(failing))
+    if new:
+        parts.append("new since the decision (advisory): " + ", ".join(new))
+    if retired:
+        parts.append("retired (not in this plugin version): " + ", ".join(retired))
     return "; ".join(parts)
 
 
@@ -253,10 +333,20 @@ def _problems(report: CiReport) -> list[str]:
     found += [
         f"{run.gate} {result.id}: {_cell(result.detail)}"
         for run in report.decided
-        for result, waived in run.checks
-        if not result.passed and not waived
+        for result, role in run.checks
+        if not result.passed and role == REQUIRED
     ]
     return found
+
+
+def _advisories(report: CiReport) -> list[str]:
+    """List failing checks added since a gate's decision (they never fail CI)."""
+    return [
+        f"{run.gate} {result.id} (new since the decision): {_cell(result.detail)}"
+        for run in report.decided
+        for result, role in run.checks
+        if not result.passed and role == NEW
+    ]
 
 
 def render_summary(report: CiReport) -> str:
@@ -294,10 +384,12 @@ def render_summary(report: CiReport) -> str:
             f"| Next: {upcoming.gate} {upcoming.name} ({upcoming.status}, information only) "
             f"| {_mark(upcoming.ok)} | {_run_detail(upcoming)} |"
         )
-    problems = _problems(report)
-    if problems:
-        shown = problems[:_SHOWN_PROBLEMS]
-        more = len(problems) - len(shown)
-        lines += ["", "## Problems", "", *(f"- {item}" for item in shown)]
+    for title, items in (
+        ("Problems", _problems(report)),
+        ("Advisory (does not fail CI)", _advisories(report)),
+    ):
+        shown = items[:_SHOWN_PROBLEMS]
+        more = len(items) - len(shown)
+        lines += ["", f"## {title}", "", *(f"- {item}" for item in shown)] if items else []
         lines += [f"- ... {more} more"] if more else []
     return "\n".join(lines) + "\n"

@@ -370,6 +370,8 @@ def test_update1_fields_round_trip():
         ("estimate", st_mod.Tile("estimate")),
         ("2x2", st_mod.Tile("fixed", tiles="2x2")),
         ("8x2", st_mod.Tile("fixed", tiles="8x2")),
+        ("3x4", st_mod.Tile("fixed", tiles="3x4")),
+        ("4x4", st_mod.Tile("fixed", tiles="4x4")),
         ("0.5mm2", st_mod.Tile("fixed", area_mm2=0.5)),
         ("3mm2", st_mod.Tile("fixed", area_mm2=3.0)),
     ],
@@ -378,7 +380,7 @@ def test_parse_tile(text, tile):
     assert st_mod.parse_tile(text) == tile
 
 
-@pytest.mark.parametrize("text", ["5x5", "big", "0mm2", "-1mm2", "", "2x2x2", "mm2"])
+@pytest.mark.parametrize("text", ["5x5", "8x8", "big", "0mm2", "-1mm2", "", "2x2x2", "mm2"])
 def test_parse_tile_rejects(text):
     with pytest.raises(ValueError, match="tile"):
         st_mod.parse_tile(text)
@@ -452,3 +454,23 @@ def test_change_values_render_for_logs():
         "tiles": "2x2",
     }
     assert st_mod.plain_value(True) is True and st_mod.plain_value(None) is None
+
+
+@pytest.mark.parametrize(
+    ("pdk", "tile", "problem"),
+    [
+        ("gf180mcu", st_mod.Tile("fixed", tiles="4x4"), None),
+        ("gf180mcu", st_mod.Tile("fixed", tiles="8x2"), "tile 8x2 is not offered on gf180mcu"),
+        ("sky130", st_mod.Tile("fixed", area_mm2=0.5), None),
+        ("sky130", st_mod.Tile("estimate"), None),
+    ],
+)
+def test_tile_pdk_problem(pdk, tile, problem):
+    found = st_mod.tile_pdk_problem(pdk, tile)
+    assert found is None if problem is None else found.startswith(problem)
+
+
+def test_ip_licensing_is_a_business_model(plugin_root):
+    state = st_mod.new_state("p", "client", "sky130", "open", (), business_model="ip-licensing")
+    assert st_mod.validate_state_data(st_mod.state_to_dict(state), plugin_root) == ()
+    assert st_mod.AMENDABLE["business_model"]("ip-licensing") is None

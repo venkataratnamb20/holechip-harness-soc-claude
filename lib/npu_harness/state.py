@@ -21,7 +21,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from npu_harness import schema
+from npu_harness import schema, tiles
 from npu_harness.layout import LATEST_LAYOUT
 
 SCHEMA_VERSION = 1
@@ -32,13 +32,20 @@ DEFAULT_PDK = "sky130"
 TRACKERS: tuple[str, ...] = ("markdown", "linear", "github")
 CI_KINDS: tuple[str, ...] = ("github", "none")
 EDA_VENDORS: tuple[str, ...] = ("synopsys", "cadence", "siemens", "undecided")
-#: Tiny Tapeout tile notation (width x height in tiles).
-TILE_SIZES: tuple[str, ...] = ("1x1", "1x2", "2x2", "3x2", "4x2", "6x2", "8x2")
+#: Tiny Tapeout tile notation (width x height in tiles): the Sky130 shapes, kept
+#: for PDKs without a shuttle. Each PDK's own shapes are in :mod:`npu_harness.tiles`.
+TILE_SIZES: tuple[str, ...] = tiles.FALLBACK
 _SHUTTLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
 _AREA = re.compile(r"^(\d+(?:\.\d+)?)mm2$")
 FLOWS: tuple[str, ...] = ("open",)
 PILOTS: tuple[str, ...] = ("open-shuttle", "fpga", "commercial-shuttle", "none")
-BUSINESS_MODELS: tuple[str, ...] = ("commercial", "open-source", "academic", "internal")
+BUSINESS_MODELS: tuple[str, ...] = (
+    "commercial",
+    "open-source",
+    "academic",
+    "internal",
+    "ip-licensing",
+)
 DEFAULT_PILOT = "open-shuttle"
 DEFAULT_BUSINESS_MODEL = "commercial"
 STAGES: tuple[str, ...] = tuple(f"S{n}" for n in range(17))
@@ -145,8 +152,8 @@ class State:
             for a state written before the field existed.
         pilot: How the first silicon is proven: ``open-shuttle``, ``fpga``,
             ``commercial-shuttle`` or ``none``.
-        business_model: ``commercial``, ``open-source``, ``academic`` or
-            ``internal``.
+        business_model: ``commercial``, ``open-source``, ``academic``,
+            ``internal`` or ``ip-licensing`` (licensed IP: fees and royalties).
         shuttle: Chosen shuttle (free text such as ``tinytapeout-sky130``), or
             None until S1 chooses it.
         tile: Pilot tile size and shuttle slots.
@@ -188,6 +195,9 @@ class State:
 def parse_tile(text: str) -> Tile:
     """Parse ``--tile``: ``estimate``, a tile size such as ``2x2``, or ``<n>mm2``.
 
+    Any shape some Tiny Tapeout shuttle offers parses; whether the project's
+    PDK offers it is checked with :func:`tile_pdk_problem`.
+
     Args:
         text: The option value.
 
@@ -199,13 +209,26 @@ def parse_tile(text: str) -> Tile:
     """
     if text == "estimate":
         return Tile("estimate")
-    if text in TILE_SIZES:
+    if text in tiles.ALL_SHAPES:
         return Tile("fixed", tiles=text)
     match = _AREA.match(text)
     if match and float(match.group(1)) > 0:
         return Tile("fixed", area_mm2=float(match.group(1)))
-    sizes = ", ".join(TILE_SIZES)
+    sizes = ", ".join(tiles.ALL_SHAPES)
     raise ValueError(f"invalid tile '{text}': use estimate, one of {sizes}, or <n>mm2")
+
+
+def tile_pdk_problem(pdk: str, tile: Tile) -> str | None:
+    """Check a fixed tile size against the shapes the PDK's shuttle offers.
+
+    Args:
+        pdk: PDK name.
+        tile: The tile setting.
+
+    Returns:
+        None for estimate mode, an area or an offered shape; else the problem.
+    """
+    return tiles.check(pdk, tile.tiles) if tile.tiles else None
 
 
 def describe_tile(tile: Tile) -> str:

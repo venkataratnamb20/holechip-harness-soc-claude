@@ -5,14 +5,21 @@ Subcommands (contract section 7):
 * ``check G1 [--partial S1] [--json]``: run the checks; exit 1 if any fail.
   Gates without checks (G3-G12 in this version) are refused as not built.
 * ``record G1 --decision pass|fail|waive --reviewer NAME [--mode M] [--notes T]
-  [--reopen [--cascade]]``: re-run the checks, write ``.npu/gates/G1.json``
-  (with the gate's freeze globs and the SHA-256 of every file under them on
-  pass or waive) and update the state, including a digest of those hashes
+  [--reopen [--cascade]] [--no-tag] [--json]``: re-run the checks, write
+  ``.npu/gates/G1.json`` (with the gate's freeze globs and the SHA-256 of every
+  file under them on pass or waive, and the version of every versioned
+  document present) and update the state, including a digest of those hashes
   (``frozen_digest``). Refused while another decided gate's record is
   missing, invalid or disagrees with the state. A gate that is not open needs
   ``--reopen --notes``; if later gates are already decided, ``--cascade`` too,
   which sets them back to open. A ``--mode`` weaker than the configured one
-  needs ``--notes``.
+  needs ``--notes``. In a git work tree it stores the commit and tags it; a
+  project nested below the work tree's top level stores and tags the latest
+  commit that touched the project folder. The output lists the files to
+  commit afterwards (``to_commit``): the state and the new record.
+* ``approve-docs G1 [--reviewer NAME] [--date YYYY-MM-DD] [--dry-run] [--json]``:
+  set the gate's versioned documents to Approved at the next major version
+  with a revision row (see :mod:`npu_harness.approval`); it never commits.
 * ``exit-check [--hook]``: Stop hook; keeps Claude working while the active
   stage's gate checks fail (never when ``stop_hook_active`` is true).
 * ``ci [--summary FILE] [--json]``: validate every product-research document,
@@ -31,6 +38,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from npu_harness import (
+    approval,
     checks,
     ci,
     cli_trace,
@@ -38,6 +46,7 @@ from npu_harness import (
     gitinfo,
     hookio,
     integrity,
+    layout,
     schema,
     versioning,
 )
@@ -47,6 +56,7 @@ from npu_harness.cli_common import (
     add_project_dir,
     default_io,
     emit,
+    iso_date,
     parse_args,
     project_dir,
     warn,
@@ -86,6 +96,18 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument(
         "--no-tag", action="store_true", help="do not create the npu/<project>/<gate> git tag"
     )
+    record.add_argument("--json", action="store_true")
+
+    approve = sub.add_parser(
+        "approve-docs", help="approve the gate's versioned documents (never commits)"
+    )
+    approve.add_argument("gate", help="G0, G1 or G2")
+    approve.add_argument(
+        "--reviewer", default=None, help="revision-row author (default: each document's Owner)"
+    )
+    approve.add_argument("--date", type=iso_date, default=None, help="YYYY-MM-DD (default: today)")
+    approve.add_argument("--dry-run", action="store_true", help="show the changes, write nothing")
+    approve.add_argument("--json", action="store_true")
 
     exit_check = sub.add_parser("exit-check", help="Stop hook: block while stage checks fail")
     exit_check.add_argument("--hook", action="store_true")
@@ -99,7 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ci_parser.add_argument("--json", action="store_true")
 
-    for subparser in (check, record, exit_check, ci_parser):
+    for subparser in (check, record, approve, exit_check, ci_parser):
         add_project_dir(subparser)
     return parser
 
@@ -181,13 +203,14 @@ def _cascade(state: st.State, gate: gates.GateDef, args: argparse.Namespace) -> 
     return tuple(gid for gid, _ in later)
 
 
-def _doc_versions(gate: gates.GateDef, snap: checks.Snapshot) -> dict[str, str]:
-    """Return the control-table version of each versioned document of the gate."""
-    versioned = set(snap.layout.versioned_documents())
+def _doc_versions(snap: checks.Snapshot) -> dict[str, str]:
+    """Return the control-table version of every versioned document present.
+
+    Not only the gate's own documents: a concept document re-approved at G2,
+    or the risk register at G0, is recorded too.
+    """
     found = (
-        (path, versioning.version_of(snap.files[path]))
-        for path in gate.artifacts
-        if path in versioned and path in snap.files
+        (path, versioning.version_of(snap.files[path])) for path in checks.versioned_present(snap)
     )
     return {path: version for path, version in found if version}
 
@@ -195,33 +218,67 @@ def _doc_versions(gate: gates.GateDef, snap: checks.Snapshot) -> dict[str, str]:
 _SHOWN_CHANGES = 10
 
 
-def _warn_uncommitted(io: Io, info: gitinfo.GitInfo) -> None:
-    """Warn on stderr when product-research documents have uncommitted changes."""
+def _uncommitted(info: gitinfo.GitInfo) -> str | None:
+    """Describe uncommitted changes in the watched documents, or return None."""
     if not info.changed:
-        return
+        return None
     shown = ", ".join(info.changed[:_SHOWN_CHANGES])
     more = (
         f" (+{len(info.changed) - _SHOWN_CHANGES} more)"
         if len(info.changed) > _SHOWN_CHANGES
         else ""
     )
-    warn(
-        io,
-        f"npu-gate record: warning: uncommitted changes in product-research documents: "
-        f"{shown}{more}. Commit them so the record and the tag point at the approved text.",
+    return (
+        f"uncommitted changes in product-research documents: {shown}{more}. "
+        "Commit them so the record and the tag point at the approved text."
     )
 
 
+def _nesting(info: gitinfo.GitInfo) -> str | None:
+    """Explain which commit a nested project records, or return None at HEAD."""
+    if not info.commit:
+        return (
+            f"no commit touches {info.path} yet, so the record stores no commit and no tag is "
+            "made; commit the project's files first"
+        )
+    if not info.behind_head:
+        return None
+    return (
+        f"the project is nested at {info.path} in a larger git work tree; recorded and tagged "
+        f"{info.commit[:12]}, the latest commit that touched it, not HEAD ({info.head[:12]})"
+    )
+
+
+def _git_warnings(info: gitinfo.GitInfo | None) -> tuple[str, ...]:
+    """Return the git warnings of a record: uncommitted documents and nesting."""
+    if info is None:
+        return ()
+    return tuple(text for text in (_uncommitted(info), _nesting(info)) if text)
+
+
 def _tag(
-    root: Path, project: str, gate: gates.GateDef, record: gates.GateRecord, io: Io
-) -> str | None:
-    """Create the annotated tag for a pass or waive; warn and return None on failure."""
+    root: Path,
+    project: str,
+    gate: gates.GateDef,
+    record: gates.GateRecord,
+    commit: str,
+) -> tuple[str, str | None]:
+    """Create the annotated tag for a pass or waive on the recorded commit.
+
+    Returns:
+        ``(name tried, name created or None when git refused)``.
+    """
     name = gitinfo.free_tag(root, f"npu/{project}/{gate.id}", record.reopened_from is not None)
     message = f"{gate.id} {gate.name}: {gates.DECISIONS[record.decision]} by {record.reviewer}"
-    created = gitinfo.create_tag(root, name, message)
-    if created is None:
-        warn(io, f"npu-gate record: warning: could not create tag {name}; the decision stands")
-    return created
+    return name, gitinfo.create_tag(root, name, message, commit)
+
+
+def _watched(lay: layout.Layout) -> tuple[str, ...]:
+    """Return the folders and files whose uncommitted changes a record warns about."""
+    return (
+        *lay.validated_dirs,
+        *(p for p in lay.versioned_documents() if p.startswith("docs/program/")),
+    )
 
 
 def cmd_record(args: argparse.Namespace, io: Io) -> int:
@@ -253,17 +310,21 @@ def cmd_record(args: argparse.Namespace, io: Io) -> int:
     if closes:
         frozen = integrity.matching_files(root, gate.freeze) if gate.freeze else ()
         record = gates.with_hashes(record, integrity.digests(root, frozen))
-        record = replace(record, doc_versions=_doc_versions(gate, snap))
-    info = gitinfo.inspect(root, snap.layout.validated_dirs)
-    if info is not None:
-        record = replace(record, git=gitinfo.to_record(info))
-        _warn_uncommitted(io, info)
+        record = replace(record, doc_versions=_doc_versions(snap))
+    info = gitinfo.inspect(root, _watched(snap.layout))
+    warnings = list(_git_warnings(info))
+    committed = info if info is not None and info.commit else None
+    if committed is not None:
+        record = replace(record, git=gitinfo.to_record(committed))
     data = gates.record_to_dict(record)
     problems = schema.validate(data, schema.load_schema("gate-record", io.plugin_root))
     if problems:
         raise gates.GateError("gate record fails its schema: " + "; ".join(problems))
-    if closes and info is not None and not args.no_tag:
-        record = replace(record, tag=_tag(root, state.project, gate, record, io))
+    if closes and committed is not None and not args.no_tag:
+        name, tag = _tag(root, state.project, gate, record, committed.commit)
+        if tag is None:
+            warnings.append(f"could not create tag {name}; the decision stands")
+        record = replace(record, tag=tag)
         data = gates.record_to_dict(record)
     decided = st.gate_state(new, gate.id)
     digest = integrity.record_digest(data) if closes else None
@@ -272,15 +333,115 @@ def cmd_record(args: argparse.Namespace, io: Io) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     st.write_state(root, new)
-    emit(io, f"{gate.id} {gate.name}: {gates.DECISIONS[args.decision]} by {record.reviewer}.")
-    emit(io, f"Record: {path.relative_to(root).as_posix()}. Stage: {new.stage}.")
-    if record.tag and info is not None:
-        emit(io, f"Tag: {record.tag} on {info.commit[:12]}.")
-    if cascade:
-        was = ", ".join(f"{gid} (was {st.gate_state(state, gid).status})" for gid in cascade)
-        emit(io, f"Reopened by --cascade: {was}.")
-    if closes and gate.freeze:
-        emit(io, "Frozen now: " + ", ".join(gate.freeze))
+    for text in warnings:
+        warn(io, f"npu-gate record ({state.project}): warning: {text}")
+    record_path = path.relative_to(root).as_posix()
+    to_commit = [layout.STATE_PATH, record_path]
+    reopened = [(gid, st.gate_state(state, gid).status) for gid in cascade]
+    frozen_now = list(gate.freeze) if closes else []
+    if args.json:
+        result = {
+            "project": state.project,
+            "gate": gate.id,
+            "name": gate.name,
+            "decision": args.decision,
+            "status": gates.DECISIONS[args.decision],
+            "reviewer": record.reviewer,
+            "mode": record.mode,
+            "record": record_path,
+            "stage": new.stage,
+            "git": dict(record.git) if record.git is not None else None,
+            "nested": bool(info is not None and info.nested),
+            "tag": record.tag,
+            "reopened": [{"gate": gid, "was": was} for gid, was in reopened],
+            "frozen": frozen_now,
+            "warnings": warnings,
+            "to_commit": to_commit,
+        }
+        emit(io, json.dumps(result, indent=2))
+        return 0
+    status = gates.DECISIONS[args.decision]
+    emit(io, f"{state.project}: {gate.id} {gate.name}: {status} by {record.reviewer}.")
+    emit(io, f"Record: {record_path}. Stage: {new.stage}.")
+    if record.tag and committed is not None:
+        emit(io, f"Tag: {record.tag} on {committed.commit[:12]}.")
+    if reopened:
+        emit(io, "Reopened by --cascade: " + ", ".join(f"{g} (was {w})" for g, w in reopened) + ".")
+    if frozen_now:
+        emit(io, "Frozen now: " + ", ".join(frozen_now))
+    emit(io, "To commit: " + ", ".join(to_commit))
+    return 0
+
+
+def cmd_approve_docs(args: argparse.Namespace, io: Io) -> int:
+    """Approve the gate's versioned documents: Approved, next major version, revision row."""
+    root = project_dir(args.project_dir, io)
+    state = st.read_state(root, io.plugin_root)
+    defs = gates.read_gates(root, io.plugin_root)
+    gate = gates.gate_by_id(defs, args.gate)
+    if gate is None:
+        raise UsageError(f"unknown gate '{args.gate}' (known: {', '.join(g.id for g in defs)})")
+    if gate.id not in approval.GATES:
+        raise gates.GateError(
+            f"approve-docs covers {', '.join(approval.GATES[:-1])} and G2, not {gate.id}"
+        )
+    lay = layout.for_project(root)
+    date = args.date or io.now()[:10]
+    if lay.version < 2:
+        emit(
+            io, f"{state.project}: layout 1: documents carry no control table; nothing to approve."
+        )
+        return 0
+    docs = {
+        path: (root / path).read_text(encoding="utf-8")
+        for path in approval.scope(lay, gate.id)
+        if (root / path).is_file()
+    }
+    data = json.loads((root / layout.STATE_PATH).read_text(encoding="utf-8"))
+    result = approval.plan(lay, gate.id, docs, data, date, args.reviewer or "")
+    if not result.ok:
+        for problem in result.problems:
+            warn(io, f"npu-gate approve-docs ({state.project}): {problem.path}: {problem.reason}")
+        warn(io, "npu-gate approve-docs: nothing written; fix the documents above and run it again")
+        return 1
+    if not args.dry_run:
+        for change in result.approved:
+            (root / change.path).write_text(change.text, encoding="utf-8")
+    files = [change.path for change in result.approved]
+    if args.json:
+        summary = {
+            "project": state.project,
+            "gate": gate.id,
+            "dry_run": args.dry_run,
+            "date": date,
+            "reviewer": args.reviewer,
+            "changed": [
+                {
+                    "path": c.path,
+                    "from": c.old_version,
+                    "to": c.new_version,
+                    "status_from": c.old_status,
+                }
+                for c in result.approved
+            ],
+            "skipped": [{"path": k.path, "reason": k.reason} for k in result.skipped],
+            "problems": [],
+            "files": files,
+        }
+        emit(io, json.dumps(summary, indent=2))
+        return 0
+    verb = "would approve" if args.dry_run else "approved"
+    emit(io, f"{state.project}: {gate.id} {gate.name}: {verb} {len(files)} documents ({date}).")
+    for change in result.approved:
+        emit(
+            io,
+            f"  {change.path}: {change.old_version} {change.old_status} -> "
+            f"{change.new_version} {approval.APPROVED}",
+        )
+    for skip in result.skipped:
+        emit(io, f"  skipped {skip.path}: {skip.reason}")
+    if files and not args.dry_run:
+        emit(io, "Changed (not committed): " + ", ".join(files))
     return 0
 
 
@@ -374,6 +535,7 @@ def cmd_ci(args: argparse.Namespace, io: Io) -> int:
 _COMMANDS = {
     "check": cmd_check,
     "record": cmd_record,
+    "approve-docs": cmd_approve_docs,
     "exit-check": cmd_exit_check,
     "ci": cmd_ci,
 }

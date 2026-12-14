@@ -43,21 +43,41 @@ def rules(issues) -> list[str]:
         ("{{product}}", True),
         ("<Product>", False),
         ("a placeholder word", False),
+        ('the datasheet lists the NPU clock as "TBD"', False),
+        ("vendor text \u201cTBD in Q3\u201d quoted", False),
+        ('"TBD"', False),
+        ('"TBD" and TBD', True),
+        ('5" screen, TBD, 7"', True),
+        ('quoted "fine" but TODO', True),
     ],
 )
 def test_is_placeholder(cell, expected):
     assert validators.is_placeholder(cell) is expected
 
 
+@given(
+    st.sampled_from(["TBD", "TBC", "TODO", "XXX", "tbd"]),
+    st.sampled_from([('"', '"'), (chr(0x201C), chr(0x201D))]),
+    st.sampled_from(["", "per vendor ", "clock "]),
+)
+def test_quoted_placeholder_words_are_vendor_text(word, quotes, lead):
+    opening, closing = quotes
+    assert not validators.is_placeholder(f"Datasheet says {opening}{lead}{word}{closing}.")
+    assert validators.is_placeholder(f"Datasheet says {opening}{lead}{closing} {word}.")
+
+
 @pytest.mark.parametrize(
     ("cell", "expected"),
     [
         ("EXAMPLE: decode rate", True),
-        ("(example row)", True),
-        ("(Example)", True),
-        ("Power (pilot, example)", True),
+        ("(EXAMPLE row)", True),
+        ("Power (pilot, EXAMPLE)", True),
         ("example", True),
         (" Example ", True),
+        ("(example row)", False),
+        ("(Example)", False),
+        ("Power (pilot, example)", False),
+        ("product owner (example)", False),
         ("an Example value", False),
         ("Run the MLPerf example workload", False),
         ("EXAMPLES", False),
@@ -78,13 +98,13 @@ def test_validate_tables_flags_example_rows():
 
 def test_example_row_issues_cover_scorecard_and_skip_other_tables():
     text = (
-        "| Criterion | Weight | OURS |\n| --- | --- | --- |\n| (example row) | 1.0 | 5 |\n\n"
+        "| Criterion | Weight | OURS |\n| --- | --- | --- |\n| (EXAMPLE row) | 1.0 | 5 |\n\n"
         "| Note | Text |\n| --- | --- |\n| x | example only |\n\n"
         + render_table(HEADERS["srs"], (("", "EXAMPLE", "", "", "", "", "", "", "", ""),))
     )
     issues = validators.example_row_issues("docs/x/scorecard.md", text)
     assert [i.message for i in issues] == [
-        "scorecard.md row (example row): template example row left in",
+        "scorecard.md row (EXAMPLE row): template example row left in",
         "scorecard.md row ?: template example row left in",
     ]
     scorecard = validators.validate_scorecard("docs/competition/scorecard.md", text)
@@ -106,12 +126,20 @@ def test_lowercase_example_in_prose_is_never_flagged(prefix, word, suffix):
     assert not validators.is_example(cell)
 
 
+@given(st.sampled_from(["", " row", ": sample", ", pilot", " 1"]))
+def test_parenthesised_upper_case_example_is_always_flagged(rest):
+    assert validators.is_example(f"Row (EXAMPLE{rest})")
+    assert validators.is_example(f"Row ({rest.strip(', ') or 'x'}, EXAMPLE)")
+
+
 @given(
-    st.sampled_from(["example", "Example", "EXAMPLE"]),
+    st.sampled_from(["example", "Example", "eXample"]),
     st.sampled_from(["", " row", ": sample", ", pilot", " 1"]),
+    st.sampled_from(["product owner", "Author", "Power (pilot,"]),
 )
-def test_parenthesised_example_is_always_flagged(word, rest):
-    assert validators.is_example(f"Row ({word}{rest})")
+def test_parenthesised_lower_case_example_is_prose(word, rest, lead):
+    assert not validators.is_example(f"{lead} ({word}{rest})")
+    assert not validators.placeholder_issues("x.md", f"| 1.0 | {lead} ({word}{rest}) |\n")
 
 
 @pytest.mark.parametrize(
@@ -216,6 +244,28 @@ def test_differentiator_count():
     assert validators.differentiator_count("# MRD\n") == 0
 
 
+def test_differentiator_count_skips_dropped_and_nested_bullets():
+    text = (
+        "## Differentiators\n\nIntro with - a dash.\n\n"
+        "- **Price (scorecard lead).** Text.\n"
+        "  - a nested detail, not a differentiator\n"
+        "- **Openness.** Text.\n"
+        "- **Dropped from S1:** transformer operations in hardware.\n"
+        "- Dropped in S2: LLM in 3 W.\n"
+        "- _dropped_: lower-case and emphasised\n"
+        "- Dropping nothing else: still counted\n"
+        "\n### Notes\n- counted: same level-2 section\n"
+        "\n## Next\n- not counted\n"
+    )
+    assert validators.differentiator_count(text) == 4
+
+
+@given(st.sampled_from(["Dropped", "**Dropped", "_Dropped", "dropped", "*DROPPED*"]))
+def test_dropped_bullets_are_never_differentiators(word):
+    text = f"## Differentiators\n\n- a\n- b\n- {word} c\n"
+    assert validators.differentiator_count(text) == 2
+
+
 def test_validate_document_mrd_requires_differentiators():
     row = ("MR-001", "n", "s", "Must", "[S2]")
     text = doc("mrd", row)
@@ -275,6 +325,45 @@ def test_benchmark_table():
     bad = good[:3] + ("",) + good[4:10] + ("datasheet", "Unknown")
     issues = validators.validate_tables("docs/competition/benchmarks.md", doc("benchmark", bad))
     assert rules(issues) == ["enum", "required", "source"]
+
+
+_BM = ("BM-09", "OURS", "LLM decode", "Llama", "INT4", "single", "8", "tok/s", "8", "tok/s")
+
+
+@pytest.mark.parametrize(
+    ("product", "source", "ok"),
+    [
+        ("OURS", "WL-01, [A5]", True),
+        ("OURS", "WL-01", True),
+        ("OURS", "MR-007", True),
+        ("OURS", "ADR-0004 [S3]", True),
+        ("OURS", "[S16]", True),
+        ("OURS", "https://example.org/x", True),
+        ("OURS", "target sheet", False),
+        ("OURS", "[A5]", False),
+        ("OURS", "PR-001", False),
+        ("COMP-hailo-10h", "WL-01, [A5]", False),
+        ("COMP-hailo-10h", "MR-007", False),
+        ("BASELINE", "ADR-0001", False),
+        ("COMP-hailo-10h", "[S1]", True),
+    ],
+)
+def test_benchmark_source_accepts_project_ids_on_ours_rows(product, source, ok):
+    row = (_BM[0], product, *_BM[2:], source, "Low")
+    issues = validators.validate_tables("docs/competition/benchmarks.md", doc("benchmark", row))
+    assert (rules(issues) == []) is ok
+    if not ok:
+        assert rules(issues) == ["source"]
+        assert "OURS rows may cite WL-, MR- or ADR- IDs" in issues[0].message
+
+
+@given(
+    st.sampled_from(["WL-01", "WL-16", "MR-007", "MR-1234", "ADR-0004"]),
+    st.sampled_from(["", ", [A5]", " [S16]", ", [A1][S2]"]),
+)
+def test_ours_rows_accept_project_ids_alone_or_with_tags(ref, tags):
+    row = (_BM[0], "OURS", *_BM[2:], f"{ref}{tags}", "Low")
+    assert validators.validate_tables("x/benchmarks.md", doc("benchmark", row)) == ()
 
 
 # ---------------------------------------------------------------- scorecard
@@ -636,10 +725,13 @@ def test_cross_document_scorecard_columns():
 def test_placeholder_issues_find_template_markers_in_prose():
     text = (
         "EXAMPLE figures below.\nfor example, this is fine.\nName: {{product}}\n"
-        "Owner: (placeholder)\nPart <placeholder>\nSee (example) row\n"
+        "Owner: (placeholder)\nPart <placeholder>\nSee (example) row\nSee (EXAMPLE) row\n"
+        "| 0.1 | 2026-12-14 | product owner (example) | First draft |\n"
+        'Gaps: the vendor datasheet gives the NPU power as "TBD" [S4].\n'
+        '| "TBD" | TBD |\n'
     )
     issues = validators.placeholder_issues("docs/business/business-case.md", text)
-    assert [i.line for i in issues] == [1, 3, 4, 5, 6]
+    assert [i.line for i in issues] == [1, 3, 4, 5, 7, 10]
 
 
 @pytest.mark.parametrize(
