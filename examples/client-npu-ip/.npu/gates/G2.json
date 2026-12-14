@@ -1,0 +1,108 @@
+{
+  "gate": "G2",
+  "decision": "pass",
+  "mode": "auto",
+  "reviewer": "example product owner",
+  "decided_at": "2026-12-14T14:53:00Z",
+  "checks": [
+    {
+      "id": "artifacts_exist",
+      "passed": true,
+      "detail": "7 artifacts present"
+    },
+    {
+      "id": "state_valid",
+      "passed": true,
+      "detail": ".npu/state.json matches the schema and every closed gate has its record"
+    },
+    {
+      "id": "docs_versioned",
+      "passed": true,
+      "detail": "6 documents have a control table and revision history"
+    },
+    {
+      "id": "prd_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/prd.md valid"
+    },
+    {
+      "id": "srs_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/srs.md valid"
+    },
+    {
+      "id": "spec_valid",
+      "passed": true,
+      "detail": "docs/product-research/requirements/target-spec-sheet.md, docs/product-research/requirements/power-states.md, docs/product-research/requirements/interfaces.md valid"
+    },
+    {
+      "id": "budget_valid",
+      "passed": true,
+      "detail": "82 budget rows in 19 trees are consistent"
+    },
+    {
+      "id": "trace_complete",
+      "passed": true,
+      "detail": "trace complete (MR 19, PR 21, REQ 63, SPEC 68); warning: uncovered Should/Could MR: MR-016"
+    },
+    {
+      "id": "automotive_requirements",
+      "passed": true,
+      "detail": "automotive profile off"
+    },
+    {
+      "id": "frozen_intact",
+      "passed": true,
+      "detail": "frozen files unchanged (1 hashed)"
+    },
+    {
+      "id": "no_placeholders",
+      "passed": true,
+      "detail": "no placeholders or example rows in 7 documents"
+    }
+  ],
+  "notes": "Auto mode. 11/11 automated checks green. Human-judgement items G2-H1 to H10 confirmed by the example product owner (preset example run): requirement quality sampled; budget closes with stated margins and spec roots matching; power states and interfaces link to REQs with tagged numbers; every Must REQ in a SPEC row; ADR-0001 to ADR-0004 cover pilot fit, pilot shuttle and PDK, number formats and the integration interface; chief architect sign-off line in the spec header; change control accepted (docs/product-research/** changes only through an ECO); workload targets agree with SRS and spec; risks updated to register v0.4; fixed 4x2 tile fit plan with pilot area root 144288 um2 in ADR-0001. MR-016 (Should) uncovered by design, see PRD OI-01.",
+  "freeze": [
+    "docs/product-research/**"
+  ],
+  "frozen_hashes": {
+    "docs/product-research/competition/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/competition/benchmarks.md": "52915f9f76e78e60fcbc8f8fe6ec1582a02a883dd51218ce2ddc40044bc674e4",
+    "docs/product-research/competition/competitive-brief.md": "05aa1d2cfd51b5236d754b84ea22ded3563c3585506f073e04f11e1457cca79b",
+    "docs/product-research/competition/competitors.md": "a16b375f3acef1b9b9b81956f35ba2a9804081654ab99b02425b625ab49be1c9",
+    "docs/product-research/competition/scorecard.md": "89b9443f0acd1c3a6b725532c553e67f1de8ac9e036ced08de2b1f77131e4436",
+    "docs/product-research/concept/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/concept/business-case.md": "b262ffb404fdc2360259b8acde2a710d19060bf9577d4c3e8b234bf9fa3013a9",
+    "docs/product-research/concept/ideation.md": "0041fb2eb71a60e31f65c7cc67285c52a33b175317578fd360b1ad4fb60f4ee5",
+    "docs/product-research/concept/market-model.toml": "b0b711157288445a210eca13a4d62140f9a3b905a47e3da3233aad62a4e1f09f",
+    "docs/product-research/concept/market-sizing.md": "4fac77b63309cf7928255a7465613eda3bce65ab64c70d363ec4249303948b91",
+    "docs/product-research/concept/mrd.md": "c0d4f8d22fb716edac2602137d4aa2660ccc21f3879cb3210061263484184774",
+    "docs/product-research/concept/nre-cost-model.md": "363fd145b40293a120cb5de80dfa50a817f045c17cb863001560f37a01a7188d",
+    "docs/product-research/concept/nre-inputs.toml": "e71f2fdcc7510affc5b36ec73bd8777a316747bbc9f4c0e3b67977c451507877",
+    "docs/product-research/concept/shuttle-scores.toml": "0a15c953d39ed387157545cb83cebeeee3ec5625fa6610eec80a6b250a79207e",
+    "docs/product-research/concept/tile-fit-replica.toml": "23b123448aea225761b69d89ed85a777790fa4b5cf7cb270f5aa03102e6a100d",
+    "docs/product-research/concept/tile-fit.toml": "272d1765f41f747da319a14039e63ea2088dc064243aba4a3c8ce8dd533cda64",
+    "docs/product-research/concept/workload-catalogue.md": "514051918c5e23a07206d6117869374dc7de59f960d9090f139467e419d33d58",
+    "docs/product-research/requirements/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/product-research/requirements/interfaces.md": "4ba0ee4000e5c76d08d9627804170cbf13451a935ad3c6bc5af4a3aa6a57217f",
+    "docs/product-research/requirements/power-states.md": "fcddfd2b60577eebedf2ea8ce44b43144080b37986daf410f16f7c0515c7f844",
+    "docs/product-research/requirements/ppa-budget.md": "3818f4899a400feb371ac1cd193729cfb6e3b5a1d90efd309c82b67cb30ccfe7",
+    "docs/product-research/requirements/prd.md": "b0b407eb66d9cb58d4e7e03a23b3cd595a0b983eeb6a63926f13c030f57111bc",
+    "docs/product-research/requirements/srs.md": "0f9edf723bc9d09c67f31a5b371e7de2898da6e0fcb31d4136ec860cd810da66",
+    "docs/product-research/requirements/target-spec-sheet.md": "069bff8e585fde1120581a15be48ceb0f350520c0ff1a3d6d9d29bb9cd8cdb40",
+    "docs/product-research/requirements/traceability.md": "490038821693b3656e72137f063bdeb2788a78eccf37b68d5b82fd60802200e0"
+  },
+  "doc_versions": {
+    "docs/product-research/requirements/prd.md": "1.0",
+    "docs/product-research/requirements/srs.md": "1.0",
+    "docs/product-research/requirements/ppa-budget.md": "1.0",
+    "docs/product-research/requirements/power-states.md": "1.0",
+    "docs/product-research/requirements/interfaces.md": "1.0",
+    "docs/product-research/requirements/target-spec-sheet.md": "1.0"
+  },
+  "git": {
+    "commit": "827ab066da99ba5d3ab46ecebbdf227f8365fce7",
+    "dirty": false
+  },
+  "tag": "npu/client-npu-ip/G2"
+}

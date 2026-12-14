@@ -17,7 +17,7 @@
   "ci": "github",
   "eda_vendor": "cadence",
   "layout_version": 2,
-  "stage": "S3",
+  "stage": "S4",
   "active": null,
   "gates": {
     "G0": {
@@ -35,10 +35,11 @@
       "frozen_digest": "3af538843b5db0ef5545b0795df5fe7d96681946a7f630aa0a2d734264233d60"
     },
     "G2": {
-      "status": "open",
+      "status": "passed",
       "mode": "auto",
-      "decided_at": null,
-      "record": null
+      "decided_at": "2026-12-14T14:53:00Z",
+      "record": ".npu/gates/G2.json",
+      "frozen_digest": "beaa80d586df2d584de1b101ba6ed651a02a3d62d6fc428d40e3e38fa9b0c459"
     },
     "G3": {
       "status": "open",
@@ -102,7 +103,8 @@
     }
   },
   "frozen": [
-    "docs/product-research/concept/mrd.md"
+    "docs/product-research/concept/mrd.md",
+    "docs/product-research/**"
   ],
   "eco": []
 }
