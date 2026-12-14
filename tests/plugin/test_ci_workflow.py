@@ -72,3 +72,20 @@ def test_example_loop_runs_npu_gate_ci(tmp_path, good_project_v2, bad_project_v2
         ["bash", "-c", script], cwd=work, env=env, capture_output=True, text=True, check=False
     )
     assert failed.returncode == 1
+
+
+def test_workflow_installs_every_dev_dependency():
+    """CI installs the dev extra from pyproject.toml, so no test import is missing.
+
+    Two skill tests parse frontmatter with PyYAML; CI failed while it was absent.
+    """
+    import tomllib
+
+    project = tomllib.loads((PLUGIN_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    dev = project["project"]["optional-dependencies"]["dev"]
+    assert any(dep.lower().startswith("pyyaml") for dep in dev)
+    install = next(
+        line for line in WORKFLOW.read_text(encoding="utf-8").splitlines() if "pip install" in line
+    )
+    for dep in dev:
+        assert f'"{dep}"' in install, dep
