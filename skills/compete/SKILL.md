@@ -1,0 +1,95 @@
+---
+name: compete
+description: Use when the user runs /npu:compete to start or resume S2, competitor analysis - datasheet mining, benchmark normalization, the weighted scorecard, the competitive brief, the agreed differentiators in the MRD, the business-case S2 summary and the risk refresh. Needs G0 passed. Ends with the full G1 check. User-invoked only.
+argument-hint: "[segment: edge|client|datacenter] [--refresh]"
+disable-model-invocation: true
+allowed-tools: Bash(npu-state show *) Bash(npu-state begin *) Bash(npu-state end *) Bash(npu-trace validate *) Bash(npu-gate check *)
+---
+
+# /npu:compete — S2 competitor analysis
+
+## Purpose
+
+Put the competition on one comparable, sourced basis and find where our chip can win: one row per competitor product, benchmark claims normalized to our reference workloads, a weighted scorecard with our target scored honestly, a competitive brief with the gap table, the S1 hypothesis differentiators confirmed or replaced with evidence and agreed in the MRD, the business case updated with the competitive picture, and the risk register refreshed. S2 ends at gate G1 Concept approval. Lead subagent: `npu:competitive-analyst`; accountable: `npu:product-manager`.
+
+**Other SoCs:** same tables; Peak TOPS and TOPS/W become `n/a` or the SoC's headline metric, and benchmarks use the SoC's own use cases.
+
+## Inputs
+
+- Arguments: `$ARGUMENTS` (optional segment focus; `--refresh` re-mines sources even when the files exist).
+- `.npu/state.json` via `npu-state show --json`: profile, PDK, pilot, business model, `as_of` (as-of mode: only sources dated on or before it).
+- `docs/business/workload-catalogue.md` and `docs/business/mrd.md` from S1.
+- Existing `docs/research/*.md` notes, if any.
+
+## Outputs
+
+| Path | Skill | Machine table |
+| --- | --- | --- |
+| `docs/competition/competitors.md` | datasheet-mining | Competitor table |
+| `docs/competition/benchmarks.md` | benchmark-normalization | Benchmark table |
+| `docs/competition/scorecard.md` | competitor-scorecard | Scorecard table and `## Weighted totals` |
+| `docs/competition/competitive-brief.md` | competitor-scorecard | none |
+| `docs/business/mrd.md` (`## Differentiators`, at least three bullets, agreed) | mrd-writer | MRD table |
+| `docs/business/business-case.md` (S2 competitive summary) | business-case | none |
+| `docs/program/risk-register.md` (S1–S2 risks) | risk-register | Risk table |
+
+## Procedure
+
+1. **Show state.** Current harness state, captured when this command loaded:
+
+   !`npu-state show || echo "npu-state show failed - run /npu:init first, or run npu-state show with the Bash tool."`
+
+   If the block shows `command not found`, run `npu-state show` with the Bash tool. If there is no project, stop and suggest `/npu:init`.
+
+2. **Check the entry gate.**
+   1. Run `npu-state begin S2 --command /npu:compete`. A rerun of an interrupted `/npu:compete` resumes. If it refuses, show the reason and stop: S2 needs G0 passed (`/npu:gate G0`); a different active command must finish or be ended (`npu-state end`) first; after G1, S2 is closed and the frozen MRD changes only through an ECO the user approves.
+   2. Run `npu-gate check G1 --partial S1`. If S1 files are missing, ask the user whether to mine competitors now (it does not need the MRD) or finish `/npu:concept` first. Steps 3.2 and 3.3 need the S1 files.
+
+3. **Delegate.** Use the Agent tool with named subagents (not forks) and wait for each result; if one runs in the background, continue only when its report arrives, and do not write its files yourself meanwhile.
+   1. **`npu:competitive-analyst`** (`subagent_type: "npu:competitive-analyst"`). Brief:
+      - Project root, profile and PDK from step 1; user arguments: "$ARGUMENTS".
+      - Artifacts in order: competitors → benchmarks → scorecard with `## Weighted totals` → competitive brief with the gap table and three or more proposed differentiators, each with its evidence. With `--refresh`, re-check every source and date; otherwise update existing files.
+      - Normalize benchmarks to the `WL-` workloads in `docs/business/workload-catalogue.md`; score `OURS` from `MR-` and `WL-` targets only.
+      - As-of mode (`as_of` in the past): only products announced and sources dated on or before `as_of`.
+      - Rules: exact contract §4 headers; `COMP-<vendor>-<product>` IDs; Source and Confidence on every competitor row; `n/a` for unknowns; every number tagged; weights sum to 1.00; run `npu-trace validate <file>` after each file; never run `npu-gate record` or `npu-state begin`/`end`; never edit the MRD.
+      - Report: files written, rows by confidence, validate lines, proposed differentiators with evidence, open questions.
+   2. **`npu:product-manager`** (`subagent_type: "npu:product-manager"`), after the analyst reports. Brief:
+      - Read `docs/competition/competitive-brief.md` and `docs/competition/scorecard.md`.
+      - Differentiators: confirm, sharpen or replace the S1 hypothesis bullets under `## Differentiators` in `docs/business/mrd.md` (at least three bullets, each citing a `COMP-` row, scorecard gap or `[S#]`). If the scorecard shows fewer than three leads for `OURS`, a bullet may rest on an axis outside the scorecard (openness, licensing, ecosystem, availability, supply) or on a lead over a named subset of competitors; say which in the bullet. After the bullets, add one line "Agreed by product-manager on <YYYY-MM-DD> from docs/competition/competitive-brief.md." (S2 accountable).
+      - Add any new `MR-` rows the gaps reveal; run `npu-trace validate docs/business/mrd.md`.
+      - Business case: update `docs/business/business-case.md` with an S2 section: a link to `docs/competition/competitive-brief.md`, the weighted totals copied with their tags from `docs/competition/scorecard.md`, our positioning, and whether S2 changes the S1 recommendation.
+      - Report the business and competitive risks seen in S1 and S2.
+   3. **`npu:program-manager`** (`subagent_type: "npu:program-manager"`), after the product manager reports. Brief: refresh `docs/program/risk-register.md` with the S1–S2 risks from the analyst's and product manager's reports (risk-register skill, step 5), re-rate open risks, and validate the register.
+
+4. **Validate.**
+
+   ```bash
+   npu-trace validate docs/competition/competitors.md docs/competition/benchmarks.md docs/competition/scorecard.md docs/business/mrd.md docs/program/risk-register.md
+   npu-gate check G1
+   ```
+
+   If anything is red, send each failing line to its owner (competition files: competitive analyst; MRD, business case and other `docs/business/` files: product manager; risk register: program manager) and re-run, at most three rounds; then report what is still red.
+
+5. **Close.** Run `npu-state end`. Tell the user: files written; competitor rows by confidence; the differentiators now in the MRD and which rest on axes outside the scorecard; what changed in the business case; new or re-rated risks; the `npu-gate check G1` result. Then suggest `/npu:gate G1` (configured mode, `review` by default) or `/npu:gate G1 --mode approve` for their sign-off. After G1 passes, the MRD is frozen and S3 starts with `/npu:requirements`.
+
+## Quality checks
+
+```bash
+npu-trace validate docs/competition/competitors.md docs/competition/benchmarks.md docs/competition/scorecard.md docs/business/mrd.md docs/program/risk-register.md
+npu-gate check G1
+grep -n -A6 '^## Differentiators' docs/business/mrd.md
+```
+
+## Pitfalls
+
+- Vendor marketing numbers (sparse TOPS, "equivalent" TOPS, best-case power) inflate competitors; record them as reported, flag them, and lower confidence.
+- A scorecard where `OURS` wins every row is a sign of wishful scoring; the gate reviewer checks that `OURS` cites targets.
+- Product data ages quickly; every source needs a date, and `--refresh` should run again before G2 if months have passed.
+- The analyst must not edit the MRD; the product manager owns it.
+- Leaving the business case at its S1 draft hides the competitive result from G1; the S2 section is required.
+- Three differentiators are required even when the scorecard shows fewer leads; do not inflate `OURS` scores to manufacture them, use a stated non-scorecard axis instead.
+
+## References
+
+- Phase 1 interface contract (§2, §3, §4, §6, §10): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md`
+- MLPerf Inference: Edge results: https://mlcommons.org/benchmarks/inference-edge/

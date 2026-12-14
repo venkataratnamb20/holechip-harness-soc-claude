@@ -1,0 +1,149 @@
+"""Behavioural tests for the competitor-scorecard skill files.
+
+They pin the Phase 1 contract (sections 2, 4 and 9) for SKILL.md and its two
+templates: frontmatter, section order, size, the Scorecard header rule, the
+quality-check commands, the non-ML adaptation line, the brief's sections and
+that every file the skill points to exists.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+SKILL = "competitor-scorecard"
+DIR = Path(__file__).resolve().parents[2] / "skills" / SKILL
+SECTIONS = (
+    "Purpose",
+    "Inputs",
+    "Outputs",
+    "Procedure",
+    "Quality checks",
+    "Pitfalls",
+    "References",
+)
+BRIEF_SECTIONS = (
+    "Landscape",
+    "Positioning",
+    "Threats",
+    "KPI gaps vs OURS",
+    "Recommended positioning",
+    "Differentiators for the MRD",
+    "Sources",
+    "Assumptions",
+)
+
+
+def frontmatter(text):
+    """Return the top-level ``key: value`` pairs of the YAML frontmatter."""
+    block = text.split("---\n", 2)[1]
+    pairs = (line.split(":", 1) for line in block.splitlines() if re.match(r"^[a-z-]+:", line))
+    return {key.strip(): value.strip().strip('"') for key, value in pairs}
+
+
+@pytest.fixture(scope="module")
+def skill_text():
+    return (DIR / "SKILL.md").read_text(encoding="utf-8")
+
+
+def test_frontmatter_follows_contract(skill_text):
+    meta = frontmatter(skill_text)
+    assert meta["name"] == SKILL
+    assert meta["description"].startswith("Use when")
+    assert len(meta["description"]) <= 1024
+    assert meta["paths"] == "docs/competition/scorecard.md, docs/competition/competitive-brief.md"
+
+
+def test_sections_in_contract_order_and_size(skill_text):
+    headings = re.findall(r"^## (.+)$", skill_text, flags=re.MULTILINE)
+    assert [h for h in headings if h in SECTIONS] == list(SECTIONS)
+    assert len(skill_text.splitlines()) < 500
+
+
+def test_outputs_quality_checks_and_adaptation(skill_text):
+    for path in ("docs/competition/scorecard.md", "docs/competition/competitive-brief.md"):
+        assert path in skill_text
+    assert "| Criterion | Weight |" in skill_text
+    assert "## Weighted totals" in skill_text
+    assert "## Differentiators" in skill_text
+    assert "quadrantChart" in skill_text
+    assert "npu-trace validate docs/competition/scorecard.md" in skill_text
+    assert "npu-gate check G1" in skill_text
+    assert "scripts/scorecard.py" in skill_text
+    assert "non-ML SoC" in skill_text
+    for value in ("1.00", "0.85", "0.70"):
+        assert value in skill_text
+
+
+def test_every_referenced_skill_file_exists(skill_text):
+    referenced = set(re.findall(r"\$\{CLAUDE_SKILL_DIR\}/([\w./-]+)", skill_text))
+    assert referenced
+    for relative in referenced:
+        assert (DIR / relative).is_file(), relative
+
+
+def test_scorecard_template_header_and_example_marking():
+    text = (DIR / "templates" / "scorecard.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    start = lines.index(next(line for line in lines if line.startswith("| Criterion | Weight |")))
+    header = lines[start]
+    products = [cell.strip() for cell in header.strip("|").split("|")][2:]
+    assert products[-1] == "OURS"
+    assert all(re.fullmatch(r"COMP-[a-z0-9]+(?:-[a-z0-9]+)*", p) for p in products[:-1])
+    body = lines[start + 2 :]
+    rows = body[: next(i for i, line in enumerate(body) if not line.startswith("|"))]
+    assert rows and all("(EXAMPLE)" in row for row in rows)
+    assert "## Sources" in text and "## Assumptions" in text
+    assert "npu plugin research" not in text
+
+
+def test_criteria_sets_beyond_llm_are_documented(skill_text):
+    method = (DIR / "references" / "scoring-method.md").read_text(encoding="utf-8")
+    for name in ("LLM decoder", "Vision/CNN", "Always-on tiny ML", "MCU/root of trust"):
+        assert name in method, name
+        assert name.casefold() in skill_text.casefold(), name
+    for criterion in ("CoreMark/MHz", "crypto throughput", "certification"):
+        assert criterion.casefold() in method.casefold(), criterion
+    assert "Embedded weight" in method
+    assert "only the project's own" in skill_text.casefold()
+
+
+def test_profile_column_naming_rule_is_stated(skill_text):
+    template = (DIR / "templates" / "scorecard.md").read_text(encoding="utf-8")
+    for text in (skill_text, template):
+        assert "<Profile> weight" in text
+        assert "Embedded weight" in text
+        assert "Weight column stands for" in text
+
+
+def test_brief_template_sections_in_order():
+    text = (DIR / "templates" / "competitive-brief.md").read_text(encoding="utf-8")
+    headings = re.findall(r"^## (.+)$", text, flags=re.MULTILINE)
+    assert [h for h in headings if h in BRIEF_SECTIONS] == list(BRIEF_SECTIONS)
+    assert "quadrantChart" in text
+    differentiators = text.split("## Differentiators for the MRD", 1)[1].split("\n## ", 1)[0]
+    bullets = re.findall(r"^- .*$", differentiators, flags=re.MULTILINE)
+    assert len(bullets) >= 3 and all("EXAMPLE" in bullet for bullet in bullets)
+    table_rows = [
+        line
+        for line in text.splitlines()
+        if line.startswith("| ")
+        and not line.startswith(("| Criterion |", "| Threat |", "| KPI |", "| ---"))
+    ]
+    assert table_rows and all("EXAMPLE" in row for row in table_rows)
+
+
+def test_plugin_files_are_referenced_through_the_plugin_root():
+    plugin_paths = re.compile(r"docs/dev/|docs/PLAN\.md|docs/research/competition/")
+    for path in [DIR / "SKILL.md", *DIR.glob("references/*.md"), *DIR.glob("templates/*.md")]:
+        text = path.read_text(encoding="utf-8")
+        for match in plugin_paths.finditer(text):
+            assert text[: match.start()].endswith("${CLAUDE_PLUGIN_ROOT}/"), path.name
+
+
+def test_references_are_dated_and_cite_sources():
+    for path in (DIR / "references").glob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        assert re.search(r"20\d\d-\d\d-\d\d", text), path.name

@@ -1,0 +1,67 @@
+# EXAMPLE scoring file for scripts/score_options.py (shuttle-selection skill).
+#
+# Copy to docs/business/shuttle-scores.toml and replace every value. Weights
+# are tagged judgements that sum to one; each option scores every criterion
+# with a whole number on the scale (1 to 5 by default) and names the tag behind
+# its scores. An option that fails a hard constraint (for example its deadline
+# is before the GDS-ready date, relative to as_of) gets excluded = "reason":
+# it is scored but not ranked. For an FPGA pilot, score FPGA boards the same way.
+#
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/score_options.py" docs/business/shuttle-scores.toml
+
+[tags]
+A2 = "EXAMPLE: criterion weights agreed by the product manager and program manager; they sum to one."
+A3 = "EXAMPLE: scores of 1 to 5 per criterion, judged from the comparison table."
+
+[[criterion]]
+name = "Deadline fit"
+weight = { value = 0.25, tag = "A2" }
+
+[[criterion]]
+name = "Area fit"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Cost per useful mm2"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Packaging and boards"
+weight = { value = 0.15, tag = "A2" }
+
+[[criterion]]
+name = "Terms"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "Programme risk"
+weight = { value = 0.10, tag = "A2" }
+
+[[criterion]]
+name = "PDK fit"
+weight = { value = 0.10, tag = "A2" }
+
+[[option]]
+id = "A"
+name = "EXAMPLE: Tiny Tapeout TTIHP27a"
+tag = "A3"
+scores = { "Deadline fit" = 5, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 5, "Terms" = 3, "Programme risk" = 4, "PDK fit" = 5 }
+
+[[option]]
+id = "B"
+name = "EXAMPLE: IHP Free MPW (IHP-Open-DesignLib)"
+tag = "A3"
+scores = { "Deadline fit" = 2, "Area fit" = 4, "Cost per useful mm2" = 5, "Packaging and boards" = 2, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 5 }
+
+[[option]]
+id = "C"
+name = "EXAMPLE: Europractice IHP SG13G2 open-source MPW"
+tag = "A3"
+scores = { "Deadline fit" = 2, "Area fit" = 4, "Cost per useful mm2" = 3, "Packaging and boards" = 2, "Terms" = 4, "Programme risk" = 4, "PDK fit" = 5 }
+
+[[option]]
+id = "D"
+name = "EXAMPLE: wafer.space GF180MCU Run 3"
+tag = "A3"
+scores = { "Deadline fit" = 1, "Area fit" = 2, "Cost per useful mm2" = 3, "Packaging and boards" = 2, "Terms" = 3, "Programme risk" = 3, "PDK fit" = 1 }
+excluded = "different PDK from the project and no published dates"

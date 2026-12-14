@@ -1,0 +1,56 @@
+# EXAMPLE assumptions file for scripts/market_model.py.
+#
+# Copy to docs/business/market-model.toml and replace every value. The [S#]
+# figures below are real published numbers (retrieved 2026-12-13) used to show
+# the format; every [A#] value is an illustrative EXAMPLE, not a forecast.
+#
+# Rules (checked by the script):
+#   - every number is { value = ..., tag = "S#" | "A#" }, and every tag is
+#     described in [tags]; copy the same descriptions into the ## Sources and
+#     ## Assumptions sections of docs/business/market-sizing.md
+#   - attach_rate, serviceable_share, obtainable_share and scope_share are
+#     fractions between 0 and 1
+#   - money values are in meta.currency for meta.year
+#
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/market_model.py" docs/business/market-model.toml
+
+[meta]
+currency = "USD"
+year = 2026
+max_ratio = { value = 3.0, tag = "A11" }   # allowed factor between bottom-up and top-down TAM
+
+[tags]
+S1 = "Gartner press release, 28 Aug 2025: AI PC shipments forecast 143,113 thousand units in 2026. https://www.gartner.com/en/newsroom/press-releases/2025-08-28-gartner-says-artificial-intelligence-pcs-will-represent-31-percent-of-worldwide-pc-market-by-the-end-of-2025"
+S2 = "MarketsandMarkets press release (mid-2025): edge AI hardware market USD 26.14 B in 2025, USD 58.90 B by 2030 (CPU, GPU, ASIC; all devices). https://www.marketsandmarkets.com/PressReleases/edge-ai-hardware.asp"
+A1 = "EXAMPLE: share of AI PCs that would add a companion NLP accelerator module."
+A2 = "EXAMPLE: module ASP to the OEM."
+A3 = "EXAMPLE: share of TAM reachable with an M.2/PCIe module (form factor, OS driver support)."
+A4 = "EXAMPLE: share of SAM a new entrant wins by year 3."
+A5 = "EXAMPLE: client and edge SoCs shipped per year whose makers license NPU IP."
+A6 = "EXAMPLE: share of those SoCs that need a transformer-capable NPU block."
+A7 = "EXAMPLE: IP royalty per unit (ASP for an IP business model)."
+A8 = "EXAMPLE: share of the S2 edge AI hardware scope (CPU/GPU/ASIC, all devices) that matches our TAM definition; replace with a sourced split. Note S2 is a 2025 value used against 2026 units."
+A9 = "EXAMPLE: share of IP TAM serviceable (licensees on the process nodes and buses we support)."
+A10 = "EXAMPLE: share of IP SAM won by year 3."
+A11 = "Method setting: the bottom-up TAM may differ from a comparable top-down figure by up to this factor before the gap must be explained."
+
+[[segment]]
+name = "AI PC companion NLP module (EXAMPLE)"
+units = { value = 143113000, tag = "S1" }
+attach_rate = { value = 0.01, tag = "A1" }
+asp = { value = 40.0, tag = "A2" }
+serviceable_share = { value = 0.4, tag = "A3" }
+obtainable_share = { value = 0.05, tag = "A4" }
+
+[[segment]]
+name = "Client SoC transformer NPU IP (EXAMPLE)"
+units = { value = 50000000, tag = "A5" }
+attach_rate = { value = 0.05, tag = "A6" }
+asp = { value = 0.5, tag = "A7" }
+serviceable_share = { value = 0.3, tag = "A9" }
+obtainable_share = { value = 0.1, tag = "A10" }
+
+[[top_down]]
+label = "Edge AI hardware 2025 (MarketsandMarkets)"
+value = { value = 26140000000, tag = "S2" }
+scope_share = { value = 0.002, tag = "A8" }

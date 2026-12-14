@@ -1,0 +1,48 @@
+# EXAMPLE assumptions file for scripts/market_model.py in adoption mode.
+#
+# Use adoption mode when the business model (npu-state show --json:
+# business_model) is open-source, academic or internal, so there is no unit
+# revenue. The chain counts adopters instead of money:
+#   TAM = base population x adoption rate; SAM = TAM x serviceable share;
+#   SOM = SAM x obtainable share.
+# value_per_unit is optional: the licence, royalty or kit cost an adopter avoids
+# (displaced value). Give it on every segment or on none. Do not use asp here.
+#
+# Every value below is an illustrative EXAMPLE assumption: replace each one,
+# source what you can ([S#]) and explain the rest ([A#]). A value may carry
+# a list of tags when a source and an assumption both stand behind it.
+#
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/market_model.py" docs/business/market-model.toml
+
+[meta]
+currency = "USD"
+year = 2026
+mode = "adoption"
+unit_label = "adopting teams"
+
+[tags]
+A1 = "EXAMPLE: university courses per year that teach digital chip design and could tape out a class project."
+A2 = "EXAMPLE: growth from the last count the team found to the model year."
+A3 = "EXAMPLE: share of those courses that would adopt an open teaching SoC."
+A4 = "EXAMPLE: licence or teaching-kit cost a course avoids by using the open design (displaced value)."
+A5 = "EXAMPLE: share of adopters able to use the open PDK and tools (serviceable)."
+A6 = "EXAMPLE: share of serviceable adopters reached by year 3 (obtainable)."
+A7 = "EXAMPLE: open-source and start-up teams per year starting a small SoC."
+A8 = "EXAMPLE: share of those teams that would reuse an open SoC platform."
+A9 = "EXAMPLE: share reached by year 3 through community channels."
+
+[[segment]]
+name = "University chip-design courses (EXAMPLE)"
+units = { value = 500, tag = ["A1", "A2"] }
+attach_rate = { value = 0.2, tag = "A3" }
+value_per_unit = { value = 2000, tag = "A4" }
+serviceable_share = { value = 0.5, tag = "A5" }
+obtainable_share = { value = 0.2, tag = "A6" }
+
+[[segment]]
+name = "Open-source and start-up SoC teams (EXAMPLE)"
+units = { value = 1000, tag = "A7" }
+attach_rate = { value = 0.1, tag = "A8" }
+value_per_unit = { value = 2000, tag = "A4" }
+serviceable_share = { value = 0.5, tag = "A5" }
+obtainable_share = { value = 0.1, tag = "A9" }

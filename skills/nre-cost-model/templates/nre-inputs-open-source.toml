@@ -1,0 +1,109 @@
+# EXAMPLE inputs file for scripts/nre_model.py: an open-source or academic
+# project with an FPGA pilot, a recurring yearly course shuttle and no unit
+# revenue (business_model = open-source or academic in npu-state show --json).
+#
+# Copy to docs/business/nre-inputs.toml and replace every value. S1 is a
+# published price (re-verify with the shuttle-selection skill); every [A#]
+# value is an illustrative EXAMPLE.
+#
+# What this file shows:
+#   - kind = "fpga": board and tools, no mask or shuttle cost (the script notes
+#     any Silicon line in an fpga or none scenario)
+#   - rounds plus per_round = true: lines that repeat every round (tiles, dev
+#     kits), next to one-off lines (course preparation)
+#   - [scenario.adoption]: cost per adopter instead of a break-even volume
+#
+# Run:  python3 "${CLAUDE_SKILL_DIR}/scripts/nre_model.py" docs/business/nre-inputs.toml
+
+[meta]
+currency = "USD"
+
+[tags]
+S1 = "Tiny Tapeout customer FAQ, last updated 29 Sep 2025: IHP shuttle TTIHP25b at EUR 50 per tile and EUR 100 per dev kit; IHP chips are on loan and cannot be sold. https://docs.google.com/document/d/12KPutDPBst7FF0ncB1qyxErDYeATmXoQLGjRq38dfjU/mobilebasic"
+A1 = "EXAMPLE: FPGA boards for the prototype and for the maintainers' CI."
+A2 = "EXAMPLE: price of one FPGA development board."
+A3 = "EXAMPLE: open-source flow (Yosys, nextpnr, Verilator, cocotb): zero licence cost."
+A4 = "EXAMPLE: months of CI compute."
+A5 = "EXAMPLE: monthly CI compute cost."
+A6 = "EXAMPLE: people-months to bring the design up on the FPGA and publish it."
+A7 = "EXAMPLE: fully loaded cost per person-month; for an academic team, the funded rate."
+A8 = "EXAMPLE: contingency."
+A9 = "EXAMPLE: teams expected to adopt the open design, from the adoption SOM in market sizing."
+A10 = "EXAMPLE: yearly course rounds funded over the grant."
+A11 = "EXAMPLE: Tiny Tapeout tiles per course round (one class project)."
+A12 = "EXAMPLE: dev kits per course round."
+A13 = "EXAMPLE: one-off people-months to prepare the course material and the tile template."
+A14 = "EXAMPLE: student teams taping out over all rounds."
+A15 = "EXAMPLE: EUR to USD exchange rate on the decision date; cite the rate you use."
+
+[fx]
+EUR = { value = 1.1, tag = "A15" }
+
+# --- Scenario 1: FPGA pilot (no tape-out) ----------------------------------------------
+[[scenario]]
+id = "pilot-fpga"
+kind = "fpga"
+name = "FPGA prototype of the open design (EXAMPLE)"
+contingency = { value = 0.2, tag = "A8" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "EXAMPLE: FPGA development boards"
+  quantity = { value = 2, tag = "A1" }
+  unit_cost = { value = 1000, tag = "A2" }
+
+  [[scenario.line]]
+  category = "EDA tools"
+  item = "EXAMPLE: Open-source FPGA and simulation flow"
+  quantity = { value = 1, tag = "A3" }
+  unit_cost = { value = 0, tag = "A3" }
+
+  [[scenario.line]]
+  category = "Compute"
+  item = "EXAMPLE: CI compute (months)"
+  quantity = { value = 12, tag = "A4" }
+  unit_cost = { value = 100, tag = "A5" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "EXAMPLE: FPGA bring-up and publication (people-months)"
+  quantity = { value = 12, tag = "A6" }
+  unit_cost = { value = 8000, tag = "A7" }
+
+  [scenario.adoption]
+  label = "adopting team"
+  count = { value = 15, tag = "A9" }
+
+# --- Scenario 2: yearly course rounds on an open shuttle -------------------------------
+[[scenario]]
+id = "course-rounds-tt"
+kind = "open-shuttle"
+name = "Yearly course tape-outs on Tiny Tapeout (EXAMPLE)"
+contingency = { value = 0.2, tag = "A8" }
+rounds = { value = 3, tag = "A10" }
+
+  [[scenario.line]]
+  category = "Silicon"
+  item = "EXAMPLE: Tiny Tapeout tiles for the class project"
+  currency = "EUR"
+  per_round = true
+  quantity = { value = 8, tag = "A11" }
+  unit_cost = { value = 50, tag = "S1" }
+
+  [[scenario.line]]
+  category = "Boards"
+  item = "EXAMPLE: Tiny Tapeout dev kits"
+  currency = "EUR"
+  per_round = true
+  quantity = { value = 2, tag = "A12" }
+  unit_cost = { value = 100, tag = "S1" }
+
+  [[scenario.line]]
+  category = "People"
+  item = "EXAMPLE: Course and tile-template preparation (people-months)"
+  quantity = { value = 6, tag = "A13" }
+  unit_cost = { value = 8000, tag = "A7" }
+
+  [scenario.adoption]
+  label = "student team"
+  count = { value = 30, tag = "A14" }
