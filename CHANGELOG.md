@@ -2,6 +2,26 @@
 
 All notable changes to the `npu` plugin. Versions follow [Semantic Versioning](https://semver.org/); the version is the same in `pyproject.toml`, `lib/npu_harness/__init__.py` and every tool's manifest.
 
+## 0.4.0 — 2026-12-15
+
+Datasheets that agents can download, read and cite, with no software to install.
+
+### Added
+
+- `npu-source`, the fifth CLI: `fetch` downloads a datasheet, paper or page into the project's source pack (`docs/research/sources/`), `add` records a file the user saved from a browser, `text` and `find` read it page by page, `list` and `check` keep it honest. `sources.toml` records URL, date and SHA-256 and is committed; the files are not (the harness `.gitignore` keeps them out).
+- A PDF reader in the standard library (`lib/npu_harness/pdfobjects.py`, `pdfcrypt.py`, `pdffonts.py`, `pdftext.py`). It handles object streams, xref streams, all common filters, RC4 and AES encryption that opens without a password, standard encodings, glyph names, ToUnicode CMaps and Type0 fonts, and a layout pass that keeps table columns. It warns about scanned pages and fonts without a character map. Unmapped glyphs print as U+FFFD instead of vanishing, so a number is never silently changed.
+- The `sources` MCP server (`npu-source mcp`, `lib/npu_harness/mcp_source.py`, standard library only): tools `fetch`, `add`, `read`, `find`, `list` and `check` over stdio, so agents download and read PDFs without shell access. `read` stops at a page boundary and names the next pages; tool errors come back as results the model can act on. Declared for Claude Code (`.mcp.json`), Codex (`.codex-plugin/mcp.json`) and Cursor (`.cursor-plugin/mcp.json`); `plugin_health.py` checks every MCP config.
+- `/npu:sources`: plans the key documents for the current stage, downloads them, lists the ones a site refused with the command to add them by hand, and checks the pack. Also runs single operations (`fetch`, `add`, `find`, `read`, `list`, `check`).
+- The `pdf-reading` skill: pick a reader (MCP tools, then the CLI), find before reading, read values with their conditions, handle scanned pages and unmapped glyphs, cite `[S#] p. N`. The competitive analyst and the research librarian preload it.
+- The source-pack guide (`skills/datasheet-mining/references/source-pack.md`): plan the pack, download, what to do when a site refuses, read, cite by page, keep.
+- An agent eval suite for `claude plugin eval` in `evals/plugin/` (four cases with free graders, compared with a no-plugin baseline) and its consistency tests.
+- `evals/pdf_extraction.py` and [the PDF evaluation](evals/reports/pdf-extraction/report.md): on 18 real datasheets (714 pages), mean token recall 0.989, precision 0.993 and number recall 0.978 against poppler's pdftotext.
+
+### Changed
+
+- datasheet-mining, `/npu:compete`, `/npu:research`, the competitive analyst and the research librarian download primary sources with `npu-source`, cite the page and never install software to read a PDF; they report every refused download so the user can save it and run `npu-source add`. High confidence needs a value read from a cited page of the source pack.
+- The project templates (`CLAUDE.md`, `AGENTS.md`, `.gitignore`) and the Cursor/Antigravity rule describe the source pack.
+
 ## 0.3.0 — 2026-12-14
 
 Multi-tool support, laid out like ECC: one source of skills, agents, rules and hooks, with one manifest per tool.

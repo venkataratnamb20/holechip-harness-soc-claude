@@ -21,7 +21,8 @@ skills/<name>/templates/        # artifact templates owned by that skill
 skills/<name>/references/       # long reference material (optional)
 skills/<name>/scripts/          # helper scripts (Python, stdlib only)
 hooks/hooks.json
-scripts/cli/npu-state  npu-gate  npu-guard  npu-trace   # Python launchers (no top-level bin/: claude.ai refuses it)
+.mcp.json                       # the sources MCP server (npu-source mcp); .codex-plugin/mcp.json and .cursor-plugin/mcp.json for Codex and Cursor
+scripts/cli/npu-state  npu-gate  npu-guard  npu-trace  npu-source   # Python launchers (no top-level bin/: claude.ai refuses it)
 lib/npu_harness/*.py            # shared library, stdlib only, Python >= 3.11
 config/gates.toml               # default gate definitions
 schemas/*.schema.json           # JSON Schemas (documentation and validation)
@@ -52,6 +53,7 @@ Templates live with the skill that owns them (`${CLAUDE_SKILL_DIR}/templates/...
 | `risk_register` | `docs/program/risk-register.md` | same | `risk-register` | any | Risk table |
 | — | `docs/decisions/ADR-NNNN-<slug>.md` | same | `decision-record` | any | none |
 | — | `docs/research/<slug>.md` | same | `/npu:research` | any | none |
+| — | `docs/research/sources/sources.toml` plus the downloaded files and their `.txt` text (only `sources.toml` is committed) | same | `npu-source` | any | TOML `[[source]]` tables |
 | `ideation` | `docs/product-research/concept/ideation.md` | `docs/business/ideation.md` | `product-ideation` | S1 | Idea table |
 | `market_sizing` | `docs/product-research/concept/market-sizing.md` | `docs/business/market-sizing.md` | `market-sizing` | S1 | none (evidence-tagged numbers) |
 | `workloads` | `docs/product-research/concept/workload-catalogue.md` | `docs/business/workload-catalogue.md` | `nlp-workload-catalogue` | S1 | Workload table |
@@ -268,6 +270,7 @@ All CLIs: `--project-dir DIR` (default: `$CLAUDE_PROJECT_DIR`, else the nearest 
 | `npu-trace validate [PATH ...] [--json] [--hook]` | Validate the machine tables of the given files (default: all Phase 1 files of the project's layout that are present). A relative PATH is read from the current directory when it exists there, else from the project root (so `examples/<name>/docs/…` from the repo root and `docs/…` with `--project-dir` both work). In layout 2 the versioned documents also get `versioning` warnings. Every document gets `dangling-reference` warnings for IDs it cites, prose included, that no project document defines (§4, "Cited IDs"). Errors fail; warnings are reported with level `warning` and never fail a gate (SRS title without a `[Pilot]`/`[Prod]`/`[Both]` prefix, SPEC number outside 001–499 and 501–999, budget Metric not `<Quantity> (pilot\|production)`, benchmark ID not `BM-NN`, scorecard `COMP-` column missing from `competitors.md`). `--hook` (PostToolUse `Write\|Edit`): validate only if the touched file is under the layout's document folders (`docs/product-research/` in layout 2; `docs/business/`, `docs/competition/` or `docs/requirements/` in layout 1); on errors print `{"decision": "block", "reason": "<errors>"}` so Claude fixes them. |
 | `npu-trace matrix [--write] [--json]` | Build MR → PR → REQ → SPEC; list dangling references, uncovered MRs and orphan SPEC rows; `--write` writes the layout's `traceability.md`. Exit 1 on dangling references or uncovered `Must` MRs, or when a trace document is unreadable. IDs cited anywhere in the project's documents that do not exist are listed as warnings (`warning: dangling reference in prose: <path>:<line> cites <ID>, …` on stderr; `cited_dangling: [{"path", "line", "ref", "defined_in"}]` in JSON); they change neither the exit code nor the written matrix. |
 | `npu-trace evidence [PATH ...] [--strict] [--json]` | Lint prose for numbers without an `[S#]`/`[A#]` tag or a trace ID (§4, "Evidence tags"); PATH as for `validate` (default: every Phase 1 document present). One `evidence` warning per line (`<path>:<line>: warning: [evidence] N untagged numbers: <line>`), then `N files checked, M numeric prose lines, K without an evidence tag or a trace ID.` Exit 0 (warnings), or 1 with `--strict` when K > 0; an unreadable file is an error (exit 1). JSON: `{"ok", "strict", "files", "numeric_lines", "untagged_lines", "issues": [{"path", "line", "rule", "message", "severity"}]}`. |
+| `npu-source fetch URL [--name N] [--title T] [--engine auto\|builtin\|pdftotext] [--date YYYY-MM-DD] [--json]` / `npu-source add FILE --url URL [...]` / `npu-source text NAME\|PATH [--pages N\|A-B] [--write]` / `npu-source find REGEX [NAMES] [-i] [--json]` / `npu-source list [--json]` / `npu-source check` | The project's source pack in `docs/research/sources/`. `fetch` downloads http(s) (at most 50 MB), refuses a web page where a PDF was expected (login or cookie wall) and prints what to do (`npu-source add <saved file> --url <url>`); `add` records a file the user saved. Both store the file and its text (`--- page N ---` markers; PDFs read by `lib/npu_harness/pdftext.py`, standard library only, or pdftotext with `--engine pdftotext`) and update `sources.toml` (name, title, url, final_url, file, text, sha256, bytes, pages, content_type, engine, retrieved, warnings), then print the `[S#]` citation line. Warnings: pages with no text layer; pages where ≥ 10 or > 5 % of glyphs have no Unicode mapping (shown as U+FFFD; Wingdings and Webdings not counted). `find` prints `<name> p.<N>: <line>` and exits 1 when nothing matches, 2 for an invalid pattern. `check` exits 1 when a file is missing, changed or has no text, with the command that restores it. Never needs the network except for `fetch`. `npu-source mcp` serves the same six operations as MCP tools over stdio (`lib/npu_harness/mcp_source.py`; tools `fetch`, `add`, `read` = `text`, `find`, `list`, `check`, each with an optional `project_dir`; `read` clipped at a page boundary, default 40,000 characters; tool failures are results with `isError: true`, unknown tools and malformed requests are JSON-RPC errors; protocol versions 2024-11-05 to 2025-11-25). |
 
 ## 8. Phase 1 subagents
 
@@ -275,12 +278,12 @@ All CLIs: `--project-dir DIR` (default: `$CLAUDE_PROJECT_DIR`, else the nearest 
 | --- | --- | --- | --- |
 | `cad-engineer` | sonnet | harness-setup, eda-env-doctor | S0 lead |
 | `product-manager` | opus | product-ideation, market-sizing, nlp-workload-catalogue, nre-cost-model, business-case, mrd-writer | S1 lead |
-| `competitive-analyst` | sonnet | datasheet-mining, benchmark-normalization, competitor-scorecard | S2 lead |
+| `competitive-analyst` | sonnet | datasheet-mining, benchmark-normalization, competitor-scorecard, pdf-reading | S2 lead |
 | `requirements-engineer` | sonnet | prd-writer, system-requirements-spec, traceability-matrix, interface-spec, power-state-spec | S3 lead |
 | `chief-architect` | opus | ppa-budget, target-spec-sheet, decision-record | Accountable for S3; owns the PPA budget and spec sheet numbers |
 | `program-manager` | sonnet | gate-review, risk-register, status-report | Gates, risks, status |
 | `gate-reviewer` | opus | gate-review, traceability-matrix | Independent gate reviews; reads evidence only |
-| `research-librarian` | sonnet | datasheet-mining | Cited research notes |
+| `research-librarian` | sonnet | datasheet-mining, pdf-reading | Cited research notes |
 
 Agent files: frontmatter `name`, `description`, `model`, `skills` (list); optional `tools`, `memory: project` (chief-architect only). No `hooks`, `mcpServers` or `permissionMode` (plugin agents ignore them). Commands delegate to them as `npu:<name>`.
 
@@ -303,7 +306,7 @@ Each stage command (`init`, `concept`, `compete`, `requirements`) follows the sa
 4. Validate: `npu-trace validate` and `npu-gate check <G#>` (or `--partial`); fix and repeat until green or report what is still red.
 5. Close: `npu-state end`; tell the user to run `/npu:gate G<n>` (review or approve mode) or run it directly in `auto` mode.
 
-Utility commands in Phase 1: `stage`, `status`, `next`, `gate`, `trace`, `risk`, `research`, `review`, `doctor`.
+Utility commands in Phase 1: `stage`, `status`, `next`, `gate`, `trace`, `risk`, `research`, `sources`, `review`, `doctor`.
 
 ## 11. Python conventions (lib, bin, scripts, evals)
 
