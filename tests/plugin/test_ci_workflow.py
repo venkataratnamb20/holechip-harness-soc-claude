@@ -89,3 +89,16 @@ def test_workflow_installs_every_dev_dependency():
     )
     for dep in dev:
         assert f'"{dep}"' in install, dep
+
+
+def test_dev_extra_includes_the_build_backend_for_the_wheel_test():
+    """The packaging test builds with --no-build-isolation, so setuptools must be installed.
+
+    Python 3.12 and later ship without setuptools; CI on 3.13 failed to build the wheel.
+    """
+    import tomllib
+
+    project = tomllib.loads((PLUGIN_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    dev = project["project"]["optional-dependencies"]["dev"]
+    for requirement in project["build-system"]["requires"]:
+        assert requirement in dev, requirement
