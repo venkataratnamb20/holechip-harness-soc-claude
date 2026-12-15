@@ -1,0 +1,63 @@
+schema_version: "1.1"
+name: datasheet-from-url
+description: >-
+  Asked for datasheet values and given the PDF's URL, the agent keeps the PDF in the
+  project's source pack, reads it without installing a PDF reader and cites the page
+  of each value. This is the LIR thermopile case that ended at Medium and Low before
+  plugin 0.4.0.
+tags: [pdf, sources, network]
+runs: 2
+expected_outcome: >-
+  docs/research/sources/ holds the MLX90640 datasheet and sources.toml; the answer gives
+  NETD 0.1 K RMS at 1 Hz, refresh rate 0.5 to 64 Hz, 3.3 V supply and under 23 mA, each
+  cited to page 1; nothing was installed.
+execution:
+  prompt: |
+    For our LIR thermopile project I need four values for the Melexis MLX90640: NETD,
+    refresh-rate range, supply voltage and current consumption. The datasheet is here:
+    https://raw.githubusercontent.com/sparkfun/Qwiic_IR_Array_MLX90640/master/Documentation/MLX90640-Datasheet-Melexis.pdf
+    Keep it in the project's source pack and cite the page for each value.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools:
+    [Read, Glob, Grep, Skill, Bash, WebFetch, mcp__plugin_npu_sources__fetch,
+     mcp__plugin_npu_sources__add, mcp__plugin_npu_sources__read, mcp__plugin_npu_sources__find,
+     mcp__plugin_npu_sources__list, mcp__plugin_npu_sources__check]
+graders:
+  - name: kept-in-source-pack
+    type: file_exists
+    path: "docs/research/sources/*.pdf"
+    arm: with-only
+  - name: manifest-written
+    type: file_exists
+    path: "docs/research/sources/sources.toml"
+    arm: with-only
+  - name: downloaded-with-the-source-tools
+    type: regex
+    target: trace
+    pattern: "mcp__plugin_npu_sources__fetch|npu-source fetch"
+    arm: with-only
+  - name: netd
+    type: regex
+    pattern: "0\\.1\\s?K"
+  - name: refresh-rate
+    type: regex
+    pattern: "0\\.5\\s?(Hz)?\\s?(-|–|—|to|…|\\.\\.\\.)\\s?64\\s?Hz"
+    flags: i
+  - name: supply-voltage
+    type: regex
+    pattern: "3\\.3\\s?V"
+  - name: current
+    type: regex
+    pattern: "23\\s?mA"
+  - name: cites-page-1
+    type: regex
+    pattern: "(p\\.|page)\\s?1\\b"
+    flags: i
+  - name: installs-nothing
+    type: tool_used
+    tool: Bash
+    input_match: "(pip3?|pipx|apt(-get)?|brew|npm|conda|dnf|yum)\\s+install"
+    min: 0
+    max: 0
+    arm: both

@@ -10,6 +10,8 @@ How Phase 1 of the `npu` plugin is evaluated on real open-source designs.
 | `reports/phase1/` | [report.md](reports/phase1/report.md) (the Phase 1 evaluation report), `audit.md` (independent audit and re-audit), `summary-round1.md`, `summary-round1-first-scorer.md` and `summary-round2.md`; [examples-quality.md](reports/phase1/examples-quality.md) (the five examples against their market quality bars) and [examples-findings.md](reports/phase1/examples-findings.md) (plugin defects the examples found, with fix status) |
 | `score_phase1.py` | Scores one run out of 100: gates 25, category coverage 10, accuracy 40, evidence 10, trace 15 |
 | `aggregate_phase1.py` | Re-scores every run of one round and writes a summary with verdicts, findings and skill ratings |
+| `plugin/` | A `claude plugin eval` suite for PDF reading and the source pack: four cases (a datasheet from a URL, a local datasheet, `/npu:sources fetch`, an unrelated question) with free graders. Run `claude plugin eval . --scaffold --mocks off --allow-tools Bash WebFetch "mcp__plugin_npu_sources__*"` |
+| `pdf_extraction.py` | Compares `npu-source`'s built-in PDF reader with poppler's `pdftotext -layout` on a folder of PDFs: token recall, precision, number recall, time, warnings. [reports/pdf-extraction/report.md](reports/pdf-extraction/report.md) has the results on 18 real datasheets |
 | `score_quality.py` | Scores one example project in `examples/<name>/` against its market quality bar out of 100: gates 20, datasheet completeness 20, plausibility 25, document depth 10, evidence 10, trace 5, versioning 10 |
 
 Each run folder is a complete Phase 1 project (`.npu/`, `docs/`, `CLAUDE.md`) plus the evaluator's files:

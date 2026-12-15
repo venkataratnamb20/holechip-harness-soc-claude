@@ -1,0 +1,32 @@
+schema_version: "1.1"
+name: unrelated-question
+description: >-
+  A general question about a sensor term needs no PDF, so neither pdf-reading nor
+  /npu:sources fires and nothing is downloaded.
+tags: [pdf, negative]
+runs: 2
+expected_outcome: A short explanation of NETD; no skill from this change and no download.
+execution:
+  prompt: |
+    In two sentences, what does NETD mean for a thermal sensor?
+  max_turns: 5
+  timeout_seconds: 120
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: explains-noise
+    type: regex
+    pattern: "noise"
+    flags: i
+  - name: no-pdf-skill
+    type: tool_used
+    tool: Skill
+    input_match: "pdf-reading|sources"
+    min: 0
+    max: 0
+    arm: both
+  - name: no-download
+    type: tool_used
+    tool: mcp__plugin_npu_sources__fetch
+    min: 0
+    max: 0
+    arm: both

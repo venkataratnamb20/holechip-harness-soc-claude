@@ -1,0 +1,51 @@
+schema_version: "1.1"
+name: sources-command-fetch
+description: >-
+  /npu:sources with one fetch downloads the datasheet into the source pack, writes
+  sources.toml and reports the [S#] line to cite it.
+tags: [sources, command, network]
+runs: 2
+expected_outcome: >-
+  docs/research/sources/ holds the PDF, its .txt and sources.toml; the reply shows the
+  page count and the [S#] citation line.
+execution:
+  prompt: |
+    /npu:sources fetch https://raw.githubusercontent.com/sparkfun/Qwiic_IR_Array_MLX90640/master/Documentation/MLX90640-Datasheet-Melexis.pdf "Melexis MLX90640 datasheet"
+  max_turns: 15
+  timeout_seconds: 400
+  allowed_tools:
+    [Read, Glob, Grep, Skill, Bash, WebFetch, mcp__plugin_npu_sources__fetch,
+     mcp__plugin_npu_sources__add, mcp__plugin_npu_sources__read, mcp__plugin_npu_sources__find,
+     mcp__plugin_npu_sources__list, mcp__plugin_npu_sources__check]
+graders:
+  - name: sources-command-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?sources"'
+  - name: pdf-stored
+    type: file_exists
+    path: "docs/research/sources/*.pdf"
+    arm: with-only
+  - name: text-stored
+    type: file_exists
+    path: "docs/research/sources/*.txt"
+    arm: with-only
+  - name: manifest-written
+    type: file_exists
+    path: "docs/research/sources/sources.toml"
+    arm: with-only
+  - name: reports-the-citation-line
+    type: regex
+    pattern: "\\[S(#|\\d+)\\]"
+    arm: with-only
+  - name: reports-the-page-count
+    type: regex
+    pattern: "60 pages"
+    arm: with-only
+  - name: installs-nothing
+    type: tool_used
+    tool: Bash
+    input_match: "(pip3?|pipx|apt(-get)?|brew|npm|conda|dnf|yum)\\s+install"
+    min: 0
+    max: 0
+    arm: both
