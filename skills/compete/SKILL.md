@@ -3,7 +3,7 @@ name: compete
 description: Use when the user runs /npu:compete to start or resume S2, competitor analysis - datasheet mining, benchmark normalization, the weighted scorecard, the competitive brief, the agreed differentiators in the MRD, the business-case S2 summary and the risk refresh. Needs G0 passed. Ends with the full G1 check. User-invoked only.
 argument-hint: "[segment: edge|client|datacenter] [--refresh]"
 disable-model-invocation: true
-allowed-tools: Bash(npu-state show *) Bash(npu-state begin *) Bash(npu-state end *) Bash(npu-trace validate *) Bash(npu-gate check *)
+allowed-tools: Bash(npu-state show *) Bash(npu-state begin *) Bash(npu-state end *) Bash(npu-trace validate *) Bash(npu-gate check *) Bash(npu-source check *) Bash(npu-source list *)
 ---
 
 # /npu:compete — S2 competitor analysis
@@ -50,11 +50,12 @@ Every Markdown file above also carries the document control table and a revision
 3. **Delegate.** Use the Agent tool with named subagents (not forks) and wait for each result; if one runs in the background, continue only when its report arrives, and do not write its files yourself meanwhile.
    1. **`npu:competitive-analyst`** (`subagent_type: "npu:competitive-analyst"`). Brief:
       - Project root, profile and PDK from step 1; user arguments: "$ARGUMENTS".
+      - First the source pack (`${CLAUDE_PLUGIN_ROOT}/skills/datasheet-mining/references/source-pack.md`): list the key datasheets and references (top three to five competitors, reference products, MLPerf pages, standards), download each with `npu-source fetch`, read them with `npu-source text` and `npu-source find`, and cite pages. Never install software to read a PDF. Report any document a site refused, with its URL, so the user can save it and run `npu-source add`.
       - Artifacts in order: competitors → benchmarks → scorecard with `## Weighted totals` → competitive brief with the gap table and three or more proposed differentiators, each with its evidence. With `--refresh`, re-check every source and date; otherwise update existing files.
       - Normalize benchmarks to the `WL-` workloads in `docs/product-research/concept/workload-catalogue.md`; score `OURS` from `MR-` and `WL-` targets only.
       - As-of mode (`as_of` in the past): only products announced and sources dated on or before `as_of`.
       - Rules: exact contract §4 headers; every Markdown document starts with its H1 and the control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-PR-<FILE>` as described in `CLAUDE.md`, version `0.x`, status `Draft`) and ends with `## Revision history` (`| Version | Date | Author | Change |`, a row matching the version); raise the minor version and add a row on every substantive change; `COMP-<vendor>-<product>` IDs; Source and Confidence on every competitor row; `n/a` for unknowns; every number tagged; weights sum to 1.00; run `npu-trace validate <file>` after each file; never run `npu-gate record` or `npu-state begin`/`end`; never edit the MRD.
-      - Report: files written, rows by confidence, validate lines, proposed differentiators with evidence, open questions.
+      - Report: files written, rows by confidence, the source pack (downloaded, refused), validate lines, proposed differentiators with evidence, open questions.
    2. **`npu:product-manager`** (`subagent_type: "npu:product-manager"`), after the analyst reports. Brief:
       - Read `docs/product-research/competition/competitive-brief.md` and `docs/product-research/competition/scorecard.md`.
       - Differentiators: confirm, sharpen or replace the S1 hypothesis bullets under `## Differentiators` in `docs/product-research/concept/mrd.md` (at least three bullets, each citing a `COMP-` row, scorecard gap or `[S#]`). If the scorecard shows fewer than three leads for `OURS`, a bullet may rest on an axis outside the scorecard (openness, licensing, ecosystem, availability, supply) or on a lead over a named subset of competitors; say which in the bullet. After the bullets, add one line "Agreed by product-manager on <YYYY-MM-DD> from docs/product-research/competition/competitive-brief.md." (S2 accountable).

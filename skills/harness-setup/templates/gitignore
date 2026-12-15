@@ -12,6 +12,9 @@ runs/
 *.vcd
 *.fst
 *.fsdb
+# Downloaded datasheets and their text (npu-source): keep the manifest, not the vendors' files
+docs/research/sources/*
+!docs/research/sources/sources.toml
 # Never commit PDK installs or foundry data under NDA
 pdk/
 *.nda.*

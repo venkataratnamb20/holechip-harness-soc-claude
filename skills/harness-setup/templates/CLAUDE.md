@@ -61,6 +61,7 @@ Stage commands are user-invoked only. Do not start a stage's work without its co
 | `docs/program/status/<YYYY-MM-DD>.md` | any | none |
 | `docs/decisions/ADR-NNNN-<slug>.md` | any | none |
 | `docs/research/<slug>.md` | any | none |
+| `docs/research/sources/` (`sources.toml` + downloaded files and their text) | any | written by `npu-source`; only `sources.toml` is committed |
 | `docs/product-research/concept/ideation.md` | S1 | Idea table |
 | `docs/product-research/concept/market-sizing.md` (+ `market-model.toml`) | S1 | none (tagged numbers) |
 | `docs/product-research/concept/workload-catalogue.md` | S1 | Workload table |
@@ -118,6 +119,7 @@ Every Phase 1 markdown document (not the generated `traceability.md`, not the `.
 - Cite another document by its document ID or a row ID (`{{DOC_PREFIX}}-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval and the citation goes stale.
 - `npu-trace evidence [PATH ...]` lists numbers that carry neither a tag nor a trace ID; run it before G1 and G2 (checklist items G1-H11 and G2-H14).
 - Sources are documents a reader can open (URLs, standards, datasheets, the project's own files). Plugin files are guidance, not sources.
+- Keep datasheets and references in the source pack (`/npu:sources` plans and fills it; the plugin's `sources` MCP tools do the same as the CLI): `npu-source fetch <url>` downloads one into `docs/research/sources/` and prints its `[S#]` line; `npu-source text <name> --pages N` and `npu-source find <regex>` read it page by page, so cite the page (`[S3] p. 4`). Never install software to read a PDF. When a site refuses a download, the user saves the file and runs `npu-source add <file> --url <url>`. `npu-source check` before a gate.
 - In as-of mode, a source dated after the as-of date does not count as evidence.
 - Competitor and spec rows carry a confidence: `High`, `Medium` or `Low`.
 - No `TBD`, `TBC`, `TODO`, `XXX` or lone `?` in a machine table. Write `n/a` for an unknown competitor value and `—` for an empty spec cell.

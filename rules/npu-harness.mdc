@@ -19,7 +19,7 @@ The skills were written for Claude Code. Read their notation like this:
 
 ## CLIs
 
-`npu-state`, `npu-gate`, `npu-trace` and `npu-guard` must be on PATH. If they are not, install them with `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`, or run them as `python3 <plugin root>/scripts/cli/<name>`.
+`npu-state`, `npu-gate`, `npu-trace`, `npu-guard` and `npu-source` must be on PATH. If they are not, install them with `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`, or run them as `python3 <plugin root>/scripts/cli/<name>`.
 
 ## Never
 
@@ -32,4 +32,5 @@ The skills were written for Claude Code. Read their notation like this:
 
 - Every number in a product-research document carries an `[S#]` source or `[A#]` assumption tag, or cites the trace row that does. Check with `npu-trace evidence`.
 - Run `npu-trace validate` after editing a product-research document, and `npu-gate check G<n>` before asking for a gate decision.
+- Download datasheets and references with the plugin's `sources` MCP tools (`fetch`, `add`, `read`, `find`, `list`, `check`; pass `project_dir`, the project root) or with `npu-source fetch` (they go to `docs/research/sources/`), read PDFs with the `read` and `find` tools or `npu-source text` and `npu-source find`, and cite the page. Never install software to read a PDF.
 - Version documents as the gate skill says: `npu-gate approve-docs G<n>`, a path-limited `git commit`, then `npu-gate record`.
