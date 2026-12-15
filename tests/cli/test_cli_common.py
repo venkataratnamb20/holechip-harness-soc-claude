@@ -51,6 +51,35 @@ def test_guarded_handles_broken_pipe():
     assert cli_common.guarded(lambda argv, io: 7, ["x"], None, silence=lambda: None) == 7
 
 
+def test_guarded_catches_a_broken_pipe_in_the_final_flush():
+    """Buffered output reaches a closed pipe only at the flush; that is a broken pipe too."""
+    calls = []
+
+    def flush():
+        calls.append("flush")
+        raise BrokenPipeError
+
+    code = cli_common.guarded(
+        lambda argv, io: 0, [], None, silence=lambda: calls.append("silence"), flush=flush
+    )
+    assert code == 141 and calls == ["flush", "silence"]
+
+
+def test_guarded_flushes_stdout_before_returning(monkeypatch):
+    """The default flush pushes sys.stdout out while the broken pipe can still be caught."""
+    import io
+
+    class Recording(io.StringIO):
+        flushed = 0
+
+        def flush(self):
+            Recording.flushed += 1
+
+    monkeypatch.setattr(cli_common.sys, "stdout", Recording())
+    assert cli_common.guarded(lambda argv, io: 3, [], None, silence=lambda: None) == 3
+    assert Recording.flushed == 1
+
+
 def test_silence_stdout_points_stdout_at_devnull(monkeypatch):
     import io
     import os

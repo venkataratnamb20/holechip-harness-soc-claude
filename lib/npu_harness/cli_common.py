@@ -263,29 +263,41 @@ def silence_stdout() -> None:
     os.dup2(devnull, sys.stdout.fileno())
 
 
+def flush_stdout() -> None:
+    """Flush the process's current stdout."""
+    sys.stdout.flush()
+
+
 def guarded(
     main: Callable[[Sequence[str] | None, Io | None], int],
     argv: Sequence[str] | None,
     io: Io | None,
     silence: Callable[[], None] = silence_stdout,
+    flush: Callable[[], None] = flush_stdout,
 ) -> int:
     """Run a CLI ``main`` and exit quietly when stdout is closed early.
 
     ``npu-gate check G1 | head -1`` closes the pipe while the CLI still
-    writes; that is not an error worth a traceback.
+    writes; that is not an error worth a traceback. Output to a pipe is
+    buffered, so it often reaches the closed pipe only when stdout is
+    flushed: the flush runs here, where the broken pipe is caught, instead
+    of at interpreter exit (which would print a warning and exit 120).
 
     Args:
         main: A CLI entry point.
         argv: Its arguments.
         io: Its I/O bundle.
         silence: Called after a broken pipe (injectable for tests).
+        flush: Flushes stdout after ``main`` returns (injectable for tests).
 
     Returns:
         The CLI's exit code, or :data:`BROKEN_PIPE_EXIT` (141) after a broken
         pipe, with nothing written to stderr.
     """
     try:
-        return main(argv, io)
+        code = main(argv, io)
+        flush()
+        return code
     except BrokenPipeError:
         silence()
         return BROKEN_PIPE_EXIT

@@ -233,14 +233,19 @@ def test_broken_pipe_is_quiet(good_project):
         ("npu-guard", "docs/business/mrd.md"),
     ],
 )
-def test_closed_stdout_ends_every_cli_silently_with_141(argv, good_project):
+@pytest.mark.parametrize("unbuffered", ["", "1"], ids=["buffered", "unbuffered"])
+def test_closed_stdout_ends_every_cli_silently_with_141(argv, unbuffered, good_project):
+    """Whether output is flushed as written or at exit, a closed stdout ends with 141."""
     import subprocess
 
+    env = {key: value for key, value in os.environ.items() if key != "PYTHONUNBUFFERED"}
+    env.update({"PYTHONUNBUFFERED": unbuffered} if unbuffered else {})
     proc = subprocess.Popen(
         [str(BIN / argv[0]), *argv[1:], "--project-dir", str(good_project)],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        env=env,
     )
     proc.stdout.close()
     err = proc.stderr.read()
