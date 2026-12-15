@@ -1,6 +1,6 @@
 {
   "name": "npu",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Gate-driven harness that takes an NLP inference NPU from product research to silicon on open-source tools. Phase 1: ideation, market research, competitor analysis, requirements and target spec sheet (S0-S3, gates G0-G2).",
   "author": {
     "name": "venkataratnamb20",
@@ -20,6 +20,7 @@
   ],
   "skills": "./skills/",
   "hooks": "./hooks/codex-hooks.json",
+  "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "holechip NPU harness",
     "shortDescription": "Gate-driven product research for an NLP inference NPU: market, competitors, requirements and target spec, versioned in git.",

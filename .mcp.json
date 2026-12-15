@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "sources": {
+      "type": "stdio",
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-source",
+      "args": ["mcp"]
+    }
+  }
+}

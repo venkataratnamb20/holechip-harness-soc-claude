@@ -447,3 +447,103 @@ def test_adapter_manifest_must_be_an_object(tmp_path):
     root = with_adapters(make_plugin(tmp_path / "p"))
     (root / ".antigravity-plugin" / "plugin.json").write_text("[]")
     assert [f.message for f in ph.check_adapters(root)] == ["must be a JSON object"]
+
+
+# ---------------------------------------------------------------- MCP servers
+
+CLAUDE_MCP = {
+    "mcpServers": {
+        "sources": {
+            "type": "stdio",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-state",
+            "args": ["mcp"],
+        }
+    }
+}
+PATH_MCP = {"mcpServers": {"sources": {"command": "npu-state", "args": ["mcp"]}}}
+
+
+def with_mcp(root):
+    """Add a Claude .mcp.json and a Codex MCP file named by the Codex manifest."""
+    with_adapters(root)
+    (root / ".mcp.json").write_text(json.dumps(CLAUDE_MCP))
+    codex = dict(ADAPTERS[".codex-plugin/plugin.json"], mcpServers="./.codex-plugin/mcp.json")
+    (root / ".codex-plugin" / "plugin.json").write_text(json.dumps(codex))
+    (root / ".codex-plugin" / "mcp.json").write_text(json.dumps(PATH_MCP))
+    return root
+
+
+def test_mcp_configs_that_point_at_real_launchers_pass(tmp_path):
+    """A .mcp.json using a bundled launcher and a manifest-named file give no findings."""
+    root = with_mcp(make_plugin(tmp_path / "p"))
+    assert ph.mcp_files(root) == [".mcp.json", ".codex-plugin/mcp.json"]
+    assert ph.check_mcp(root) == ()
+    assert ph.check_adapters(root) == ()
+
+
+def test_a_plugin_without_mcp_servers_is_fine(tmp_path):
+    """MCP servers are optional."""
+    assert ph.check_mcp(make_plugin(tmp_path / "p")) == ()
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("{bad", "not valid JSON"),
+        ("[]", "needs an 'mcpServers' object"),
+        ('{"mcpServers": []}', "needs an 'mcpServers' object"),
+        ('{"mcpServers": {"s": "npu-state"}}', "server 's' needs a command or a url"),
+        ('{"mcpServers": {"s": {"command": ""}}}', "server 's' needs a command or a url"),
+        (
+            '{"mcpServers": {"s": {"command": "npu-state", "args": "mcp"}}}',
+            "server 's': args must be a list of strings",
+        ),
+        (
+            '{"mcpServers": {"s": {"command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-gone"}}}',
+            "server 's': scripts/cli/npu-gone does not exist",
+        ),
+        (
+            '{"mcpServers": {"s": {"command": "x", "args": ["${CLAUDE_PLUGIN_ROOT}/bin/y"]}}}',
+            "server 's': bin/y does not exist",
+        ),
+    ],
+)
+def test_mcp_problems_are_errors(tmp_path, content, message):
+    """Each broken MCP config is reported against its file."""
+    root = make_plugin(tmp_path / "p")
+    (root / ".mcp.json").write_text(content)
+    (finding,) = ph.check_mcp(root)
+    assert (finding.level, finding.where) == ("error", ".mcp.json")
+    assert finding.message.startswith(message)
+    assert finding in ph.check_plugin(root)
+
+
+def test_remote_servers_need_only_a_url(tmp_path):
+    """A server reached by URL has no command to check."""
+    root = make_plugin(tmp_path / "p")
+    (root / ".mcp.json").write_text(
+        '{"mcpServers": {"docs": {"type": "http", "url": "https://x"}}}'
+    )
+    assert ph.check_mcp(root) == ()
+
+
+def test_manifests_that_do_not_name_an_mcp_file_add_none(tmp_path):
+    """Inline maps, missing files and unreadable manifests add no MCP files to check."""
+    root = with_adapters(make_plugin(tmp_path / "p"))
+    cursor = dict(ADAPTERS[".cursor-plugin/plugin.json"], mcpServers={"s": {"command": "x"}})
+    (root / ".cursor-plugin" / "plugin.json").write_text(json.dumps(cursor))
+    codex = dict(ADAPTERS[".codex-plugin/plugin.json"], mcpServers="./missing.json")
+    (root / ".codex-plugin" / "plugin.json").write_text(json.dumps(codex))
+    (root / ".claude-plugin" / "plugin.json").write_text("[]")
+    assert ph.mcp_files(root) == []
+    assert ".codex-plugin/plugin.json" in {f.where for f in ph.check_adapters(root)}
+
+
+def test_the_real_plugin_serves_the_source_pack_to_every_tool():
+    """Claude Code, Codex and Cursor each get the npu-source MCP server."""
+    root = Path(ph.__file__).resolve().parents[1]
+    assert ph.mcp_files(root) == [".mcp.json", ".codex-plugin/mcp.json", ".cursor-plugin/mcp.json"]
+    assert ph.check_mcp(root) == ()
+    for rel in ph.mcp_files(root):
+        server = json.loads((root / rel).read_text())["mcpServers"]["sources"]
+        assert server["command"].endswith("npu-source") and server["args"] == ["mcp"]

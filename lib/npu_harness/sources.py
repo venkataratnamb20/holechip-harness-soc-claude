@@ -1,0 +1,641 @@
+"""Download, keep and read a project's datasheets and references.
+
+Competitor and requirement numbers are only as good as the documents behind
+them, and most of those documents are vendor PDFs. This module gives every
+project one place for them, ``docs/research/sources/``:
+
+* ``<name>.pdf`` (or ``.html``): the file as downloaded, kept with its URL,
+  SHA-256 and retrieval date in ``sources.toml``;
+* ``<name>.txt``: its text, one ``--- page N ---`` block per page, from the
+  built-in reader (:mod:`npu_harness.pdftext`) or poppler's ``pdftotext``,
+  so any tool can search it and cite the page.
+
+The files are the vendors' work and usually may not be redistributed, so the
+harness's .gitignore keeps them out of git and commits only ``sources.toml``;
+``npu-source check`` lists what a fresh clone must fetch again.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import posixpath
+import re
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, fields, replace
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any
+
+from npu_harness import pdftext
+from npu_harness.pdfobjects import PdfError
+
+SOURCES_DIR = "docs/research/sources"
+MANIFEST = "sources.toml"
+MAX_BYTES = 50 * 1024 * 1024
+_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0 Safari/537.36 npu-source (+https://github.com/venkataratnamb20/"
+    "holechip-harness-soc-claude)"
+)
+_ACCEPT = "application/pdf,text/html;q=0.9,*/*;q=0.8"
+_MARKER = re.compile(r"^--- page (\d+) ---$", re.MULTILINE)
+_HEADER = (
+    "# Datasheets and references downloaded with npu-source (docs/research/sources/).\n"
+    "# Cite each in a document as [S#] with its URL and retrieval date. The files and\n"
+    "# their .txt text are not committed; `npu-source check` lists any that are missing.\n"
+)
+_TEXT_SUFFIXES = (".txt", ".md", ".csv", ".tsv")
+
+
+class SourceError(Exception):
+    """A source could not be downloaded, read or stored."""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One downloaded source, as recorded in ``sources.toml``."""
+
+    name: str = ""
+    title: str = ""
+    url: str = ""
+    final_url: str = ""
+    file: str = ""
+    text: str = ""
+    sha256: str = ""
+    bytes: int = 0
+    pages: int = 0
+    content_type: str = ""
+    engine: str = ""
+    retrieved: str = ""
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Download:
+    """A downloaded file: its bytes, where it really came from and its type."""
+
+    data: bytes
+    final_url: str
+    content_type: str
+
+
+@dataclass(frozen=True)
+class Extracted:
+    """The text of a source, one string per page, and how it was read."""
+
+    pages: tuple[str, ...]
+    engine: str
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Hit:
+    """A search match: source name, page number and the matching line."""
+
+    name: str
+    page: int
+    line: str
+
+
+# ------------------------------------------------------------------ names
+
+
+def slug(text: str) -> str:
+    """Turn text into a file-name-safe slug (lower-case ASCII, digits, hyphens).
+
+    Args:
+        text: Any text.
+
+    Returns:
+        The slug (possibly empty).
+    """
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")
+
+
+def _short(text: str) -> str:
+    """A slug cut to 60 characters without a trailing hyphen."""
+    return slug(text)[:60].rstrip("-")
+
+
+def name_for(url: str, title: str | None = None) -> str:
+    """Choose a source name.
+
+    Args:
+        url: The source URL.
+        title: An explicit title, preferred when given.
+
+    Returns:
+        A slug from the title, else the URL's file name, else its host and folder.
+    """
+    if title and _short(title):
+        return _short(title)
+    parts = urllib.parse.urlsplit(url)
+    path = urllib.parse.unquote(parts.path)
+    stem = posixpath.splitext(posixpath.basename(path))[0]
+    return _short(stem) or _short(parts.netloc + posixpath.dirname(path))
+
+
+def unique_name(name: str, url: str, entries: Sequence[Entry]) -> str:
+    """Return ``name``, or ``name-2``, ``name-3`` ... when another URL already has it.
+
+    Args:
+        name: The wanted name.
+        url: The URL being stored (fetching the same URL again keeps its name).
+        entries: The manifest.
+
+    Returns:
+        A free name.
+    """
+    owners = {entry.name: entry.url for entry in entries}
+    candidate, number = name, 1
+    while candidate in owners and owners[candidate] != url:
+        number += 1
+        candidate = f"{name}-{number}"
+    return candidate
+
+
+# ------------------------------------------------------------------ manifest
+
+
+def toml_string(text: str) -> str:
+    """Quote text as a TOML basic string."""
+    out = []
+    for char in text:
+        if char in ('"', "\\"):
+            out.append("\\" + char)
+        elif char == "\n":
+            out.append("\\n")
+        elif char == "\t":
+            out.append("\\t")
+        elif ord(char) < 32 or ord(char) == 127:
+            out.append(f"\\u{ord(char):04x}")
+        else:
+            out.append(char)
+    return '"' + "".join(out) + '"'
+
+
+def _toml_value(value: Any) -> str:
+    """Write a manifest value (text, integer or list of text) as TOML."""
+    if isinstance(value, tuple):
+        return "[" + ", ".join(toml_string(item) for item in value) + "]"
+    if isinstance(value, int):
+        return str(value)
+    return toml_string(value)
+
+
+def write_manifest(path: Path, entries: Sequence[Entry]) -> None:
+    """Write ``sources.toml``.
+
+    Args:
+        path: The manifest path.
+        entries: The entries, in order.
+    """
+    blocks = [_HEADER]
+    for entry in entries:
+        lines = ["[[source]]"]
+        for item in fields(entry):
+            lines.append(f"{item.name} = {_toml_value(getattr(entry, item.name))}")
+        blocks.append("\n".join(lines) + "\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(blocks), encoding="utf-8")
+
+
+def read_manifest(path: Path) -> list[Entry]:
+    """Read ``sources.toml``.
+
+    Args:
+        path: The manifest path.
+
+    Returns:
+        The entries (empty when the file does not exist). Unknown keys are ignored.
+    """
+    if not path.is_file():
+        return []
+    known = {item.name for item in fields(Entry)}
+    entries = []
+    for table in tomllib.loads(path.read_text(encoding="utf-8")).get("source", []):
+        values = {key: value for key, value in table.items() if key in known}
+        if "warnings" in values:
+            values["warnings"] = tuple(values["warnings"])
+        entries.append(Entry(**values))
+    return entries
+
+
+def upsert(entries: Sequence[Entry], entry: Entry) -> list[Entry]:
+    """Replace the entry with the same name, or append it.
+
+    Args:
+        entries: The manifest.
+        entry: The new or updated entry.
+
+    Returns:
+        The new manifest.
+    """
+    if entry.name in {item.name for item in entries}:
+        return [entry if item.name == entry.name else item for item in entries]
+    return [*entries, entry]
+
+
+# ------------------------------------------------------------------ downloads
+
+
+def download(
+    url: str,
+    *,
+    opener: Callable[..., Any] | None = None,
+    timeout: float = 60,
+    max_bytes: int = MAX_BYTES,
+) -> Download:
+    """Download a URL.
+
+    Args:
+        url: An http or https URL.
+        opener: ``urllib.request.urlopen`` (the default) or a stand-in.
+        timeout: Seconds to wait for the server.
+        max_bytes: Largest file accepted.
+
+    Returns:
+        The bytes, the final URL after redirects and the Content-Type.
+
+    Raises:
+        SourceError: Another scheme, an HTTP or network error, a timeout or a
+            file over the size limit.
+    """
+    if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
+        raise SourceError(f"only http and https URLs can be fetched, not {url!r}")
+    request = urllib.request.Request(url, headers={"User-Agent": _AGENT, "Accept": _ACCEPT})
+    opener = opener or urllib.request.urlopen
+    try:
+        with opener(request, timeout=timeout) as response:
+            data = response.read(max_bytes + 1)
+            final, content_type = response.geturl(), response.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as error:
+        raise SourceError(f"HTTP {error.code} {error.reason}") from error
+    except urllib.error.URLError as error:
+        raise SourceError(f"network error: {error.reason}") from error
+    except OSError as error:
+        raise SourceError(f"network error: {error}") from error
+    if len(data) > max_bytes:
+        raise SourceError(f"the file is larger than {max_bytes:,} bytes")
+    return Download(data, final, content_type)
+
+
+def kind_of(data: bytes, content_type: str, url: str) -> str:
+    """Classify downloaded content.
+
+    Args:
+        data: The bytes.
+        content_type: The HTTP Content-Type (may be empty).
+        url: The URL (its extension is the last hint).
+
+    Returns:
+        ``pdf``, ``html``, ``text`` or ``other``.
+    """
+    path = urllib.parse.urlsplit(url).path.lower()
+    start = data[:1024].lstrip().lower()
+    if b"%PDF" in data[:1024]:
+        return "pdf"
+    if "html" in content_type or start.startswith((b"<!doctype html", b"<html")):
+        return "html"
+    if path.endswith((".htm", ".html")):
+        return "html"
+    if content_type.startswith("text/") or path.endswith(_TEXT_SUFFIXES):
+        return "text"
+    return "other"
+
+
+# ------------------------------------------------------------------ text
+
+
+_SKIP = {"script", "style", "noscript", "template", "svg", "head"}
+_BLOCKS = {
+    "p", "div", "br", "li", "tr", "table", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
+    "section", "article", "header", "footer", "dt", "dd", "pre", "blockquote", "title",
+    "caption", "figcaption",
+}  # fmt: skip
+
+
+class _TextParser(HTMLParser):
+    """Collect the visible text of a page: blocks on lines, table cells joined by bars."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.lines: list[str] = []
+        self.cells: list[str] = []
+        self.buffer: list[str] = []
+        self.skipping = 0
+
+    def flush(self) -> None:
+        """End the current line."""
+        cell = " ".join("".join(self.buffer).split())
+        parts = [*self.cells, cell] if cell else self.cells
+        if parts:
+            self.lines.append(" | ".join(parts))
+        self.cells, self.buffer = [], []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Skip invisible elements; start a line at a block."""
+        if tag in _SKIP:
+            self.skipping += 1
+        elif tag in _BLOCKS:
+            self.flush()
+
+    def handle_endtag(self, tag: str) -> None:
+        """Close a cell or a block."""
+        if tag in _SKIP:
+            self.skipping = max(0, self.skipping - 1)
+        elif tag in ("td", "th"):
+            self.cells.append(" ".join("".join(self.buffer).split()))
+            self.buffer = []
+        elif tag in _BLOCKS:
+            self.flush()
+
+    def handle_data(self, data: str) -> None:
+        """Keep visible text."""
+        if not self.skipping:
+            self.buffer.append(data)
+
+
+def html_text(data: bytes) -> str:
+    """The visible text of a web page.
+
+    Args:
+        data: The page bytes; a ``charset`` declaration is honoured.
+
+    Returns:
+        The text, one block or table row per line.
+    """
+    declared = re.search(rb"charset=[\"']?([A-Za-z0-9_\-]+)", data[:4096])
+    encoding = declared.group(1).decode() if declared else "utf-8"
+    try:
+        text = data.decode(encoding, "replace")
+    except LookupError:
+        text = data.decode("utf-8", "replace")
+    parser = _TextParser()
+    parser.feed(text)
+    parser.close()
+    parser.flush()
+    return "\n".join(parser.lines)
+
+
+def _pdftotext(
+    data: bytes, which: Callable[[str], str | None], run: Callable[..., Any]
+) -> Extracted:
+    """Read a PDF with poppler's pdftotext -layout."""
+    binary = which("pdftotext")
+    if not binary:
+        raise SourceError("pdftotext is not installed (poppler-utils); use --engine builtin")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "source.pdf"
+        path.write_bytes(data)
+        argv = [binary, "-layout", str(path), "-"]
+        result = run(argv, capture_output=True, timeout=300, check=False)
+    if result.returncode != 0:
+        message = result.stderr.decode("utf-8", "replace").strip()
+        raise SourceError(f"pdftotext failed: {message}")
+    pages = result.stdout.decode("utf-8", "replace").split("\f")
+    if pages and not pages[-1].strip():
+        pages = pages[:-1]
+    return Extracted(tuple(page.rstrip() for page in pages), "pdftotext", ())
+
+
+def extract_text(
+    data: bytes,
+    kind: str,
+    engine: str = "auto",
+    *,
+    which: Callable[[str], str | None] = shutil.which,
+    run: Callable[..., Any] = subprocess.run,
+) -> Extracted:
+    """Get the text of a source.
+
+    Args:
+        data: The file.
+        kind: From :func:`kind_of`.
+        engine: For PDFs: ``builtin`` (the standard-library reader),
+            ``pdftotext`` (poppler), or ``auto`` (built-in, then pdftotext
+            when the built-in reader cannot open the file).
+        which: Finds a program on PATH.
+        run: Runs a program (``subprocess.run``).
+
+    Returns:
+        The pages of text, the engine used and any warnings.
+
+    Raises:
+        SourceError: The PDF cannot be read by any available engine.
+    """
+    if kind == "html":
+        return Extracted((html_text(data),), "html", ())
+    if kind == "text":
+        return Extracted((data.decode("utf-8", "replace"),), "text", ())
+    if kind != "pdf":
+        return Extracted((), "", ("no text: the file is neither a PDF nor a web page",))
+    if engine == "pdftotext":
+        return _pdftotext(data, which, run)
+    try:
+        result = pdftext.extract(data)
+    except PdfError as error:
+        if engine == "builtin" or "password" in str(error) or not which("pdftotext"):
+            raise SourceError(f"cannot read the PDF: {error}") from error
+        return _pdftotext(data, which, run)
+    return Extracted(result.pages, "builtin", result.warnings)
+
+
+def text_file(pages: Sequence[str]) -> str:
+    """Write pages as one text with ``--- page N ---`` markers.
+
+    Args:
+        pages: The text of each page.
+
+    Returns:
+        The text file's contents.
+    """
+    return "".join(f"--- page {number} ---\n{page}\n" for number, page in enumerate(pages, 1))
+
+
+def read_pages(text: str) -> list[str]:
+    """Split a text file written by :func:`text_file` back into pages.
+
+    Args:
+        text: The file's contents.
+
+    Returns:
+        The text of each page.
+    """
+    return [chunk[1:-1] for chunk in _MARKER.split(text)[2::2]]
+
+
+# ------------------------------------------------------------------ storing and using sources
+
+
+def _suffix(kind: str, url: str) -> str:
+    """The file extension for stored content."""
+    if kind == "pdf":
+        return ".pdf"
+    if kind == "html":
+        return ".html"
+    suffix = posixpath.splitext(urllib.parse.urlsplit(url).path)[1].lower()
+    if kind == "text" and suffix in ("", ".txt"):
+        return ".source.txt"
+    return suffix if re.fullmatch(r"\.[a-z0-9]{1,8}", suffix) else ".bin"
+
+
+def store(
+    folder: Path,
+    name: str,
+    data: bytes,
+    extracted: Extracted,
+    *,
+    url: str,
+    retrieved: str,
+    final_url: str = "",
+    title: str = "",
+    content_type: str = "",
+) -> Entry:
+    """Write a source and its text into ``folder`` and describe it.
+
+    Args:
+        folder: The sources folder.
+        name: The source name (file stem).
+        data: The file.
+        extracted: Its text, from :func:`extract_text`.
+        url: The URL it was fetched from (or recorded for).
+        retrieved: The retrieval date, ``YYYY-MM-DD``.
+        final_url: The URL after redirects.
+        title: A human title.
+        content_type: The HTTP Content-Type.
+
+    Returns:
+        The manifest entry.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    kinds = {"builtin": "pdf", "pdftotext": "pdf", "html": "html", "text": "text"}
+    file = name + _suffix(kinds.get(extracted.engine, "other"), url)
+    (folder / file).write_bytes(data)
+    text = ""
+    if extracted.pages:
+        text = name + ".txt"
+        (folder / text).write_text(text_file(extracted.pages), encoding="utf-8")
+    return Entry(
+        name=name,
+        title=title,
+        url=url,
+        final_url=final_url or url,
+        file=file,
+        text=text,
+        sha256=hashlib.sha256(data).hexdigest(),
+        bytes=len(data),
+        pages=len(extracted.pages),
+        content_type=content_type,
+        engine=extracted.engine,
+        retrieved=retrieved,
+        warnings=extracted.warnings,
+    )
+
+
+def retext(folder: Path, entry: Entry, extracted: Extracted) -> Entry:
+    """Rewrite a source's text file after reading it again.
+
+    Args:
+        folder: The sources folder.
+        entry: The source.
+        extracted: Its new text.
+
+    Returns:
+        The updated entry.
+    """
+    text = entry.text or (entry.name + ".txt")
+    (folder / text).write_text(text_file(extracted.pages), encoding="utf-8")
+    return replace(
+        entry,
+        text=text,
+        pages=len(extracted.pages),
+        engine=extracted.engine,
+        warnings=extracted.warnings,
+    )
+
+
+def find(
+    folder: Path,
+    entries: Sequence[Entry],
+    pattern: str,
+    *,
+    names: Sequence[str] | None = None,
+    ignore_case: bool = False,
+) -> list[Hit]:
+    """Search the stored text of sources.
+
+    Args:
+        folder: The sources folder.
+        entries: The manifest.
+        pattern: A regular expression.
+        names: Only these sources (default: all).
+        ignore_case: Match without regard to case.
+
+    Returns:
+        Every matching line with its source name and page number.
+    """
+    regex = re.compile(pattern, re.IGNORECASE if ignore_case else 0)
+    hits = []
+    for entry in entries:
+        path = folder / entry.text if entry.text else None
+        if (names and entry.name not in names) or path is None or not path.is_file():
+            continue
+        pages = read_pages(path.read_text(encoding="utf-8"))
+        for number, page in enumerate(pages, 1):
+            for line in page.splitlines():
+                if regex.search(line):
+                    hits.append(Hit(entry.name, number, line.strip()))
+    return hits
+
+
+def check(folder: Path, entries: Sequence[Entry]) -> list[str]:
+    """List sources whose files are missing or changed.
+
+    Args:
+        folder: The sources folder.
+        entries: The manifest.
+
+    Returns:
+        One line per problem, with the command that fixes it.
+    """
+    problems = []
+    for entry in entries:
+        path = folder / entry.file
+        if not path.is_file():
+            fetch = f"npu-source fetch {entry.url} --name {entry.name}"
+            problems.append(f"{entry.name}: {entry.file} is missing (run: {fetch})")
+            continue
+        if hashlib.sha256(path.read_bytes()).hexdigest() != entry.sha256:
+            problems.append(
+                f"{entry.name}: {entry.file} does not match its sha256 (changed since download)"
+            )
+        if entry.text and not (folder / entry.text).is_file():
+            retext_command = f"npu-source text {entry.name} --write"
+            problems.append(f"{entry.name}: {entry.text} is missing (run: {retext_command})")
+    return problems
+
+
+def citation(entry: Entry, folder: str) -> str:
+    """Suggest the ``[S#]`` line for a source.
+
+    Args:
+        entry: The source.
+        folder: The sources folder as shown to the reader.
+
+    Returns:
+        A ``## Sources`` line; replace ``[S#]`` and ``undated`` as needed.
+    """
+    host = urllib.parse.urlsplit(entry.url).netloc.removeprefix("www.")
+    title = entry.title or entry.name
+    local = f"local copy {folder}/{entry.file}, sha256 {entry.sha256[:12]}"
+    return f'[S#] {host}, "{title}", undated, {entry.url} (accessed {entry.retrieved}; {local})'

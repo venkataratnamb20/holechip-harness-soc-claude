@@ -17,7 +17,7 @@ from tests.hookrun import BIN, HOOKS, ROOT, run_bin, run_hook
 
 
 def test_launchers_are_executable_python():
-    for name in ("npu-state", "npu-gate", "npu-guard", "npu-trace"):
+    for name in ("npu-state", "npu-gate", "npu-guard", "npu-trace", "npu-source"):
         path = BIN / name
         assert os.access(path, os.X_OK)
         assert path.read_text().startswith("#!/usr/bin/env python3\n")

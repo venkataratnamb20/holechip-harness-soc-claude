@@ -19,8 +19,8 @@ What each target does:
   otherwise copies the skills into ``.agents/skills/`` (project) or
   ``~/.gemini/config/skills/`` (user).
 
-Unless ``--no-cli`` is given, the four CLIs (``npu-state``, ``npu-gate``,
-``npu-trace``, ``npu-guard``) are installed first with pipx or pip, because the
+Unless ``--no-cli`` is given, the five CLIs (``npu-state``, ``npu-gate``,
+``npu-trace``, ``npu-guard``, ``npu-source``) are installed first with pipx or pip, because the
 skills and hooks of every tool call them. ``--dry-run`` prints the plan only.
 
 The module uses the standard library only, so it runs before anything else is

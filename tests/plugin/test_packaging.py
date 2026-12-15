@@ -1,4 +1,4 @@
-"""The repository installs with pip: four console scripts and the data they read."""
+"""The repository installs with pip: five console scripts and the data they read."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMANDS = ("npu-state", "npu-gate", "npu-trace", "npu-guard")
+COMMANDS = ("npu-state", "npu-gate", "npu-trace", "npu-guard", "npu-source")
 
 
 @pytest.fixture(scope="module")
@@ -46,12 +46,19 @@ def test_wheel_ships_the_gate_config_and_schemas(wheel):
     assert all(f"npu_harness/_data/schemas/{name}" in names for name in schemas)
 
 
-def test_wheel_declares_the_four_commands(wheel):
-    """Installing the wheel puts npu-state, npu-gate, npu-trace and npu-guard on PATH."""
+def test_wheel_declares_the_five_commands(wheel):
+    """Installing the wheel puts the five npu-* commands on PATH."""
     (entry_points,) = [n for n in wheel.namelist() if n.endswith("entry_points.txt")]
     text = wheel.read(entry_points).decode("utf-8")
-    for name, func in zip(COMMANDS, ("state", "gate", "trace", "guard"), strict=True):
+    for name, func in zip(COMMANDS, ("state", "gate", "trace", "guard", "source"), strict=True):
         assert f"{name} = npu_harness.entry:{func}" in text
+
+
+def test_wheel_ships_the_pdf_reader_and_the_source_pack(wheel):
+    """npu-source reads PDFs with modules that travel in the wheel."""
+    names = set(wheel.namelist())
+    for module in ("pdfobjects", "pdfcrypt", "pdffonts", "pdftext", "sources", "cli_source"):
+        assert f"npu_harness/{module}.py" in names
 
 
 def test_wheel_leaves_out_tests_and_examples(wheel):

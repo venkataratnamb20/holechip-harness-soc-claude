@@ -25,6 +25,10 @@ Checks whatever exists, so it works while the plugin is being built:
   present, are valid JSON, name the same plugin at the same version as
   ``.claude-plugin/plugin.json`` and point at paths that exist; and
   ``pyproject.toml`` and ``npu_harness.__version__`` carry that version too;
+* every MCP config (``.mcp.json`` and each file a manifest's ``mcpServers``
+  names) is a JSON object with an ``mcpServers`` map whose servers have a
+  ``command`` (with ``args`` a list of strings) or a ``url``, and every
+  ``${CLAUDE_PLUGIN_ROOT}/scripts/cli/...`` they reference exists;
 * ``claude plugin validate --strict`` passes, when the ``claude`` binary is
   on PATH (skipped with ``--no-claude``).
 
@@ -396,8 +400,8 @@ def check_layout(root: Path) -> tuple[Finding, ...]:
 
 #: Other tools' manifests and the component paths each one names.
 ADAPTER_MANIFESTS = (
-    (".codex-plugin/plugin.json", ("skills", "hooks")),
-    (".cursor-plugin/plugin.json", ("skills", "agents", "rules", "hooks")),
+    (".codex-plugin/plugin.json", ("skills", "hooks", "mcpServers")),
+    (".cursor-plugin/plugin.json", ("skills", "agents", "rules", "hooks", "mcpServers")),
     (".antigravity-plugin/plugin.json", ()),
 )
 #: Marketplace files for other tools.
@@ -482,6 +486,76 @@ def check_adapters(root: Path) -> tuple[Finding, ...]:
     return tuple(found)
 
 
+#: Manifests whose ``mcpServers`` may name an MCP config file, in load order.
+MCP_MANIFESTS = (
+    ".claude-plugin/plugin.json",
+    ".codex-plugin/plugin.json",
+    ".cursor-plugin/plugin.json",
+)
+
+
+def mcp_files(root: Path) -> list[str]:
+    """List the plugin's MCP config files that exist.
+
+    Args:
+        root: Plugin root.
+
+    Returns:
+        ``.mcp.json`` (Claude Code's default) when present, then each file a
+        manifest's ``mcpServers`` names, relative to the root, without repeats.
+    """
+    found = [".mcp.json"] if (root / ".mcp.json").is_file() else []
+    for rel in MCP_MANIFESTS:
+        data, problem = _json(root / rel) if (root / rel).is_file() else (None, "missing")
+        value = data.get("mcpServers") if problem is None and isinstance(data, dict) else None
+        if isinstance(value, str) and (root / value).is_file():
+            found.append(Path(value).as_posix())
+    return list(dict.fromkeys(found))
+
+
+def _mcp_server(root: Path, rel: str, name: str, server: Any) -> list[Finding]:
+    """Check one server entry of an MCP config."""
+    if not isinstance(server, dict):
+        return [Finding("error", rel, f"server '{name}' needs a command or a url")]
+    command, args = server.get("command"), server.get("args", [])
+    if not (isinstance(command, str) and command) and not isinstance(server.get("url"), str):
+        return [Finding("error", rel, f"server '{name}' needs a command or a url")]
+    if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+        return [Finding("error", rel, f"server '{name}': args must be a list of strings")]
+    text = " ".join([command or "", *args])
+    return [
+        Finding("error", rel, f"server '{name}': {ref} does not exist")
+        for ref in _BIN_REF.findall(text)
+        if not (root / ref).exists()
+    ]
+
+
+def check_mcp(root: Path) -> tuple[Finding, ...]:
+    """Check the plugin's MCP server configs.
+
+    Args:
+        root: Plugin root.
+
+    Returns:
+        Findings: unreadable files, a missing ``mcpServers`` map, servers with
+        neither command nor URL, bad ``args``, and bundled launchers that do
+        not exist.
+    """
+    found: list[Finding] = []
+    for rel in mcp_files(root):
+        data, problem = _json(root / rel)
+        if problem:
+            found.append(Finding("error", rel, problem))
+            continue
+        servers = data.get("mcpServers") if isinstance(data, dict) else None
+        if not isinstance(servers, dict):
+            found.append(Finding("error", rel, "needs an 'mcpServers' object"))
+            continue
+        for name, server in servers.items():
+            found += _mcp_server(root, rel, name, server)
+    return tuple(found)
+
+
 def check_versions(root: Path) -> tuple[Finding, ...]:
     """Check that the Python package carries the plugin's version.
 
@@ -525,6 +599,7 @@ def check_plugin(root: Path) -> tuple[Finding, ...]:
         + check_agents(root, skill_names(root))
         + check_hooks(root)
         + check_adapters(root)
+        + check_mcp(root)
         + check_versions(root)
     )
 

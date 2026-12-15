@@ -40,10 +40,11 @@ def test_launch_stops_on_old_python_before_loading():
         ("gate", "cli_gate"),
         ("trace", "cli_trace"),
         ("guard", "cli_guard"),
+        ("source", "cli_source"),
     ],
 )
 def test_each_entry_point_runs_its_cli(monkeypatch, name, module):
-    """npu-state, npu-gate, npu-trace and npu-guard each load their own CLI."""
+    """npu-state, npu-gate, npu-trace, npu-guard and npu-source each load their own CLI."""
     calls = []
     monkeypatch.setattr(entry, "launch", lambda loader, *a: calls.append(loader().__module__) or 0)
     monkeypatch.setattr(sys, "argv", [f"npu-{name}", "--help"])
