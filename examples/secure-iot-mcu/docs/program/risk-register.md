@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-PRG-RISK-REGISTER | 0.4 | Draft | 2026-12-14 | program-manager |
+| SECUREIOTMCU-PRG-RISK-REGISTER | 0.5 | Draft | 2026-12-16 | program-manager |
 
 Created 2026-12-14 by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
@@ -39,8 +39,11 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-013 | Because every production NRE line is an estimate and not a quote, the production NRE may exceed the USD 16 M condition of the business case [S2] | 4 | 4 | program-manager | Get foundry, EDA and IP quotes before G3; keep the sensitivity table current | Any quote above its estimate by more than 25% [A4] | Open |
 | RISK-015 | Because the S1 radio-current and sleep targets (4.5 mA RX, 5.5 mA TX, 2.0 µA sleep [S4]) trail the volume Bluetooth LE parts (0.7 µA sleep, 3.4 mA RX, 4.8 mA TX on the nRF54L15 [S4]), battery life would be worse than the incumbent's, which breaks MR-019 | 4 | 4 | chief-architect | Set S3 targets at parity (sleep at most 1.0 µA, RX plus TX at most 8.2 mA [S2]); choose radio IP and node in S4 against them | The G2 spec sheet keeps any of these above the parity values | Mitigating |
 | RISK-016 | Because the S2 scorecard shows no criterion where SIM-1 leads the best competitor (the EFR32MG24 leads the adjusted totals [S4]), design wins depend on price and on subset leads, which incumbents can erase | 4 | 4 | product-manager | Keep the differentiators measurable (published energy per inference, isolated secure core, price); re-score in S3 with the G2 targets; OEM interviews before G3 | OEM interviews name no reason to choose SIM-1 over the EFR32MG24 | Open |
-| RISK-017 | Because the always-on ML energy targets (60 µJ per keyword inference, 45 µJ per anomaly inference, 300 µA listening [S5]) rest on chief-architect estimates and no wireless-MCU competitor publishes a keyword-spotting energy figure to calibrate against, the first silicon may miss them, which would remove the ML-energy differentiator | 3 | 4 | chief-architect | Build an S4 energy model of the NPU, SRAM and NVM traffic; measure on the FPGA prototype in cycles and scale with the node's energy data | The S4 model puts WL-01 above 54 µJ (the budget after margin [S5]) | Open |
+| RISK-017 | Because the always-on ML energy targets (60 µJ per keyword inference, 45 µJ per anomaly inference, 300 µA listening [S5]) rest on chief-architect estimates and no wireless-MCU competitor publishes a keyword-spotting energy figure to calibrate against, the first silicon may miss them, which would remove the ML-energy differentiator | 3 | 4 | chief-architect | Build an S4 energy model of the NPU, SRAM and NVM traffic; measure on the FPGA prototype in cycles and scale with the node's energy data. S4 status: the model gives 16.72 µJ per WL-01 inference at DP-02 (72 % margin) but only 0.4 % margin at pessimistic constants [S6] | The S4 model puts WL-01 above 54 µJ (the budget after margin [S5]) | Open |
 | RISK-014 | Because the segment-A attach rate (4% of Bluetooth shipments [S2]) is an assumption, the SOM may stay at the low case, which would push payback past the product life | 3 | 4 | product-manager | Interview at least three smart-home OEMs before G3 [S2] | Interviews support less than 4% [S2] | Open |
+| RISK-018 | Because the modelled production die area (4.221 mm² at DP-02 [S6]) rests on the S3 area leaves and an assumed 0.7 µm² per gate at 40 nm with no foundry or IP data, its 15.6 % margin to the 5.0 mm² cap can shrink (9.3 % at pessimistic constants [S6]), which would break REQ-AREA-002 and the unit cost | 3 | 4 | chief-architect | Get 40 nm library, NVM and radio-IP area quotes and rerun the sweep; keep the smaller-buffer point DP-01 as a fallback; budget the masked AES explicitly in S5 | Any quoted area leaf more than 10 % [A5] above its S3 estimate | Open |
+| RISK-019 | Because the crypto KPIs (secure boot 20.81 ms, ECDH 10.97 ms [S6]) rest on OpenTitan's published engine cycle counts and need the crypto engines on a 64 MHz clock, a slower engine, added countermeasures or a 32 MHz crypto clock would miss REQ-PERF-006 (the 32 MHz variant misses it by 7.2 % [S6]) | 3 | 4 | chief-architect | Keep the 64 MHz crypto clock in the S5 clock plan; count engine cycles in S7 simulation against the golden model; keep the big-number engine programmable so its firmware can be optimised | A simulated P-256 scalar multiplication above 1,152,000 cycles [A6] | Open |
+| RISK-020 | Because the harness's performance engine models one compute roof per design point, the S4 crypto KPIs are cycle-equivalents rather than modelled engine runs, so a reviewer or a later stage could read their GOP and roofline figures as real | 2 | 3 | performance-modeler | Label the crypto rows in `workload-analysis.md` and `roofline.md`; report the limitation to the harness maintainers (`quality/phase2-findings.md`); cross-check the crypto times in S7 simulation | A stage-3 document quotes a crypto GOP or intensity figure as a result | Open |
 
 ## Closed risks
 
@@ -54,6 +57,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 | 0.2 | 2026-12-14 | program-manager | S1 refresh: added RISK-009 to RISK-014 (radio IP, incumbent price cuts, RISC-V ecosystem, unverified Sky130 tile terms, production NRE without quotes, attach rate) |
 | 0.3 | 2026-12-14 | program-manager | S2 refresh before G1: added RISK-015 (radio-power and sleep gap) and RISK-016 (no scorecard lead); RISK-010 likelihood raised from 3 to 4 after the scorecard |
 | 0.4 | 2026-12-14 | program-manager | S3 refresh before G2: RISK-015 set to Mitigating (parity targets in the SRS and spec sheet, ADR-0004); added RISK-017 (always-on ML energy targets rest on estimates); RISK-007 cross-checked against the Tiny Tapeout flip-flop rule in the PPA budget |
+| 0.5 | 2026-12-16 | chief-architect | S4 refresh before G3: RISK-017 updated with the S4 energy model and its sensitivity; added RISK-018 (die-area margin on estimated leaves), RISK-019 (crypto KPIs on published cycle counts and the 64 MHz crypto clock) and RISK-020 (cycle-equivalent crypto rows in the performance model) |
 
 ## Assumptions
 
@@ -61,6 +65,8 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 - [A2] Arithmetic, not a measurement: 2 × 2 tiles × 167 µm × 108 µm ≈ 0.072 mm², from the tile size in [S1].
 - [A3] Radio-IP licence estimate from the NRE model (`docs/product-research/concept/nre-cost-model.md`, assumption A27 there), not a quote.
 - [A4] Program-manager threshold: a quote more than 25% above its estimate triggers a re-plan of the production budget.
+- [A5] Chief-architect threshold for RISK-018: 10 % on one leaf is about the whole margin left at the pessimistic constants.
+- [A6] REQ-PERF-006's 20 ms at 64 MHz is 1,280,000 cycles; 1,152,000 keeps the G3 margin of 10 %.
 
 ## Sources
 
@@ -69,3 +75,4 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 - [S3] Project file `docs/product-research/concept/nre-cost-model.md`, version 0.2: silicon under 0.1% of the pilot subtotal.
 - [S4] Project files `docs/product-research/competition/scorecard.md` and `benchmarks.md`, version 0.1, and `docs/product-research/concept/mrd.md`, version 0.2: weighted totals, radio and sleep currents, S1 targets.
 - [S5] Project files `docs/product-research/requirements/srs.md` (0.2) and `ppa-budget.md` (0.1): energy and listening targets and the keyword-energy budget after margin.
+- [S6] Project files `docs/architecture-and-plan/architecture/performance-model.md` and `design-space.md` (S4 drafts): KPI run RUN-82124d5b61 and the sensitivity checks.

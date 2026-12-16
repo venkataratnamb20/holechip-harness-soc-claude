@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "id": "RUN-2908d1ec79",
+  "kind": "golden",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:32:10Z",
+  "inputs": {
+    "model/npu_golden/__init__.py": "3178f13254b848a19457d1fa8f6d33a36a5a66b1366efd2c9aa2b04eab7563a2",
+    "model/npu_golden/activation.py": "ae89b2a16b83b9e412aaaf20437a6bd34593787c0944d1680ce7df35ff484ce3",
+    "model/npu_golden/conv.py": "c2a830ceaf150527f5a8ca680aa1b77905ecdbb24bd2cd0e2d74771e0f3b63e0",
+    "model/npu_golden/gemm.py": "a63ddfb613371cbeb90e8e35cc93eb2b131803b2286b37db24b1ffaf66900667",
+    "model/npu_golden/quant.py": "debb71b771ec1c6c05e56bbd8cb4b9a2c35b1a52015b6043c1d5739b3e7c3b6e",
+    "model/npu_golden/secded.py": "001980f38f77922406ed59ac00c162ed4bec6cf4381f2940eb0d181f57c15f15",
+    "model/npu_golden/vectors.py": "7e5a9b53647880e2fa1131017aaea743f77d6d6ced398aae2a10fa522451f4be",
+    "model/tests/__init__.py": "c91d88fc848f4464729ea242976bd720b49b4d3848732dd5d1824d51a82d7962",
+    "model/tests/test_activation.py": "dfb453a80dd49463ad7e71362e6c1e60964908675aead8c674d473eba010051c",
+    "model/tests/test_conv.py": "c59ba55909afd96afc2e66ce2b05cbec75eb22f346cadc302983df9fd0f15262",
+    "model/tests/test_gemm.py": "e29691da88772c59f323da80aa5ea72d123d034f64e0659f32a0c6c96da19a85",
+    "model/tests/test_properties.py": "58f72976c9d1d88957667b4198d5208730d6785a771d66f1b582b50ae96da3c5",
+    "model/tests/test_quant.py": "1e15c37d7d0635ed1175ca13edce9eeb0593ac31382111adee871cb2f55dc6a0",
+    "model/tests/test_secded.py": "dfec0b25df4ba3396d9ba57342112e195fac5ec155749147cce54c956ddc8f4a",
+    "model/tests/test_vectors.py": "45301742f3f9cb22191e0e0f1b1fec4a2a5adb440dee20c983f8f9681aba9917",
+    "model/vectors/manifest.toml": "abb1e237762d0507300903ad54b94a8e1a3826c92a19439003dcb0a7e3b32380",
+    "model/vectors/gemm_i8.jsonl": "75cb7b1f4e5ae3b0b12d576bd782c0008c6874f988b0a659fd1b6e17b68a56f8",
+    "model/vectors/requantize.jsonl": "ca2ba3432fa1b010332cabc63ba2308a0b0d2e299ee3dc95191626f073c260eb",
+    "model/vectors/conv2d_i8.jsonl": "0ee20e2fc9873f1367a27be650cdc5cb75ee05c66fe398678a712ba22e6a2cb5",
+    "model/vectors/pilot_layer_i8.jsonl": "fa0a1ac755c4bb56b269c42f77f270e2bdb278ed4ea5c6c0e51ec54076b15de1",
+    "model/vectors/maxpool2d_i8.jsonl": "f3eee0fa3de8616e5c9d1fdc931c243e447109d9dfdfc99432a4583144f07b05",
+    "model/vectors/relu_i8.jsonl": "e8d4473478c964f3e8c711ffc2f939dad15b135920abb800f6845c79ce34932d",
+    "model/vectors/silu_i8.jsonl": "4d114d659e612586ee0cbd02bf99aacb3bfd98be8aa34cb4ef0bfbb4941ed10a",
+    "model/vectors/sigmoid_u8.jsonl": "33043cb5cfb49f755f3b30ec9efab7a27e0be4bfe542490eb80b97f63bb9566e",
+    "model/vectors/secded_decode.jsonl": "e6dd1ee16536e40d6e9d79adf15f85bbb73844ed7a2dd1a54edd07d9d50edb90"
+  },
+  "params": {
+    "model_dir": "model"
+  },
+  "ok": true,
+  "results": {
+    "tests": {
+      "runner": "pytest",
+      "passed": 74,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "detail": ""
+    },
+    "functions": [
+      {
+        "op": "GEMM",
+        "function": "npu_golden.gemm.gemm_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/gemm_i8.jsonl"
+      },
+      {
+        "op": "requantize",
+        "function": "npu_golden.quant.requantize",
+        "vectors": 64,
+        "max_error": 0.461014624213,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/requantize.jsonl"
+      },
+      {
+        "op": "convolution",
+        "function": "npu_golden.conv.conv2d_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/conv2d_i8.jsonl"
+      },
+      {
+        "op": "convolution (pilot WL-12)",
+        "function": "npu_golden.conv.pilot_layer_i8",
+        "vectors": 64,
+        "max_error": 0.499995895516,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/pilot_layer_i8.jsonl"
+      },
+      {
+        "op": "max pool",
+        "function": "npu_golden.conv.maxpool2d_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/maxpool2d_i8.jsonl"
+      },
+      {
+        "op": "ReLU",
+        "function": "npu_golden.activation.relu_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/relu_i8.jsonl"
+      },
+      {
+        "op": "SiLU",
+        "function": "npu_golden.activation.silu_i8",
+        "vectors": 64,
+        "max_error": 0.498977032154,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/silu_i8.jsonl"
+      },
+      {
+        "op": "sigmoid",
+        "function": "npu_golden.activation.sigmoid_u8",
+        "vectors": 64,
+        "max_error": 0.496979121159,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/sigmoid_u8.jsonl"
+      },
+      {
+        "op": "SECDED (72,64)",
+        "function": "npu_golden.secded.decode",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/secded_decode.jsonl"
+      }
+    ],
+    "problems": []
+  }
+}

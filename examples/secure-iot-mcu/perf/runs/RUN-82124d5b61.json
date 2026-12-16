@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "id": "RUN-82124d5b61",
+  "kind": "kpi",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:19:35Z",
+  "inputs": {
+    "perf/model.toml": "66747b333fd17b799bd5109f9f6fb4f2d32ed381e39cf4f4a86a4ad0dd7f81c1",
+    "perf/arch.toml": "a0078951eb117a4274fe0f9b5d58519d92ba75aa845833c48ba0ce410e5ce1c8",
+    "perf/kpis.toml": "0ed3cc0fc62b058c67bfc3a6711337e1d5b7a38e901dc44e7eee03437cdc8c2e"
+  },
+  "params": {
+    "point": "DP-02"
+  },
+  "ok": true,
+  "results": {
+    "point": "DP-02",
+    "rows": [
+      {
+        "id": "KPI-01",
+        "kpi": "Keyword-spotting latency, WL-01 at 64 MHz",
+        "req": "REQ-PERF-001, REQ-PERF-003, REQ-PERF-009",
+        "workload": "WL-01",
+        "phase": "single",
+        "target": "<= 10",
+        "model": 5.189,
+        "unit": "ms",
+        "margin_pct": 48.11,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-02",
+        "kpi": "Anomaly-detection latency, WL-04 with weights from NVM",
+        "req": "REQ-PERF-002, REQ-MEM-003",
+        "workload": "WL-04",
+        "phase": "single",
+        "target": "<= 5",
+        "model": 2.064,
+        "unit": "ms",
+        "margin_pct": 58.71999999999999,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-03",
+        "kpi": "Keyword-spotting energy per inference, WL-01",
+        "req": "REQ-PWR-001",
+        "workload": "WL-01",
+        "phase": "single",
+        "target": "<= 0.06",
+        "model": 0.016718804,
+        "unit": "mJ/inference",
+        "margin_pct": 72.13532666666667,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-04",
+        "kpi": "Anomaly-detection energy per inference, WL-04",
+        "req": "REQ-PWR-002",
+        "workload": "WL-04",
+        "phase": "single",
+        "target": "<= 0.045",
+        "model": 0.010493375999999999,
+        "unit": "mJ/inference",
+        "margin_pct": 76.68138666666667,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-05",
+        "kpi": "Secure boot of a 512 KB image, WL-08",
+        "req": "REQ-PERF-004, REQ-PERF-010",
+        "workload": "WL-08",
+        "phase": "single",
+        "target": "<= 50",
+        "model": 20.8059375,
+        "unit": "ms",
+        "margin_pct": 58.388125,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-06",
+        "kpi": "AES-128-CCM packets per second, WL-09 (16 Mbit/s)",
+        "req": "REQ-PERF-005",
+        "workload": "WL-09",
+        "phase": "single",
+        "target": ">= 7969",
+        "model": 23188.40579710145,
+        "unit": "packets/s",
+        "margin_pct": 190.98263015562117,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-07",
+        "kpi": "ECDH P-256 scalar multiplication, WL-10",
+        "req": "REQ-PERF-006",
+        "workload": "WL-10",
+        "phase": "single",
+        "target": "<= 20",
+        "model": 10.97013671875,
+        "unit": "ms",
+        "margin_pct": 45.149316406249994,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-08",
+        "kpi": "Production die area",
+        "req": "REQ-AREA-002",
+        "workload": null,
+        "phase": null,
+        "target": "<= 5",
+        "model": 4.22072,
+        "unit": "mm2",
+        "margin_pct": 15.5856,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-09",
+        "kpi": "WL-15 pointwise layer on the production NPU (datapath the pilot proves bit-exact)",
+        "req": "REQ-PERF-007",
+        "workload": "WL-15",
+        "phase": "single",
+        "target": "<= 10",
+        "model": 1.0,
+        "unit": "ms",
+        "margin_pct": 90.0,
+        "verdict": "Pass"
+      }
+    ]
+  }
+}

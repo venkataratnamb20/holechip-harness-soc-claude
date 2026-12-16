@@ -1,0 +1,183 @@
+# Datasheets and references downloaded with npu-source (docs/research/sources/).
+# Cite each in a document as [S#] with its URL and retrieval date. The files and
+# their .txt text are not committed; `npu-source check` lists any that are missing.
+
+[[source]]
+name = "nvdla-nv-full-spec"
+title = "NVIDIA NVDLA hw repository, spec/defs/nv_full.spec (nvdlav1 branch)"
+url = "https://raw.githubusercontent.com/nvdla/hw/nvdlav1/spec/defs/nv_full.spec"
+final_url = "https://raw.githubusercontent.com/nvdla/hw/nvdlav1/spec/defs/nv_full.spec"
+file = "nvdla-nv-full-spec.spec"
+text = "nvdla-nv-full-spec.txt"
+sha256 = "4cefcb849e890324b6ac33c1a5d6f5168529b1a29db8b0fbf23888094a414bf4"
+bytes = 941
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "nvdla-nv-small-spec"
+title = "NVIDIA NVDLA hw repository, spec/defs/nv_small.spec (master branch)"
+url = "https://raw.githubusercontent.com/nvdla/hw/master/spec/defs/nv_small.spec"
+final_url = "https://raw.githubusercontent.com/nvdla/hw/master/spec/defs/nv_small.spec"
+file = "nvdla-nv-small-spec.spec"
+text = "nvdla-nv-small-spec.txt"
+sha256 = "d682c6dff549eca212fbddebe759016c4be6895424688ee17a860760954637bd"
+bytes = 1115
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "gemmini-configs"
+title = "UC Berkeley Gemmini repository, src/main/scala/gemmini/Configs.scala"
+url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/src/main/scala/gemmini/Configs.scala"
+final_url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/src/main/scala/gemmini/Configs.scala"
+file = "gemmini-configs.scala"
+text = "gemmini-configs.txt"
+sha256 = "1e4f0109d70e5b6092e4556996b9dea02e2351b1a2c5b3d4b8be1d83d7147591"
+bytes = 14521
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "vta-config"
+title = "Apache TVM VTA repository, config/vta_config.json"
+url = "https://raw.githubusercontent.com/apache/tvm-vta/main/config/vta_config.json"
+final_url = "https://raw.githubusercontent.com/apache/tvm-vta/main/config/vta_config.json"
+file = "vta-config.json"
+text = "vta-config.txt"
+sha256 = "8a99d1c4b68dd44cf4551cbdd599801c7079acdb3489bc4459507da3d14dbeb4"
+bytes = 264
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "ufld-model-py"
+title = "cfzd Ultra-Fast-Lane-Detection repository, model/model.py"
+url = "https://raw.githubusercontent.com/cfzd/Ultra-Fast-Lane-Detection/master/model/model.py"
+final_url = "https://raw.githubusercontent.com/cfzd/Ultra-Fast-Lane-Detection/master/model/model.py"
+file = "ufld-model-py.py"
+text = "ufld-model-py.txt"
+sha256 = "f8afe43b885bc85bb3eb7594bc232c17bf4915893c2076c4add67e2d3c546261"
+bytes = 4814
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "ufld-culane-config"
+title = "cfzd Ultra-Fast-Lane-Detection repository, configs/culane.py"
+url = "https://raw.githubusercontent.com/cfzd/Ultra-Fast-Lane-Detection/master/configs/culane.py"
+final_url = "https://raw.githubusercontent.com/cfzd/Ultra-Fast-Lane-Detection/master/configs/culane.py"
+file = "ufld-culane-config.py"
+text = "ufld-culane-config.txt"
+sha256 = "0eb06da2416479f0ddf44463087f64e70cec1421f403d862d45b87b9c1e2aed4"
+bytes = 537
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "ufld-demo-py"
+title = "cfzd Ultra-Fast-Lane-Detection repository, demo.py"
+url = "https://raw.githubusercontent.com/cfzd/Ultra-Fast-Lane-Detection/master/demo.py"
+final_url = "https://raw.githubusercontent.com/cfzd/Ultra-Fast-Lane-Detection/master/demo.py"
+file = "ufld-demo-py.py"
+text = "ufld-demo-py.txt"
+sha256 = "d46b80e14951768dd6a0526cc8f30b8bcc38867e61d6629c80ea2da6cb8cffed"
+bytes = 3853
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "yolox-model-utils"
+title = "Megvii YOLOX repository, yolox/utils/model_utils.py"
+url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/yolox/utils/model_utils.py"
+final_url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/yolox/utils/model_utils.py"
+file = "yolox-model-utils.py"
+text = "yolox-model-utils.txt"
+sha256 = "4585dd36e65d0aa8c54f3fad068fad0b3ac9118a9e5a101d473254388c8e61ab"
+bytes = 5614
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "yolox-readme"
+title = "Megvii YOLOX repository, README.md"
+url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/README.md"
+final_url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/README.md"
+file = "yolox-readme.md"
+text = "yolox-readme.txt"
+sha256 = "023dbf0a5f2c48c944cc6220f9c4750febe2ceafc535445278455186bec7ec6b"
+bytes = 13314
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "yolox-s-exp"
+title = "Megvii YOLOX repository, exps/default/yolox_s.py"
+url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/exps/default/yolox_s.py"
+final_url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/exps/default/yolox_s.py"
+file = "yolox-s-exp.py"
+text = "yolox-s-exp.txt"
+sha256 = "f184ccc218142ef8a65edade911f45235c3330dae7f874a8593e9e6877bb9549"
+bytes = 357
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "torchvision-resnet"
+title = "PyTorch torchvision repository, torchvision/models/resnet.py"
+url = "https://raw.githubusercontent.com/pytorch/vision/main/torchvision/models/resnet.py"
+final_url = "https://raw.githubusercontent.com/pytorch/vision/main/torchvision/models/resnet.py"
+file = "torchvision-resnet.py"
+text = "torchvision-resnet.txt"
+sha256 = "9faf2f321fdaf7edbd791aedc6e3610c7edf9c892112cbd75861beae1e9518d1"
+bytes = 38920
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "yolox-pafpn"
+title = "Megvii YOLOX repository, yolox/models/yolo_pafpn.py"
+url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/yolox/models/yolo_pafpn.py"
+final_url = "https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/main/yolox/models/yolo_pafpn.py"
+file = "yolox-pafpn.py"
+text = "yolox-pafpn.txt"
+sha256 = "8571af557f6caacda61e54813be4be2d73c4a0889e1f876ec5586057eb2eebde"
+bytes = 3530
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []

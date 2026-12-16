@@ -1,0 +1,100 @@
+# perf/arch.toml — CN-4K production design points (Phase 2 contract §5.3).
+#
+# Tags [S#] and [A#] are defined in
+# docs/architecture-and-plan/architecture/design-space.md (CLIENTNPUIP-AP-DESIGN-SPACE).
+# Technology: 5 nm-class reference node (REQ-PROC-002). Densities come from the
+# frozen PPA budget's area leaves: MAC array 0.40 mm2 for 4,096 MACs
+# (97.66 um2 per MAC), local SRAM 0.55 mm2 for 2,048 KiB (268.6 um2 per KiB),
+# fixed blocks 0.10 + 0.12 + 0.08 + 0.05 = 0.35 mm2. Energy per operation from
+# the PPA budget's 0.16 pJ per INT8 MAC plus SRAM access (assumption A2).
+# The pilot tile (Sky130) is modelled separately in perf/pilot/.
+
+[tech]
+node = "5nm-class reference node"
+source = "[S1], [S2], [A1], [A2], [A3], [A4]"
+area_per_mac_um2 = 97.66
+area_per_kb_sram_um2 = 268.6
+area_fixed_mm2 = 0.35
+energy_per_op_pj = 0.11
+energy_per_byte_dram_pj = 2.0
+static_power_mw = 50.0
+utilization = 0.5
+
+[objective]
+metric = "decode_tokens_per_s"   # REQ-PERF-003, the first Must performance requirement on a workload
+workload = "WL-01"
+goal = "max"
+
+[[objective.constraint]]           # REQ-AREA-001, PPA budget root Area (production)
+metric = "area_mm2"
+op = "<="
+value = 1.5
+
+[[objective.constraint]]           # REQ-PWR-001, PPA budget root Power (production), WL-11 at peak
+metric = "power_w"
+workload = "WL-11"
+op = "<="
+value = 1.5
+
+# CAND-01: weight-stationary 64x64 systolic array, fixed-function non-GEMM
+# engines, decoupled DMA; design clock 1.4 GHz (12% above the REQ-CLK-001 floor).
+[[point]]
+id = "DP-01"
+dataflow = "weight-stationary"
+macs = 4096
+clock_mhz = 1400
+sram_kb = 2048
+dram_gbps = 64.0
+precision = "INT8, W4A8, W4A16, FP16"
+
+# CAND-01 at the SRS nominal clock of 1.25 GHz (no clock margin).
+[[point]]
+id = "DP-02"
+dataflow = "weight-stationary"
+macs = 4096
+clock_mhz = 1250
+sram_kb = 2048
+dram_gbps = 64.0
+precision = "INT8, W4A8, W4A16, FP16"
+
+# CAND-02: programmable RISC-V vector and matrix cores (Coral NPU style),
+# 16 cores of 256 MACs at the 1.0 GHz a programmable core closes (A5).
+[[point]]
+id = "DP-03"
+dataflow = "vector"
+macs = 4096
+clock_mhz = 1000
+sram_kb = 2048
+dram_gbps = 64.0
+precision = "INT8, W4A8, W4A16, BF16"
+
+# CAND-03: four 32x32 engines with a vector DSP each and a shared 2,048 KiB
+# scratchpad (Intel NPU 4 and XDNA 2 style), per-engine power gating.
+[[point]]
+id = "DP-04"
+dataflow = "other"
+macs = 4096
+clock_mhz = 1400
+sram_kb = 2048
+dram_gbps = 64.0
+precision = "INT8, W4A8, W4A16, FP16"
+
+# CAND-04: CAND-01 with four 256-bit AXI managers (128 GB/s).
+[[point]]
+id = "DP-05"
+dataflow = "weight-stationary"
+macs = 4096
+clock_mhz = 1400
+sram_kb = 2048
+dram_gbps = 128.0
+precision = "INT8, W4A8, W4A16, FP16"
+
+# Sensitivity of DP-01 on a licensee's 64-bit LPDDR5X system (RISK-016, A6).
+[[point]]
+id = "DP-06"
+dataflow = "weight-stationary"
+macs = 4096
+clock_mhz = 1400
+sram_kb = 2048
+dram_gbps = 34.0
+precision = "INT8, W4A8, W4A16, FP16"

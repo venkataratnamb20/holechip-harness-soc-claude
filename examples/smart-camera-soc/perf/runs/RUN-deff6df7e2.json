@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "id": "RUN-deff6df7e2",
+  "kind": "golden",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:29:51Z",
+  "inputs": {
+    "model/npu_golden/__init__.py": "aa76f846c80ffa4650d2abd5794359afdc0bee1249645fa3eeb40df57e47235d",
+    "model/npu_golden/activation.py": "7ca9df32a5859a6d64b6cd6943f50a6b00bf5421f9e8bfe09ab1252bc0c19963",
+    "model/npu_golden/conv.py": "ecddde6cb5eddc7d2bc0874201264c670bdaa0e350d00af447698d820590e677",
+    "model/npu_golden/gemm.py": "3bca8e11e505115d0dc478dfc67c4980293fd40728123a92b85338f3d9480bb3",
+    "model/npu_golden/quant.py": "debb71b771ec1c6c05e56bbd8cb4b9a2c35b1a52015b6043c1d5739b3e7c3b6e",
+    "model/npu_golden/softmax.py": "b23919e6039243b41a4497d3da71db217b1c51400042ce28aecdc23c6ac98a1d",
+    "model/npu_golden/vectors.py": "8a1f899d778d63b03ac2ff1d3a8ea2b709f215c86431b2bc596fa84c570a8ffa",
+    "model/tests/__init__.py": "c91d88fc848f4464729ea242976bd720b49b4d3848732dd5d1824d51a82d7962",
+    "model/tests/test_activation.py": "a6f9870b9a63db2580535709a747dc8ec9d1d04910edf6307be232a4bb837477",
+    "model/tests/test_conv.py": "623c48cc8e52b234ef69043c8825ff48332394fbc05af23d3fac9873e9af5b6f",
+    "model/tests/test_gemm.py": "2bb57279b4b143cbb69d2772c5b0e32addab9d42689cf335e2d8bc3fed665b96",
+    "model/tests/test_properties.py": "b6f594abe5b82558d4211979e1e8893dbd56ac2b437044e1a9e7aa08e16fa927",
+    "model/tests/test_quant.py": "1e15c37d7d0635ed1175ca13edce9eeb0593ac31382111adee871cb2f55dc6a0",
+    "model/tests/test_softmax.py": "116642f4992a91a80205ff9a050a06ae8e55343e7f8389a1a4c1a28ef7cb7a66",
+    "model/tests/test_vectors.py": "8227a8dc4c88125790a1eed6c448f4f1392ce1a75d1a8522f175d013d949e489",
+    "model/vectors/manifest.toml": "e665de867f174f037470405d3fb3a6cbc178b25ba48707972aec96a9e9594b2b",
+    "model/vectors/gemm_i8.jsonl": "75cb7b1f4e5ae3b0b12d576bd782c0008c6874f988b0a659fd1b6e17b68a56f8",
+    "model/vectors/conv2d_i8.jsonl": "235ea6695be4585b2f148a16c9a4814ef4580a3365f2abbb4924486690096301",
+    "model/vectors/conv2d_a16w8.jsonl": "c3ddc8386632e75f7be753f6068fa586f3fa4f944543fbc864d30daf4da736de",
+    "model/vectors/depthwise_conv2d_i8.jsonl": "ac67e92f2e23902277e7953ae90a9d67a287d125cb9579cc9a4d82075aae9d8e",
+    "model/vectors/requantize.jsonl": "ca2ba3432fa1b010332cabc63ba2308a0b0d2e299ee3dc95191626f073c260eb",
+    "model/vectors/conv_layer_i8.jsonl": "260af68d0c996f876a104d604dd9a33edae8a62008c7511b77c5f34a16b24efe",
+    "model/vectors/maxpool2d_i8.jsonl": "e7a7fb52ad199429545876f108d78aeefcd72fece2c221a7ca30024555eda202",
+    "model/vectors/softmax_i8.jsonl": "769a7a6e80d51ee56fc517bba985d959a7b19a7be73dd48b2444fcc96ff06615",
+    "model/vectors/silu_i8.jsonl": "4d114d659e612586ee0cbd02bf99aacb3bfd98be8aa34cb4ef0bfbb4941ed10a",
+    "model/vectors/hardswish_i8.jsonl": "ee765580231dca6bf97aa9323d1d4679be73a83198491d6bf975075152467076",
+    "model/vectors/sigmoid_i8.jsonl": "22c043e9243112bbb20c6477dd15480830348dfcb17c1fbebd5590f82ff11f1f"
+  },
+  "params": {
+    "model_dir": "model"
+  },
+  "ok": true,
+  "results": {
+    "tests": {
+      "runner": "pytest",
+      "passed": 78,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "detail": ""
+    },
+    "functions": [
+      {
+        "op": "GEMM",
+        "function": "npu_golden.gemm.gemm_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/gemm_i8.jsonl"
+      },
+      {
+        "op": "conv2d",
+        "function": "npu_golden.conv.conv2d_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/conv2d_i8.jsonl"
+      },
+      {
+        "op": "conv2d INT16",
+        "function": "npu_golden.conv.conv2d_a16w8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/conv2d_a16w8.jsonl"
+      },
+      {
+        "op": "depthwise conv2d",
+        "function": "npu_golden.conv.depthwise_conv2d_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/depthwise_conv2d_i8.jsonl"
+      },
+      {
+        "op": "requantize",
+        "function": "npu_golden.quant.requantize",
+        "vectors": 64,
+        "max_error": 0.461014624213,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/requantize.jsonl"
+      },
+      {
+        "op": "conv layer",
+        "function": "npu_golden.conv.conv_layer_i8",
+        "vectors": 64,
+        "max_error": 0.49994208415,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/conv_layer_i8.jsonl"
+      },
+      {
+        "op": "max pool",
+        "function": "npu_golden.conv.maxpool2d_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/maxpool2d_i8.jsonl"
+      },
+      {
+        "op": "softmax",
+        "function": "npu_golden.softmax.softmax_i8",
+        "vectors": 64,
+        "max_error": 0.00390625,
+        "bound": 0.0045,
+        "metric": "abs",
+        "file": "model/vectors/softmax_i8.jsonl"
+      },
+      {
+        "op": "SiLU",
+        "function": "npu_golden.activation.silu_i8",
+        "vectors": 64,
+        "max_error": 0.498977032154,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/silu_i8.jsonl"
+      },
+      {
+        "op": "hardswish",
+        "function": "npu_golden.activation.hardswish_i8",
+        "vectors": 64,
+        "max_error": 0.494791666667,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/hardswish_i8.jsonl"
+      },
+      {
+        "op": "sigmoid",
+        "function": "npu_golden.activation.sigmoid_i8",
+        "vectors": 64,
+        "max_error": 0.498540339302,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/sigmoid_i8.jsonl"
+      }
+    ],
+    "problems": []
+  }
+}

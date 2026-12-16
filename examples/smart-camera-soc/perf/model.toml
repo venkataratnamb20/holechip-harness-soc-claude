@@ -1,0 +1,118 @@
+# perf/model.toml — SCS-1 workloads for the S4 performance model (Phase 2 contract §5.2).
+#
+# Every workload is a CNN or a camera pipeline, so all use kind = "ops" with one
+# `single` phase. Tags in `source` are listed in
+# docs/architecture-and-plan/architecture/workload-analysis.md (## Sources, ## Assumptions).
+# GOP counts two operations per multiply-accumulate; MB is external (DRAM) traffic.
+
+# --- WL-01: YOLO11n 640 x 640, INT8, one frame ------------------------------
+[[workload]]
+id = "WL-01"
+kind = "ops"
+phase = "single"
+source = "[S1], [S3], [S4], [A2], [A3]"
+
+[[workload.op]]
+name = "convolution"
+gop = 6.42
+mb = 22.5
+
+[[workload.op]]
+name = "attention (C2PSA)"
+gop = 0.06
+mb = 0.0
+
+[[workload.op]]
+name = "activation (SiLU, sigmoid, softmax)"
+gop = 0.02
+mb = 0.0
+
+# --- WL-03: SSDLite320 MobileNetV3-Large, INT8, one frame -------------------
+[[workload]]
+id = "WL-03"
+kind = "ops"
+phase = "single"
+source = "[S1], [A1], [A4]"
+
+[[workload.op]]
+name = "convolution"
+gop = 1.14
+mb = 7.75
+
+[[workload.op]]
+name = "activation (hardswish, sigmoid)"
+gop = 0.02
+mb = 0.0
+
+# --- WL-05: ResNet50-v1.5 224 x 224, INT8, one image -------------------------
+[[workload]]
+id = "WL-05"
+kind = "ops"
+phase = "single"
+source = "[S1], [S2], [A5]"
+
+[[workload.op]]
+name = "convolution"
+gop = 8.19
+mb = 33.75
+
+[[workload.op]]
+name = "activation and pooling"
+gop = 0.01
+mb = 0.0
+
+# --- WL-07: MobileNetV1 0.25 visual wake words 96 x 96, INT8, one image ------
+[[workload]]
+id = "WL-07"
+kind = "ops"
+phase = "single"
+source = "[S1], [S5], [A6]"
+
+[[workload.op]]
+name = "convolution"
+gop = 0.015
+mb = 0.353
+
+# --- WL-12: one second of the concurrent camera pipeline ---------------------
+# NPU work is WL-01 at 20 frames/s; the ISP, encoder, scaler and CPU operators
+# carry only their DRAM traffic (their arithmetic runs in fixed-function blocks).
+[[workload]]
+id = "WL-12"
+kind = "ops"
+phase = "single"
+source = "[S1], [S3], [A7]"
+
+[[workload.op]]
+name = "NPU detection (WL-01 at 20 frames/s)"
+gop = 130.0
+mb = 450.0
+
+[[workload.op]]
+name = "ISP 3D noise reduction reference"
+gop = 0.0
+mb = 368.0
+
+[[workload.op]]
+name = "ISP output write"
+gop = 0.0
+mb = 184.0
+
+[[workload.op]]
+name = "main encoder"
+gop = 0.0
+mb = 827.0
+
+[[workload.op]]
+name = "scaler (sub-stream and NPU input)"
+gop = 0.0
+mb = 220.0
+
+[[workload.op]]
+name = "sub-stream and JPEG encoders"
+gop = 0.0
+mb = 45.0
+
+[[workload.op]]
+name = "application core, network and storage"
+gop = 0.0
+mb = 200.0

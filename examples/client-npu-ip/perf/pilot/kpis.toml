@@ -1,0 +1,44 @@
+# perf/pilot/kpis.toml — pilot-scope KPIs at the pilot design point (Phase 2 contract §5.4).
+#
+# Targets are copied from the [Pilot] rows of the SRS. DP-51 is the `Pilot` row
+# of design-space.md, so the KPI table of performance-model.md carries the rows
+# of this run that hold the G3 margin. REQ-PERF-012 fixes exactly 16 MACs at the
+# 50 MHz template clock, an exact target (`=`, met within 0.5 %, margin 0).
+
+point = "DP-51"
+
+[[kpi]]
+id = "KPI-51"
+name = "Pilot MAC rate, 16 MACs at 50 MHz"
+req = "REQ-PERF-012"
+metric = "peak_tops"
+target = "= 0.0016"
+unit = "TOPS"
+
+[[kpi]]
+id = "KPI-52"
+name = "Pilot cell area within the 4x2 tile at 60% density"
+req = "REQ-AREA-002"
+metric = "area_mm2"
+target = "<= 0.086573"
+unit = "mm2"
+
+[[kpi]]
+id = "KPI-53"
+name = "Pilot power on the WL-13 prompt"
+req = "REQ-PWR-006"
+workload = "WL-13"
+phase = "prefill"
+metric = "power_w"
+target = "<= 0.01"
+unit = "W"
+
+[[kpi]]
+id = "KPI-54"
+name = "Pilot WL-13 prompt pass (16 tokens)"
+req = "REQ-PERF-013"
+workload = "WL-13"
+phase = "prefill"
+metric = "ttft_ms"
+target = "<= 1"
+unit = "ms"

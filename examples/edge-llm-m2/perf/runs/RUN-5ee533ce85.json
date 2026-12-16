@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "id": "RUN-5ee533ce85",
+  "kind": "kpi",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:29:37Z",
+  "inputs": {
+    "perf/model.toml": "fb9e04fa2b4a63562a4f07016f66b3be17f484e6a8804739a50308e24e6e46d0",
+    "perf/arch.toml": "e4e4938014ffa34e32caac68fa4cbdf4c11b33283189a0d64988f5d85c5e92c5",
+    "perf/kpis.toml": "dfe28dfef5965da67b792ce9d551d89063a1246ac7f8d55d91ebb91ffa6cd363"
+  },
+  "params": {
+    "point": "DP-02"
+  },
+  "ok": true,
+  "results": {
+    "point": "DP-02",
+    "rows": [
+      {
+        "id": "KPI-01",
+        "kpi": "Peak INT8 compute",
+        "req": "REQ-PERF-001",
+        "workload": null,
+        "phase": null,
+        "target": ">= 10.24",
+        "model": 12.288,
+        "unit": "TOPS",
+        "margin_pct": 19.999999999999996,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-02",
+        "kpi": "W4A8 peak: MACs at 1000 MHz for 20.48 TOPS",
+        "req": "REQ-PERF-002",
+        "workload": null,
+        "phase": null,
+        "target": ">= 5120",
+        "model": 6144.0,
+        "unit": "MACs",
+        "margin_pct": 19.999999999999996,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-03",
+        "kpi": "Decode, Llama 3.2 3B, WL-01",
+        "req": "REQ-PERF-003, REQ-MEM-003",
+        "workload": "WL-01",
+        "phase": "decode",
+        "target": ">= 8",
+        "model": 9.64230688331221,
+        "unit": "tokens/s",
+        "margin_pct": 20.52883604140263,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-04",
+        "kpi": "First token, Llama 3.2 3B, WL-02",
+        "req": "REQ-PERF-004",
+        "workload": "WL-02",
+        "phase": "prefill",
+        "target": "<= 1500",
+        "model": 808.1733888888889,
+        "unit": "ms",
+        "margin_pct": 46.121774074074075,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-05",
+        "kpi": "First token, Llama 3.2 1B, WL-05",
+        "req": "REQ-PERF-006",
+        "workload": "WL-05",
+        "phase": "prefill",
+        "target": "<= 600",
+        "model": 280.08309333333335,
+        "unit": "ms",
+        "margin_pct": 53.31948444444444,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-06",
+        "kpi": "YOLO11m single camera, WL-11",
+        "req": "REQ-PERF-010",
+        "workload": "WL-11",
+        "phase": "single",
+        "target": ">= 50",
+        "model": 108.26431718061673,
+        "unit": "frames/s",
+        "margin_pct": 116.52863436123346,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-07",
+        "kpi": "YOLO11s four cameras, WL-13 (rounds of four frames)",
+        "req": "REQ-PERF-011",
+        "workload": "WL-13",
+        "phase": "single",
+        "target": ">= 30",
+        "model": 85.33333333333331,
+        "unit": "frames/s per stream",
+        "margin_pct": 184.44444444444437,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-08",
+        "kpi": "Typical module power, WL-01 decode",
+        "req": "REQ-PWR-002",
+        "workload": "WL-01",
+        "phase": "decode",
+        "target": "<= 3",
+        "model": 1.977050047916715,
+        "unit": "W",
+        "margin_pct": 34.0983317361095,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-09",
+        "kpi": "Maximum module power, worst workload (WL-14)",
+        "req": "REQ-PWR-001, REQ-PWR-007",
+        "workload": "WL-14",
+        "phase": "single",
+        "target": "<= 5",
+        "model": 3.7551987512195124,
+        "unit": "W",
+        "margin_pct": 24.896024975609755,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-10",
+        "kpi": "Production die area",
+        "req": "REQ-AREA-001",
+        "workload": null,
+        "phase": null,
+        "target": "<= 20",
+        "model": 14.032,
+        "unit": "mm2",
+        "margin_pct": 29.84,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-11",
+        "kpi": "Decode, Llama 3.2 1B, WL-04",
+        "req": "REQ-PERF-005",
+        "workload": "WL-04",
+        "phase": "decode",
+        "target": ">= 18",
+        "model": 21.69666234325902,
+        "unit": "tokens/s",
+        "margin_pct": 20.537013018105664,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-12",
+        "kpi": "First token, 3906-token prompt, WL-08",
+        "req": "REQ-PERF-008",
+        "workload": "WL-08",
+        "phase": "prefill",
+        "target": "<= 6000",
+        "model": 3347.6692726171877,
+        "unit": "ms",
+        "margin_pct": 44.20551212304687,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-13",
+        "kpi": "Decode energy, WL-10",
+        "req": "REQ-PWR-005",
+        "workload": "WL-10",
+        "phase": "decode",
+        "target": "<= 400",
+        "model": 205.03911271880017,
+        "unit": "mJ/token",
+        "margin_pct": 48.74022182029996,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-14",
+        "kpi": "ResNet50-v1.5 classification, WL-14",
+        "req": "REQ-PERF-012",
+        "workload": "WL-14",
+        "phase": "single",
+        "target": ">= 400",
+        "model": 899.1219512195122,
+        "unit": "images/s",
+        "margin_pct": 124.78048780487808,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-15",
+        "kpi": "Detection energy, WL-16 (15 frames/s per W)",
+        "req": "REQ-PWR-006",
+        "workload": "WL-16",
+        "phase": "single",
+        "target": "<= 66.67",
+        "model": 28.2726921875,
+        "unit": "mJ/frame",
+        "margin_pct": 57.59308206464677,
+        "verdict": "Pass"
+      },
+      {
+        "id": "KPI-16",
+        "kpi": "Pilot slice contained in the array (coverage row)",
+        "req": "REQ-PERF-014, REQ-NUM-008",
+        "workload": null,
+        "phase": null,
+        "target": ">= 8",
+        "model": 6144.0,
+        "unit": "MACs",
+        "margin_pct": 76700.0,
+        "verdict": "Pass"
+      }
+    ]
+  }
+}

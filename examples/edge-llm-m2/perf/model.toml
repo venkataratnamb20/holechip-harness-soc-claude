@@ -1,0 +1,168 @@
+# perf/model.toml: workloads for the edge-llm-m2 S4 performance model (Phase 2 contract §5.2).
+#
+# Every [[workload]] names a WL- ID of the frozen workload catalogue
+# (EDGELLMM2-PR-WORKLOAD-CATALOGUE). The tags in `source` are defined in
+# docs/architecture-and-plan/architecture/workload-analysis.md:
+#   [S1] Meta llama-stack sku_list.py (Llama 3.2 1B and 3B architecture arguments), source pack llama-stack-sku-list
+#   [S2] workload catalogue (sequence lengths, batch, precision, SpinQuant file sizes, vision GOP)
+#   [A1] FFN width from the Llama FeedForward sizing rule
+#   [A2] effective stored bits per weight calibrated to the SpinQuant file size
+#   [A3] vision external traffic: INT8 weights plus feature-map spill
+# Workloads not listed here are under "## Not modelled" in workload-analysis.md.
+
+# --- Llama 3.2 3B Instruct, W4A8, KV8 -------------------------------------------
+[[workload]]
+id = "WL-01"            # chat decode, operator assistant
+kind = "decoder"
+source = "[S1] [S2] [A1] [A2]"
+layers = 28
+hidden = 3072
+heads = 24
+kv_heads = 8
+head_dim = 128
+ffn = 8192
+gated_ffn = true
+vocab = 128256
+seq_in = 1024
+seq_out = 256
+batch = 1
+weight_bits = 6         # effective: 4-bit group-wise body, group scales, 8-bit embedding [A2]
+act_bits = 8
+kv_bits = 8
+
+[[workload]]
+id = "WL-02"            # chat first token, same shape as WL-01
+kind = "decoder"
+source = "[S1] [S2] [A1] [A2]"
+layers = 28
+hidden = 3072
+heads = 24
+kv_heads = 8
+head_dim = 128
+ffn = 8192
+gated_ffn = true
+vocab = 128256
+seq_in = 1024
+seq_out = 256
+batch = 1
+weight_bits = 6
+act_bits = 8
+kv_bits = 8
+
+[[workload]]
+id = "WL-08"            # long-prompt summarisation, MLPerf Client intermediate shape
+kind = "decoder"
+source = "[S1] [S2] [A1] [A2]"
+layers = 28
+hidden = 3072
+heads = 24
+kv_heads = 8
+head_dim = 128
+ffn = 8192
+gated_ffn = true
+vocab = 128256
+seq_in = 3906
+seq_out = 128
+batch = 1
+weight_bits = 6
+act_bits = 8
+kv_bits = 8
+
+[[workload]]
+id = "WL-10"            # energy of 3B chat decode, same shape as WL-01
+kind = "decoder"
+source = "[S1] [S2] [A1] [A2]"
+layers = 28
+hidden = 3072
+heads = 24
+kv_heads = 8
+head_dim = 128
+ffn = 8192
+gated_ffn = true
+vocab = 128256
+seq_in = 1024
+seq_out = 256
+batch = 1
+weight_bits = 6
+act_bits = 8
+kv_bits = 8
+
+# --- Llama 3.2 1B Instruct, W4A8, KV8 -------------------------------------------
+[[workload]]
+id = "WL-04"            # chat decode, small assistant
+kind = "decoder"
+source = "[S1] [S2] [A1] [A2]"
+layers = 16
+hidden = 2048
+heads = 32
+kv_heads = 8
+head_dim = 64
+ffn = 8192
+gated_ffn = true
+vocab = 128256
+seq_in = 1024
+seq_out = 256
+batch = 1
+weight_bits = 7         # effective for the 1B file, where the 8-bit embedding weighs more [A2]
+act_bits = 8
+kv_bits = 8
+
+[[workload]]
+id = "WL-05"            # chat first token, small assistant, same shape as WL-04
+kind = "decoder"
+source = "[S1] [S2] [A1] [A2]"
+layers = 16
+hidden = 2048
+heads = 32
+kv_heads = 8
+head_dim = 64
+ffn = 8192
+gated_ffn = true
+vocab = 128256
+seq_in = 1024
+seq_out = 256
+batch = 1
+weight_bits = 7
+act_bits = 8
+kv_bits = 8
+
+# --- Vision, INT8, explicit operators ----------------------------------------------
+[[workload]]
+id = "WL-11"            # YOLO11m, one camera, one 640 x 640 frame per inference
+kind = "ops"
+phase = "single"
+source = "[S2] [A3]"
+[[workload.op]]
+name = "YOLO11m frame"
+gop = 68.1
+mb = 100.1
+
+[[workload]]
+id = "WL-13"            # YOLO11s, four streams, one frame of each stream per inference
+kind = "ops"
+phase = "single"
+source = "[S2] [A3]"
+[[workload.op]]
+name = "YOLO11s frames, 4 streams"
+gop = 86.4
+mb = 169.4
+
+[[workload]]
+id = "WL-14"            # ResNet50-v1.5, one 224 x 224 image per inference
+kind = "ops"
+phase = "single"
+source = "[S2] [A3]"
+[[workload.op]]
+name = "ResNet50-v1.5 image"
+gop = 8.2
+mb = 25.6
+
+[[workload]]
+id = "WL-16"            # energy of YOLO11m detection, same shape as WL-11
+kind = "ops"
+phase = "single"
+source = "[S2] [A3]"
+[[workload.op]]
+name = "YOLO11m frame"
+gop = 68.1
+mb = 100.1

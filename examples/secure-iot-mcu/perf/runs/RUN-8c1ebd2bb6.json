@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "id": "RUN-8c1ebd2bb6",
+  "kind": "golden",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:30:52Z",
+  "inputs": {
+    "model/npu_golden/__init__.py": "797c0d7566b37132f8511de84a42fc4939f537a9f85e2d071a66850702a7e562",
+    "model/npu_golden/aes.py": "e05da16bb96d7aca3372057bb4bcf8302442e86955d80873b19d521b8d6b8c9e",
+    "model/npu_golden/ccm.py": "8c8a668f307e049655e719d74d54f5a8367fdb6f3576d0f0ff69feac8db7d4ab",
+    "model/npu_golden/conv.py": "f4025a035cbe2843ee17e7f9b96a6b5094726a4904e8e7a2a357faa102493667",
+    "model/npu_golden/gemm.py": "c25a504395ce1af4a669d5b7abe9909544a7352cc6b652f593345d0d42bcb7b1",
+    "model/npu_golden/p256.py": "5041b77da91b296d65a4799cf6768c51322489be0b31a958d750f41e6168b765",
+    "model/npu_golden/quant.py": "debb71b771ec1c6c05e56bbd8cb4b9a2c35b1a52015b6043c1d5739b3e7c3b6e",
+    "model/npu_golden/sha256.py": "e9846308eb1009a9e3fefd686c58c4c906b50b59c0e0960834f575150c7fd216",
+    "model/npu_golden/vectors.py": "735abd60c419695260acfc085893b8ec9ce551558851e1f4166bc276e8baf785",
+    "model/tests/__init__.py": "c91d88fc848f4464729ea242976bd720b49b4d3848732dd5d1824d51a82d7962",
+    "model/tests/test_aes.py": "dbe7c2f6e4735809453b9e50e07e50f61baa102803b5eaa363f5d027f7b6ac63",
+    "model/tests/test_ccm.py": "3597958ba15c8d105b6c11a4d9ab757ed377df461178d3f2d931d483ef17c199",
+    "model/tests/test_conv.py": "1f606ead097ff60733b3449ae7a7b634d4bdcb24cebf7c957c9069e6235a10d5",
+    "model/tests/test_gemm.py": "ca497a694ad0d555312a0ff048c9ee97f88d96a9aa667f3f06f87a36d4280b63",
+    "model/tests/test_p256.py": "5177ecfb88141fcdb9d491ca60b4afa5774ef3a9c9a3f16412523973b78312bd",
+    "model/tests/test_properties.py": "4cec760433501c883a6bece74b6b10306158c9a093fb9ac7bf4d1d5d9a170a8d",
+    "model/tests/test_quant.py": "1e15c37d7d0635ed1175ca13edce9eeb0593ac31382111adee871cb2f55dc6a0",
+    "model/tests/test_sha256.py": "e1c6264346d0b4c8fc237104113a9bffdb1611737b9f070f098d92be2394d963",
+    "model/tests/test_vectors.py": "9a52f0518eb9a406a714ac2e8ef248ab6e7b5fb5c3ec4a68b9c8cc42cb6b15a0",
+    "model/vectors/manifest.toml": "5d75b7c453e95451b25ba265d66519d495305408f7842a78b1f4fbb77be7a622",
+    "model/vectors/gemm_i8.jsonl": "75cb7b1f4e5ae3b0b12d576bd782c0008c6874f988b0a659fd1b6e17b68a56f8",
+    "model/vectors/requantize.jsonl": "ca2ba3432fa1b010332cabc63ba2308a0b0d2e299ee3dc95191626f073c260eb",
+    "model/vectors/depthwise_conv_i8.jsonl": "c01e58c434353e0d54dd1c5c7480e4274b1d8c3910d142dc1155178743c50779",
+    "model/vectors/pointwise_layer_i8.jsonl": "32d0cca4096fd430866356107db12ed55a45dfcacc6a59f08c1ae4367e3feb54",
+    "model/vectors/aes_encrypt.jsonl": "68beb590e1e48627ba825c59013d67e27349169f1ffde5e0b888f8afaea783ec",
+    "model/vectors/aes_decrypt.jsonl": "1e978c3f9b9c748967324647637c61fa21b432da3157c5d12f71b8c05ef2d248",
+    "model/vectors/ccm_encrypt.jsonl": "3e56e258ae8e6deed45b423c7e7ac182f193bb2a7fc2a147c8cd76367b53387b",
+    "model/vectors/sha256.jsonl": "b13a26aaca9c754d2be91cc5a1c54b0c227d8f85e17fd8b5a544b1cac70a9ff2",
+    "model/vectors/hmac_sha256.jsonl": "93ede25e1c72eb89a1c78d745c34966d7feac856e52c6534a6318e50f468fa40",
+    "model/vectors/ecdh_p256.jsonl": "e5fbd2ed69365ed6b43ad9744674e788af066bad42a004480de80c2a1c4aa3db",
+    "model/vectors/ecdsa_verify_p256.jsonl": "f8944ca4c4055f4b0e7d75b6302c76d1b2e972c31c90d1558770059bb31a05cd"
+  },
+  "params": {
+    "model_dir": "model"
+  },
+  "ok": true,
+  "results": {
+    "tests": {
+      "runner": "pytest",
+      "passed": 73,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "detail": ""
+    },
+    "functions": [
+      {
+        "op": "GEMM",
+        "function": "npu_golden.gemm.gemm_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/gemm_i8.jsonl"
+      },
+      {
+        "op": "requantize",
+        "function": "npu_golden.quant.requantize",
+        "vectors": 64,
+        "max_error": 0.461014624213,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/requantize.jsonl"
+      },
+      {
+        "op": "depthwise convolution",
+        "function": "npu_golden.conv.depthwise_conv_i8",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/depthwise_conv_i8.jsonl"
+      },
+      {
+        "op": "pointwise layer",
+        "function": "npu_golden.conv.pointwise_layer_i8",
+        "vectors": 64,
+        "max_error": 0.49942009439,
+        "bound": 0.51,
+        "metric": "lsb",
+        "file": "model/vectors/pointwise_layer_i8.jsonl"
+      },
+      {
+        "op": "AES encrypt",
+        "function": "npu_golden.aes.encrypt_block",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/aes_encrypt.jsonl"
+      },
+      {
+        "op": "AES decrypt",
+        "function": "npu_golden.aes.decrypt_block",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/aes_decrypt.jsonl"
+      },
+      {
+        "op": "AES-CCM",
+        "function": "npu_golden.ccm.ccm_encrypt",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/ccm_encrypt.jsonl"
+      },
+      {
+        "op": "SHA-256",
+        "function": "npu_golden.sha256.sha256",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/sha256.jsonl"
+      },
+      {
+        "op": "HMAC-SHA-256",
+        "function": "npu_golden.sha256.hmac_sha256",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/hmac_sha256.jsonl"
+      },
+      {
+        "op": "ECDH P-256",
+        "function": "npu_golden.p256.ecdh",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/ecdh_p256.jsonl"
+      },
+      {
+        "op": "ECDSA P-256 verify",
+        "function": "npu_golden.p256.ecdsa_verify",
+        "vectors": 64,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/ecdsa_verify_p256.jsonl"
+      }
+    ],
+    "problems": []
+  }
+}

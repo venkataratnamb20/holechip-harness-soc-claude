@@ -1,0 +1,78 @@
+# Datasheets and references downloaded with npu-source (docs/research/sources/).
+# Cite each in a document as [S#] with its URL and retrieval date. The files and
+# their .txt text are not committed; `npu-source check` lists any that are missing.
+
+[[source]]
+name = "nvdla-nv-small-spec"
+title = "NVIDIA, NVDLA hardware repository, spec/defs/nv_small.spec"
+url = "https://raw.githubusercontent.com/nvdla/hw/master/spec/defs/nv_small.spec"
+final_url = "https://raw.githubusercontent.com/nvdla/hw/master/spec/defs/nv_small.spec"
+file = "nvdla-nv-small-spec.spec"
+text = "nvdla-nv-small-spec.txt"
+sha256 = "d682c6dff549eca212fbddebe759016c4be6895424688ee17a860760954637bd"
+bytes = 1115
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "gemmini-configs-scala"
+title = "UC Berkeley, Gemmini repository, src/main/scala/gemmini/Configs.scala (default configuration)"
+url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/src/main/scala/gemmini/Configs.scala"
+final_url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/src/main/scala/gemmini/Configs.scala"
+file = "gemmini-configs-scala.scala"
+text = "gemmini-configs-scala.txt"
+sha256 = "1e4f0109d70e5b6092e4556996b9dea02e2351b1a2c5b3d4b8be1d83d7147591"
+bytes = 14521
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "vta-config-json"
+title = "Apache TVM, tvm-vta repository, config/vta_config.json (default configuration)"
+url = "https://raw.githubusercontent.com/apache/tvm-vta/main/config/vta_config.json"
+final_url = "https://raw.githubusercontent.com/apache/tvm-vta/main/config/vta_config.json"
+file = "vta-config-json.json"
+text = "vta-config-json.txt"
+sha256 = "8a99d1c4b68dd44cf4551cbdd599801c7079acdb3489bc4459507da3d14dbeb4"
+bytes = 264
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "coralnpu-readme"
+title = "Google, Coral NPU repository README"
+url = "https://raw.githubusercontent.com/google-coral/coralnpu/main/README.md"
+final_url = "https://raw.githubusercontent.com/google-coral/coralnpu/main/README.md"
+file = "coralnpu-readme.md"
+text = "coralnpu-readme.txt"
+sha256 = "63c9bd7cf475ce6fedbf2f5b9b1417ad77c638c1275638a15f880c1d8d70574e"
+bytes = 2476
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "yolo11-yaml"
+title = "Ultralytics, ultralytics repository, ultralytics/cfg/models/11/yolo11.yaml (YOLO11 model definition)"
+url = "https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/cfg/models/11/yolo11.yaml"
+final_url = "https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/cfg/models/11/yolo11.yaml"
+file = "yolo11-yaml.yaml"
+text = "yolo11-yaml.txt"
+sha256 = "43d8a7c86acc77282ddf4966d6526e091e5b064c140ed4a6e4c0b68ecbc3784c"
+bytes = 2012
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []

@@ -1,0 +1,109 @@
+# perf/arch.toml — SCS-1 NPU design points on the production node (Phase 2 contract §5.3).
+#
+# The KPIs are production requirements, so [tech] is the 22 nm planar production
+# node of ADR-0003 (REQ-PROC-001). The IHP SG13G2 pilot slice is modelled
+# separately in perf/arch-pilot.toml. Tags are listed in
+# docs/architecture-and-plan/architecture/design-space.md.
+# Area and power cover the NPU subsystem; static_power_mw also carries the
+# active power of the rest of the SoC at its PPA-budget leaves, so the WL-12
+# pipeline power compares with the 1,000 mW package cap of REQ-PWR-001.
+
+[tech]
+node = "22nm-planar (production, ADR-0003)"
+source = "[S1], [S2], [S4], [S5], [A1], [A2], [A3], [A4], [A5], [A6]"
+area_per_mac_um2 = 600.0        # [S1] 453 um2 per Gemmini PE in Intel 22FFL, plus 30 % [A1]
+area_per_kb_sram_um2 = 2200.0   # [S1] 2,125-2,281 um2 per KB of Gemmini scratchpad and accumulator [A2]
+area_fixed_mm2 = 0.35           # vector unit, post-processing, DMA and command processor [A3]
+energy_per_op_pj = 0.5          # NPU boundary, SRAM operand traffic and control included [A4]
+energy_per_byte_dram_pj = 122.0 # [S2] DRAM subsystem leaf 280 mW at 2,294 MB/s [A5]
+static_power_mw = 470.0         # [S2] rest-of-SoC leaves 455 mW plus 15 mW NPU leakage [A6]
+utilization = 0.30              # [S5] CNN detector utilisation on a 1-TOPS-class array [A7]
+
+[objective]
+metric = "inferences_per_s"     # WL-01 detection rate, the first Must performance row (REQ-PERF-001)
+workload = "WL-01"
+goal = "max"
+
+[[objective.constraint]]        # REQ-PWR-001: package energy per pipeline-second (mJ per s = mW) on WL-12
+metric = "energy_mj_per_inference"
+workload = "WL-12"
+phase = "single"
+op = "<="
+value = 1000
+
+[[objective.constraint]]        # REQ-PERF-012 and REQ-MEM-003: the pipeline runs in real time on the DRAM cap
+metric = "inferences_per_s"
+workload = "WL-12"
+phase = "single"
+op = ">="
+value = 1.0
+
+[[objective.constraint]]        # REQ-MEM-004: 512 KiB NPU buffer in the PPA SRAM tree
+metric = "sram_kb"
+op = "<="
+value = 512
+
+[[objective.constraint]]        # REQ-AREA-001: NPU logic leaf of 1,000 kGE [A8]
+metric = "macs"
+op = "<="
+value = 1400
+
+# CAND-01: NVDLA-style direct-convolution engine with fixed-function post-processing
+[[point]]
+id = "DP-01"
+dataflow = "other"
+macs = 1024
+clock_mhz = 500
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+
+# CAND-02 at the S3 sizing (SRS A1): weight/output-stationary array plus vector unit
+[[point]]
+id = "DP-02"
+dataflow = "weight-stationary"
+macs = 1024
+clock_mhz = 500
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+
+# CAND-02 at 600 MHz for a 10 % or larger peak margin
+[[point]]
+id = "DP-03"
+dataflow = "weight-stationary"
+macs = 1024
+clock_mhz = 600
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+
+# CAND-03: Eyeriss v2-style row-stationary array with per-PE scratchpads and sparse operands
+[[point]]
+id = "DP-04"
+dataflow = "row-stationary"
+macs = 1024
+clock_mhz = 500
+sram_kb = 768
+dram_gbps = 2.612
+precision = "INT8"
+
+# CAND-04: three Coral NPU-class RISC-V cores, each with a 256-MAC matrix unit and a vector unit
+[[point]]
+id = "DP-05"
+dataflow = "vector"
+macs = 768
+clock_mhz = 800
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+
+# CAND-02 with a 32-bit DDR3L-1866 (RISK-010 contingency; needs an ECO on REQ-MEM-001)
+[[point]]
+id = "DP-06"
+dataflow = "weight-stationary"
+macs = 1024
+clock_mhz = 600
+sram_kb = 512
+dram_gbps = 5.224
+precision = "INT8, INT16"

@@ -1,0 +1,78 @@
+# Datasheets and references downloaded with npu-source (docs/research/sources/).
+# Cite each in a document as [S#] with its URL and retrieval date. The files and
+# their .txt text are not committed; `npu-source check` lists any that are missing.
+
+[[source]]
+name = "gemmini-configs"
+title = "UC Berkeley Gemmini, src/main/scala/gemmini/Configs.scala (commit 27e74cd, 2026-12-09)"
+url = "https://github.com/ucb-bar/gemmini/blob/27e74cd9b676e24a904fd876fd841a81a9c9f429/src/main/scala/gemmini/Configs.scala"
+final_url = "https://github.com/ucb-bar/gemmini/blob/27e74cd9b676e24a904fd876fd841a81a9c9f429/src/main/scala/gemmini/Configs.scala"
+file = "gemmini-configs.scala"
+text = ""
+sha256 = "1e4f0109d70e5b6092e4556996b9dea02e2351b1a2c5b3d4b8be1d83d7147591"
+bytes = 14521
+pages = 0
+content_type = ""
+engine = ""
+retrieved = "2026-12-16"
+warnings = ["no text: the file is neither a PDF nor a web page"]
+
+[[source]]
+name = "nvdla-nv-small-spec"
+title = "NVIDIA NVDLA hw, spec/defs/nv_small.spec (branch nv_small, commit 771f20c, 2018-06-21)"
+url = "https://github.com/nvdla/hw/blob/771f20cc9e69759d7277978eb41e8d47f1547374/spec/defs/nv_small.spec"
+final_url = "https://github.com/nvdla/hw/blob/771f20cc9e69759d7277978eb41e8d47f1547374/spec/defs/nv_small.spec"
+file = "nvdla-nv-small-spec.spec"
+text = ""
+sha256 = "2742d9af707238baac400adbb4b3c8ba6d3ca58c0ce95f54c3f6d7b44e659cac"
+bytes = 1160
+pages = 0
+content_type = ""
+engine = ""
+retrieved = "2026-12-16"
+warnings = ["no text: the file is neither a PDF nor a web page"]
+
+[[source]]
+name = "vta-config"
+title = "Apache TVM VTA, config/vta_config.json (commit d4a15f6, 2022-01-27)"
+url = "https://github.com/apache/tvm-vta/blob/d4a15f627d5cc9762a82270d1be60a136e6af9c2/config/vta_config.json"
+final_url = "https://github.com/apache/tvm-vta/blob/d4a15f627d5cc9762a82270d1be60a136e6af9c2/config/vta_config.json"
+file = "vta-config.json"
+text = ""
+sha256 = "8a99d1c4b68dd44cf4551cbdd599801c7079acdb3489bc4459507da3d14dbeb4"
+bytes = 264
+pages = 0
+content_type = ""
+engine = ""
+retrieved = "2026-12-16"
+warnings = ["no text: the file is neither a PDF nor a web page"]
+
+[[source]]
+name = "coralnpu-overview"
+title = "Google Coral NPU, doc/overview.md (commit 239d6df, 2026-12-14)"
+url = "https://github.com/google-coral/coralnpu/blob/239d6dfb49dbea701dc280cfcc868de58173a573/doc/overview.md"
+final_url = "https://github.com/google-coral/coralnpu/blob/239d6dfb49dbea701dc280cfcc868de58173a573/doc/overview.md"
+file = "coralnpu-overview.md"
+text = "coralnpu-overview.txt"
+sha256 = "01e35bc210aa9df46e5472b7164cf4dd8d6c7238b76579c34dd63c2c42b827d9"
+bytes = 20197
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "gemmini-readme"
+title = "UC Berkeley Gemmini (MxGemmini), README.md (commit 27e74cd, 2026-12-09)"
+url = "https://github.com/ucb-bar/gemmini/blob/27e74cd9b676e24a904fd876fd841a81a9c9f429/README.md"
+final_url = "https://github.com/ucb-bar/gemmini/blob/27e74cd9b676e24a904fd876fd841a81a9c9f429/README.md"
+file = "gemmini-readme.md"
+text = "gemmini-readme.txt"
+sha256 = "f7399271a17dff9abcd516f7be2c0532f8676a59058a440e37427ad5f3f348c8"
+bytes = 42485
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []

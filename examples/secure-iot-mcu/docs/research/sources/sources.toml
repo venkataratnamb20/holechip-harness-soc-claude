@@ -1,0 +1,138 @@
+# Datasheets and references downloaded with npu-source (docs/research/sources/).
+# Cite each in a document as [S#] with its URL and retrieval date. The files and
+# their .txt text are not committed; `npu-source check` lists any that are missing.
+
+[[source]]
+name = "ibex-readme"
+title = "lowRISC Ibex README (configurations)"
+url = "https://raw.githubusercontent.com/lowRISC/ibex/master/README.md"
+final_url = "https://raw.githubusercontent.com/lowRISC/ibex/master/README.md"
+file = "ibex-readme.md"
+text = "ibex-readme.txt"
+sha256 = "75b5682c3c1fce84808e4683d97bc67fb669fb9363599252e197ef2ffbe3ffa1"
+bytes = 7053
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "opentitan-aes"
+title = "OpenTitan AES theory of operation (repository source of the OpenTitan book page)"
+url = "https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/aes/doc/theory_of_operation.md"
+final_url = "https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/aes/doc/theory_of_operation.md"
+file = "opentitan-aes.md"
+text = "opentitan-aes.txt"
+sha256 = "f27bf63b02e1c8497b9c54f04c415b6f798eb9704ec9d68e0d7d97f75f0b9356"
+bytes = 45430
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "opentitan-otbn"
+title = "OpenTitan OTBN introduction and benchmarks (repository source of the OpenTitan book page)"
+url = "https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/otbn/doc/otbn_intro.md"
+final_url = "https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/otbn/doc/otbn_intro.md"
+file = "opentitan-otbn.md"
+text = "opentitan-otbn.txt"
+sha256 = "9a87d14aeda7d48148a6969dfb0e3622ec1807de4fb978701aee32b30e5ee245"
+bytes = 15280
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "opentitan-hmac"
+title = "OpenTitan HMAC theory of operation (repository source of the OpenTitan book page)"
+url = "https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/hmac/doc/theory_of_operation.md"
+final_url = "https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/hmac/doc/theory_of_operation.md"
+file = "opentitan-hmac.md"
+text = "opentitan-hmac.txt"
+sha256 = "a57c086ac7e93637c0f30c58ed7cebb89e072edd7383a6312da37521365e4aa8"
+bytes = 17252
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "croc-readme"
+title = "PULP Croc SoC README"
+url = "https://raw.githubusercontent.com/pulp-platform/croc/main/README.md"
+final_url = "https://raw.githubusercontent.com/pulp-platform/croc/main/README.md"
+file = "croc-readme.md"
+text = "croc-readme.txt"
+sha256 = "a6bac1f24c8dfe733098f7a7ec50b7263bfafa446e7ce6a4f2d50e960aad4530"
+bytes = 18535
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "caliptra-hw-spec"
+title = "Caliptra hardware specification (caliptra-rtl)"
+url = "https://raw.githubusercontent.com/chipsalliance/caliptra-rtl/main/docs/CaliptraHardwareSpecification.md"
+final_url = "https://raw.githubusercontent.com/chipsalliance/caliptra-rtl/main/docs/CaliptraHardwareSpecification.md"
+file = "caliptra-hw-spec.md"
+text = "caliptra-hw-spec.txt"
+sha256 = "b6f445559a72effeed35bc7a85eefb8566fb358e2448c26398bb75ccf810c7d8"
+bytes = 256305
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "coralnpu-readme"
+title = "Google Coral NPU repository README"
+url = "https://raw.githubusercontent.com/google-coral/coralnpu/main/README.md"
+final_url = "https://raw.githubusercontent.com/google-coral/coralnpu/main/README.md"
+file = "coralnpu-readme.md"
+text = "coralnpu-readme.txt"
+sha256 = "63c9bd7cf475ce6fedbf2f5b9b1417ad77c638c1275638a15f880c1d8d70574e"
+bytes = 2476
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "x-heep-readme"
+title = "EPFL X-HEEP README"
+url = "https://raw.githubusercontent.com/esl-epfl/x-heep/main/README.md"
+final_url = "https://raw.githubusercontent.com/esl-epfl/x-heep/main/README.md"
+file = "x-heep-readme.md"
+text = "x-heep-readme.txt"
+sha256 = "cf7aaea05cd714a5d77800b1541f9c69848e1d9caf1876292e14b61896138557"
+bytes = 6207
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "cv32e40p-intro"
+title = "OpenHW CV32E40P user manual, introduction"
+url = "https://raw.githubusercontent.com/openhwgroup/cv32e40p/master/docs/source/intro.rst"
+final_url = "https://raw.githubusercontent.com/openhwgroup/cv32e40p/master/docs/source/intro.rst"
+file = "cv32e40p-intro.rst"
+text = "cv32e40p-intro.txt"
+sha256 = "597af341c4c43c914e73b97797a9733f8b75bfe89e34f02be1098075c88e1203"
+bytes = 11851
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []

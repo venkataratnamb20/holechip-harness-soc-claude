@@ -5,7 +5,7 @@ This is an npu chip project (NLP inference NPU). Codex, Cursor and Antigravity r
 ## Tools
 
 - The npu plugin's skills and CLIs drive this project. Install them for your tool as the plugin's README says (Claude Code, Codex, Cursor or Antigravity).
-- `npu-state`, `npu-gate`, `npu-trace` and `npu-guard` must be on PATH: `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`.
+- `npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf` and `npu-lint` must be on PATH: `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`.
 - In a skill, `${CLAUDE_SKILL_DIR}` is that skill's folder, `${CLAUDE_PLUGIN_ROOT}` the plugin root, ``!`command` `` means run it and read the output, and `$ARGUMENTS` is what the user typed after the command.
 
 ## Never
@@ -17,6 +17,7 @@ This is an npu chip project (NLP inference NPU). Codex, Cursor and Antigravity r
 
 ## Always
 
-- Tag every number in `docs/product-research/` with an `[S#]` source or `[A#]` assumption, or cite the trace row that does; check with `npu-trace evidence`.
-- Run `npu-trace validate` after editing a product-research document and `npu-gate check G<n>` before asking for a gate decision.
-- Keep document IDs `EDGELLMM2-PR-<FILE>` and the revision history as `CLAUDE.md` says; at a gate run `npu-gate approve-docs`, commit, then `npu-gate record`.
+- Tag every number in `docs/product-research/` and `docs/architecture-and-plan/` with an `[S#]` source or `[A#]` assumption, or cite the trace row or `RUN-` record that does; check with `npu-trace evidence`, and with `npu-perf check` that every cited run is fresh.
+- Run `npu-trace validate` after editing a product-research or architecture document, `npu-lint <file>` after writing UPF, SystemRDL, HDL, golden-model Python or `perf/*.toml`, and `npu-gate check G<n>` before asking for a gate decision.
+- Download datasheets and references with the plugin's `sources` MCP tools or `npu-source fetch` into `docs/research/sources/`, read them with the `read` and `find` tools or `npu-source text` and `npu-source find`, and cite the page. Never install software to read a PDF.
+- Keep document IDs `EDGELLMM2-PR-<FILE>` (`EDGELLMM2-AP-<FILE>` under `docs/architecture-and-plan/`) and the revision history as `CLAUDE.md` says; at a gate run `npu-gate approve-docs`, commit, then `npu-gate record`.

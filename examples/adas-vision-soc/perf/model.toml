@@ -1,0 +1,94 @@
+# perf/model.toml — AVS-1 workloads for the S4 performance model (Phase 2 contract §5.2).
+#
+# AVS-1 is a vision SoC: no workload is a language model, so every workload is
+# kind = "ops" with explicit operators and phase "single" (one frame or one
+# crop per inference). Tags in `source` are defined in
+# docs/architecture-and-plan/architecture/workload-analysis.md (Sources and
+# Assumptions). GOP counts one MAC as two operations; MB is external-memory
+# (LPDDR4X) traffic per inference: INT8 weights read once, activation spill
+# written and read once, the input image read once.
+
+[[workload]]
+id = "WL-01"
+kind = "ops"
+phase = "single"
+source = "[S1] [S2] [S3] [S4] [A1] [A2] [A6]"
+
+[[workload.op]]
+name = "YOLOX-S network, 640 x 640"
+gop = 26.8          # [S2] [S3]: 26.8 GFLOPs = 2 x MACs
+mb = 44.639         # 9.0 weights [S2] + 34.406 spill [A1] + 1.229 input [A6]
+
+[[workload]]
+id = "WL-04"
+kind = "ops"
+phase = "single"
+source = "[S1] [S5] [S6] [S7] [A1] [A2] [A3] [A5] [A6]"
+
+[[workload.op]]
+name = "ResNet-18 backbone, 288 x 800"
+gop = 16.6          # [S1] sizing check: 2 x 1.81 G MACs [S7] x 4.59 [A3]
+mb = 28.457         # 11.177 weights [S7] + 16.589 spill [A1] + 0.691 input [A6]
+
+[[workload.op]]
+name = "lane classification head (1x1 conv, two FC layers)"
+gop = 0.06849       # 2 x 34.25 M MACs [S5] [S6] [A5]
+mb = 33.346         # 33.346 M INT8 weights [S5] [S6] [A5]
+
+[[workload]]
+id = "WL-06"
+kind = "ops"
+phase = "single"
+source = "[S1] [A6] [A7]"
+
+[[workload.op]]
+name = "sign CNN, one 32 x 32 crop"
+gop = 0.04          # [S1] (catalogue A7): 0.04 G operations per crop
+mb = 0.003072       # 32 x 32 x 3 input [A6]; weights resident on chip [A7]
+
+[[workload]]
+id = "WL-03"
+kind = "ops"
+phase = "single"
+source = "[S1] [S2] [S5] [S6] [S7] [S8] [A1] [A2] [A4] [A5] [A6] [A7]"
+
+[[workload.op]]
+name = "YOLOX-S network (WL-01)"
+gop = 26.8
+mb = 44.639
+
+[[workload.op]]
+name = "ResNet-18 lane backbone (WL-04)"
+gop = 16.6
+mb = 28.457
+
+[[workload.op]]
+name = "lane classification head (WL-04)"
+gop = 0.06849
+mb = 33.346
+
+[[workload.op]]
+name = "sign CNN, 10 crops (WL-06)"
+gop = 0.4
+mb = 0.03072
+
+[[workload.op]]
+name = "image pipeline frame traffic (HDR exposures and YUV)"
+gop = 0.0
+mb = 28.333         # (0.35 + 0.5) GB/s / 30 frames/s [S8] [A4]
+
+[[workload.op]]
+name = "CPU and software traffic"
+gop = 0.0
+mb = 26.667         # 0.8 GB/s / 30 frames/s [S8] [A4]
+
+[[workload]]
+id = "WL-10"
+kind = "ops"
+phase = "single"
+source = "[S1] [S7] [A1] [A2] [A3] [A6]"
+
+[[workload.op]]
+name = "ResNet50-v1.5, 224 x 224"
+gop = 8.178         # 2 x 4.089 G MACs [S7] [A3]
+mb = 33.738         # 25.557 weights [S7] + 8.028 spill [A1] + 0.151 input [A6]

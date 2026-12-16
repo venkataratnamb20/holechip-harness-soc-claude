@@ -1,0 +1,81 @@
+# perf/kpis.toml — KPIs the selected design point must meet (Phase 2 contract §5.4).
+# Targets are the SRS acceptance criteria (SMARTCAMERASOC-PR-SRS), same number and
+# direction; G3 needs every KPI to pass with at least 10 % margin.
+
+point = "DP-03"
+
+[[kpi]]
+id = "KPI-01"
+name = "Detection rate, WL-01 YOLO11n"
+req = "REQ-PERF-001"
+workload = "WL-01"
+phase = "single"
+metric = "inferences_per_s"
+target = ">= 20"
+unit = "frames/s"
+
+[[kpi]]
+id = "KPI-02"
+name = "Permissive detector rate, WL-03 SSDLite MobileNetV3"
+req = "REQ-PERF-002"
+workload = "WL-03"
+phase = "single"
+metric = "inferences_per_s"
+target = ">= 30"
+unit = "frames/s"
+
+[[kpi]]
+id = "KPI-03"
+name = "NPU peak compute, dense INT8"
+req = "REQ-PERF-005"
+metric = "peak_tops"
+target = ">= 1.0"
+unit = "TOPS"
+
+[[kpi]]
+id = "KPI-04"
+name = "Concurrent pipeline in real time on the DRAM cap, WL-12"
+req = "REQ-PERF-012, REQ-PERF-006, REQ-PERF-007, REQ-PERF-008, REQ-PERF-010, REQ-MEM-003"
+workload = "WL-12"
+phase = "single"
+metric = "inferences_per_s"
+target = ">= 1"
+unit = "pipeline-seconds/s"
+
+[[kpi]]
+id = "KPI-05"
+name = "Package energy per pipeline-second, WL-12"
+req = "REQ-PWR-001"
+workload = "WL-12"
+phase = "single"
+metric = "energy_mj_per_inference"
+target = "<= 1000"
+unit = "mJ per pipeline-second"
+
+[[kpi]]
+id = "KPI-06"
+name = "Classification rate, WL-05 ResNet50"
+req = "REQ-PERF-003"
+workload = "WL-05"
+phase = "single"
+metric = "inferences_per_s"
+target = ">= 25"
+unit = "frames/s"
+
+[[kpi]]
+id = "KPI-07"
+name = "Pre-filter latency, WL-07 visual wake words"
+req = "REQ-PERF-004"
+workload = "WL-07"
+phase = "single"
+metric = "latency_ms"
+target = "<= 2"
+unit = "ms"
+
+[[kpi]]
+id = "KPI-08"
+name = "NPU clock"
+req = "REQ-CLK-002"
+metric = "clock_mhz"
+target = ">= 500"
+unit = "MHz"

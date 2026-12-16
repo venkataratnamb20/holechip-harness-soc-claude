@@ -7,11 +7,23 @@
 .npu-plugin/
 # Personal Claude Code settings stay local
 .claude/settings.local.json
-# Later stages (Phase 2+): run outputs and waveforms are large and reproducible from run IDs
-runs/
+# Later stages: simulation run folders and waveforms are large and reproducible.
+# /runs/ is anchored to the project root. Never ignore perf/runs/: its RUN-*.json records
+# are G3 evidence (perf_runs_intact) and are committed; the ! line re-includes them when
+# an earlier rule of the project's own .gitignore ignores every runs/ folder.
+/runs/
+!perf/runs/
 *.vcd
 *.fst
 *.fsdb
+# Golden model and lint caches (model/** is frozen at G3; caches never belong there)
+__pycache__/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+# Downloaded datasheets and their text (npu-source): keep the manifest, not the vendors' files
+docs/research/sources/*
+!docs/research/sources/sources.toml
 # Never commit PDK installs or foundry data under NDA
 pdk/
 *.nda.*

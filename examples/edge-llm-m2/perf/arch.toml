@@ -1,0 +1,103 @@
+# perf/arch.toml: design points and technology for the edge-llm-m2 S4 sweep (Phase 2 contract §5.3).
+#
+# The KPIs of the frozen SRS are production KPIs, so [tech] holds constants for
+# the production node (16nm-class FinFET, ADR-0006), measured at the module
+# boundary (regulator losses included). The Sky130 pilot tile has no speed or
+# energy target; it is sized by the S3 area budget and the S5 block budget.
+# Tags in `source` are defined in docs/architecture-and-plan/architecture/design-space.md:
+#   [S1] PPA budget EDGELLMM2-PR-PPA-BUDGET (frozen): area leaves, power leaves, SRAM bitcell, regulator efficiency
+#   [S2] SRS EDGELLMM2-PR-SRS (frozen): REQ-MEM-002, REQ-AREA-001, REQ-PWR-001, REQ-PWR-002, REQ-MEM-004, REQ-PERF-001
+#   [S3] FlightLLM (FPGA 2024): measured 65.9 % HBM bandwidth utilisation on decode
+#   [A1] to [A7] technology, utilisation and DRAM-efficiency assumptions
+# Every point runs at the REQ-CLK-001 clock of 1000 MHz. `ops_per_mac = 2` counts
+# the INT8 rate; the W4A8 double rate of ADR-0002 is not credited (conservative).
+# `dram_gbps` is the sustained bandwidth: 34.1 GB/s peak x 0.70 efficiency [A6].
+
+[tech]
+node = "16nm-class FinFET (production die, ADR-0006)"
+source = "[S1] [S2] [S3] [A1] [A2] [A3] [A4] [A5] [A7]"
+area_per_mac_um2 = 250.0        # W4A8-capable INT8 MAC with 32-bit accumulator and array registers [A1]
+area_per_kb_sram_um2 = 1000.0   # 4 MiB in 4.1 mm2 of the PPA budget [S1] [A2]
+area_fixed_mm2 = 8.4            # LPDDR4X 3.0, PCIe 1.5, IO ring and PLLs 3.0, control 0.6, nonlinear engines and DMA 0.3 [S1]
+energy_per_op_pj = 0.25         # module boundary, SRAM operand traffic and regulator loss included [A3]
+energy_per_byte_dram_pj = 57.0  # LPDDR4X devices plus controller and PHY, regulator loss included [S1] [A4]
+static_power_mw = 600.0         # PCIe, control core, leakage and DRAM background, regulator loss included [S1] [A5]
+utilization = 0.6               # achieved fraction of the INT8 peak on prefill GEMMs and convolutions [A7]
+
+[objective]
+metric = "decode_tokens_per_s"  # REQ-PERF-003, the lead MRD need (MR-001)
+workload = "WL-01"
+goal = "max"
+
+[[objective.constraint]]        # REQ-AREA-001 root 20 mm2 less its 10 % margin [S1]
+metric = "area_mm2"
+op = "<="
+value = 18.0
+
+[[objective.constraint]]        # REQ-PWR-001 root 5.0 W less its 10 % margin, worst case prefill [S1]
+metric = "power_w"
+workload = "WL-02"
+phase = "prefill"
+op = "<="
+value = 4.5
+
+[[objective.constraint]]        # REQ-PWR-002 root 3.0 W less its 10 % margin on WL-01 decode [S1]
+metric = "power_w"
+workload = "WL-01"
+phase = "decode"
+op = "<="
+value = 2.7
+
+[[objective.constraint]]        # REQ-MEM-004: at least 4 MiB of on-chip SRAM [S2]
+metric = "sram_kb"
+op = ">="
+value = 4096.0
+
+[[objective.constraint]]        # REQ-PERF-001 10.24 TOPS plus the G3 KPI margin of 10 % [S2]
+metric = "peak_tops"
+op = ">="
+value = 11.264
+
+# CAND-01: weight-stationary systolic array (128 x 64) with fixed-function post-processing
+[[point]]
+id = "DP-01"
+dataflow = "weight-stationary"
+macs = 8192
+clock_mhz = 1000
+sram_kb = 4096
+dram_gbps = 23.87
+precision = "INT8, W4A8"
+ops_per_mac = 2
+
+# CAND-02: hybrid GEMM/GEMV array (96 x 64, output-stationary in prefill, per-cluster GEMV in decode)
+[[point]]
+id = "DP-02"
+dataflow = "output-stationary"
+macs = 6144
+clock_mhz = 1000
+sram_kb = 4096
+dram_gbps = 23.87
+precision = "INT8, W4A8"
+ops_per_mac = 2
+
+# CAND-03: programmable cluster, 8 RISC-V vector cores with 768-MAC matrix engines and 128 KB TCM each
+[[point]]
+id = "DP-03"
+dataflow = "vector"
+macs = 6144
+clock_mhz = 1000
+sram_kb = 5120
+dram_gbps = 23.87
+precision = "INT8, W4A8"
+ops_per_mac = 2
+
+# CAND-02 at the S3 sizing of 5120 MACs (SRS section 5), kept to show the margin it lacks
+[[point]]
+id = "DP-04"
+dataflow = "output-stationary"
+macs = 5120
+clock_mhz = 1000
+sram_kb = 4096
+dram_gbps = 23.87
+precision = "INT8, W4A8"
+ops_per_mac = 2

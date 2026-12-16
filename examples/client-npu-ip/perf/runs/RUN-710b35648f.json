@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "id": "RUN-710b35648f",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:20:06Z",
+  "inputs": {
+    "perf/pilot/model.toml": "9ad4c1d6ab13ff4c3bca7f8e010fa859e2640ceb398fa2589aeafdfb9f797f0c",
+    "perf/pilot/arch.toml": "fd049b1a885f67c8584147f04d340689fdc2f5ff2f4aa0dd367749c146a1b3fd"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "utilization": 0.5,
+    "points": [
+      {
+        "id": "DP-51",
+        "dataflow": "weight-stationary",
+        "macs": 16,
+        "clock_mhz": 50.0,
+        "sram_kb": 0.0,
+        "dram_gbps": 0.05,
+        "precision": "INT8, W4A8",
+        "ops_per_mac": 2.0,
+        "peak_tops": 0.0016,
+        "area_mm2": 0.080344,
+        "power_w": 0.006475931213066862,
+        "feasible": true,
+        "objective": 0.15061
+      }
+    ],
+    "roofline": [
+      {
+        "point": "DP-51",
+        "workload": "WL-13",
+        "phase": "prefill",
+        "peak_gops": 1.6,
+        "dram_gbps": 0.05,
+        "intensity": 33.61830357142857,
+        "attainable_gops": 0.8,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.15061,
+          "power_w": 0.006475931213066862,
+          "tops_per_w": 0.12353435724977957,
+          "utilization": 0.5,
+          "ttft_ms": 0.15061,
+          "prefill_tokens_per_s": 106234.645773853,
+          "energy_mj_per_token": 6.0958750000000007e-05
+        }
+      },
+      {
+        "point": "DP-51",
+        "workload": "WL-13",
+        "phase": "decode",
+        "peak_gops": 1.6,
+        "dram_gbps": 0.05,
+        "intensity": 2.2244565217391306,
+        "attainable_gops": 0.11122282608695654,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.0736,
+          "power_w": 0.005708542798913044,
+          "tops_per_w": 0.019483575757395448,
+          "utilization": 0.06951426630434783,
+          "tpot_ms": 0.0736,
+          "decode_tokens_per_s": 13586.95652173913,
+          "energy_mj_per_token": 0.00042014875000000006
+        }
+      }
+    ],
+    "objective": {
+      "metric": "ttft_ms",
+      "workload": "WL-13",
+      "phase": "prefill",
+      "goal": "min",
+      "constraints": [
+        {
+          "metric": "area_mm2",
+          "op": "<=",
+          "value": 0.086573,
+          "workload": null,
+          "phase": null
+        }
+      ]
+    },
+    "best": "DP-51"
+  }
+}

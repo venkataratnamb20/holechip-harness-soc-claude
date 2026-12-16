@@ -1,6 +1,8 @@
 # Examples
 
-Five complete Phase 1 (product research) projects made with the `npu` plugin. Each one is a minimum viable or scaled-down version of a product class on the market. Each passed G0, G1 and G2 and is scored against a market quality bar drawn from real datasheets. The results are in [evals/reports/phase1/examples-quality.md](../evals/reports/phase1/examples-quality.md).
+Five projects made with the `npu` plugin. Each one is a minimum viable or scaled-down version of a product class on the market. Each passed G0, G1 and G2 and is scored against a market quality bar drawn from real datasheets. The results are in [evals/reports/phase1/examples-quality.md](../evals/reports/phase1/examples-quality.md).
+
+Each project has also been taken through main stage 2 (architecture and plan) with `/npu:arch` and `/npu:uarch`. It has a state-of-the-art survey, a scored architecture selection, performance-model runs, a golden model, and the micro-architecture documents. Every G3 and G4 check passes (`npu-gate check G3` and `G4`). The gates themselves are recorded only when the user approves them. The Phase 2 results are in [evals/reports/phase2/report.md](../evals/reports/phase2/report.md).
 
 | Example | Product | Settings | Quality score |
 | --- | --- | --- | --- |
@@ -23,10 +25,18 @@ examples/<name>/
 │   │   ├── concept/                  # ideation, market sizing, workloads, NRE, business case, MRD
 │   │   ├── competition/              # competitors, benchmarks, scorecard, competitive brief
 │   │   └── requirements/             # PRD, SRS, PPA budget, power states, interfaces, target spec sheet
+│   ├── architecture-and-plan/
+│   │   ├── architecture/             # S4: survey, selection, workloads, roofline, design space, KPIs, numerics, ISA, spec, golden model
+│   │   ├── micro-architecture/       # S5: micro-architecture, registers, clocks and CDC, power intent, block budget, DV, DFT, PD plans
+│   │   └── allocation.md             # generated: requirements to blocks, KPIs and verification items
 │   ├── program/risk-register.md
-│   ├── decisions/                    # ADRs (pilot shuttle, tile fit, number formats …)
-│   └── research/                     # research notes
-└── quality/
+│   ├── decisions/                    # ADRs (pilot shuttle, tile fit, number formats, architecture selection …)
+│   └── research/                     # research notes; sources/sources.toml pins every downloaded source
+├── perf/                             # model.toml, arch.toml, kpis.toml and the run records in perf/runs/
+├── model/                            # golden model (npu_golden), its tests and vectors
+├── constraints/upf/top.upf           # power-intent draft
+├── rtl/regs/                         # SystemRDL written from the register map
+└── quality/                          # quality bar and review (Phase 1); phase2-findings.md (harness findings from stage 2)
     ├── quality-bar.toml              # market bar, written blind to the example
     ├── quality-review.md             # independent review: verdicts, rubric, source spot-checks
     ├── quality-score.json

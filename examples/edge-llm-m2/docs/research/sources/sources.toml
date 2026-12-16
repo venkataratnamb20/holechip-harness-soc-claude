@@ -1,0 +1,168 @@
+# Datasheets and references downloaded with npu-source (docs/research/sources/).
+# Cite each in a document as [S#] with its URL and retrieval date. The files and
+# their .txt text are not committed; `npu-source check` lists any that are missing.
+
+[[source]]
+name = "gemmini-configs"
+title = "UC Berkeley Gemmini, Configs.scala (defaultConfig), master branch"
+url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/src/main/scala/gemmini/Configs.scala"
+final_url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/src/main/scala/gemmini/Configs.scala"
+file = "gemmini-configs.scala"
+text = "gemmini-configs.txt"
+sha256 = "1e4f0109d70e5b6092e4556996b9dea02e2351b1a2c5b3d4b8be1d83d7147591"
+bytes = 14521
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "gemmini-readme"
+title = "UC Berkeley Gemmini README (architecture, dataflow, scratchpad), master branch"
+url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/README.md"
+final_url = "https://raw.githubusercontent.com/ucb-bar/gemmini/master/README.md"
+file = "gemmini-readme.md"
+text = "gemmini-readme.txt"
+sha256 = "f7399271a17dff9abcd516f7be2c0532f8676a59058a440e37427ad5f3f348c8"
+bytes = 42485
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "nvdla-nv-small-spec"
+title = "NVIDIA NVDLA hw repository, spec/defs/nv_small.spec"
+url = "https://raw.githubusercontent.com/nvdla/hw/master/spec/defs/nv_small.spec"
+final_url = "https://raw.githubusercontent.com/nvdla/hw/master/spec/defs/nv_small.spec"
+file = "nvdla-nv-small-spec.spec"
+text = "nvdla-nv-small-spec.txt"
+sha256 = "d682c6dff549eca212fbddebe759016c4be6895424688ee17a860760954637bd"
+bytes = 1115
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "vta-config"
+title = "Apache TVM VTA, config/vta_config.json (default Pynq configuration)"
+url = "https://raw.githubusercontent.com/apache/tvm-vta/main/config/vta_config.json"
+final_url = "https://raw.githubusercontent.com/apache/tvm-vta/main/config/vta_config.json"
+file = "vta-config.json"
+text = "vta-config.txt"
+sha256 = "8a99d1c4b68dd44cf4551cbdd599801c7079acdb3489bc4459507da3d14dbeb4"
+bytes = 264
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "coralnpu-overview"
+title = "Google Coral NPU repository, doc/overview.md"
+url = "https://raw.githubusercontent.com/google-coral/coralnpu/main/doc/overview.md"
+final_url = "https://raw.githubusercontent.com/google-coral/coralnpu/main/doc/overview.md"
+file = "coralnpu-overview.md"
+text = "coralnpu-overview.txt"
+sha256 = "01e35bc210aa9df46e5472b7164cf4dd8d6c7238b76579c34dd63c2c42b827d9"
+bytes = 20197
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "llama-stack-sku-list"
+title = "Meta llama-stack v0.1.9, llama_stack/models/llama/sku_list.py (Llama 3.2 architecture arguments)"
+url = "https://raw.githubusercontent.com/meta-llama/llama-stack/v0.1.9/llama_stack/models/llama/sku_list.py"
+final_url = "https://raw.githubusercontent.com/meta-llama/llama-stack/v0.1.9/llama_stack/models/llama/sku_list.py"
+file = "llama-stack-sku-list.py"
+text = "llama-stack-sku-list.txt"
+sha256 = "ab59e8184347b13e8961145822adf401f0e10a5bf39a9042d9dc109b5d27734a"
+bytes = 34356
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "tt-sky130-tile-sizes"
+title = "Tiny Tapeout tt-support-tools, tech/sky130A/tile_sizes.yaml (die box per tile shape)"
+url = "https://raw.githubusercontent.com/TinyTapeout/tt-support-tools/main/tech/sky130A/tile_sizes.yaml"
+final_url = "https://raw.githubusercontent.com/TinyTapeout/tt-support-tools/main/tech/sky130A/tile_sizes.yaml"
+file = "tt-sky130-tile-sizes.yaml"
+text = "tt-sky130-tile-sizes.txt"
+sha256 = "b3de55b35465fe23390ea13423b954cebe4a7a240775a2414d0de36b146886a1"
+bytes = 329
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "sky130-hd-dlxtp-1"
+title = "SkyWater sky130_fd_sc_hd dlxtp_1 liberty (tt, 25 C, 1.80 V)"
+url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/dlxtp/sky130_fd_sc_hd__dlxtp_1__tt_025C_1v80.lib.json"
+final_url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/dlxtp/sky130_fd_sc_hd__dlxtp_1__tt_025C_1v80.lib.json"
+file = "sky130-hd-dlxtp-1.json"
+text = "sky130-hd-dlxtp-1.txt"
+sha256 = "ceda3df7a93c21ab9ea03e5a1cc89fe0a195a93ada785c105dccf4cf13d8442b"
+bytes = 29500
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "sky130-hd-nand2-1"
+title = "SkyWater sky130_fd_sc_hd nand2_1 liberty (tt, 25 C, 1.80 V)"
+url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/nand2/sky130_fd_sc_hd__nand2_1__tt_025C_1v80.lib.json"
+final_url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/nand2/sky130_fd_sc_hd__nand2_1__tt_025C_1v80.lib.json"
+file = "sky130-hd-nand2-1.json"
+text = "sky130-hd-nand2-1.txt"
+sha256 = "711e6d445b53abceb2cf126022d6cc4892fc670cb49bbf3ee1bd9319b18dd632"
+bytes = 26273
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "sky130-hd-dfxtp-1"
+title = "SkyWater sky130_fd_sc_hd dfxtp_1 liberty (tt, 25 C, 1.80 V)"
+url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/dfxtp/sky130_fd_sc_hd__dfxtp_1__tt_025C_1v80.lib.json"
+final_url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/dfxtp/sky130_fd_sc_hd__dfxtp_1__tt_025C_1v80.lib.json"
+file = "sky130-hd-dfxtp-1.json"
+text = "sky130-hd-dfxtp-1.txt"
+sha256 = "6f7793786ce917e03b70c2420e6ca202f42a361f9d453739f71fba44832e1b7f"
+bytes = 17318
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []
+
+[[source]]
+name = "sky130-hd-sdfxtp-1"
+title = "SkyWater sky130_fd_sc_hd sdfxtp_1 liberty (tt, 25 C, 1.80 V)"
+url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/sdfxtp/sky130_fd_sc_hd__sdfxtp_1__tt_025C_1v80.lib.json"
+final_url = "https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/cells/sdfxtp/sky130_fd_sc_hd__sdfxtp_1__tt_025C_1v80.lib.json"
+file = "sky130-hd-sdfxtp-1.json"
+text = "sky130-hd-sdfxtp-1.txt"
+sha256 = "5b365020b4f1b8f4ca05bdb296e8a69fca704f13ead2b30847e029495bca4e1d"
+bytes = 27164
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-16"
+warnings = []

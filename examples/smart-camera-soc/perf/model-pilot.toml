@@ -1,0 +1,23 @@
+# perf/model-pilot.toml — the TTIHP27a pilot slice workload (WL-14) for the
+# IHP SG13G2 pilot sweep (perf/arch-pilot.toml). Kept apart from perf/model.toml
+# because perf/arch.toml carries one technology node (the 22 nm production node).
+# Tags in `source` are listed in
+# docs/architecture-and-plan/architecture/workload-analysis.md.
+# "MB" here is the traffic over the pilot's SPI host link, the pilot's only
+# external memory path.
+
+[[workload]]
+id = "WL-14"
+kind = "ops"
+phase = "single"
+source = "[S1], [S3], [A8]"
+
+[[workload.op]]
+name = "3x3 convolution, 8 to 16 channels"
+gop = 0.000589824
+mb = 0.007296
+
+[[workload.op]]
+name = "requantisation and ReLU"
+gop = 0.000008192
+mb = 0.0

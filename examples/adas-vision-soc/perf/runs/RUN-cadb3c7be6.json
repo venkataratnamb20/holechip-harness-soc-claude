@@ -1,0 +1,576 @@
+{
+  "schema_version": 1,
+  "id": "RUN-cadb3c7be6",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:20:43Z",
+  "inputs": {
+    "perf/model.toml": "e28b73c083da05b1dc8020a826aa551fe526d2b59255bbf0e20e5a702b580c5c",
+    "perf/sensitivity/arch-e125.toml": "11feb0c62d04c2c3bd8d23bab1821fef6571be467bdc16728c73df8e52f01bab"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "utilization": 0.4,
+    "points": [
+      {
+        "id": "DP-01",
+        "dataflow": "other",
+        "macs": 4096,
+        "clock_mhz": 1000.0,
+        "sram_kb": 2048.0,
+        "dram_gbps": 8.96,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "peak_tops": 4.096,
+        "area_mm2": 19.009728000000003,
+        "power_w": 2.3099307820983124,
+        "feasible": false,
+        "objective": 37.34799169061894
+      },
+      {
+        "id": "DP-02",
+        "dataflow": "other",
+        "macs": 8192,
+        "clock_mhz": 1000.0,
+        "sram_kb": 2048.0,
+        "dram_gbps": 8.96,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "peak_tops": 8.192,
+        "area_mm2": 23.228608,
+        "power_w": 3.0433527641791045,
+        "feasible": false,
+        "objective": 55.48924920568626
+      },
+      {
+        "id": "DP-03",
+        "dataflow": "weight-stationary",
+        "macs": 5120,
+        "clock_mhz": 1000.0,
+        "sram_kb": 2048.0,
+        "dram_gbps": 8.96,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "peak_tops": 5.12,
+        "area_mm2": 20.064448,
+        "power_w": 2.5436634776228906,
+        "feasible": false,
+        "objective": 46.68498961327367
+      },
+      {
+        "id": "DP-04",
+        "dataflow": "row-stationary",
+        "macs": 6144,
+        "clock_mhz": 800.0,
+        "sram_kb": 5120.0,
+        "dram_gbps": 8.96,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "peak_tops": 4.9152,
+        "area_mm2": 26.80544,
+        "power_w": 2.496916938517975,
+        "feasible": false,
+        "objective": 44.81759002874272
+      },
+      {
+        "id": "DP-05",
+        "dataflow": "weight-stationary",
+        "macs": 6144,
+        "clock_mhz": 800.0,
+        "sram_kb": 2464.0,
+        "dram_gbps": 8.96,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "peak_tops": 4.9152,
+        "area_mm2": 21.889184,
+        "power_w": 2.496916938517975,
+        "feasible": false,
+        "objective": 44.81759002874272
+      }
+    ],
+    "roofline": [
+      {
+        "point": "DP-01",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 8.96,
+        "intensity": 600.371872129752,
+        "attainable_gops": 1638.4,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 16.357421875,
+          "power_w": 2.2091763820895522,
+          "tops_per_w": 0.7416338565281588,
+          "utilization": 0.4,
+          "inferences_per_s": 61.134328358208954,
+          "energy_mj_per_inference": 36.136430078125
+        }
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 8.96,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1638.4,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 10.173638916015625,
+          "power_w": 2.292822438174064,
+          "tops_per_w": 0.7145777940418159,
+          "utilization": 0.4,
+          "inferences_per_s": 98.29324671880896,
+          "energy_mj_per_inference": 23.326347584521486
+        }
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 8.96,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 1638.4,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.024414062499999997,
+          "power_w": 2.144097728,
+          "tops_per_w": 0.7641442731849207,
+          "utilization": 0.4,
+          "inferences_per_s": 40960.0,
+          "energy_mj_per_inference": 0.052346135937499996
+        }
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 8.96,
+        "intensity": 271.6774077999057,
+        "attainable_gops": 1638.4,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 26.775201416015623,
+          "power_w": 2.291719045120541,
+          "tops_per_w": 0.7149218415269671,
+          "utilization": 0.4,
+          "inferences_per_s": 37.34799169061894,
+          "energy_mj_per_inference": 61.36123902202148
+        }
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 8.96,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1638.4,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 4.991455078125,
+          "power_w": 2.3099307820983124,
+          "tops_per_w": 0.7092853226154673,
+          "utilization": 0.4,
+          "inferences_per_s": 200.34238200048912,
+          "energy_mj_per_inference": 11.529915732421875
+        }
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 8.96,
+        "intensity": 600.371872129752,
+        "attainable_gops": 3276.8,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 8.1787109375,
+          "power_w": 3.0433527641791045,
+          "tops_per_w": 1.076707254764751,
+          "utilization": 0.4,
+          "inferences_per_s": 122.26865671641791,
+          "energy_mj_per_inference": 24.8907025390625
+        }
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 8.96,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 2416.544025370937,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 6.897656249999999,
+          "power_w": 2.7287343318609127,
+          "tops_per_w": 0.8855915349307488,
+          "utilization": 0.2949882843470382,
+          "inferences_per_s": 144.97678106240798,
+          "energy_mj_per_inference": 18.821871418749996
+        }
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 8.96,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 3276.8,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.012207031249999998,
+          "power_w": 2.913195456,
+          "tops_per_w": 1.124812958653743,
+          "utilization": 0.4,
+          "inferences_per_s": 81920.0,
+          "energy_mj_per_inference": 0.035561467968749996
+        }
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 8.96,
+        "intensity": 271.6774077999057,
+        "attainable_gops": 2434.2295738871553,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 18.02150892857143,
+          "power_w": 2.737002325792245,
+          "tops_per_w": 0.8893779705439417,
+          "utilization": 0.2971471647811469,
+          "inferences_per_s": 55.48924920568626,
+          "energy_mj_per_inference": 49.324911851785714
+        }
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 8.96,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 2171.879779477148,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 3.765401785714285,
+          "power_w": 2.6143537969055664,
+          "tops_per_w": 0.8307520512517683,
+          "utilization": 0.26512204339320655,
+          "inferences_per_s": 265.5759084711602,
+          "energy_mj_per_inference": 9.844092455357142
+        }
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 8.96,
+        "intensity": 600.371872129752,
+        "attainable_gops": 2048.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 13.0859375,
+          "power_w": 2.4177204776119403,
+          "tops_per_w": 0.8470788988902782,
+          "utilization": 0.4,
+          "inferences_per_s": 76.41791044776119,
+          "energy_mj_per_inference": 31.638139062500002
+        }
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 8.96,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 2048.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 8.1389111328125,
+          "power_w": 2.5222780477175797,
+          "tops_per_w": 0.8119644072758926,
+          "utilization": 0.4,
+          "inferences_per_s": 122.86655839851119,
+          "energy_mj_per_inference": 20.52859688261719
+        }
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 8.96,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 2048.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.01953125,
+          "power_w": 2.33637216,
+          "tops_per_w": 0.8765726775309634,
+          "utilization": 0.4,
+          "inferences_per_s": 51200.0,
+          "energy_mj_per_inference": 0.045632268749999996
+        }
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 8.96,
+        "intensity": 271.6774077999057,
+        "attainable_gops": 2048.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 21.4201611328125,
+          "power_w": 2.5208988064006763,
+          "tops_per_w": 0.8124086515492154,
+          "utilization": 0.4,
+          "inferences_per_s": 46.68498961327367,
+          "energy_mj_per_inference": 53.99805863261719
+        }
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 8.96,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 2048.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 3.9931640625000004,
+          "power_w": 2.5436634776228906,
+          "tops_per_w": 0.805137950840062,
+          "utilization": 0.4,
+          "inferences_per_s": 250.42797750061138,
+          "energy_mj_per_inference": 10.1572655859375
+        }
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 600.371872129752,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 13.631184895833334,
+          "power_w": 2.3760116585074624,
+          "tops_per_w": 0.8274706872587616,
+          "utilization": 0.4,
+          "inferences_per_s": 73.36119402985074,
+          "energy_mj_per_inference": 32.38785423177083
+        }
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 8.478032430013021,
+          "power_w": 2.4763869258088764,
+          "tops_per_w": 0.7939308593134363,
+          "utilization": 0.4,
+          "inferences_per_s": 117.95189606257074,
+          "energy_mj_per_inference": 20.994888666267904
+        }
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.020345052083333336,
+          "power_w": 2.2979172736,
+          "tops_per_w": 0.8555921584243406,
+          "utilization": 0.4,
+          "inferences_per_s": 49151.99999999999,
+          "energy_mj_per_inference": 0.04675124661458333
+        }
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 271.6774077999057,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 22.31266784667969,
+          "power_w": 2.475062854144649,
+          "tops_per_w": 0.794355584427957,
+          "utilization": 0.4,
+          "inferences_per_s": 44.81759002874272,
+          "energy_mj_per_inference": 55.22525536418457
+        }
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 4.1595458984375,
+          "power_w": 2.496916938517975,
+          "tops_per_w": 0.7874030447992999,
+          "utilization": 0.4,
+          "inferences_per_s": 240.41085840058693,
+          "energy_mj_per_inference": 10.386040610351564
+        }
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 600.371872129752,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 13.631184895833334,
+          "power_w": 2.3760116585074624,
+          "tops_per_w": 0.8274706872587616,
+          "utilization": 0.4,
+          "inferences_per_s": 73.36119402985074,
+          "energy_mj_per_inference": 32.38785423177083
+        }
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 8.478032430013021,
+          "power_w": 2.4763869258088764,
+          "tops_per_w": 0.7939308593134363,
+          "utilization": 0.4,
+          "inferences_per_s": 117.95189606257074,
+          "energy_mj_per_inference": 20.994888666267904
+        }
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.020345052083333336,
+          "power_w": 2.2979172736,
+          "tops_per_w": 0.8555921584243406,
+          "utilization": 0.4,
+          "inferences_per_s": 49151.99999999999,
+          "energy_mj_per_inference": 0.04675124661458333
+        }
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 271.6774077999057,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 22.31266784667969,
+          "power_w": 2.475062854144649,
+          "tops_per_w": 0.794355584427957,
+          "utilization": 0.4,
+          "inferences_per_s": 44.81759002874272,
+          "energy_mj_per_inference": 55.22525536418457
+        }
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 8.96,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1966.08,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 4.1595458984375,
+          "power_w": 2.496916938517975,
+          "tops_per_w": 0.7874030447992999,
+          "utilization": 0.4,
+          "inferences_per_s": 240.41085840058693,
+          "energy_mj_per_inference": 10.386040610351564
+        }
+      }
+    ],
+    "objective": {
+      "metric": "inferences_per_s",
+      "workload": "WL-03",
+      "phase": "single",
+      "goal": "max",
+      "constraints": [
+        {
+          "metric": "area_mm2",
+          "op": "<=",
+          "value": 22.5,
+          "workload": null,
+          "phase": null
+        },
+        {
+          "metric": "power_w",
+          "op": "<=",
+          "value": 2.25,
+          "workload": "WL-03",
+          "phase": null
+        },
+        {
+          "metric": "peak_tops",
+          "op": ">=",
+          "value": 4.4,
+          "workload": null,
+          "phase": null
+        }
+      ]
+    },
+    "best": null
+  }
+}

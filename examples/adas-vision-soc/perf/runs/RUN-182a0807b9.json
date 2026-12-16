@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "id": "RUN-182a0807b9",
+  "kind": "workload",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:19:26Z",
+  "inputs": {
+    "perf/model.toml": "e28b73c083da05b1dc8020a826aa551fe526d2b59255bbf0e20e5a702b580c5c"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "rows": [
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "YOLOX-S network, 640 x 640",
+        "gop": 26.8,
+        "mb": 44.639,
+        "intensity": 600.371872129752
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "total",
+        "gop": 26.8,
+        "mb": 44.639,
+        "intensity": 600.371872129752
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "operator": "ResNet-18 backbone, 288 x 800",
+        "gop": 16.6,
+        "mb": 28.457,
+        "intensity": 583.3362617282215
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "operator": "lane classification head (1x1 conv, two FC layers)",
+        "gop": 0.06849,
+        "mb": 33.346,
+        "intensity": 2.0539195105859775
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "operator": "total",
+        "gop": 16.668490000000002,
+        "mb": 61.803,
+        "intensity": 269.7035742601492
+      },
+      {
+        "workload": "WL-06",
+        "phase": "single",
+        "operator": "sign CNN, one 32 x 32 crop",
+        "gop": 0.04,
+        "mb": 0.003072,
+        "intensity": 13020.833333333332
+      },
+      {
+        "workload": "WL-06",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.04,
+        "mb": 0.003072,
+        "intensity": 13020.833333333332
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "YOLOX-S network (WL-01)",
+        "gop": 26.8,
+        "mb": 44.639,
+        "intensity": 600.371872129752
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "ResNet-18 lane backbone (WL-04)",
+        "gop": 16.6,
+        "mb": 28.457,
+        "intensity": 583.3362617282215
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "lane classification head (WL-04)",
+        "gop": 0.06849,
+        "mb": 33.346,
+        "intensity": 2.0539195105859775
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "sign CNN, 10 crops (WL-06)",
+        "gop": 0.4,
+        "mb": 0.03072,
+        "intensity": 13020.833333333332
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "image pipeline frame traffic (HDR exposures and YUV)",
+        "gop": 0.0,
+        "mb": 28.333,
+        "intensity": 0.0
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "CPU and software traffic",
+        "gop": 0.0,
+        "mb": 26.667,
+        "intensity": 0.0
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "total",
+        "gop": 43.86849,
+        "mb": 161.47272,
+        "intensity": 271.6774077999057
+      },
+      {
+        "workload": "WL-10",
+        "phase": "single",
+        "operator": "ResNet50-v1.5, 224 x 224",
+        "gop": 8.178,
+        "mb": 33.738,
+        "intensity": 242.39729681664596
+      },
+      {
+        "workload": "WL-10",
+        "phase": "single",
+        "operator": "total",
+        "gop": 8.178,
+        "mb": 33.738,
+        "intensity": 242.39729681664596
+      }
+    ],
+    "totals": [
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "gop": 26.8,
+        "mb": 44.639,
+        "intensity": 600.371872129752,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "gop": 16.668490000000002,
+        "mb": 61.803,
+        "intensity": 269.7035742601492,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-06",
+        "phase": "single",
+        "gop": 0.04,
+        "mb": 0.003072,
+        "intensity": 13020.833333333332,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "gop": 43.86849,
+        "mb": 161.47272,
+        "intensity": 271.6774077999057,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-10",
+        "phase": "single",
+        "gop": 8.178,
+        "mb": 33.738,
+        "intensity": 242.39729681664596,
+        "tokens": 1
+      }
+    ]
+  }
+}

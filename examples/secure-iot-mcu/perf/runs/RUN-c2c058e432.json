@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "id": "RUN-c2c058e432",
+  "kind": "workload",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T01:19:28Z",
+  "inputs": {
+    "perf/model.toml": "66747b333fd17b799bd5109f9f6fb4f2d32ed381e39cf4f4a86a4ad0dd7f81c1"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "rows": [
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "first convolution 10x4, 64 ch",
+        "gop": 0.00064,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "depthwise convolutions, 4 layers",
+        "gop": 0.000576,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "pointwise convolutions, 4 layers",
+        "gop": 0.004096,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "fully connected",
+        "gop": 1.536e-06,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "weight stream from NVM",
+        "gop": 0.0,
+        "mb": 0.0386,
+        "intensity": 0.0
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.005313536,
+        "mb": 0.0386,
+        "intensity": 137.65637305699482
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "operator": "encoder dense layers",
+        "gop": 0.000264192,
+        "mb": 0.132096,
+        "intensity": 2.0
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "operator": "decoder dense layers",
+        "gop": 0.000264192,
+        "mb": 0.132096,
+        "intensity": 2.0
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.000528384,
+        "mb": 0.264192,
+        "intensity": 2.0
+      },
+      {
+        "workload": "WL-15",
+        "phase": "single",
+        "operator": "pointwise layer 64x64 over 125 positions",
+        "gop": 0.001024,
+        "mb": 0.004096,
+        "intensity": 250.00000000000003
+      },
+      {
+        "workload": "WL-15",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.001024,
+        "mb": 0.004096,
+        "intensity": 250.00000000000003
+      },
+      {
+        "workload": "WL-08",
+        "phase": "single",
+        "operator": "SHA-256 of the 512 KB image",
+        "gop": 0.01048576,
+        "mb": 0.524288,
+        "intensity": 20.000000000000004
+      },
+      {
+        "workload": "WL-08",
+        "phase": "single",
+        "operator": "ECDSA P-256 verify",
+        "gop": 0.00672352,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "single",
+        "operator": "boot ROM and lifecycle checks",
+        "gop": 0.004096,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.02130528,
+        "mb": 0.524288,
+        "intensity": 40.6365966796875
+      },
+      {
+        "workload": "WL-09",
+        "phase": "single",
+        "operator": "masked AES-128 blocks, 35 per packet",
+        "gop": 3.136e-05,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-09",
+        "phase": "single",
+        "operator": "CCM sequencing and driver",
+        "gop": 1.28e-05,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-09",
+        "phase": "single",
+        "operator": "total",
+        "gop": 4.416e-05,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "single",
+        "operator": "P-256 scalar multiplication",
+        "gop": 0.01072142,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "single",
+        "operator": "point checks and transfers",
+        "gop": 0.000512,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.011233420000000001,
+        "mb": 0.0,
+        "intensity": null
+      }
+    ],
+    "totals": [
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "gop": 0.005313536,
+        "mb": 0.0386,
+        "intensity": 137.65637305699482,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-04",
+        "phase": "single",
+        "gop": 0.000528384,
+        "mb": 0.264192,
+        "intensity": 2.0,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-15",
+        "phase": "single",
+        "gop": 0.001024,
+        "mb": 0.004096,
+        "intensity": 250.00000000000003,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-08",
+        "phase": "single",
+        "gop": 0.02130528,
+        "mb": 0.524288,
+        "intensity": 40.6365966796875,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-09",
+        "phase": "single",
+        "gop": 4.416e-05,
+        "mb": 0.0,
+        "intensity": null,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-10",
+        "phase": "single",
+        "gop": 0.011233420000000001,
+        "mb": 0.0,
+        "intensity": null,
+        "tokens": 1
+      }
+    ]
+  }
+}

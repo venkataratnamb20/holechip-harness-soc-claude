@@ -1,0 +1,27 @@
+# perf/pilot/model.toml — the pilot tile's workload (Phase 2 contract §5.2).
+#
+# The 4x2 Tiny Tapeout Sky130 pilot runs only WL-13 (and the WL-14 operator
+# test). One perf/arch.toml holds one technology node, so the pilot has its
+# own model, architecture and KPI files under perf/pilot/. Tags are defined in
+# docs/architecture-and-plan/architecture/workload-analysis.md ([S8]) and
+# design-space.md ([S#]/[A#] of the pilot section).
+
+# --- WL-13: one decoder block, width 16, one head, 16-token context --------
+[[workload]]
+id = "WL-13"
+kind = "decoder"
+source = "[S1], [S8]"
+layers = 1
+hidden = 16
+heads = 1
+kv_heads = 1
+head_dim = 16
+ffn = 64
+gated_ffn = false
+vocab = 0
+seq_in = 16
+seq_out = 4
+batch = 1
+weight_bits = 8
+act_bits = 8
+kv_bits = 8

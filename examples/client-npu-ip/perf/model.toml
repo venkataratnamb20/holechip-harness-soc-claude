@@ -1,0 +1,117 @@
+# perf/model.toml — CN-4K workloads for the S4 performance model (Phase 2 contract §5.2).
+#
+# Tags [S#] and [A#] are defined in
+# docs/architecture-and-plan/architecture/workload-analysis.md (CLIENTNPUIP-AP-WORKLOAD-ANALYSIS).
+# Workloads modelled: every catalogue workload a Must or Should performance,
+# power or memory requirement names on the production core. Accuracy rows,
+# the Could row WL-05, WL-09 and the pilot rows are listed under
+# "## Not modelled" in workload-analysis.md; the pilot (WL-13) has its own
+# model in perf/pilot/model.toml.
+
+# --- WL-01: assistant decode, Phi-4-mini-instruct, W4 A16 -----------------
+[[workload]]
+id = "WL-01"
+kind = "decoder"
+source = "[S1], [S2], [A1]"
+layers = 32
+hidden = 3072
+heads = 24
+kv_heads = 8
+head_dim = 128
+ffn = 8192
+gated_ffn = true
+vocab = 200064
+seq_in = 128
+seq_out = 256
+batch = 1
+weight_bits = 4
+act_bits = 16
+kv_bits = 16
+
+# --- WL-02: time to first token, short prompt (same shape as WL-01) --------
+[[workload]]
+id = "WL-02"
+kind = "decoder"
+source = "[S1], [S2], [A1], [A5]"
+layers = 32
+hidden = 3072
+heads = 24
+kv_heads = 8
+head_dim = 128
+ffn = 8192
+gated_ffn = true
+vocab = 200064
+seq_in = 128
+seq_out = 256
+batch = 1
+weight_bits = 4
+act_bits = 16
+kv_bits = 16
+
+# --- WL-03: time to first token, 830-token document prompt -----------------
+[[workload]]
+id = "WL-03"
+kind = "decoder"
+source = "[S1], [S2], [A1], [A5]"
+layers = 32
+hidden = 3072
+heads = 24
+kv_heads = 8
+head_dim = 128
+ffn = 8192
+gated_ffn = true
+vocab = 200064
+seq_in = 830
+seq_out = 256
+batch = 1
+weight_bits = 4
+act_bits = 16
+kv_bits = 16
+
+# --- WL-06: camera background effect, MediaPipe selfie segmentation --------
+[[workload]]
+id = "WL-06"
+kind = "ops"
+phase = "single"
+source = "[S1], [S6], [A2]"
+
+[[workload.op]]
+name = "segmentation network"
+gop = 0.2
+mb = 0.368
+
+# --- WL-07: energy per frame of the same network ----------------------------
+[[workload]]
+id = "WL-07"
+kind = "ops"
+phase = "single"
+source = "[S1], [S6], [A2]"
+
+[[workload.op]]
+name = "segmentation network"
+gop = 0.2
+mb = 0.368
+
+# --- WL-08: voice focus, DeepFilterNet3, one 10 ms hop at 48 kHz -----------
+[[workload]]
+id = "WL-08"
+kind = "ops"
+phase = "single"
+source = "[S1], [S3], [S4], [A3]"
+
+[[workload.op]]
+name = "speech enhancement hop"
+gop = 0.0072
+mb = 2.312
+
+# --- WL-11: ResNet50-v1.5, MLPerf Offline, per inference --------------------
+[[workload]]
+id = "WL-11"
+kind = "ops"
+phase = "single"
+source = "[S1], [S5], [A4]"
+
+[[workload.op]]
+name = "ResNet50-v1.5 inference"
+gop = 8.18
+mb = 7.346
