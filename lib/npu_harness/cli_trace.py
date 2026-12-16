@@ -1,14 +1,17 @@
 """``npu-trace``: validate machine tables and build the traceability matrix.
 
 * ``validate [PATH ...] [--json] [--hook]``: validate the machine tables (and
-  document-level rules) of the given files, or of every Phase 1 document of
-  the project's layout that exists. A relative PATH is read from the current
-  directory when it exists there, else from the project root. Trace IDs cited
+  document-level rules) of the given files, or of every document of the
+  project's layout that exists (product research and, from Phase 2, the
+  ``docs/architecture-and-plan/`` documents). A relative PATH is read from the current
+  directory when it exists there, else from the project root; a directory
+  stands for every ``*.md`` file under it (recursively). Trace IDs cited
   anywhere in a document (prose included) that no project document defines
   are ``dangling-reference`` warnings. ``--hook`` is the PostToolUse hook for
   ``Write|Edit``: it validates only files under the layout's document folders
   (``docs/product-research/`` in layout 2; ``docs/business/``,
-  ``docs/competition/`` and ``docs/requirements/`` in layout 1) and prints
+  ``docs/competition/`` and ``docs/requirements/`` in layout 1; and
+  ``docs/architecture-and-plan/`` in both) and prints
   ``{"decision": "block", "reason": ...}`` on errors so Claude fixes them.
 * ``matrix [--write] [--json]``: build MR -> PR -> REQ -> SPEC; ``--write``
   writes the layout's ``traceability.md``. Exit 1 on dangling references or
@@ -16,8 +19,15 @@
   warnings (stderr; ``cited_dangling`` in JSON) and do not change the exit code
   or the written matrix.
 * ``evidence [PATH ...] [--strict] [--json]``: lint prose for numbers without
-  an ``[S#]``/``[A#]`` tag or a trace ID (see :mod:`npu_harness.evidence`).
+  an ``[S#]``/``[A#]`` tag or a trace ID (see :mod:`npu_harness.evidence`); a
+  directory PATH stands for every ``*.md`` file under it.
   Warnings by default; ``--strict`` exits 1 when any line is untagged.
+* ``allocation [--write] [--json]``: build the stage-2 allocation report
+  (requirements to blocks, KPIs, numerics and verification items, see
+  :mod:`npu_harness.allocation`); ``--write`` writes
+  ``docs/architecture-and-plan/allocation.md``. Exit 1 on unallocated ``Must``
+  requirements, uncovered blocks or requirements once the verification plan
+  exists, or dangling ``REQ-``/``BLK-`` references.
 """
 
 from __future__ import annotations
@@ -27,7 +37,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from npu_harness import citations, evidence, hookio, layout, trace, validators
+from npu_harness import allocation, citations, evidence, hookio, layout, trace, validators
 from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
@@ -62,7 +72,10 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("paths", nargs="*", help="files (default: all Phase 1 documents)")
     lint.add_argument("--strict", action="store_true", help="exit 1 when a line is untagged")
     lint.add_argument("--json", action="store_true")
-    for subparser in (validate, matrix, lint):
+    alloc = sub.add_parser("allocation", help="build the stage-2 allocation report")
+    alloc.add_argument("--write", action="store_true", help="write allocation.md")
+    alloc.add_argument("--json", action="store_true")
+    for subparser in (validate, matrix, lint, alloc):
         add_project_dir(subparser)
     return parser
 
@@ -75,14 +88,28 @@ def _resolve(raw: str, root: Path, cwd: Path | None) -> Path:
     return here if here is not None and here.exists() else root / raw
 
 
+def _expand(raw: str, path: Path) -> tuple[tuple[str, Path], ...]:
+    """Expand a directory to its Markdown files (recursively, sorted); keep a file as is."""
+    if not path.is_dir():
+        return ((raw, path),)
+    return tuple(
+        (f"{raw.rstrip('/')}/{found.relative_to(path).as_posix()}", found)
+        for found in sorted(path.rglob("*.md"))
+        if found.is_file()
+    )
+
+
 def _targets(
     paths: Sequence[str], root: Path, cwd: Path | None = None
 ) -> tuple[tuple[str, Path], ...]:
-    """Map requested paths to ``(display/rel path, file path)`` pairs."""
+    """Map requested paths to ``(display/rel path, file path)`` pairs.
+
+    A directory stands for every ``*.md`` file under it.
+    """
     if not paths:
         documents = layout.for_project(root).documents()
         return tuple((rel, root / rel) for rel in documents if (root / rel).is_file())
-    files = ((raw, _resolve(raw, root, cwd)) for raw in paths)
+    files = (pair for raw in paths for pair in _expand(raw, _resolve(raw, root, cwd)))
     return tuple((relative_path(str(file), root) or raw, file) for raw, file in files)
 
 
@@ -108,13 +135,17 @@ def known_ids(root: Path, docs: dict[str, str]) -> citations.Known:
     texts = {rel: docs.get(rel) or _read(root / rel) for rel in lay.documents()}
     folder = root / citations.DECISIONS_DIR
     names = sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
-    return citations.defined({k: v for k, v in texts.items() if v}, lay, names)
+    run_folder = root / citations.RUNS_DIR
+    run_names = sorted(p.name for p in run_folder.iterdir()) if run_folder.is_dir() else None
+    return citations.defined({k: v for k, v in texts.items() if v}, lay, names, run_names)
 
 
 def _defined_in(known: citations.Known, ref: str, kind: str) -> str:
     """Say where a missing ID should have been defined."""
     if kind == "ADR":
         return f"no {citations.DECISIONS_DIR}/{ref}-*.md exists"
+    if kind == "RUN":
+        return f"no {citations.RUNS_DIR}/{ref}.json exists"
     return f"{citations.where(known, kind)} does not define it"
 
 
@@ -294,9 +325,10 @@ def cmd_matrix(args: argparse.Namespace, io: Io) -> int:
     else:
         emit(io, text.rstrip())
         for path, found, where in cited:
+            files = {"ADR": f"{found.ref}-*.md", "RUN": f"{found.ref}.json"}
             what = (
-                f"but no {where}/{found.ref}-*.md exists"
-                if found.kind == "ADR"
+                f"but no {where}/{files[found.kind]} exists"
+                if found.kind in files
                 else f"which {where} does not define"
             )
             warn(
@@ -368,7 +400,33 @@ def cmd_evidence(args: argparse.Namespace, io: Io) -> int:
     return 0 if ok else 1
 
 
-_COMMANDS = {"validate": cmd_validate, "matrix": cmd_matrix, "evidence": cmd_evidence}
+def cmd_allocation(args: argparse.Namespace, io: Io) -> int:
+    """Build (and optionally write) the stage-2 allocation report."""
+    root = project_dir(args.project_dir, io)
+    lay = layout.for_project(root)
+    files = {rel: text for rel in lay.documents() if (text := _read(root / rel)) is not None}
+    report = allocation.build(files, lay)
+    text = allocation.render(report)
+    if args.write:
+        target = root / lay.allocation
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        warn(io, f"wrote {lay.allocation}")
+    if args.json:
+        emit(io, json.dumps(allocation.report_to_dict(report), indent=2))
+    else:
+        emit(io, text.rstrip())
+        for problem in allocation.problems(report):
+            warn(io, f"npu-trace allocation: {problem}")
+    return 0 if report.ok else 1
+
+
+_COMMANDS = {
+    "validate": cmd_validate,
+    "matrix": cmd_matrix,
+    "evidence": cmd_evidence,
+    "allocation": cmd_allocation,
+}
 
 
 def main(argv: Sequence[str] | None = None, io: Io | None = None) -> int:

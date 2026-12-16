@@ -33,7 +33,11 @@ from typing import Any
 from npu_harness.guard import eco_cover, frozen_match, glob_match, static_prefix
 
 _RECORD = re.compile(r"^\.npu/gates/(G\d+)\.json$")
-_SKIP_DIRS = frozenset({".git", ".npu"})
+#: Folders never walked: version control, project state and tool caches (the
+#: golden model's test runs write ``__pycache__`` and friends under ``model/``).
+_SKIP_DIRS = frozenset(
+    {".git", ".npu", "__pycache__", ".pytest_cache", ".hypothesis", ".ruff_cache"}
+)
 _CHUNK = 1 << 16
 
 
@@ -59,8 +63,9 @@ def file_digest(path: Path) -> str | None:
 def matching_files(root: Path, globs: Iterable[str]) -> tuple[str, ...]:
     """List the files under ``root`` that match any glob.
 
-    Only the static prefix of each glob is walked; ``.git`` and ``.npu`` are
-    never entered.
+    Only the static prefix of each glob is walked; ``.git``, ``.npu`` and tool
+    caches (``__pycache__``, ``.pytest_cache``, ``.hypothesis``, ``.ruff_cache``)
+    are never entered.
 
     Args:
         root: Project root.

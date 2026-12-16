@@ -82,6 +82,70 @@ def test_dangling_lists_each_reference_once_per_line():
     assert [(c.ref, c.line) for c in found] == [("SPEC-517", 1), ("SPEC-517", 2)]
 
 
+# ---------------------------------------------------------------- Phase 2 kinds
+
+
+def stage2_row(kind: str, ident: str) -> tuple[str, ...]:
+    """Return a row of ``kind`` whose ID cell is ``ident`` (other cells filler)."""
+    return (ident, *("x" for _ in HEADERS[kind][1:]))
+
+
+def test_cited_finds_the_phase_two_kinds():
+    text = (
+        "REF-gemmini and TECH-03 shaped CAND-02 at DP-02 (RUN-0123456789ab is not an ID).\n"
+        "KPI-01 is met by BLK-mac-array; VP-001 checks it; RUN-0123456789 holds the sweep.\n"
+    )
+    found = [(c.ref, c.kind, c.line) for c in citations.cited(text)]
+    assert found == [
+        ("REF-gemmini", "REF", 1),
+        ("TECH-03", "TECH", 1),
+        ("CAND-02", "CAND", 1),
+        ("DP-02", "DP", 1),
+        ("KPI-01", "KPI", 2),
+        ("BLK-mac-array", "BLK", 2),
+        ("VP-001", "VP", 2),
+        ("RUN-0123456789", "RUN", 2),
+    ]
+
+
+def test_defined_reads_the_phase_two_defining_tables():
+    survey = V2.path("sota_survey")
+    docs = {
+        survey: render_table(HEADERS["reference"], (stage2_row("reference", "REF-gemmini"),))
+        + "\n"
+        + render_table(HEADERS["technique"], (stage2_row("technique", "TECH-01"),)),
+        V2.path("arch_selection"): render_table(
+            HEADERS["candidate"], (stage2_row("candidate", "CAND-01"),)
+        ),
+        V2.path("design_space"): render_table(
+            HEADERS["design_point"], (stage2_row("design_point", "DP-01"),)
+        ),
+        V2.path("performance_model"): render_table(HEADERS["kpi"], (stage2_row("kpi", "KPI-01"),)),
+        V2.path("arch_spec"): render_table(HEADERS["block"], (stage2_row("block", "BLK-dma"),)),
+        V2.path("verification_plan"): render_table(HEADERS["vp"], (stage2_row("vp", "VP-001"),)),
+    }
+    known = citations.defined(docs, V2, ())
+    assert known["REF"] == (survey, frozenset({"REF-gemmini"}))
+    assert known["TECH"] == (survey, frozenset({"TECH-01"}))
+    assert known["CAND"][1] == frozenset({"CAND-01"})
+    assert known["DP"][1] == frozenset({"DP-01"})
+    assert known["KPI"][1] == frozenset({"KPI-01"})
+    assert known["BLK"] == (V2.path("arch_spec"), frozenset({"BLK-dma"}))
+    assert known["VP"][1] == frozenset({"VP-001"})
+    assert "RUN" not in known
+    found = citations.dangling("BLK-dma feeds BLK-npu; REF-eyeriss and TECH-01.\n", known)
+    assert [c.ref for c in found] == ["BLK-npu", "REF-eyeriss"]
+
+
+def test_run_ids_come_from_record_file_names():
+    names = ("RUN-0123456789.json", "RUN-abcdef0123.json", "RUN-ABCDEF0123.json", "notes.md")
+    assert citations.run_ids(names) == frozenset({"RUN-0123456789", "RUN-abcdef0123"})
+    known = citations.defined({}, V2, (), ("RUN-0123456789.json",))
+    assert known["RUN"] == (citations.RUNS_DIR, frozenset({"RUN-0123456789"}))
+    found = citations.dangling("RUN-0123456789 and RUN-fedcba9876.\n", known)
+    assert [c.ref for c in found] == ["RUN-fedcba9876"]
+
+
 def test_adr_ids_from_file_names():
     names = ("ADR-0001-x.md", "ADR-0002.md", "ADR-12-short.md", "adr-0003.md", "ADR-0004-x.txt")
     assert citations.adr_ids(names) == frozenset({"ADR-0001", "ADR-0002"})

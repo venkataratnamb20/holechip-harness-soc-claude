@@ -189,6 +189,11 @@ def test_download_uses_urlopen_by_default(monkeypatch):
         (b"plain notes", "text/plain", "https://x/a", "text"),
         (b"a,b", "", "https://x/a.csv", "text"),
         (b"\x89PNG", "image/png", "https://x/a.png", "other"),
+        (b"class Configs { val dim = 16 }\n", "", "file:///tmp/Configs.scala", "text"),
+        (b'{"block_in": 16}', "application/json", "https://x/vta_config.json", "text"),
+        (b"#define NVDLA_MAC_ATOMIC_C_SIZE 8\n", "application/octet-stream", "https://x/s", "text"),
+        (b"ab\x00cd", "", "https://x/a.bin", "other"),
+        (b"", "", "https://x/empty", "other"),
     ],
 )
 def test_kind_of(data, content_type, url, kind):

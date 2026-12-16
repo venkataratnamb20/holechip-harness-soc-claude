@@ -6,8 +6,9 @@ from npu_harness import layout
 
 
 def test_every_table_kind_has_a_header():
-    kinds = {a.table for a in layout.ARTIFACTS if a.table}
-    assert kinds <= set(layout.HEADERS) | {"scorecard"}
+    kinds = {kind for a in layout.ARTIFACTS for kind in a.table_kinds}
+    assert kinds <= set(layout.HEADERS) | set(layout.PREFIX_KINDS)
+    assert "scorecard" in kinds and "selection" in kinds
 
 
 def test_artifact_for_known_and_unknown_paths():
@@ -32,6 +33,8 @@ def test_phase1_documents_are_markdown_in_known_dirs():
     assert "docs/program/risk-register.md" in docs
     assert "docs/requirements/traceability.md" not in docs
     assert all(path.endswith(".md") for path in docs)
+    assert not any(path.startswith(layout.STAGE2_ROOT) for path in docs)
+    assert set(docs) < set(layout.LAYOUTS[1].documents())
 
 
 def test_in_validated_dirs():

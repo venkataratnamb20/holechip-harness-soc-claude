@@ -1,0 +1,99 @@
+"""CLI tests for the stage-2 parts of npu-trace (allocation, run-ID citations)."""
+
+from __future__ import annotations
+
+import shutil
+
+import pytest
+
+from npu_harness import cli_trace, layout
+from tests import phase2kit
+
+ALLOCATION = "docs/architecture-and-plan/allocation.md"
+VPLAN = phase2kit.UARCH + "verification-plan.md"
+GOLDEN = phase2kit.ARCH + "golden-model.md"
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    return phase2kit.build(tmp_path_factory.mktemp("kit") / "project")
+
+
+@pytest.fixture
+def kit(built, tmp_path):
+    return shutil.copytree(built, tmp_path / "kit")
+
+
+def trace(run_cli, root, *args):
+    return run_cli(cli_trace.main, [*args, "--project-dir", str(root)])
+
+
+def test_allocation_prints_the_current_report(run_cli, kit):
+    result = trace(run_cli, kit, "allocation")
+    assert result.code == 0, result.err
+    assert result.out == (kit / ALLOCATION).read_text().rstrip() + "\n"
+    assert "| REQ-PERF-001 |" in result.out and result.err == ""
+
+
+def test_allocation_json(run_cli, kit):
+    data = trace(run_cli, kit, "allocation", "--json").json()
+    assert data["ok"] is True and data["planned"] is True
+    assert "BLK-mac-array" in data["blocks"]
+    assert data["unallocated"] == [] and data["dangling"] == []
+
+
+def test_allocation_write_and_failures(run_cli, kit):
+    vplan = kit / VPLAN
+    rows = vplan.read_text().splitlines(keepends=True)
+    # VP-005 is the only row of BLK-host-if.
+    vplan.write_text("".join(line for line in rows if not line.startswith("| VP-005 |")))
+    (kit / ALLOCATION).unlink()
+    result = trace(run_cli, kit, "allocation", "--write")
+    assert result.code == 1
+    assert f"wrote {ALLOCATION}" in result.err
+    assert "npu-trace allocation: blocks without a VP row: BLK-host-if" in result.err
+    assert (kit / ALLOCATION).read_text() == result.out
+    data = trace(run_cli, kit, "allocation", "--json").json()
+    assert data["ok"] is False
+
+
+def test_allocation_without_stage_two_documents(run_cli, good_project_v2):
+    result = trace(run_cli, good_project_v2, "allocation", "--write")
+    # No blocks yet: every Must hardware requirement is unallocated.
+    assert result.code == 1
+    assert "Must requirements not carried by a block, KPI or numerics row: REQ-" in result.err
+    assert (good_project_v2 / layout.STAGE2_ROOT / "allocation.md").is_file()
+
+
+def test_run_ids_are_checked_once_the_run_folder_exists(run_cli, kit):
+    golden = kit / GOLDEN
+    golden.write_text(golden.read_text() + "\nSee also RUN-ffffffffff for the old sweep.\n")
+    result = trace(run_cli, kit, "validate", str(golden))
+    assert "RUN-ffffffffff is cited, but no perf/runs/RUN-ffffffffff.json exists" in result.out
+    matrix = trace(run_cli, kit, "matrix")
+    assert "cites RUN-ffffffffff, but no perf/runs/RUN-ffffffffff.json exists" in matrix.err
+
+
+def test_a_directory_argument_expands_to_its_markdown_files(run_cli, kit):
+    arch = phase2kit.ARCH.rstrip("/")
+    (kit / phase2kit.ARCH / "notes.txt").write_text("Not Markdown: 42 W.\n")
+    (kit / phase2kit.ARCH / "drafts").mkdir()
+    (kit / phase2kit.ARCH / "drafts" / "idea.md").write_text("# Idea\n\nIt draws 42 W.\n")
+    evidence = trace(run_cli, kit, "evidence", arch, "--json").json()
+    expected = sorted(p.relative_to(kit).as_posix() for p in (kit / phase2kit.ARCH).rglob("*.md"))
+    assert evidence["files"] == expected and len(expected) == 11
+    assert evidence["ok"] is True and evidence["numeric_lines"] >= 1
+    assert any(i["path"].endswith("drafts/idea.md") for i in evidence["issues"])
+    validate = trace(run_cli, kit, "validate", "docs/architecture-and-plan", "--json").json()
+    assert len(validate["files"]) == 20 and validate["ok"] is True
+    empty = kit / "docs" / "empty"
+    empty.mkdir()
+    result = trace(run_cli, kit, "evidence", str(empty))
+    assert result.code == 0 and "0 files checked" in result.out
+
+
+def test_run_ids_are_not_checked_before_any_run(run_cli, good_project_v2):
+    concept = good_project_v2 / "docs/product-research/concept/mrd.md"
+    concept.write_text(concept.read_text() + "\nThe sweep RUN-ffffffffff is pending.\n")
+    result = trace(run_cli, good_project_v2, "validate", str(concept))
+    assert "RUN-ffffffffff" not in result.out

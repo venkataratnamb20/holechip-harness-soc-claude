@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -40,10 +41,10 @@ def test_project_override_may_only_tighten(plugin_root, tmp_path):
         '[G1]\nmode = "approve"\nartifacts = ["docs/extra.md"]\n\n'
         '[G0]\nchecks = ["artifacts_exist"]\nmode = "review"\n\n'
         '[G2]\nchecks = []\nfreeze = []\nname = "Spec freeze (project)"\n\n'
-        '[G3]\nchecks = ["artifacts_exist"]\n',
+        '[G5]\nchecks = ["artifacts_exist"]\n',
     )
     defs = gates.read_gates(tmp_path, plugin_root)
-    g0, g1, g2, g3 = (gates.gate_by_id(defs, g) for g in ("G0", "G1", "G2", "G3"))
+    g0, g1, g2, g5 = (gates.gate_by_id(defs, g) for g in ("G0", "G1", "G2", "G5"))
     assert g1.mode == "approve"
     assert g1.artifacts[-1] == "docs/extra.md" and len(g1.artifacts) == 11
     assert g0.checks == ("artifacts_exist", "state_valid", "toolchain_lock", "docs_versioned")
@@ -53,7 +54,7 @@ def test_project_override_may_only_tighten(plugin_root, tmp_path):
         "docs/business/**",
     )
     assert g2.name == "Spec freeze (project)"
-    assert g3.checks == ("artifacts_exist",) and gates.is_built(g3)
+    assert g5.checks == ("artifacts_exist",) and gates.is_built(g5)
 
 
 def test_merge_keeps_invalid_project_values_for_the_parser():
@@ -88,7 +89,8 @@ def test_unknown_check_ids_fail_at_load(plugin_root, tmp_path):
 
 def test_is_built(defs):
     assert gates.is_built(gates.gate_by_id(defs, "G2"))
-    assert not gates.is_built(gates.gate_by_id(defs, "G3"))
+    assert gates.is_built(gates.gate_by_id(defs, "G4"))
+    assert not gates.is_built(gates.gate_by_id(defs, "G5"))
 
 
 def test_bad_project_override_raises(plugin_root, tmp_path):
@@ -133,6 +135,39 @@ def test_entry_gates(defs):
     assert gates.entry_gates("S3", defs) == ("G1",)
     assert gates.entry_gates("S4", defs) == ("G2",)
     assert gates.entry_gates("S12", defs) == ("G6", "G8")
+
+
+def _state_files(**statuses):
+    data = {"gates": {gid: {"status": status} for gid, status in statuses.items()}}
+    return {checks.STATE_PATH: json.dumps(data)}
+
+
+def test_unpassed_entry_gates(defs):
+    g4 = gates.gate_by_id(defs, "G4")
+    g3 = gates.gate_by_id(defs, "G3")
+    assert gates.unpassed_entry_gates(g4, defs, _state_files(G3="open")) == ("G3",)
+    assert gates.unpassed_entry_gates(g4, defs, _state_files(G3="failed")) == ("G3",)
+    assert gates.unpassed_entry_gates(g4, defs, _state_files(G3="passed")) == ()
+    assert gates.unpassed_entry_gates(g4, defs, _state_files(G3="waived")) == ()
+    assert gates.unpassed_entry_gates(g3, defs, _state_files(G2="passed")) == ()
+    g0 = gates.gate_by_id(defs, "G0")
+    assert gates.unpassed_entry_gates(g0, defs, _state_files()) == ()
+    # Without a readable state there is nothing to warn about (the checks report it).
+    assert gates.unpassed_entry_gates(g4, defs, {}) == ()
+    assert gates.unpassed_entry_gates(g4, defs, {checks.STATE_PATH: "{"}) == ()
+    assert gates.unpassed_entry_gates(g4, defs, {checks.STATE_PATH: '{"gates": []}'}) == ("G3",)
+    assert gates.unpassed_entry_gates(g4, defs, {checks.STATE_PATH: '{"gates": {"G3": 1}}'}) == (
+        "G3",
+    )
+
+
+def test_entry_gate_warning_text():
+    assert gates.entry_warning("G4", ("G3",)) == (
+        "G4 cannot be recorded as passed or waived until G3 is passed"
+    )
+    assert gates.entry_warning("G12", ("G6", "G8")) == (
+        "G12 cannot be recorded as passed or waived until G6 and G8 are passed"
+    )
 
 
 def test_feeding_gate(defs):
@@ -363,7 +398,7 @@ def test_advisory_checks_never_fail_a_gate(good_project, plugin_root):
 
 def test_every_built_gate_checks_state_integrity(defs):
     built = [gate for gate in defs if gates.is_built(gate)]
-    assert [g.id for g in built] == ["G0", "G1", "G2"]
+    assert [g.id for g in built] == ["G0", "G1", "G2", "G3", "G4"]
     assert all("state_valid" in gate.checks for gate in built)
     assert all("frozen_intact" in gate.checks for gate in built[1:])
     assert "business_case_refreshed" in gates.gate_by_id(defs, "G1").checks
@@ -429,3 +464,82 @@ def test_record_to_dict_writes_git_and_tag_only_when_known():
     assert data["git"] == {"commit": "a" * 40, "dirty": False}
     assert data["reopened_from"] == "failed"
     assert list(data)[-4:] == ["doc_versions", "reopened_from", "git", "tag"]
+
+
+# ---------------------------------------------------------------- Phase 2: gate params
+
+
+def test_g3_and_g4_are_defined_with_params(defs):
+    g3, g4 = gates.gate_by_id(defs, "G3"), gates.gate_by_id(defs, "G4")
+    assert (g3.closes, g3.next_stage, g4.closes, g4.next_stage) == ("S4", "S5", "S5", "S6")
+    assert g3.params == {"kpi_margin_pct": 10.0, "min_references": 6, "min_candidates": 3}
+    assert g4.params == {}
+    assert g3.freeze == ("docs/architecture-and-plan/architecture/**", "perf/**", "model/**")
+    assert g4.freeze == ("docs/architecture-and-plan/**", "constraints/upf/**")
+    assert "sota_survey_valid" in g3.checks and "selection_valid" in g3.checks
+    assert "verification_planned" in g4.checks
+    assert gates.gate_by_id(defs, "G1").params == {}
+
+
+def test_g3_and_g4_artifacts_are_layout_artifacts(plugin_root, tmp_path):
+    from npu_harness import layout
+
+    for version in (1, 2):
+        lay = layout.layout_for(version)
+        defs = gates.read_gates(tmp_path, plugin_root, layout_version=version)
+        g3, g4 = defs[3], defs[4]
+        paths = {a.path for a in lay.artifacts}
+        assert set(g3.artifacts) <= paths and set(g4.artifacts) <= paths
+        assert set(g3.artifacts) == set(lay.stage_artifacts("S4"))
+        assert set(g4.artifacts) == {*lay.stage_artifacts("S5"), lay.allocation}
+
+
+def test_project_params_may_only_raise(plugin_root, tmp_path):
+    write_project_gates(
+        tmp_path,
+        "[G3]\nparams = { kpi_margin_pct = 5.0, min_references = 10, extra = 2 }\n\n"
+        "[G4]\nparams = { min_vps = 4 }\n",
+    )
+    g3, g4 = gates.read_gates(tmp_path, plugin_root)[3:5]
+    assert g3.params == {
+        "kpi_margin_pct": 10.0,
+        "min_references": 10,
+        "min_candidates": 3,
+        "extra": 2,
+    }
+    assert g4.params == {"min_vps": 4}
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        ("[1]", "params must be a table"),
+        ('{ a = "x" }', "params.a must be a number"),
+        ("{ a = true }", "params.a must be a number"),
+    ],
+)
+def test_params_must_be_a_table_of_numbers(plugin_root, tmp_path, params, message):
+    write_project_gates(tmp_path, f"[G3]\nparams = {params}\n")
+    with pytest.raises(GateError, match=message):
+        gates.read_gates(tmp_path, plugin_root)
+
+
+def test_merge_keeps_invalid_project_params_for_the_parser():
+    base = {"G3": {"params": {"a": 1}}}
+    assert gates.merge_gate_tables(base, {"G3": {"params": "x"}})["G3"]["params"] == "x"
+    merged = gates.merge_gate_tables(base, {"G3": {"params": {"a": "y"}}})
+    assert merged["G3"]["params"] == {"a": "y"}
+
+
+def test_run_gate_hands_the_gate_params_to_the_checks(good_project, plugin_root):
+    snap = checks.read_snapshot(good_project, plugin_root)
+    seen = {}
+
+    def spy(snapshot, _artifacts):
+        seen.update(snapshot.params)
+        return True, "ok"
+
+    registry = {"spy": checks.CheckSpec("spy", spy)}
+    gate = GateDef("G9", "t", "S13", "S14", "review", (), ("spy",), (), {"limit": 2.5})
+    gates.run_gate(gate, snap, registry=registry)
+    assert seen == {"limit": 2.5}

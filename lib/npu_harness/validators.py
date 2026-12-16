@@ -1,4 +1,4 @@
-"""Validation rules for the Phase 1 machine tables (contract section 4).
+"""Validation rules for the Phase 1 and Phase 2 machine tables (contracts, section 4).
 
 Rules are data: each table kind has a :class:`TableRules` value listing its
 required columns, per-column checks and whole-table checks. The validators are
@@ -15,7 +15,18 @@ Rule names used in :attr:`Issue.rule`:
 * scorecard: ``scorecard-column``, ``missing-ours``, ``score-range``,
   ``weights-sum``, ``weighted-totals``;
 * document level: ``differentiators``, ``spec-header``, ``spec-status``,
-  ``budget`` (PPA budget tree, see :mod:`npu_harness.budget`).
+  ``budget`` (PPA budget tree, see :mod:`npu_harness.budget`);
+* Phase 2 cells: ``year``, ``positive``, ``positive-or-na``, ``nonnegative``,
+  ``int-min``, ``hex``, ``mnemonic``, ``golden``, ``target``;
+* Phase 2 rows: ``intensity``, ``roofline``, ``margin``, ``verdict``,
+  ``alignment``, ``reset-width``, ``fields``, ``reset-clock``, ``cdc``,
+  ``switchable``;
+* Phase 2 tables: ``duplicate-row``, ``duplicate-opcode``,
+  ``duplicate-mnemonic``, ``design-points``, ``selected``, ``dataflows``,
+  ``overlap``;
+* selection matrix: ``selection-column``, ``score-range``, ``weights-sum``,
+  and at document level ``weighted-totals``, ``selection-columns`` and
+  ``selection-total``.
 """
 
 from __future__ import annotations
@@ -26,7 +37,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from npu_harness import budget, ids, layout, versioning
+from npu_harness import budget, ids, layout, perfinputs, versioning
 from npu_harness.tables import (
     Table,
     find_tables,
@@ -56,6 +67,24 @@ _SHALL = re.compile(r"\bshall\b", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+")
 _INT = re.compile(r"^\d+$")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+_YEAR = re.compile(r"^\d{4}$")
+_HEX = re.compile(r"^0x[0-9A-Fa-f]+$")
+_MNEMONIC = re.compile(r"^[A-Z][A-Z0-9_.]*$")
+_DOTTED = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$")
+_TARGET = re.compile(r"^(>=|<=|==|=|\u2265|\u2264)\s*(\S+)$")
+_COMPARATORS = MappingProxyType(
+    {">=": ">=", "\u2265": ">=", "<=": "<=", "\u2264": "<=", "==": "=", "=": "="}
+)
+_FIELD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\[(\d+)(?::(\d+))?\]$")
+_DEFERRED = re.compile(r"^\s*(?:deferred|not in pilot)(?![a-z])", re.IGNORECASE)
+#: Relative tolerance of Phase 2 arithmetic (contract §4.1).
+TOLERANCE = 0.01
+#: Absolute tolerance, in percentage points, of a KPI margin.
+MARGIN_TOLERANCE = 0.5
+#: Relative tolerance of a KPI margin (``npu-perf`` prints four significant digits).
+MARGIN_RELATIVE_TOLERANCE = 0.001
+#: Absolute tolerance of a candidate's score against the selection matrix.
+SCORE_TOLERANCE = 0.05
 _EMPTY_VALUES = frozenset({"", "—", "–", "-", "n/a", "N/A"})
 _WEIGHT_TOLERANCE = 0.01
 _SPEC_HEADER_KEYS = ("Product", "Revision", "Date", "Status")
@@ -237,6 +266,24 @@ def parse_number(cell: str) -> float | None:
     return value if math.isfinite(value) else None
 
 
+_EVIDENCE_TAGS = re.compile(r"\[[SA]\d+\]")
+
+
+def parse_value(cell: str) -> float | None:
+    """Parse a Phase 2 numeric cell, ignoring ``[S#]``/``[A#]`` evidence tags.
+
+    Phase 2 tables may tag a number in its own cell (``50 [A1]``), as the
+    Phase 1 budget table does; the tags are dropped before parsing.
+
+    Args:
+        cell: Cell text such as ``"1.2 [S3]"``.
+
+    Returns:
+        The value, or None when what is left is not a finite number.
+    """
+    return parse_number(_EVIDENCE_TAGS.sub("", cell))
+
+
 def weights_sum_ok(weights: Iterable[float]) -> bool:
     """Return True when weights sum to 1.00 within the contract tolerance.
 
@@ -357,10 +404,10 @@ def _measurable_check(cell: str) -> str | None:
 
 
 def _owner_check(cell: str) -> str | None:
-    """Check that the owner is a Phase 1 subagent."""
-    if cell in layout.PHASE1_AGENTS:
+    """Check that the owner is a Phase 1 or Phase 2 subagent."""
+    if cell in layout.AGENTS:
         return None
-    return f"owner '{cell}' must be a subagent: {', '.join(layout.PHASE1_AGENTS)}"
+    return f"owner '{cell}' must be a subagent: {', '.join(layout.AGENTS)}"
 
 
 def _title_scope_check(cell: str) -> str | None:
@@ -390,6 +437,354 @@ def _metric_scope_check(cell: str) -> str | None:
 def _benchmark_id_check(cell: str) -> str | None:
     """Warn when a benchmark ID is not BM-NN."""
     return None if _BENCHMARK_ID.match(cell) else f"'{cell}' should look like BM-NN"
+
+
+# --------------------------------------------------------------------------
+# Phase 2 cell and row checks
+# --------------------------------------------------------------------------
+
+
+def is_close(value: float, expected: float, tolerance: float = TOLERANCE) -> bool:
+    """Return True when two numbers agree within a relative tolerance.
+
+    Args:
+        value: A stated number.
+        expected: The number it should equal.
+        tolerance: Relative tolerance (default 1 %).
+
+    Returns:
+        Whether ``|value - expected| <= tolerance * max(|value|, |expected|)``,
+        or both are within 1e-12 of each other.
+    """
+    return abs(value - expected) <= max(tolerance * max(abs(value), abs(expected)), 1e-12)
+
+
+def _or_dash(check: CellCheck) -> CellCheck:
+    """Build a check that also accepts an empty value (``—`` or ``n/a``)."""
+    return lambda cell: None if _is_empty_value(cell) else check(cell)
+
+
+def _value_check(cell: str) -> str | None:
+    """Check that the cell is a number (evidence tags allowed)."""
+    return None if parse_value(cell) is not None else f"'{cell}' must be a number"
+
+
+def _nonnegative_check(cell: str) -> str | None:
+    """Check that the cell is a number >= 0."""
+    value = parse_value(cell)
+    return None if value is not None and value >= 0 else f"'{cell}' must be a number >= 0"
+
+
+def _positive_check(cell: str) -> str | None:
+    """Check that the cell is a number > 0."""
+    value = parse_value(cell)
+    return None if value is not None and value > 0 else f"'{cell}' must be a number > 0"
+
+
+def _positive_or_na_check(cell: str) -> str | None:
+    """Check a number > 0, or ``n/a`` (never 0) for an unknown value."""
+    if _is_empty_value(cell) or _positive_check(cell) is None:
+        return None
+    return f"'{cell}' must be a number > 0, or n/a when unknown (never 0)"
+
+
+def _int_min_check(low: int) -> CellCheck:
+    """Build a check that the cell is an integer >= ``low``."""
+
+    def check(cell: str) -> str | None:
+        value = parse_value(cell)
+        if value is not None and value.is_integer() and value >= low:
+            return None
+        return f"'{cell}' must be an integer >= {low}"
+
+    return check
+
+
+def _year_check(cell: str) -> str | None:
+    """Check a four-digit year."""
+    return None if _YEAR.match(cell) else f"'{cell}' must be a four-digit year"
+
+
+def _hex_check(cell: str) -> str | None:
+    """Check a hexadecimal number written ``0x…``."""
+    return None if _HEX.match(cell) else f"'{cell}' must be hexadecimal, for example 0x04"
+
+
+def _mnemonic_check(cell: str) -> str | None:
+    """Check an instruction mnemonic."""
+    if _MNEMONIC.match(cell):
+        return None
+    return f"'{cell}' must be upper case: a letter, then letters, digits, '_' or '.'"
+
+
+def _golden_check(cell: str) -> str | None:
+    """Check the dotted name of a golden-model function."""
+    if _DOTTED.match(cell):
+        return None
+    return f"'{cell}' must be a dotted function name such as npu_golden.softmax.softmax_i8"
+
+
+def parse_target(cell: str) -> tuple[str, float] | None:
+    """Parse a KPI target such as ``>= 20``, ``≤ 1.5`` or ``= 16``.
+
+    Args:
+        cell: Target text.
+
+    Returns:
+        ``(">=", "<=" or "=", value)`` (``==`` reads as ``=``), or None when the
+        text is not a comparator followed by a number.
+    """
+    match = _TARGET.match(cell.strip())
+    value = parse_value(match.group(2)) if match else None
+    if match is None or value is None:
+        return None
+    return _COMPARATORS[match.group(1)], value
+
+
+def _valid_target(parsed: tuple[str, float] | None) -> bool:
+    """Return True for ``>= T`` or ``<= T`` with ``T > 0``, or ``= X`` with ``X >= 0``."""
+    return parsed is not None and (parsed[1] >= 0 if parsed[0] == "=" else parsed[1] > 0)
+
+
+def kpi_margin(target: str, model: float) -> float | None:
+    """Return a KPI's margin in percent.
+
+    Args:
+        target: Target text (``>= T`` or ``<= T`` with ``T > 0``, or ``= X``).
+        model: The modelled value.
+
+    Returns:
+        ``(model / T - 1) * 100`` for ``>=``, ``(1 - model / T) * 100`` for
+        ``<=``; for ``= X`` 0 when the model is within 0.5 % of X and negative
+        otherwise (:func:`npu_harness.perfinputs.margin_pct`); None for a
+        malformed target.
+    """
+    parsed = parse_target(target)
+    if parsed is None or not _valid_target(parsed):
+        return None
+    return perfinputs.margin_pct(parsed[0], parsed[1], model)
+
+
+def is_exact_target(target: str) -> bool:
+    """Tell whether a KPI target is an exact value (``= X`` or ``== X``).
+
+    Args:
+        target: Target text.
+
+    Returns:
+        True for a valid exact target; its margin is exempt from ``kpi_margin_pct``.
+    """
+    parsed = parse_target(target)
+    return parsed is not None and parsed[0] == "=" and _valid_target(parsed)
+
+
+def margin_close(stated: float, expected: float) -> bool:
+    """Tell whether a stated KPI margin agrees with the recomputed one.
+
+    Args:
+        stated: The table's ``Margin (%)``.
+        expected: The margin recomputed from Target and Model.
+
+    Returns:
+        Whether they differ by at most 0.5 percentage points or 0.1 % of the
+        margin's magnitude, whichever is larger.
+    """
+    relative = MARGIN_RELATIVE_TOLERANCE * max(abs(stated), abs(expected))
+    return abs(stated - expected) <= max(MARGIN_TOLERANCE, relative)
+
+
+def _target_check(cell: str) -> str | None:
+    """Check a KPI target: ``>= T`` or ``<= T`` with ``T > 0``, or ``= X`` with ``X >= 0``."""
+    if _valid_target(parse_target(cell)):
+        return None
+    return f"'{cell}' must be '>= T' or '<= T' with a number T > 0, or '= X' with a number X >= 0"
+
+
+def _pd_basis_check(cell: str) -> str | None:
+    """Check a PD-plan basis: an evidence tag, or an ADR-, RUN- or DP- ID."""
+    if ids.has_evidence_tag(cell) or ids.find_ids(cell, ("ADR", "RUN", "DP")):
+        return None
+    return f"'{cell}' must be an [S#] or [A#] tag, or an ADR-, RUN- or DP- ID"
+
+
+def _blocks_or_all_check(cell: str) -> str | None:
+    """Check a DFT Blocks cell: ``all`` or one or more BLK- IDs."""
+    return None if cell == "all" else _refs_check(("BLK",))(cell)
+
+
+def _numbers(row: Mapping[str, str], *columns: str) -> tuple[float, ...] | None:
+    """Parse several cells of a row; None when any is not a number."""
+    values = tuple(parse_value(row[column]) for column in columns)
+    return None if any(value is None for value in values) else values  # type: ignore[return-value]
+
+
+def _intensity_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that Intensity equals GOP x 1000 / MB (``—`` when MB is 0)."""
+    values = _numbers(row, "GOP", "MB")
+    if values is None or values[1] < 0:
+        return None
+    gop, mb = values
+    if mb == 0:
+        return None if _is_empty_value(cell) else "must be — when MB is 0"
+    expected = gop * 1000 / mb
+    value = parse_value(cell)
+    if value is not None and is_close(value, expected):
+        return None
+    return f"'{cell}' must be GOP x 1000 / MB = {expected:.4g} (within 1 %)"
+
+
+def _attainable_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that attainable performance is under the peak and the bandwidth roof."""
+    values = _numbers(row, "Attainable GOPS", "Peak GOPS", "DRAM GB/s")
+    if values is None:
+        return None
+    attainable, peak, bandwidth = values
+    if attainable > peak * (1 + TOLERANCE):
+        return f"'{cell}' exceeds Peak GOPS {row['Peak GOPS']}"
+    intensity = parse_value(row["Intensity"])
+    if intensity is not None and attainable > intensity * bandwidth * (1 + TOLERANCE):
+        return f"'{cell}' exceeds Intensity x DRAM GB/s = {intensity * bandwidth:.4g}"
+    return None
+
+
+def _bound_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check the Bound against the roofline: memory-bound means Intensity x bandwidth."""
+    attainable = parse_value(row["Attainable GOPS"])
+    if cell not in layout.BOUNDS or attainable is None:
+        return None
+    if _is_empty_value(row["Intensity"]):
+        return None if cell == "compute" else "with no external traffic the bound is compute"
+    values = _numbers(row, "Intensity", "DRAM GB/s")
+    if values is None or cell == "compute":
+        return None
+    roof = values[0] * values[1]
+    if is_close(attainable, roof):
+        return None
+    return f"a memory-bound point attains Intensity x DRAM GB/s = {roof:.4g}, not {attainable:g}"
+
+
+def _margin_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that a KPI margin matches its target and model."""
+    stated, model = parse_value(cell), parse_value(row["Model"])
+    expected = kpi_margin(row["Target"], model) if model is not None else None
+    if stated is None or expected is None or margin_close(stated, expected):
+        return None
+    return (
+        f"'{cell}' must be {expected:.2f} (from Target and Model, within 0.5 percentage "
+        "points or 0.1 %)"
+    )
+
+
+def _verdict_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that the Verdict is Pass exactly when the margin is >= 0."""
+    margin = parse_value(row["Margin (%)"])
+    if margin is None or cell not in layout.VERDICTS:
+        return None
+    expected = "Pass" if margin >= 0 else "Fail"
+    return None if cell == expected else f"'{cell}' must be {expected} for a margin of {margin:g} %"
+
+
+def parse_int(cell: str) -> int | None:
+    """Parse a hexadecimal (``0x…``) or decimal integer.
+
+    Args:
+        cell: Cell text.
+
+    Returns:
+        The value, or None.
+    """
+    text = cell.strip()
+    if _HEX.match(text):
+        return int(text, 16)
+    return int(text) if _INT.match(text) else None
+
+
+def _width(row: Mapping[str, str]) -> int | None:
+    """Return a register's width in bits, or None when it is not a valid width."""
+    return int(row["Width"]) if row["Width"] in layout.REGISTER_WIDTHS else None
+
+
+def _alignment_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that a register offset is aligned to its width."""
+    width, offset = _width(row), parse_int(cell) if _HEX.match(cell) else None
+    if width is None or offset is None or offset % (width // 8) == 0:
+        return None
+    return f"'{cell}' is not aligned to the {width}-bit width ({width // 8} bytes)"
+
+
+def _reset_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that a reset value is a number that fits the register width."""
+    width = _width(row)
+    if width is None:
+        return None
+    value = parse_int(cell)
+    if value is not None and value < 2**width:
+        return None
+    return f"'{cell}' must be hex or decimal and fit in {width} bits"
+
+
+def field_bits(cell: str, width: int) -> tuple[tuple[str, int, int], ...] | str:
+    """Parse a register's Fields cell.
+
+    Args:
+        cell: ``NAME[msb:lsb]`` or ``NAME[bit]`` items separated by ``;``.
+        width: Register width in bits.
+
+    Returns:
+        ``(name, msb, lsb)`` per field, or an error message when an item is
+        malformed, reversed, outside the width or overlaps another.
+    """
+    fields: list[tuple[str, int, int]] = []
+    used: set[int] = set()
+    for item in (part.strip() for part in cell.split(";") if part.strip()):
+        match = _FIELD.match(item)
+        if match is None:
+            return f"'{item}' must be NAME[msb:lsb] or NAME[bit]"
+        msb = int(match.group(2))
+        lsb = int(match.group(3)) if match.group(3) is not None else msb
+        if msb < lsb or msb >= width:
+            return f"'{item}' must have msb >= lsb inside the {width}-bit register"
+        bits = set(range(lsb, msb + 1))
+        if bits & used:
+            return f"'{item}' overlaps another field"
+        used |= bits
+        fields.append((match.group(1), msb, lsb))
+    return tuple(fields)
+
+
+def _fields_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check a register's fields against its width (``—``: one field over the whole register)."""
+    if _is_empty_value(cell):
+        return None
+    width = _width(row)
+    found = field_bits(cell, width) if width is not None else ()
+    return found if isinstance(found, str) else None
+
+
+def _reset_clock_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that only a power-on reset has no clock."""
+    if _is_empty_value(cell) and row["Kind"] != "por":
+        return "name the clock the reset release is synchronised to (— only for por)"
+    return None
+
+
+def _cdc_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that a crossing joins two different clocks."""
+    return "From clock and To clock must differ" if cell == row["From clock"] else None
+
+
+def _dft_target_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check a DFT target: measurable, or ``n/a`` for an item deferred or not in the pilot."""
+    if _is_empty_value(cell) and _DEFERRED.match(row["Approach"]):
+        return None
+    return _measurable_check(cell)
+
+
+def _switchable_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that a switchable power domain names its isolation and retention."""
+    if cell == "Yes" and (_is_empty_value(row["Isolation"]) or _is_empty_value(row["Retention"])):
+        return "a switchable domain needs Isolation and Retention (write none with a reason)"
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -437,11 +832,387 @@ def _spec_has_value(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
     return tuple(issues)
 
 
+def _records(found: tuple[Table, ...]) -> tuple[tuple[Mapping[str, str], int], ...]:
+    """Return every row of the tables as a header-to-cell mapping with its line."""
+    return tuple(
+        (dict(zip(table.header, row, strict=True)), line)
+        for table, row, line in _rows_with_lines(found)
+    )
+
+
+def _unique_rows(*columns: str) -> TableCheck:
+    """Build a table check that reports rows repeating the key ``columns``."""
+    label = " and ".join(columns)
+
+    def check(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
+        seen: set[tuple[str, ...]] = set()
+        issues = []
+        for row, line in _records(found):
+            key = tuple(row[column] for column in columns)
+            if key in seen:
+                message = f"{label} {' / '.join(key)} appear more than once"
+                issues.append(Issue(path, line, "duplicate-row", message))
+            seen.add(key)
+        return tuple(issues)
+
+    return check
+
+
+def _first_line(found: tuple[Table, ...]) -> int:
+    """Return the header line of the first table."""
+    return found[0].start_line
+
+
+def _design_points(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
+    """Require three design points, exactly one ``Selected: Yes`` and at most one ``Pilot``."""
+    rows = _records(found)
+    issues = []
+    if len(rows) < 3:
+        message = f"{len(rows)} design points; compare at least three"
+        issues.append(Issue(path, _first_line(found), "design-points", message))
+    chosen = [row["ID"] for row, _ in rows if row["Selected"] == "Yes"]
+    if len(chosen) != 1:
+        message = f"exactly one design point must be Selected Yes (found {len(chosen)})"
+        issues.append(Issue(path, _first_line(found), "selected", message))
+    pilots = [row["ID"] for row, _ in rows if row["Selected"] == "Pilot"]
+    if len(pilots) > 1:
+        message = f"at most one design point may be Selected Pilot (found {len(pilots)})"
+        issues.append(Issue(path, _first_line(found), "selected", message))
+    return tuple(issues)
+
+
+def _two_dataflows(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
+    """Require references with at least two distinct dataflows."""
+    flows = {row["Dataflow"] for row, _ in _records(found) if row["Dataflow"] in layout.DATAFLOWS}
+    if len(flows) >= 2:
+        return ()
+    message = f"survey at least two dataflows (found {', '.join(sorted(flows)) or 'none'})"
+    return (Issue(path, _first_line(found), "dataflows", message),)
+
+
+def _one_selected_candidate(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
+    """Require exactly one Selected candidate (the matrix totals decide the best one)."""
+    chosen = [row for row, _ in _records(found) if row["Decision"] == "Selected"]
+    if len(chosen) == 1:
+        return ()
+    message = f"exactly one candidate must be Selected (found {len(chosen)})"
+    return (Issue(path, _first_line(found), "selected", message),)
+
+
+def _rejection_reasons(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
+    """Require a Rationale on every Rejected candidate (other decisions may leave it blank)."""
+    return tuple(
+        Issue(path, line, "rationale", f"{row['ID']}: a rejected candidate names what it misses")
+        for row, line in _records(found)
+        if row["Decision"] == "Rejected" and _is_blank(row["Rationale"])
+    )
+
+
+def _isa_unique(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
+    """Report opcodes (by value) and mnemonics that are used twice."""
+    issues = []
+    opcodes: set[int] = set()
+    mnemonics: set[str] = set()
+    for row, line in _records(found):
+        opcode = parse_int(row["Opcode"]) if _HEX.match(row["Opcode"]) else None
+        if opcode is not None and opcode in opcodes:
+            message = f"opcode {row['Opcode']} is used more than once"
+            issues.append(Issue(path, line, "duplicate-opcode", message))
+        if row["Mnemonic"] in mnemonics:
+            message = f"mnemonic {row['Mnemonic']} is used more than once"
+            issues.append(Issue(path, line, "duplicate-mnemonic", message))
+        if opcode is not None:
+            opcodes.add(opcode)
+        mnemonics.add(row["Mnemonic"])
+    return tuple(issues)
+
+
+def _register_overlap(path: str, found: tuple[Table, ...]) -> tuple[Issue, ...]:
+    """Report registers of one block whose byte ranges overlap."""
+    spans: dict[str, list[tuple[int, int, str]]] = {}
+    issues = []
+    for row, line in _records(found):
+        width, offset = _width(row), parse_int(row["Offset"]) if _HEX.match(row["Offset"]) else None
+        if width is None or offset is None:
+            continue
+        end = offset + width // 8
+        for start, stop, name in spans.get(row["Block"], []):
+            if offset < stop and start < end:
+                message = f"{row['Register']} overlaps {name} in {row['Block']}"
+                issues.append(Issue(path, line, "overlap", message))
+        spans.setdefault(row["Block"], []).append((offset, end, row["Register"]))
+    return tuple(issues)
+
+
 # --------------------------------------------------------------------------
 # Rule table
 # --------------------------------------------------------------------------
 
 _ALL = layout.HEADERS
+_REQ = _refs_check(("REQ",))
+_REQ_OR_DASH = _or_dash(_REQ)
+_BLK = _id_check("BLK")
+_RUN = ColumnRule("Run", "bad-id", _id_check("RUN"))
+
+#: Phase 2 rules (contract §4.1 and §4.2).
+_PHASE2_RULES: dict[str, TableRules] = {
+    "reference": TableRules(
+        "reference",
+        required=_ALL["reference"],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("REF")),
+            ColumnRule("Year", "year", _year_check),
+            ColumnRule("Kind", "enum", _enum_check(layout.REF_KINDS)),
+            ColumnRule("Dataflow", "enum", _enum_check(layout.DATAFLOWS)),
+            ColumnRule("Peak TOPS", "positive-or-na", _positive_or_na_check),
+            ColumnRule("TOPS/W", "positive-or-na", _positive_or_na_check),
+            ColumnRule("Source", "source", _source_check),
+            ColumnRule("Confidence", "enum", _enum_check(layout.CONFIDENCE)),
+        ),
+        table_checks=(_unique_ids, _two_dataflows),
+        blank_hint=" (write n/a for an unknown value)",
+    ),
+    "technique": TableRules(
+        "technique",
+        required=_ALL["technique"],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("TECH")),
+            ColumnRule("Category", "enum", _enum_check(layout.TECH_CATEGORIES)),
+            ColumnRule("Evidence", "source", _source_check),
+            ColumnRule("Refs", "refs", _refs_check(("REF",))),
+        ),
+        table_checks=(_unique_ids,),
+    ),
+    "candidate": TableRules(
+        "candidate",
+        required=_ALL["candidate"][:-1],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("CAND")),
+            ColumnRule("Based on", "refs", _refs_check(("REF",))),
+            ColumnRule("Techniques", "refs", _or_dash(_refs_check(("TECH",)))),
+            ColumnRule("Design points", "refs", _refs_check(("DP",))),
+            ColumnRule("Score", "number", _value_check),
+            ColumnRule("Decision", "enum", _enum_check(layout.CANDIDATE_DECISIONS)),
+        ),
+        table_checks=(_unique_ids, _one_selected_candidate, _rejection_reasons),
+    ),
+    "op": TableRules(
+        "op",
+        required=_ALL["op"],
+        columns=(
+            ColumnRule("Workload", "bad-id", _id_check("WL")),
+            ColumnRule("Phase", "enum", _enum_check(layout.PHASES)),
+            ColumnRule("GOP", "nonnegative", _nonnegative_check),
+            ColumnRule("MB", "nonnegative", _nonnegative_check),
+            _RUN,
+        ),
+        table_checks=(_unique_rows("Workload", "Phase", "Operator"),),
+        row_rules=(RowRule("Intensity", "intensity", _intensity_check),),
+    ),
+    "roofline": TableRules(
+        "roofline",
+        required=_ALL["roofline"],
+        columns=(
+            ColumnRule("Point", "bad-id", _id_check("DP")),
+            ColumnRule("Workload", "bad-id", _id_check("WL")),
+            ColumnRule("Phase", "enum", _enum_check(layout.PHASES)),
+            ColumnRule("Peak GOPS", "positive", _positive_check),
+            ColumnRule("DRAM GB/s", "positive", _positive_check),
+            ColumnRule("Intensity", "nonnegative", _or_dash(_nonnegative_check)),
+            ColumnRule("Attainable GOPS", "positive", _positive_check),
+            ColumnRule("Bound", "enum", _enum_check(layout.BOUNDS)),
+            _RUN,
+        ),
+        table_checks=(_unique_rows("Point", "Workload", "Phase"),),
+        row_rules=(
+            RowRule("Attainable GOPS", "roofline", _attainable_check),
+            RowRule("Bound", "roofline", _bound_check),
+        ),
+    ),
+    "design_point": TableRules(
+        "design_point",
+        required=_ALL["design_point"],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("DP")),
+            ColumnRule("Dataflow", "enum", _enum_check(layout.DATAFLOWS)),
+            ColumnRule("MACs", "int-min", _int_min_check(1)),
+            ColumnRule("Clock (MHz)", "positive", _positive_check),
+            ColumnRule("SRAM (KB)", "nonnegative", _nonnegative_check),
+            ColumnRule("DRAM (GB/s)", "positive", _positive_check),
+            ColumnRule("Peak (TOPS)", "positive", _positive_check),
+            ColumnRule("Area (mm2)", "positive", _positive_check),
+            ColumnRule("Power (W)", "nonnegative", _nonnegative_check),
+            ColumnRule("Selected", "enum", _enum_check(layout.SELECTIONS)),
+            _RUN,
+        ),
+        table_checks=(_unique_ids, _design_points),
+    ),
+    "kpi": TableRules(
+        "kpi",
+        required=_ALL["kpi"],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("KPI")),
+            ColumnRule("Req", "refs", _REQ),
+            ColumnRule("Workload", "bad-id", _or_dash(_id_check("WL"))),
+            ColumnRule("Phase", "enum", _or_dash(_enum_check(layout.PHASES))),
+            ColumnRule("Target", "target", _target_check),
+            ColumnRule("Model", "number", _value_check),
+            ColumnRule("Margin (%)", "number", _value_check),
+            ColumnRule("Verdict", "enum", _enum_check(layout.VERDICTS)),
+            _RUN,
+        ),
+        table_checks=(_unique_ids,),
+        row_rules=(
+            RowRule("Margin (%)", "margin", _margin_check),
+            RowRule("Verdict", "verdict", _verdict_check),
+        ),
+    ),
+    "numerics": TableRules(
+        "numerics",
+        required=_ALL["numerics"],
+        columns=(
+            ColumnRule("Max error", "nonnegative", _nonnegative_check),
+            ColumnRule("Metric", "enum", _enum_check(layout.ERROR_METRICS)),
+            ColumnRule("Golden", "golden", _golden_check),
+            ColumnRule("Req", "refs", _REQ),
+        ),
+    ),
+    "isa": TableRules(
+        "isa",
+        required=_ALL["isa"],
+        columns=(
+            ColumnRule("Opcode", "hex", _hex_check),
+            ColumnRule("Mnemonic", "mnemonic", _mnemonic_check),
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Req", "refs", _REQ_OR_DASH),
+        ),
+        table_checks=(_isa_unique,),
+    ),
+    "block": TableRules(
+        "block",
+        required=_ALL["block"],
+        columns=(ColumnRule("ID", "bad-id", _BLK), ColumnRule("Req", "refs", _REQ)),
+        table_checks=(_unique_ids,),
+    ),
+    "memory": TableRules(
+        "memory",
+        required=_ALL["memory"],
+        columns=(
+            ColumnRule("Block", "bad-id", _or_dash(_BLK)),
+            ColumnRule("Size (KB)", "nonnegative", _nonnegative_check),
+            ColumnRule("Bandwidth (GB/s)", "nonnegative", _nonnegative_check),
+            ColumnRule("Req", "refs", _REQ),
+        ),
+    ),
+    "partition": TableRules(
+        "partition",
+        required=_ALL["partition"],
+        columns=(
+            ColumnRule("Partition", "enum", _enum_check(layout.PARTITIONS)),
+            ColumnRule("Block", "bad-id", _or_dash(_BLK)),
+        ),
+    ),
+    "subblock": TableRules(
+        "subblock",
+        required=_ALL["subblock"],
+        columns=(ColumnRule("Block", "bad-id", _BLK), ColumnRule("Req", "refs", _REQ_OR_DASH)),
+        table_checks=(_unique_rows("Block", "Sub-block"),),
+    ),
+    "port": TableRules(
+        "port",
+        required=_ALL["port"][:-1],
+        columns=(
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Direction", "enum", _enum_check(layout.DIRECTIONS)),
+            ColumnRule("Width", "int-min", _int_min_check(1)),
+        ),
+        table_checks=(_unique_rows("Block", "Port"),),
+    ),
+    "register": TableRules(
+        "register",
+        required=_ALL["register"][:-1],
+        columns=(
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Offset", "hex", _hex_check),
+            ColumnRule("Width", "enum", _enum_check(layout.REGISTER_WIDTHS)),
+            ColumnRule("Access", "enum", _enum_check(layout.ACCESS_TYPES)),
+        ),
+        table_checks=(_unique_rows("Block", "Register"), _register_overlap),
+        row_rules=(
+            RowRule("Offset", "alignment", _alignment_check),
+            RowRule("Reset", "reset-width", _reset_check),
+            RowRule("Fields", "fields", _fields_check),
+        ),
+    ),
+    "clock": TableRules(
+        "clock",
+        required=_ALL["clock"][:-1],
+        columns=(
+            ColumnRule("Frequency (MHz)", "positive", _positive_check),
+            ColumnRule("Blocks", "refs", _refs_check(("BLK",))),
+            ColumnRule("Req", "refs", _REQ_OR_DASH),
+        ),
+        table_checks=(_unique_rows("Clock"),),
+    ),
+    "reset": TableRules(
+        "reset",
+        required=_ALL["reset"],
+        columns=(
+            ColumnRule("Kind", "enum", _enum_check(layout.RESET_KINDS)),
+            ColumnRule("Blocks", "refs", _refs_check(("BLK",))),
+        ),
+        table_checks=(_unique_rows("Reset"),),
+        row_rules=(RowRule("Clock", "reset-clock", _reset_clock_check),),
+    ),
+    "cdc": TableRules(
+        "cdc",
+        required=_ALL["cdc"],
+        columns=(
+            ColumnRule("Synchronizer", "enum", _enum_check(layout.SYNCHRONIZERS)),
+            ColumnRule("Block", "bad-id", _BLK),
+        ),
+        row_rules=(RowRule("To clock", "cdc", _cdc_check),),
+    ),
+    "power_domain": TableRules(
+        "power_domain",
+        required=("Domain", "Supply", "Voltage (V)", "States", "Switchable", "Blocks", "Req"),
+        columns=(
+            ColumnRule("Voltage (V)", "positive", _positive_check),
+            ColumnRule("Switchable", "enum", _enum_check(layout.YES_NO)),
+            ColumnRule("Blocks", "refs", _refs_check(("BLK",))),
+            ColumnRule("Req", "refs", _REQ_OR_DASH),
+        ),
+        table_checks=(_unique_rows("Domain"),),
+        row_rules=(RowRule("Switchable", "switchable", _switchable_check),),
+    ),
+    "vp": TableRules(
+        "vp",
+        required=_ALL["vp"],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("VP")),
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Req", "refs", _REQ),
+            ColumnRule("Method", "enum", _enum_check(layout.VP_METHODS)),
+            ColumnRule("Coverage goal", "measurable", _measurable_check),
+            ColumnRule("Stage", "enum", _enum_check(layout.VP_STAGES)),
+        ),
+        table_checks=(_unique_ids,),
+    ),
+    "dft": TableRules(
+        "dft",
+        required=_ALL["dft"],
+        columns=(
+            ColumnRule("Blocks", "refs", _blocks_or_all_check),
+            ColumnRule("Req", "refs", _REQ_OR_DASH),
+        ),
+        row_rules=(RowRule("Target", "measurable", _dft_target_check),),
+    ),
+    "pd": TableRules(
+        "pd",
+        required=_ALL["pd"],
+        columns=(ColumnRule("Basis", "basis", _pd_basis_check),),
+    ),
+}
 
 RULES: Mapping[str, TableRules] = MappingProxyType(
     {
@@ -566,6 +1337,7 @@ RULES: Mapping[str, TableRules] = MappingProxyType(
             ),
             table_checks=(_unique_ids,),
         ),
+        **_PHASE2_RULES,
     }
 )
 
@@ -653,7 +1425,7 @@ def _scorecard_issues(path: str, table: Table) -> tuple[Issue, ...]:
 
 def _missing(path: str, kind: str) -> Issue:
     """Build the issue for an expected machine table that is absent."""
-    header = " | ".join(layout.HEADERS.get(kind, layout.SCORECARD_PREFIX))
+    header = " | ".join(layout.HEADERS.get(kind) or layout.PREFIX_KINDS[kind])
     return Issue(path, 0, "missing-table", f"no {kind} table with header | {header} |")
 
 
@@ -683,8 +1455,93 @@ def validate_scorecard(path: str, text: str) -> tuple[Issue, ...]:
     return tuple(issues)
 
 
+def _selection_issues(path: str, table: Table) -> tuple[Issue, ...]:
+    """Validate one selection matrix: candidate columns, weights and scores."""
+    issues: list[Issue] = []
+    size = len(layout.SELECTION_PREFIX)
+    seen: set[str] = set()
+    for column in table.header[size:]:
+        if not ids.is_id("CAND", column) or column in seen:
+            message = f"column '{column}' must be a CAND- ID, used once"
+            issues.append(Issue(path, table.start_line, "selection-column", message))
+        seen.add(column)
+    # As in selection_matrix.py: a negative weight is an error and still counts in the sum.
+    weights: list[float] = []
+    for row, line in zip(table.rows, table.row_lines, strict=True):
+        weight = parse_value(row[1])
+        if weight is None or weight < 0:
+            issues.append(Issue(path, line, "number", f"Weight '{row[1]}' must be a decimal >= 0"))
+        if weight is not None:
+            weights.append(weight)
+        for column, cell in zip(table.header[size:], row[size:], strict=True):
+            score = parse_value(cell)
+            if score is None or not 0 <= score <= 10:
+                message = f"{column}: score '{cell}' must be a number 0-10"
+                issues.append(Issue(path, line, "score-range", message))
+    if not weights_sum_ok(weights):
+        message = f"weights sum to {sum(weights):.3f}; they must sum to 1.00 ± 0.01"
+        issues.append(Issue(path, table.start_line, "weights-sum", message))
+    return tuple(issues)
+
+
+def validate_selection(path: str, text: str) -> tuple[Issue, ...]:
+    """Validate every selection matrix in a document (Phase 2 contract §4.1).
+
+    Args:
+        path: Project-relative path, used in issues.
+        text: Document text.
+
+    Returns:
+        The issues; ``missing-table`` when there is no selection matrix.
+    """
+    found = find_tables_by_prefix(text, layout.SELECTION_PREFIX)
+    if not found:
+        return (_missing(path, "selection"),)
+    rules = (ColumnRule("Req", "refs", _refs_check(("REQ",))),)
+    issues: list[Issue] = []
+    for table in found:
+        issues.extend(_cell_issues(path, TableRules("selection", table.header, rules), table))
+        issues.extend(_selection_issues(path, table) if table.rows else ())
+        issues.extend((_empty(path, "selection", table),) if not table.rows else ())
+    return tuple(issues)
+
+
+def selection_totals(text: str) -> dict[str, float]:
+    """Return each candidate's weighted total from the selection matrix.
+
+    Args:
+        text: Document text.
+
+    Returns:
+        Column name to the sum of weight x score over the rows divided by the
+        sum of the weights, so a total stays on the 0-10 scale (the rule of
+        ``skills/architecture-selection/scripts/selection_matrix.py``). A weight
+        or score that is not a number, and a negative weight, count as 0; with
+        no positive weight every total is 0. Empty when there is no matrix.
+    """
+    size = len(layout.SELECTION_PREFIX)
+    sums: dict[str, float] = {}
+    total_weight = 0.0
+    for table in find_tables_by_prefix(text, layout.SELECTION_PREFIX):
+        for column in table.header[size:]:
+            sums.setdefault(column, 0.0)
+        for row in table.rows:
+            weight = max(parse_value(row[1]) or 0.0, 0.0)
+            total_weight += weight
+            for column, cell in zip(table.header[size:], row[size:], strict=True):
+                sums[column] += weight * (parse_value(cell) or 0.0)
+    if total_weight <= 0:
+        return dict.fromkeys(sums, 0.0)
+    return {column: value / total_weight for column, value in sums.items()}
+
+
+_PREFIX_VALIDATORS: Mapping[str, Callable[[str, str], tuple[Issue, ...]]] = MappingProxyType(
+    {"scorecard": validate_scorecard, "selection": validate_selection}
+)
+
+
 def expected_kind(path: str) -> str | None:
-    """Return the machine-table kind expected at a project path.
+    """Return the (first) machine-table kind expected at a project path.
 
     Args:
         path: Project-relative path.
@@ -696,30 +1553,50 @@ def expected_kind(path: str) -> str | None:
     return artifact.table if artifact else None
 
 
+def expected_kinds(path: str) -> tuple[str, ...]:
+    """Return every machine-table kind expected at a project path.
+
+    Args:
+        path: Project-relative path.
+
+    Returns:
+        The kinds (several for multi-table documents such as the architecture
+        spec); empty for files without a machine table.
+    """
+    artifact = layout.artifact_for(path)
+    return artifact.table_kinds if artifact else ()
+
+
 def validate_tables(path: str, text: str) -> tuple[Issue, ...]:
     """Validate the machine tables of one document.
 
     Every known machine table found by its exact header is validated. When the
-    path is a registered artifact, its expected table must also be present and
-    non-empty.
+    path is a registered artifact, its expected tables must also be present and
+    non-empty; tables found by a header prefix (the scorecard and the selection
+    matrix) are validated only in the document that expects them.
 
     Args:
-        path: Project-relative path; decides which table is expected.
+        path: Project-relative path; decides which tables are expected.
         text: Document text.
 
     Returns:
         All issues, in kind order.
     """
-    expected = expected_kind(path)
-    if expected == "scorecard":
+    expected = expected_kinds(path)
+    if expected == ("scorecard",):
         return validate_scorecard(path, text)
-    issues: list[Issue] = []
+    issues: list[Issue] = [
+        issue
+        for kind in expected
+        if kind in _PREFIX_VALIDATORS
+        for issue in _PREFIX_VALIDATORS[kind](path, text)
+    ]
     for kind, header in layout.HEADERS.items():
         found = find_tables(text, header)
         if not found:
-            issues.extend((_missing(path, kind),) if kind == expected else ())
+            issues.extend((_missing(path, kind),) if kind in expected else ())
             continue
-        issues.extend(_empty(path, kind, t) for t in found if not t.rows and kind == expected)
+        issues.extend(_empty(path, kind, t) for t in found if not t.rows and kind in expected)
         if any(t.rows for t in found):
             issues.extend(_validate_kind(path, kind, found))
     return tuple(issues)
@@ -839,7 +1716,52 @@ def document_issues(path: str, text: str) -> tuple[Issue, ...]:
             Issue(path, 0, "budget", message)
             for message in budget.violations(budget.rows_from_text(text))
         )
+    if kind == "selection":
+        return _selection_document_issues(path, text)
     return ()
+
+
+def _selection_document_issues(path: str, text: str) -> tuple[Issue, ...]:
+    """Check the selection document: totals section, one column per candidate, totals."""
+    issues: list[Issue] = []
+    if not has_section(text, "Weighted totals"):
+        issues.append(Issue(path, 0, "weighted-totals", "add a '## Weighted totals' section"))
+    totals = selection_totals(text)
+    candidates = {
+        row["ID"]: row for row, _ in _records(find_tables(text, layout.HEADERS["candidate"]))
+    }
+    if totals and candidates:
+        missing = sorted(set(candidates) - set(totals))
+        unknown = sorted(c for c in totals if ids.is_id("CAND", c) and c not in candidates)
+        if missing or unknown:
+            parts = [f"not scored: {', '.join(missing)}"] if missing else []
+            parts += [f"not in the Candidate table: {', '.join(unknown)}"] if unknown else []
+            issues.append(Issue(path, 0, "selection-columns", "; ".join(parts)))
+        for cid, row in candidates.items():
+            score = parse_value(row["Score"])
+            off = score is not None and abs(score - totals.get(cid, score)) > SCORE_TOLERANCE + 1e-9
+            if off:
+                message = (
+                    f"{cid} Score {row['Score']} must equal its weighted total {totals[cid]:.2f}"
+                )
+                issues.append(Issue(path, 0, "selection-total", message))
+        issues += _best_selected(path, totals, candidates)
+    return tuple(issues)
+
+
+def _best_selected(
+    path: str, totals: Mapping[str, float], candidates: Mapping[str, Mapping[str, str]]
+) -> list[Issue]:
+    """Require the one Selected candidate to have the highest weighted total (ties allowed)."""
+    chosen = [cid for cid, row in candidates.items() if row["Decision"] == "Selected"]
+    if len(chosen) != 1:
+        return []
+    best = max(totals.values())
+    if totals.get(chosen[0], -1.0) >= best - 1e-9:
+        return []
+    leader = next(cid for cid, value in totals.items() if value == best)
+    message = f"{chosen[0]} is Selected but {leader} has a higher weighted total"
+    return [Issue(path, 0, "selected", message)]
 
 
 def validate_document(path: str, text: str) -> tuple[Issue, ...]:
@@ -897,9 +1819,9 @@ def placeholder_issues(path: str, text: str) -> tuple[Issue, ...]:
 
 
 def _is_machine_header(header: tuple[str, ...]) -> bool:
-    """Return True for a known machine-table header (scorecard by prefix)."""
-    prefix = layout.SCORECARD_PREFIX
-    return header in layout.HEADERS.values() or header[: len(prefix)] == prefix
+    """Return True for a known machine-table header (scorecard and selection by prefix)."""
+    prefixes = layout.PREFIX_KINDS.values()
+    return header in layout.HEADERS.values() or any(header[: len(p)] == p for p in prefixes)
 
 
 def example_row_issues(path: str, text: str) -> tuple[Issue, ...]:

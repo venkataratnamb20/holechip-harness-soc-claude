@@ -43,12 +43,25 @@ Check meanings:
   ``## S2 refresh`` section that cites the competitive brief or the scorecard
   and states a number. An advisory check never fails a gate: a miss is
   reported as a passing result whose detail starts with ``warning:``.
+
+Phase 2 (contract §6) adds the G3 checks ``sota_survey_valid``,
+``selection_valid``, ``workload_analysis_valid``, ``roofline_valid``,
+``design_space_valid``, ``kpis_met``, ``numerics_valid``,
+``golden_model_verified``, ``isa_valid``, ``arch_spec_valid``,
+``perf_runs_intact`` and ``allocation_complete``, and the G4 checks
+``microarch_valid``, ``regmap_valid``, ``clocks_valid``,
+``power_intent_valid``, ``block_budget_valid``, ``verification_planned``,
+``dft_plan_valid`` and ``pd_plan_valid``. Tables must agree with the runs
+they cite (``perf/runs/RUN-*.json``, within 1 %), and a run whose inputs
+changed is stale evidence. Gate params (``kpi_margin_pct``,
+``min_references``, ``min_candidates``) come from ``Snapshot.params``.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import tomllib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -56,19 +69,28 @@ from types import MappingProxyType
 from typing import Any
 
 from npu_harness import (
+    allocation,
     budget,
     doctor,
     evidence,
     ids,
     integrity,
     layout,
+    runs,
     schema,
+    tiles,
     trace,
     validators,
     versioning,
 )
-from npu_harness.layout import HEADERS, LOCK_PATH, STATE_PATH
-from npu_harness.tables import all_rows, find_tables
+from npu_harness.layout import HEADERS, LOCK_PATH, SELECTION_PREFIX, STAGE2_ROOT, STATE_PATH
+from npu_harness.tables import (
+    all_rows,
+    find_tables,
+    find_tables_by_prefix,
+    iter_tables,
+    row_records,
+)
 
 #: ``(artifact key, table kind)`` of the tables whose ``Req`` cells must resolve.
 _REQ_SATELLITES = (
@@ -77,6 +99,11 @@ _REQ_SATELLITES = (
     ("interfaces", "interface"),
 )
 _SHOWN_ERRORS = 3
+#: SRS verification methods whose ``Must`` ``REQ-PERF-`` rows a KPI, Numerics or ISA
+#: row proves at G3; the other methods are covered by VP rows at G4.
+MODELLED: tuple[str, ...] = ("Analysis", "Simulation")
+#: The source pack's manifest (:mod:`npu_harness.sources`): the pinned sources.
+SOURCE_MANIFEST = "docs/research/sources/sources.toml"
 
 
 @dataclass(frozen=True)
@@ -95,6 +122,10 @@ class Snapshot:
         frozen_files: Files on disk that match a glob some gate froze, or None
             when not collected (new files are then not looked for).
         layout: The project's document layout (from ``layout_version``).
+        params: The numeric params of the gate being run (set by
+            :func:`npu_harness.gates.run_gate`).
+        inputs: Current SHA-256 of every file a run record or the golden
+            vector manifest names (absent when missing or unreadable).
     """
 
     files: Mapping[str, str]
@@ -104,6 +135,8 @@ class Snapshot:
     record_schema: Mapping[str, Any] = field(default_factory=dict)
     frozen_files: tuple[str, ...] | None = None
     layout: layout.Layout = layout.LAYOUTS[1]
+    params: Mapping[str, float] = field(default_factory=dict)
+    inputs: Mapping[str, str] = field(default_factory=dict)
 
 
 CheckFn = Callable[[Snapshot, tuple[str, ...]], tuple[bool, str]]
@@ -148,8 +181,15 @@ def _read_text(path: Path) -> tuple[str | None, str | None]:
         return None, exc.strerror or str(exc)
 
 
-def _state_data(files: Mapping[str, str]) -> dict[str, Any]:
-    """Parse ``state.json`` from snapshot files; empty when missing or invalid."""
+def state_data(files: Mapping[str, str]) -> dict[str, Any]:
+    """Parse ``state.json`` from snapshot files.
+
+    Args:
+        files: Snapshot files.
+
+    Returns:
+        The parsed object; empty when the file is missing, not JSON or not an object.
+    """
     try:
         data = json.loads(files.get(STATE_PATH, ""))
     except json.JSONDecodeError:
@@ -159,7 +199,7 @@ def _state_data(files: Mapping[str, str]) -> dict[str, Any]:
 
 def _state_field(files: Mapping[str, str], name: str) -> tuple[Any, ...]:
     """Return a list field of ``state.json`` as a tuple (empty when unusable)."""
-    value = _state_data(files).get(name)
+    value = state_data(files).get(name)
     return tuple(value) if isinstance(value, list) else ()
 
 
@@ -172,10 +212,12 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
         extra: More project-relative paths to read, such as gate artifacts.
 
     Returns:
-        The snapshot: readable files in ``files``, files that exist but could
-        not be read in ``unreadable``, the digests of every file a gate
-        record hashed in ``digests``, and the files now under the frozen
-        globs in ``frozen_files``.
+        The snapshot: readable files in ``files`` (the run records under
+        ``perf/runs/`` included), files that exist but could not be read in
+        ``unreadable``, the digests of every file a gate record hashed in
+        ``digests``, the files now under the frozen globs in
+        ``frozen_files``, and the current digests of every file a run record
+        or the vector manifest names in ``inputs``.
     """
     lay = layout.layout_for(layout.project_layout_version(project_dir))
     records = sorted(project_dir.glob(".npu/gates/G*.json"))
@@ -183,6 +225,8 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
         *(a.path for a in lay.artifacts),
         *extra,
         *(path.relative_to(project_dir).as_posix() for path in records),
+        *runs.record_paths(project_dir),
+        SOURCE_MANIFEST,
     )
     files: dict[str, str] = {}
     unreadable: dict[str, str] = {}
@@ -203,7 +247,21 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
         schema.load_schema("gate-record", plugin_root),
         integrity.matching_files(project_dir, globs) if globs else (),
         lay,
+        inputs=MappingProxyType(runs.input_digests(project_dir, _input_paths(files, lay))),
     )
+
+
+def _input_paths(files: Mapping[str, str], lay: layout.Layout) -> tuple[str, ...]:
+    """Return the files run records and the vector manifest name (for their digests)."""
+    named = [path for record in runs.parse_records(files)[0].values() for path in record.inputs]
+    try:
+        manifest = tomllib.loads(files.get(lay.path("golden_manifest"), ""))
+    except tomllib.TOMLDecodeError:
+        manifest = {}
+    vectors = manifest.get("vector")
+    entries = vectors if isinstance(vectors, list) else []
+    named += [str(e["file"]) for e in entries if isinstance(e, dict) and "file" in e]
+    return tuple(dict.fromkeys(named))
 
 
 def with_files(snap: Snapshot, changes: Mapping[str, str | None]) -> Snapshot:
@@ -370,7 +428,7 @@ def integrity_problems(snap: Snapshot, skip: Iterable[str] = ()) -> tuple[str, .
         decision, or disagrees with the state's ``frozen_digest``; empty when
         the state cannot be parsed (``state_valid`` reports that).
     """
-    gates = _state_data(snap.files).get("gates")
+    gates = state_data(snap.files).get("gates")
     if not isinstance(gates, dict):
         return ()
     left_out = set(skip)
@@ -585,7 +643,7 @@ _AEC_GRADE = re.compile(r"\bAEC-Q100\b[^|]*?\bGrade\s*[0-3]\b", re.IGNORECASE)
 
 def automotive_requirements(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the automotive profile: safety requirements, an ASIL and an AEC-Q100 grade."""
-    if _state_data(snap.files).get("automotive") is not True:
+    if state_data(snap.files).get("automotive") is not True:
         return True, "automotive profile off"
     srs, spec = snap.layout.path("srs"), snap.layout.path("spec")
     for path in (srs, spec):
@@ -612,10 +670,1208 @@ def automotive_requirements(snap: Snapshot, _artifacts: tuple[str, ...]) -> tupl
 
 
 # --------------------------------------------------------------------------
+# Phase 2 helpers (contract §4 and §6)
+# --------------------------------------------------------------------------
+
+_SHUTTLE_PILOTS = ("open-shuttle", "commercial-shuttle")
+_RUN_KINDS = MappingProxyType(
+    {"op": "workload", "roofline": "sweep", "design_point": "sweep", "kpi": "kpi"}
+)
+_S_TAG = re.compile(r"\[S\d+\]")
+_EVIDENCE_TAG = re.compile(r"\[[SA]\d+\]")
+_LINK = re.compile(r"https?://[^\s|<>()\[\]`\"']+")
+_SOURCE_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(\[S\d+\])")
+_WORD = re.compile(r"[A-Za-z]{2,}")
+#: Section of sota-survey.md that maps S2 competitors not surveyed as a REF row.
+_COVERAGE = "Competitor coverage"
+#: Words a coverage line needs besides IDs and tags (what is known, or why a gap).
+_MIN_NOTE_WORDS = 3
+_NONE = re.compile(r"^\s*none(?![\w-])", re.IGNORECASE)
+_AREA_METRICS = ("area (pilot)", "area (production)")
+_ROOTS = ("—", "–", "-", "", "n/a")
+_AREA_UNITS = MappingProxyType(
+    {"mm2": 1.0, "mm²": 1.0, "mm^2": 1.0, "um2": 1e-6, "µm²": 1e-6, "μm²": 1e-6, "um^2": 1e-6}
+)
+
+
+def _rows_of(text: str, kind: str) -> tuple[Mapping[str, str], ...]:
+    """Return every row of the tables of a kind as header-to-cell mappings."""
+    return tuple(rec for table in find_tables(text, HEADERS[kind]) for rec in row_records(table))
+
+
+def _require(snap: Snapshot, *keys: str) -> tuple[dict[str, str], str | None]:
+    """Return the texts of artifacts by key, or the first one that is missing."""
+    texts: dict[str, str] = {}
+    for key in keys:
+        path = snap.layout.path(key)
+        if path not in snap.files:
+            return {}, _absent(snap, path)
+        texts[key] = snap.files[path]
+    return texts, None
+
+
+def _document_errors(snap: Snapshot, key: str) -> str | None:
+    """Validate an artifact's tables and document rules; summarise the errors."""
+    path = snap.layout.path(key)
+    problems = validators.errors(validators.validate_document(path, snap.files[path]))
+    return summarise(path, problems) if problems else None
+
+
+def _verdict(problems: list[str], success: str) -> tuple[bool, str]:
+    """Turn a problem list into a check result."""
+    if not problems:
+        return True, success
+    shown = "; ".join(problems[:_SHOWN_ERRORS])
+    more = f" (+{len(problems) - _SHOWN_ERRORS} more)" if len(problems) > _SHOWN_ERRORS else ""
+    return False, shown + more
+
+
+def _ids_in(rows: Iterable[Mapping[str, str]], column: str, kind: str) -> set[str]:
+    """Collect the IDs of a kind cited in a column."""
+    return {ref for row in rows for ref in ids.find_ids(row[column], (kind,))}
+
+
+def _defined_blocks(snap: Snapshot) -> set[str]:
+    """Return the BLK- IDs of the Block table (empty without an architecture spec)."""
+    text = snap.files.get(snap.layout.path("arch_spec"), "")
+    return {row["ID"] for row in _rows_of(text, "block")}
+
+
+def _marked_point(snap: Snapshot, mark: str) -> str | None:
+    """Return the one design point whose Selected cell is ``mark``, or None."""
+    text = snap.files.get(snap.layout.path("design_space"), "")
+    chosen = [row["ID"] for row in _rows_of(text, "design_point") if row["Selected"] == mark]
+    return chosen[0] if len(chosen) == 1 else None
+
+
+def _selected_point(snap: Snapshot) -> str | None:
+    """Return the design point marked ``Selected: Yes`` (production), or None."""
+    return _marked_point(snap, "Yes")
+
+
+def _pilot_point(snap: Snapshot) -> str | None:
+    """Return the design point marked ``Selected: Pilot`` (shuttle or FPGA pilot), or None."""
+    return _marked_point(snap, "Pilot")
+
+
+def _srs_rows(snap: Snapshot) -> tuple[Mapping[str, str], ...]:
+    """Return the SRS rows (empty without an SRS)."""
+    return _rows_of(snap.files.get(snap.layout.path("srs"), ""), "srs")
+
+
+def _pilot(snap: Snapshot) -> str:
+    """Return the state's pilot (``open-shuttle`` when not set)."""
+    return str(state_data(snap.files).get("pilot", "open-shuttle"))
+
+
+def _area_metric(snap: Snapshot) -> str:
+    """Return the area metric blocks are budgeted in: ``Area (pilot)`` for a shuttle pilot."""
+    return "Area (pilot)" if _pilot(snap) in _SHUTTLE_PILOTS else "Area (production)"
+
+
+def _record(snap: Snapshot, rid: str) -> runs.RunRecord | None:
+    """Return a parsed run record, or None."""
+    return runs.parse_records(snap.files)[0].get(rid)
+
+
+def _run_problem(snap: Snapshot, rid: str, kind: str | None) -> str | None:
+    """Explain why a cited run is not usable evidence, or return None."""
+    records, problems = runs.parse_records(snap.files)
+    path = runs.run_path(rid)
+    if path in problems:
+        return f"{rid}: {problems[path]}"
+    record = records.get(rid)
+    if record is None:
+        return f"{rid}: {path} is missing"
+    if kind is not None and record.kind != kind:
+        return f"{rid} is a {record.kind} run, not a {kind} run"
+    stale = runs.stale_inputs(record, snap.inputs)
+    if stale:
+        return f"{rid} is stale: {', '.join(stale)} changed since the run; run npu-perf again"
+    return None
+
+
+def _result_rows(record: runs.RunRecord, key: str) -> list[Mapping[str, Any]]:
+    """Return a list of objects from a run's results (malformed entries dropped)."""
+    value = record.results.get(key)
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _numeric(value: Any) -> float | None:
+    """Return a JSON number as a float, or None."""
+    is_number = isinstance(value, int | float) and not isinstance(value, bool)
+    return float(value) if is_number else None
+
+
+def _mismatches(
+    row: Mapping[str, str], found: Mapping[str, Any], pairs: tuple[tuple[str, str], ...]
+) -> list[str]:
+    """Compare table cells with run values (strings exactly, numbers within 1 %)."""
+    problems = []
+    for column, key in pairs:
+        cell, value = row[column], found.get(key)
+        if isinstance(value, str):
+            if cell != value:
+                problems.append(f"{column} '{cell}' but the run has '{value}'")
+            continue
+        if value is None and cell.strip() in ("—", "-", "n/a"):
+            continue
+        stated, expected = validators.parse_value(cell), _numeric(value)
+        if stated is None or expected is None or not validators.is_close(stated, expected):
+            problems.append(f"{column} '{cell}' but the run has {value}")
+    return problems
+
+
+def _match(record: runs.RunRecord, key: str, **wanted: str) -> Mapping[str, Any] | None:
+    """Find the first result object whose fields equal ``wanted``."""
+    items = _result_rows(record, key)
+    return next((i for i in items if all(i.get(k) == v for k, v in wanted.items())), None)
+
+
+def _agreement(
+    snap: Snapshot,
+    rows: tuple[Mapping[str, str], ...],
+    kind: str,
+    find: Callable[[runs.RunRecord, Mapping[str, str]], Mapping[str, Any] | None],
+    pairs: tuple[tuple[str, str], ...],
+    label: Callable[[Mapping[str, str]], str],
+) -> list[str]:
+    """Check table rows against the run each cites (fresh, right kind, same values)."""
+    problems = []
+    for row in rows:
+        problem = _run_problem(snap, row["Run"], kind)
+        record = _record(snap, row["Run"])
+        if problem or record is None:
+            problems.append(f"{label(row)}: {problem}")
+            continue
+        found = find(record, row)
+        if found is None:
+            problems.append(f"{label(row)}: {row['Run']} has no matching result")
+            continue
+        problems += [f"{label(row)}: {m}" for m in _mismatches(row, found, pairs)]
+    return problems
+
+
+# --------------------------------------------------------------------------
+# G3 checks
+# --------------------------------------------------------------------------
+
+
+def _links(text: str) -> set[str]:
+    """Return the URLs in a text, without trailing punctuation."""
+    return {link.rstrip(".,;:") for link in _LINK.findall(text)}
+
+
+def _source_entries(text: str) -> dict[str, str]:
+    """Map each ``[S#]`` item of ``## Sources`` to its text (indented continuation lines too)."""
+    entries: dict[str, str] = {}
+    current: str | None = None
+    for line in (validators.section_text(text, "Sources") or "").splitlines():
+        found = _SOURCE_ITEM.match(line)
+        if found:
+            current = found.group(1)
+            entries[current] = line
+        elif current is not None and line[:1].isspace() and line.strip():
+            entries[current] += " " + line.strip()
+        else:
+            current = None
+    return entries
+
+
+def _source_pack(snap: Snapshot) -> tuple[frozenset[str], frozenset[str]]:
+    """Return the names and URLs of the pinned sources (``sources.toml``; empty when absent)."""
+    try:
+        data = tomllib.loads(snap.files.get(SOURCE_MANIFEST, ""))
+    except tomllib.TOMLDecodeError:
+        return frozenset(), frozenset()
+    found = data.get("source")
+    entries = [e for e in found if isinstance(e, dict)] if isinstance(found, list) else []
+    names = {str(e["name"]) for e in entries if e.get("name")}
+    urls = {str(e[key]) for e in entries for key in ("url", "final_url") if e.get(key)}
+    return frozenset(names), frozenset(urls)
+
+
+def _pinned(reference: str, names: frozenset[str], urls: frozenset[str]) -> bool:
+    """Return True when a reference names a pinned source or links one of its URLs."""
+    if _links(reference) & urls:
+        return True
+    return any(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", reference) for name in names)
+
+
+def _unpinned_references(
+    snap: Snapshot, text: str, refs: tuple[Mapping[str, str], ...]
+) -> list[str]:
+    """Return the REF- rows whose sources are URLs and none of them is pinned."""
+    names, urls = _source_pack(snap)
+    entries = _source_entries(text)
+    unpinned = []
+    for row in refs:
+        cell = row["Source"]
+        references = [cell, *(entries.get(tag, "") for tag in _S_TAG.findall(cell))]
+        has_url = any(_links(reference) for reference in references)
+        if has_url and not any(_pinned(reference, names, urls) for reference in references):
+            unpinned.append(row["ID"])
+    return unpinned
+
+
+def _note_words(line: str) -> int:
+    """Count the words of a line once its IDs, tags and table pipes are removed."""
+    bare = line
+    for found in ids.find_ids(line):
+        bare = bare.replace(found, " ")
+    return len(_WORD.findall(_EVIDENCE_TAG.sub(" ", bare)))
+
+
+def _coverage_problems(
+    text: str, refs: tuple[Mapping[str, str], ...], comps: list[str]
+) -> list[str]:
+    """Check that every S2 competitor is cited in a REF row or noted under the coverage section."""
+    in_refs = {
+        found for row in refs for cell in row.values() for found in ids.find_ids(cell, ("COMP",))
+    }
+    noted: set[str] = set()
+    bare: set[str] = set()
+    for line in (validators.section_text(text, _COVERAGE) or "").splitlines():
+        cited = ids.find_ids(line, ("COMP",))
+        (noted if _note_words(line) >= _MIN_NOTE_WORDS else bare).update(cited)
+    covered = in_refs | noted
+    problems = []
+    unnoted = [comp for comp in comps if comp not in covered and comp in bare]
+    if unnoted:
+        problems.append(
+            f"S2 competitors listed under '## {_COVERAGE}' without a note on their architecture "
+            f"or why they are a gap: {', '.join(unnoted)}"
+        )
+    absent = [comp for comp in comps if comp not in covered and comp not in bare]
+    if absent:
+        problems.append(
+            "S2 competitors not covered (cite each in a REF row, or list it under "
+            f"'## {_COVERAGE}' with what is known of its architecture or why it is a gap): "
+            + ", ".join(absent)
+        )
+    return problems
+
+
+def sota_survey_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the survey: sourced references, years, technique refs, sources, S2 competitors.
+
+    Every ``COMP-`` of the S2 Competitor table must be cited in a REF row or
+    under ``## Competitor coverage`` with a note. A REF row whose sources are
+    only URLs that the source pack does not pin is a warning in the detail.
+    """
+    texts, missing = _require(snap, "sota_survey")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "sota_survey")
+    if errors:
+        return False, errors
+    text = texts["sota_survey"]
+    refs, techniques = _rows_of(text, "reference"), _rows_of(text, "technique")
+    comps = list(
+        dict.fromkeys(
+            row["ID"]
+            for row in _rows_of(snap.files.get(snap.layout.path("competitors"), ""), "competitor")
+        )
+    )
+    problems = _coverage_problems(text, refs, comps)
+    minimum = int(snap.params.get("min_references", 0))
+    if len(refs) < minimum:
+        problems.append(f"{len(refs)} reference architectures; survey at least {minimum}")
+    as_of = str(state_data(snap.files).get("as_of") or "")
+    if as_of[:4].isdigit():
+        later = [row["ID"] for row in refs if int(row["Year"]) > int(as_of[:4])]
+        if later:
+            problems.append(f"references dated after as_of {as_of}: {', '.join(later)}")
+    dangling = sorted(_ids_in(techniques, "Refs", "REF") - {row["ID"] for row in refs})
+    if dangling:
+        problems.append(f"techniques cite undefined references: {', '.join(dangling)}")
+    listed = set(_S_TAG.findall(validators.section_text(text, "Sources") or ""))
+    unlisted = sorted(set(_S_TAG.findall(text)) - listed, key=lambda tag: int(tag[2:-1]))
+    if unlisted:
+        problems.append(f"source tags not listed under '## Sources': {', '.join(unlisted)}")
+    flows = {row["Dataflow"] for row in refs}
+    unpinned = _unpinned_references(snap, text, refs)
+    warning = (
+        f"; warning: REF rows resting only on unpinned URLs: {', '.join(unpinned)} "
+        "(`npu-source check` does not cover them; pin each with `npu-source fetch` or "
+        "`npu-source add <file> --url <url>`)"
+        if unpinned
+        else ""
+    )
+    return _verdict(
+        problems,
+        f"{len(refs)} references ({len(flows)} dataflows), {len(techniques)} techniques, "
+        f"{len(comps)} S2 competitors covered, every source listed{warning}",
+    )
+
+
+def selection_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the selection: scored candidates from the survey, tied to the design space."""
+    texts, missing = _require(snap, "arch_selection", "sota_survey", "design_space", "srs")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "arch_selection")
+    if errors:
+        return False, errors
+    text = texts["arch_selection"]
+    candidates = _rows_of(text, "candidate")
+    problems = []
+    minimum = int(snap.params.get("min_candidates", 0))
+    if len(candidates) < minimum:
+        problems.append(f"{len(candidates)} candidates; compare at least {minimum}")
+    matrix = tuple(
+        rec for table in find_tables_by_prefix(text, SELECTION_PREFIX) for rec in row_records(table)
+    )
+    known = {
+        "REQ": {row["ID"] for row in _srs_rows(snap)},
+        "REF": {row["ID"] for row in _rows_of(texts["sota_survey"], "reference")},
+        "TECH": {row["ID"] for row in _rows_of(texts["sota_survey"], "technique")},
+        "DP": {row["ID"] for row in _rows_of(texts["design_space"], "design_point")},
+    }
+    cited = (
+        ("REQ", _ids_in(matrix, "Req", "REQ")),
+        ("REF", _ids_in(candidates, "Based on", "REF")),
+        ("TECH", _ids_in(candidates, "Techniques", "TECH")),
+        ("DP", _ids_in(candidates, "Design points", "DP")),
+    )
+    for kind, found in cited:
+        unknown = sorted(found - known[kind])
+        if unknown:
+            problems.append(f"undefined {kind}- IDs: {', '.join(unknown)}")
+    chosen = next(row for row in candidates if row["Decision"] == "Selected")
+    point = _selected_point(snap)
+    # Without a selected point design_space_valid fails; selection_matrix.py skips it too.
+    if point is not None and point not in ids.find_ids(chosen["Design points"], ("DP",)):
+        problems.append(
+            f"the selected candidate {chosen['ID']} does not include the selected design point "
+            f"{point}"
+        )
+    at = f" at {point}" if point else ""
+    return _verdict(problems, f"{len(candidates)} candidates scored; {chosen['ID']} selected{at}")
+
+
+def _decoders(snap: Snapshot) -> tuple[str, ...]:
+    """Return the decoder workloads of ``perf/model.toml`` (none when it does not parse)."""
+    try:
+        data = tomllib.loads(snap.files.get(snap.layout.path("perf_model"), ""))
+    except tomllib.TOMLDecodeError:
+        return ()
+    found = data.get("workload")
+    entries = found if isinstance(found, list) else []
+    return tuple(
+        str(item.get("id"))
+        for item in entries
+        if isinstance(item, dict) and item.get("kind") == "decoder"
+    )
+
+
+def _not_modelled(text: str) -> set[str]:
+    """Return the workloads the ``## Not modelled`` section explains.
+
+    Each line names its workload first ("- WL-03: reused from WL-02"); IDs later
+    in the reason are not exempted.
+    """
+    section = validators.section_text(text, "Not modelled") or ""
+    firsts = (ids.find_ids(line, ("WL",)) for line in section.splitlines())
+    return {found[0] for found in firsts if found}
+
+
+def workload_analysis_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the operator table against its run, the catalogue and both decoder phases."""
+    texts, missing = _require(snap, "workload_analysis", "workloads")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "workload_analysis")
+    if errors:
+        return False, errors
+    text = texts["workload_analysis"]
+    rows = _rows_of(text, "op")
+    problems = _agreement(
+        snap,
+        rows,
+        "workload",
+        lambda record, row: _match(
+            record, "rows", workload=row["Workload"], phase=row["Phase"], operator=row["Operator"]
+        ),
+        (("GOP", "gop"), ("MB", "mb"), ("Intensity", "intensity")),
+        lambda row: f"{row['Workload']} {row['Phase']} {row['Operator']}",
+    )
+    catalogue = [row["ID"] for row in _rows_of(texts["workloads"], "workload")]
+    covered = {row["Workload"] for row in rows}
+    skipped = _not_modelled(text)
+    uncovered = [wl for wl in catalogue if wl not in covered and wl not in skipped]
+    if uncovered:
+        problems.append(
+            f"workloads without rows or a '## Not modelled' reason: {', '.join(uncovered)}"
+        )
+    phases: dict[str, set[str]] = {}
+    for row in rows:
+        phases.setdefault(row["Workload"], set()).add(row["Phase"])
+    decoders = {wl for wl, found in phases.items() if found & {"prefill", "decode"}}
+    decoders |= {wl for wl in _decoders(snap) if wl not in skipped}
+    both = {"prefill", "decode"}
+    one_phase = sorted(wl for wl in decoders if not both <= phases.get(wl, set()))
+    if one_phase:
+        problems.append(f"decoder workloads need prefill and decode rows: {', '.join(one_phase)}")
+    return _verdict(
+        problems, f"{len(rows)} operator rows agree with their runs; {len(covered)} workloads"
+    )
+
+
+def _point_utilization(record: runs.RunRecord | None, point: str) -> float | None:
+    """Return a sweep run's utilisation at a point: its own when recorded, else the run's."""
+    if record is None:
+        return None
+    found = _match(record, "points", id=point)
+    own = _numeric(found.get("utilization")) if found else None
+    return own if own is not None else _numeric(record.results.get("utilization"))
+
+
+def _bound_problems(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> list[str]:
+    """Check each Bound against the point's utilisation: memory when I x BW < Peak x util."""
+    problems = []
+    for row in rows:
+        util = _point_utilization(_record(snap, row["Run"]), row["Point"])
+        intensity, bandwidth, peak = (
+            validators.parse_value(row[c]) for c in ("Intensity", "DRAM GB/s", "Peak GOPS")
+        )
+        if util is None or intensity is None or bandwidth is None or peak is None:
+            continue
+        roof, ceiling = intensity * bandwidth, peak * util
+        if validators.is_close(roof, ceiling):
+            continue
+        expected = "memory" if roof < ceiling else "compute"
+        if row["Bound"] != expected:
+            problems.append(
+                f"{row['Point']} {row['Workload']} {row['Phase']}: Bound must be {expected} "
+                f"(Intensity x DRAM {roof:.4g} vs Peak x utilisation {ceiling:.4g})"
+            )
+    return problems
+
+
+def roofline_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the roofline table against the design space and its sweep run."""
+    texts, missing = _require(snap, "roofline", "design_space")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "roofline")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["roofline"], "roofline")
+    points = {row["ID"] for row in _rows_of(texts["design_space"], "design_point")}
+    problems = [
+        f"{row['Point']} is not a design point in design-space.md"
+        for row in rows
+        if row["Point"] not in points
+    ]
+    problems += _agreement(
+        snap,
+        rows,
+        "sweep",
+        lambda record, row: _match(
+            record, "roofline", point=row["Point"], workload=row["Workload"], phase=row["Phase"]
+        ),
+        (
+            ("Peak GOPS", "peak_gops"),
+            ("DRAM GB/s", "dram_gbps"),
+            ("Intensity", "intensity"),
+            ("Attainable GOPS", "attainable_gops"),
+            ("Bound", "bound"),
+        ),
+        lambda row: f"{row['Point']} {row['Workload']} {row['Phase']}",
+    )
+    problems += _bound_problems(snap, rows)
+    return _verdict(problems, f"{len(rows)} roofline rows agree with their runs")
+
+
+def _infeasible(snap: Snapshot, row: Mapping[str, str], role: str) -> list[str]:
+    """Report a selected or pilot design point its cited sweep run marks infeasible."""
+    record = _record(snap, row["Run"])
+    point = _match(record, "points", id=row["ID"]) if record else None
+    if point is not None and point.get("feasible") is not True:
+        return [f"the {role} point {row['ID']} is not feasible in {row['Run']}"]
+    return []
+
+
+def design_space_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the design points against their sweep runs; the selected and pilot ones feasible."""
+    texts, missing = _require(snap, "design_space")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "design_space")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["design_space"], "design_point")
+    problems = _agreement(
+        snap,
+        rows,
+        "sweep",
+        lambda record, row: _match(record, "points", id=row["ID"]),
+        (
+            ("Dataflow", "dataflow"),
+            ("MACs", "macs"),
+            ("Clock (MHz)", "clock_mhz"),
+            ("SRAM (KB)", "sram_kb"),
+            ("DRAM (GB/s)", "dram_gbps"),
+            ("Precision", "precision"),
+            ("Peak (TOPS)", "peak_tops"),
+            ("Area (mm2)", "area_mm2"),
+            ("Power (W)", "power_w"),
+        ),
+        lambda row: row["ID"],
+    )
+    chosen = next(row for row in rows if row["Selected"] == "Yes")
+    problems += _infeasible(snap, chosen, "selected")
+    pilot = next((row for row in rows if row["Selected"] == "Pilot"), None)
+    problems += _infeasible(snap, pilot, "pilot") if pilot else []
+    shown = f"; pilot {pilot['ID']}" if pilot else ""
+    return _verdict(
+        problems, f"{len(rows)} design points agree with their runs; {chosen['ID']} selected{shown}"
+    )
+
+
+def _kpi_points(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> tuple[list[str], bool]:
+    """Check that every cited kpi run models the selected or the pilot point.
+
+    Returns:
+        The problems, and whether some row's run models the pilot point.
+    """
+    point, pilot = _selected_point(snap), _pilot_point(snap)
+    allowed = {found for found in (point, pilot) if found is not None}
+    problems: list[str] = []
+    at_pilot = False
+    for rid in dict.fromkeys(row["Run"] for row in rows):
+        record = _record(snap, rid)
+        if record is None or record.kind != "kpi":
+            continue
+        modelled = record.results.get("point")
+        at_pilot = at_pilot or (pilot is not None and modelled == pilot)
+        if modelled not in allowed:
+            also = f" or the pilot point {pilot}" if pilot else ""
+            problems.append(f"{rid} models {modelled}, not the selected point {point}{also}")
+    return problems, at_pilot
+
+
+def kpis_met(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the KPIs: runs at the selected or pilot point, Pass with margin, coverage.
+
+    Coverage: every ``Must`` ``REQ-PERF-`` verified by ``Analysis`` or
+    ``Simulation`` is cited by a KPI, Numerics or ISA row. ``Test``,
+    ``Inspection`` and ``Demonstration`` requirements are covered by VP rows
+    at G4 (``verification_planned``), so they need no contrived KPI.
+    """
+    texts, missing = _require(snap, "performance_model", "design_space", "srs")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "performance_model")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["performance_model"], "kpi")
+    problems = _agreement(
+        snap,
+        rows,
+        "kpi",
+        lambda record, row: _match(record, "rows", id=row["ID"]),
+        (("Model", "model"), ("Verdict", "verdict")),
+        lambda row: row["ID"],
+    )
+    found, at_pilot = _kpi_points(snap, rows)
+    problems += found
+    floor = float(snap.params.get("kpi_margin_pct", 0.0))
+    exact = [row["ID"] for row in rows if validators.is_exact_target(row["Target"])]
+    for row in rows:
+        margin = validators.parse_value(row["Margin (%)"])
+        needed = 0.0 if row["ID"] in exact else floor
+        if row["Verdict"] != "Pass" or margin is None or margin < needed:
+            rule = "an exact target" if row["ID"] in exact else f"and >= {floor:g} %"
+            problems.append(
+                f"{row['ID']} {row['KPI']}: {row['Verdict']} with margin "
+                f"{row['Margin (%)']} % (needs Pass {rule})"
+            )
+    carriers = (rows, _rows_of(snap.files.get(snap.layout.path("numerics"), ""), "numerics"))
+    carriers += (_rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa"),)
+    cited = {ref for found_rows in carriers for ref in _ids_in(found_rows, "Req", "REQ")}
+    uncovered = [
+        row["ID"]
+        for row in _srs_rows(snap)
+        if row["Priority"] == "Must"
+        and row["ID"].startswith("REQ-PERF-")
+        and row["Verification"] in MODELLED
+        and row["ID"] not in cited
+    ]
+    if uncovered:
+        problems.append(
+            "Must performance requirements verified by Analysis or Simulation without a KPI, "
+            "Numerics or ISA row: " + ", ".join(uncovered)
+        )
+    analysis = snap.files.get(snap.layout.path("workload_analysis"), "")
+    both = {"prefill", "decode"}
+    if both <= {row["Phase"] for row in _rows_of(analysis, "op")}:
+        absent = sorted(both - {row["Phase"] for row in rows})
+        if absent:
+            problems.append(f"no KPI row for the {' and '.join(absent)} phase")
+    where = _selected_point(snap)
+    where = f"{where} and the pilot {_pilot_point(snap)}" if at_pilot else where
+    note = f" ({len(exact)} exact)" if exact else ""
+    return _verdict(problems, f"{len(rows)} KPIs pass at {where} with margin >= {floor:g} %{note}")
+
+
+def _golden_run(snap: Snapshot) -> tuple[runs.RunRecord | None, str]:
+    """Return the one golden run golden-model.md cites, or the reason there is none."""
+    text = snap.files.get(snap.layout.path("golden_model"), "")
+    cited = ids.find_ids(text, ("RUN",))
+    records = runs.parse_records(snap.files)[0]
+    golden = [rid for rid in cited if rid in records and records[rid].kind == "golden"]
+    if len(golden) != 1:
+        return None, (
+            f"golden-model.md must cite exactly one golden run (cites {', '.join(cited) or 'none'};"
+            f" {len(golden)} golden); run `npu-perf golden`"
+        )
+    return records[golden[0]], ""
+
+
+def numerics_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the numerics table against the golden run's measured errors."""
+    texts, missing = _require(snap, "numerics", "golden_model")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "numerics")
+    if errors:
+        return False, errors
+    record, problem = _golden_run(snap)
+    if record is None:
+        return False, problem
+    functions = {item.get("function"): item for item in _result_rows(record, "functions")}
+    rows = _rows_of(texts["numerics"], "numerics")
+    problems = []
+    for row in rows:
+        found = functions.get(row["Golden"])
+        if found is None:
+            problems.append(f"{row['Op']}: {row['Golden']} is not in golden run {record.id}")
+            continue
+        measured = _numeric(found.get("max_error"))
+        bound = validators.parse_value(row["Max error"])
+        if found.get("metric") != row["Metric"]:
+            problems.append(
+                f"{row['Op']}: metric {row['Metric']} but the run measured {found.get('metric')}"
+            )
+        elif measured is None or bound is None or measured > bound * (1 + 1e-9) + 1e-12:
+            problems.append(
+                f"{row['Op']}: measured error {found.get('max_error')} exceeds {row['Max error']}"
+            )
+    return _verdict(
+        problems, f"{len(rows)} numerics rows within their golden-model bounds ({record.id})"
+    )
+
+
+_MANIFEST_KEYS = ("op", "function", "file", "sha256", "count", "max_error", "bound", "metric")
+
+
+def _manifest_problems(snap: Snapshot, text: str) -> list[str]:
+    """Check the vector manifest: fields, file hashes and measured errors."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        return [f"{snap.layout.path('golden_manifest')} is not valid TOML: {exc}"]
+    entries = data.get("vector")
+    if not isinstance(entries, list) or not entries:
+        return [f"{snap.layout.path('golden_manifest')} has no [[vector]] entries"]
+    problems = []
+    for index, entry in enumerate(entries, start=1):
+        absent = [key for key in _MANIFEST_KEYS if not isinstance(entry, dict) or key not in entry]
+        if absent:
+            problems.append(f"vector {index}: missing {', '.join(absent)}")
+            continue
+        name = entry["function"]
+        if snap.inputs.get(str(entry["file"])) != entry["sha256"]:
+            problems.append(f"{name}: {entry['file']} is missing or its SHA-256 differs")
+        error, bound = _numeric(entry["max_error"]), _numeric(entry["bound"])
+        if error is None or bound is None or error > bound:
+            problems.append(
+                f"{name}: max_error {entry['max_error']} exceeds bound {entry['bound']}"
+            )
+        if entry["metric"] not in layout.ERROR_METRICS:
+            problems.append(f"{name}: metric '{entry['metric']}' is not one of abs, rel, lsb, ulp")
+        summed, tolerance = _numeric(entry.get("sum_error")), _numeric(entry.get("sum_tolerance"))
+        if summed is not None and tolerance is not None and summed > tolerance:
+            problems.append(
+                f"{name}: row-sum error {entry['sum_error']} exceeds tolerance "
+                f"{entry['sum_tolerance']}"
+            )
+    return problems
+
+
+def golden_model_verified(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the golden run (cited once, ok, fresh) and the vector manifest."""
+    texts, missing = _require(snap, "golden_model", "golden_manifest")
+    if missing:
+        return False, missing
+    record, problem = _golden_run(snap)
+    if record is None:
+        return False, problem
+    problems = [p for p in (_run_problem(snap, record.id, "golden"),) if p]
+    if not record.ok:
+        problems.append(f"golden run {record.id} failed: {record.results.get('tests')}")
+    problems += _manifest_problems(snap, texts["golden_manifest"])
+    count = len(_result_rows(record, "functions"))
+    return _verdict(
+        problems, f"golden run {record.id} passed and is fresh; {count} functions with vectors"
+    )
+
+
+def isa_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the ISA table and that every instruction names a defined block."""
+    texts, missing = _require(snap, "isa", "arch_spec")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "isa")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["isa"], "isa")
+    blocks = _defined_blocks(snap)
+    problems = [
+        f"{row['Mnemonic']}: {row['Block']} is not in the Block table"
+        for row in rows
+        if row["Block"] not in blocks
+    ]
+    used = len(_ids_in(rows, "Block", "BLK"))
+    return _verdict(problems, f"{len(rows)} instructions on {used} blocks")
+
+
+def _stage2_documents(snap: Snapshot) -> tuple[str, ...]:
+    """Return the stage-2 documents present in the snapshot."""
+    return tuple(
+        p for p in snap.layout.documents() if p.startswith(STAGE2_ROOT) and p in snap.files
+    )
+
+
+def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the architecture spec: its tables, the selected point, every BLK- defined."""
+    texts, missing = _require(snap, "arch_spec", "design_space")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "arch_spec")
+    if errors:
+        return False, errors
+    problems = []
+    point = _selected_point(snap)
+    if point is None or point not in ids.find_ids(texts["arch_spec"], ("DP",)):
+        problems.append(
+            f"architecture-spec.md must name the selected design point ({point or 'none selected'})"
+        )
+    blocks = _defined_blocks(snap)
+    for path in _stage2_documents(snap):
+        tables = iter_tables(snap.files[path])
+        cells = (cell for table in tables for row in table.rows for cell in row)
+        unknown = sorted({ref for cell in cells for ref in ids.find_ids(cell, ("BLK",))} - blocks)
+        if unknown:
+            problems.append(f"{path} cites undefined blocks: {', '.join(unknown)}")
+    return _verdict(problems, f"{len(blocks)} blocks defined; selected point {point} named")
+
+
+def perf_runs_intact(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check every run cited in a stage-2 document: present, right kind, not stale."""
+    needed: dict[str, str | None] = {}
+    for path in _stage2_documents(snap):
+        text = snap.files[path]
+        for kind, run_kind in _RUN_KINDS.items():
+            for row in _rows_of(text, kind):
+                if runs.is_run_id(row["Run"]):
+                    needed[row["Run"]] = run_kind
+        for rid in ids.find_ids(text, ("RUN",)):
+            needed.setdefault(rid, None)
+    problems = [p for rid, kind in needed.items() if (p := _run_problem(snap, rid, kind))]
+    return _verdict(problems, f"{len(needed)} cited runs present and fresh")
+
+
+def allocation_complete(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the allocation report: Must requirements carried, ``allocation.md`` current.
+
+    Verification-plan coverage is ``verification_planned``'s job at G4, so a
+    verification plan drafted before G3 is recorded never fails this check.
+    """
+    _, missing = _require(snap, "srs")
+    if missing:
+        return False, missing
+    report = allocation.build(snap.files, snap.layout)
+    problems = list(allocation.allocation_problems(report))
+    path = snap.layout.allocation
+    written = snap.files.get(path)
+    if written is None:
+        problems.append(f"{path} is missing; run `npu-trace allocation --write`")
+    elif not allocation.is_current(written, report):
+        problems.append(f"{path} is stale; run `npu-trace allocation --write`")
+    others = report.unallocated_other
+    warning = f"; warning: not yet carried: {', '.join(others)}" if others else ""
+    return _verdict(problems, f"{len(report.rows)} requirements allocated; {path} current{warning}")
+
+
+# --------------------------------------------------------------------------
+# G4 checks
+# --------------------------------------------------------------------------
+
+
+def _names(text: str, kind: str, column: str) -> set[str]:
+    """Return the values of one column of a table kind."""
+    return {row[column] for row in _rows_of(text, kind)}
+
+
+def microarch_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check sub-blocks and ports: every block has both; clocks and domains exist."""
+    keys = ("microarch_spec", "arch_spec", "clock_reset", "power_intent")
+    texts, missing = _require(snap, *keys)
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "microarch_spec")
+    if errors:
+        return False, errors
+    subs = _rows_of(texts["microarch_spec"], "subblock")
+    ports = _rows_of(texts["microarch_spec"], "port")
+    clocks = _names(texts["clock_reset"], "clock", "Clock")
+    domains = _names(texts["power_intent"], "power_domain", "Domain")
+    blocks = _defined_blocks(snap)
+    problems = [f"{b} has no sub-block row" for b in sorted(blocks - {r["Block"] for r in subs})]
+    problems += [f"{b} has no port" for b in sorted(blocks - {r["Block"] for r in ports})]
+    for row in subs:
+        where = f"{row['Block']} {row['Sub-block']}"
+        if row["Clock"] not in clocks:
+            problems.append(f"{where}: clock {row['Clock']} is not in the Clock table")
+        if row["Power domain"] not in domains:
+            problems.append(
+                f"{where}: domain {row['Power domain']} is not in the Power-domain table"
+            )
+    problems += [
+        f"{row['Block']}.{row['Port']}: clock {row['Clock']} is not in the Clock table"
+        for row in ports
+        if row["Clock"] not in clocks and row["Clock"] != "async"
+    ]
+    unknown = sorted(({r["Block"] for r in subs} | {r["Block"] for r in ports}) - blocks)
+    if unknown:
+        problems.append(f"undefined blocks: {', '.join(unknown)}")
+    return _verdict(
+        problems, f"{len(blocks)} blocks with {len(subs)} sub-blocks and {len(ports)} ports"
+    )
+
+
+def regmap_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the register map and that every register belongs to a defined block."""
+    texts, missing = _require(snap, "register_map", "arch_spec")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "register_map")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["register_map"], "register")
+    unknown = sorted({row["Block"] for row in rows} - _defined_blocks(snap))
+    problems = [f"registers of undefined blocks: {', '.join(unknown)}"] if unknown else []
+    return _verdict(problems, f"{len(rows)} registers, aligned and non-overlapping")
+
+
+def _crossing_gaps(microarch: str, crossings: tuple[Mapping[str, str], ...]) -> list[str]:
+    """List ports clocked by a clock their block does not run on, without a CDC row."""
+    own: dict[str, set[str]] = {}
+    for row in _rows_of(microarch, "subblock"):
+        own.setdefault(row["Block"], set()).add(row["Clock"])
+    gaps = []
+    for port in _rows_of(microarch, "port"):
+        mine = own.get(port["Block"], set())
+        clock = port["Clock"]
+        if clock == "async" or clock in mine or not mine:
+            continue
+        covered = any(
+            c["Block"] == port["Block"]
+            and clock in (c["From clock"], c["To clock"])
+            and bool({c["From clock"], c["To clock"]} & mine)
+            for c in crossings
+        )
+        if not covered:
+            gaps.append(
+                f"{port['Block']}.{port['Port']} on {clock} crosses from "
+                f"{', '.join(sorted(mine))} without a CDC row"
+            )
+    return gaps
+
+
+def clocks_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check clocks, resets and crossings: every port on a foreign clock has a CDC row."""
+    texts, missing = _require(snap, "clock_reset", "microarch_spec", "arch_spec")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "clock_reset")
+    if errors:
+        return False, errors
+    text = texts["clock_reset"]
+    clocks = _names(text, "clock", "Clock")
+    resets = _rows_of(text, "reset")
+    problems = [
+        f"reset {row['Reset']}: clock {row['Clock']} is not in the Clock table"
+        for row in resets
+        if row["Clock"] not in clocks and row["Kind"] != "por"
+    ]
+    crossings = _rows_of(text, "cdc")
+    problems += [
+        f"CDC {row['Signal']}: {row[column]} is not in the Clock table"
+        for row in crossings
+        for column in ("From clock", "To clock")
+        if row[column] not in clocks
+    ]
+    unknown = sorted(
+        _ids_in((*_rows_of(text, "clock"), *resets), "Blocks", "BLK") - _defined_blocks(snap)
+    )
+    if unknown:
+        problems.append(f"undefined blocks: {', '.join(unknown)}")
+    problems += _crossing_gaps(texts["microarch_spec"], crossings)
+    return _verdict(problems, f"{len(clocks)} clocks; {len(crossings)} crossings cover every port")
+
+
+def upf_commands(text: str) -> tuple[tuple[str, ...], ...]:
+    """Split a UPF file into commands (continuations joined, comment lines dropped).
+
+    Args:
+        text: UPF text.
+
+    Returns:
+        One token tuple per command.
+    """
+    joined = text.replace("\\\r\n", " ").replace("\\\n", " ")
+    lines = (line.strip() for line in joined.splitlines())
+    return tuple(tuple(line.split()) for line in lines if line and not line.startswith("#"))
+
+
+def retains_nothing(cell: str) -> bool:
+    """Tell whether a Power-domain Retention cell says nothing is retained.
+
+    Args:
+        cell: Retention text, such as ``none`` or ``None (state reloaded)``.
+
+    Returns:
+        True when the cell starts with the word ``none`` (any case): the
+        domain needs no ``set_retention`` strategy.
+    """
+    return _NONE.match(cell) is not None
+
+
+def _domain_of(command: tuple[str, ...]) -> str | None:
+    """Return the value after ``-domain`` in a UPF command."""
+    if "-domain" in command[:-1]:
+        return command[command.index("-domain") + 1]
+    return None
+
+
+def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check power domains against the S3 power states and the UPF draft."""
+    texts, missing = _require(snap, "power_intent", "upf", "power_states", "arch_spec")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "power_intent")
+    if errors:
+        return False, errors
+    domains = _rows_of(texts["power_intent"], "power_domain")
+    states = _names(texts["power_states"], "power_state", "State")
+    commands = upf_commands(texts["upf"])
+    declared = {c[1] for c in commands if c[0] == "create_power_domain" and len(c) > 1}
+    isolated = {_domain_of(c) for c in commands if c[0] == "set_isolation"}
+    retained = {_domain_of(c) for c in commands if c[0] == "set_retention"}
+    upf = snap.layout.path("upf")
+    problems = []
+    for row in domains:
+        name = row["Domain"]
+        unknown = [s for s in ids.split_refs(row["States"]) if s not in states]
+        if unknown:
+            problems.append(f"{name}: states not in the power-state table: {', '.join(unknown)}")
+        if name not in declared:
+            problems.append(f"{name}: no create_power_domain {name} in {upf}")
+        if row["Switchable"] == "Yes" and name not in isolated:
+            problems.append(f"{name} is switchable but {upf} has no set_isolation -domain {name}")
+        keeps = not retains_nothing(row["Retention"])
+        if row["Switchable"] == "Yes" and keeps and name not in retained:
+            problems.append(f"{name} is switchable but {upf} has no set_retention -domain {name}")
+    unknown_blocks = sorted(_ids_in(domains, "Blocks", "BLK") - _defined_blocks(snap))
+    if unknown_blocks:
+        problems.append(f"undefined blocks: {', '.join(unknown_blocks)}")
+    return _verdict(problems, f"{len(domains)} power domains match the power states and the UPF")
+
+
+def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the block budget: the tree, roots tied to the S3 budget, an area row per block."""
+    texts, missing = _require(snap, "block_budget", "budget", "arch_spec")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "block_budget")
+    if errors:
+        return False, errors
+    rows = budget.rows_from_text(texts["block_budget"])
+    s3 = {(row.block, row.metric): row for row in budget.rows_from_text(texts["budget"])}
+    problems = []
+    for row in (r for r in rows if r.parent.strip() in _ROOTS):
+        match = s3.get((row.block, row.metric))
+        value = validators.parse_value(row.budget)
+        limit = validators.parse_value(match.budget) if match else None
+        if match is None:
+            problems.append(f"root '{row.block}' ({row.metric}) is not a row of the S3 PPA budget")
+        elif match.unit != row.unit:
+            problems.append(
+                f"root '{row.block}' ({row.metric}): unit {row.unit} differs from S3 {match.unit}"
+            )
+        elif value is not None and limit is not None and value > limit:
+            problems.append(
+                f"root '{row.block}' ({row.metric}) {value:g} exceeds the S3 budget {limit:g}"
+            )
+    with_area = {row.block for row in rows if row.metric.lower() in _AREA_METRICS}
+    lacking = sorted(_defined_blocks(snap) - with_area)
+    if lacking:
+        problems.append(
+            f"blocks without an 'Area (pilot)' or 'Area (production)' row: {', '.join(lacking)}"
+        )
+    return _verdict(problems, f"{len(rows)} block-budget rows close and tie to the S3 budget")
+
+
+def verification_planned(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the verification plan: every block and testable Must requirement covered.
+
+    Testable means every SRS verification method but ``Analysis``: ``Test``,
+    ``Simulation``, ``Demonstration`` and ``Inspection`` (:data:`allocation.TESTABLE`).
+    """
+    texts, missing = _require(snap, "verification_plan", "arch_spec", "srs")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "verification_plan")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["verification_plan"], "vp")
+    report = allocation.build(snap.files, snap.layout)
+    problems = []
+    if report.unverified:
+        problems.append(
+            f"testable Must requirements without a VP row: {', '.join(report.unverified)}"
+        )
+    if report.blocks_without_vp:
+        problems.append(f"blocks without a VP row: {', '.join(report.blocks_without_vp)}")
+    unknown = sorted({row["Block"] for row in rows} - _defined_blocks(snap))
+    if unknown:
+        problems.append(f"undefined blocks: {', '.join(unknown)}")
+    dangling = sorted(_ids_in(rows, "Req", "REQ") - {row["ID"] for row in _srs_rows(snap)})
+    if dangling:
+        problems.append(f"requirements not in the SRS: {', '.join(dangling)}")
+    return _verdict(
+        problems, f"{len(rows)} verification items cover every block and testable Must requirement"
+    )
+
+
+def dft_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the DFT plan: scan and JTAG rows for a shuttle or commercial pilot."""
+    texts, missing = _require(snap, "dft_plan")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "dft_plan")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["dft_plan"], "dft")
+    pilot = _pilot(snap)
+    items = " ".join(row["Item"] for row in rows)
+    problems = []
+    if pilot in _SHUTTLE_PILOTS:
+        problems += [
+            f"a {pilot} pilot needs a {word} row"
+            for word in ("scan", "JTAG")
+            if not re.search(rf"\b{word}\b", items, re.IGNORECASE)
+        ]
+    blocks = _defined_blocks(snap)
+    unknown = sorted(_ids_in(rows, "Blocks", "BLK") - blocks)
+    if blocks and unknown:
+        problems.append(f"undefined blocks: {', '.join(unknown)}")
+    return _verdict(problems, f"{len(rows)} DFT items for a {pilot} pilot")
+
+
+#: ``(name, words an Item may contain, units allowed)`` of the required PD items.
+_PD_ITEMS = (
+    ("Die area", ("die area",), ("mm2", "mm²")),
+    ("Utilisation", ("utilisation", "utilization"), ("%",)),
+    ("Clock", ("clock",), ("MHz",)),
+)
+
+
+def pd_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check the PD plan: required items, the block areas fit, the tile holds the die."""
+    texts, missing = _require(snap, "pd_plan", "block_budget")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "pd_plan")
+    if errors:
+        return False, errors
+    rows = _rows_of(texts["pd_plan"], "pd")
+    problems = []
+    values: dict[str, float] = {}
+    for name, words, units in _PD_ITEMS:
+        row = next((r for r in rows if any(w in r["Item"].lower() for w in words)), None)
+        number = validators.parse_value(row["Value"]) if row else None
+        if row is None:
+            problems.append(f"no '{name}' row")
+        elif row["Unit"].strip() not in units or number is None:
+            problems.append(f"'{row['Item']}' must be a number in {units[0]}")
+        else:
+            values[name] = number
+    if "Die area" in values and "Utilisation" in values:
+        problems += _area_fit(
+            snap, texts["block_budget"], values["Die area"], values["Utilisation"]
+        )
+    return _verdict(problems, f"die {values.get('Die area', 0):g} mm2 holds the block areas")
+
+
+def _area_mm2(value: str, unit: str) -> float | None:
+    """Convert an area to mm², or None for an unknown unit or a non-number."""
+    number = validators.parse_value(value)
+    factor = _AREA_UNITS.get(unit.strip())
+    return number * factor if number is not None and factor is not None else None
+
+
+def _tile_limit(pdk: str, tile: Any) -> float | None:
+    """Return the die area a fixed tile allows, or None in estimate mode."""
+    if not isinstance(tile, dict) or tile.get("mode") != "fixed":
+        return None
+    if "area_mm2" in tile:
+        return _numeric(tile["area_mm2"])
+    return tiles.area_mm2(pdk, str(tile.get("tiles", "")))
+
+
+def _area_fit(snap: Snapshot, block_budget: str, die: float, utilisation: float) -> list[str]:
+    """Check that the block-area leaves fit the die and the die fits a fixed tile."""
+    metric = _area_metric(snap).lower()
+    rows = [row for row in budget.rows_from_text(block_budget) if row.metric.lower() == metric]
+    parents = {row.parent for row in rows}
+    areas = [(row, _area_mm2(row.budget, row.unit)) for row in rows if row.block not in parents]
+    problems = [
+        f"{row.block}: area unit '{row.unit}' is not mm2 or um2" for row, a in areas if a is None
+    ]
+    total = sum(a for _, a in areas if a is not None)
+    usable = die * utilisation / 100
+    if total > usable + 1e-9:
+        problems.append(
+            f"block areas sum to {total:.4g} mm2 > die {die:g} mm2 x {utilisation:g} % "
+            f"= {usable:.4g} mm2"
+        )
+    state = state_data(snap.files)
+    limit = _tile_limit(str(state.get("pdk", "")), state.get("tile"))
+    if limit is not None and die > limit * (1 + 1e-9):
+        problems.append(f"die area {die:g} mm2 exceeds the fixed tile's {limit:.4g} mm2")
+    return problems
+
+
+# --------------------------------------------------------------------------
 # Registry
 # --------------------------------------------------------------------------
 
 _TRACE_READS = ("mrd", "prd", "srs", "spec", *(key for key, _ in _REQ_SATELLITES), "traceability")
+_STAGE2_DOCS = tuple(a.key for a in layout.LAYOUTS[2].artifacts if a.path.startswith(STAGE2_ROOT))
+_ALLOCATION_READS = (
+    "srs",
+    "arch_spec",
+    "numerics",
+    "isa",
+    "performance_model",
+    "verification_plan",
+    "allocation",
+)
 
 REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
     {
@@ -645,6 +1901,66 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
                 ("business_case", "scorecard"),
                 advisory=True,
             ),
+            # Phase 2: G3 (S4) and G4 (S5)
+            CheckSpec(
+                "sota_survey_valid", sota_survey_valid, ("sota_survey", "state", "competitors")
+            ),
+            CheckSpec(
+                "selection_valid",
+                selection_valid,
+                ("arch_selection", "sota_survey", "design_space", "srs"),
+            ),
+            CheckSpec(
+                "workload_analysis_valid",
+                workload_analysis_valid,
+                ("workload_analysis", "workloads", "perf_model"),
+            ),
+            CheckSpec("roofline_valid", roofline_valid, ("roofline", "design_space")),
+            CheckSpec("design_space_valid", design_space_valid, ("design_space",)),
+            CheckSpec(
+                "kpis_met",
+                kpis_met,
+                (
+                    "performance_model",
+                    "design_space",
+                    "srs",
+                    "workload_analysis",
+                    "numerics",
+                    "isa",
+                ),
+            ),
+            CheckSpec("numerics_valid", numerics_valid, ("numerics", "golden_model")),
+            CheckSpec(
+                "golden_model_verified", golden_model_verified, ("golden_model", "golden_manifest")
+            ),
+            CheckSpec("isa_valid", isa_valid, ("isa", "arch_spec")),
+            CheckSpec("arch_spec_valid", arch_spec_valid, ("arch_spec", "design_space")),
+            CheckSpec("perf_runs_intact", perf_runs_intact, _STAGE2_DOCS),
+            CheckSpec("allocation_complete", allocation_complete, _ALLOCATION_READS),
+            CheckSpec(
+                "microarch_valid",
+                microarch_valid,
+                ("microarch_spec", "arch_spec", "clock_reset", "power_intent"),
+            ),
+            CheckSpec("regmap_valid", regmap_valid, ("register_map", "arch_spec")),
+            CheckSpec("clocks_valid", clocks_valid, ("clock_reset", "microarch_spec", "arch_spec")),
+            CheckSpec(
+                "power_intent_valid",
+                power_intent_valid,
+                ("power_intent", "upf", "power_states", "arch_spec"),
+            ),
+            CheckSpec(
+                "block_budget_valid",
+                block_budget_valid,
+                ("block_budget", "budget", "arch_spec", "state"),
+            ),
+            CheckSpec(
+                "verification_planned",
+                verification_planned,
+                ("verification_plan", "arch_spec", "srs"),
+            ),
+            CheckSpec("dft_plan_valid", dft_plan_valid, ("dft_plan", "arch_spec", "state")),
+            CheckSpec("pd_plan_valid", pd_plan_valid, ("pd_plan", "block_budget", "state")),
         )
     }
 )

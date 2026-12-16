@@ -7,9 +7,34 @@ import json
 import pytest
 
 from npu_harness import checks, schema
-from npu_harness.layout import TRACEABILITY_PATH
+from npu_harness.layout import STAGE2_ROOT, TRACEABILITY_PATH
 
 G0 = (".npu/state.json", "CLAUDE.md", "config/toolchain.lock")
+PHASE2_CHECKS = frozenset(
+    {
+        "sota_survey_valid",
+        "selection_valid",
+        "workload_analysis_valid",
+        "roofline_valid",
+        "design_space_valid",
+        "kpis_met",
+        "numerics_valid",
+        "golden_model_verified",
+        "isa_valid",
+        "arch_spec_valid",
+        "perf_runs_intact",
+        "allocation_complete",
+        "microarch_valid",
+        "regmap_valid",
+        "clocks_valid",
+        "power_intent_valid",
+        "block_budget_valid",
+        "verification_planned",
+        "dft_plan_valid",
+        "pd_plan_valid",
+    }
+)
+PHASE1_CHECKS = {cid: spec for cid, spec in checks.REGISTRY.items() if cid not in PHASE2_CHECKS}
 
 
 @pytest.fixture
@@ -18,27 +43,31 @@ def snap(good_project, plugin_root):
 
 
 def test_registry_has_every_contract_check():
-    assert set(checks.REGISTRY) == {
-        "artifacts_exist",
-        "state_valid",
-        "toolchain_lock",
-        "ideas_valid",
-        "workloads_valid",
-        "mrd_valid",
-        "mrd_differentiators",
-        "competitors_valid",
-        "scorecard_valid",
-        "prd_valid",
-        "srs_valid",
-        "spec_valid",
-        "budget_valid",
-        "trace_complete",
-        "frozen_intact",
-        "no_placeholders",
-        "business_case_refreshed",
-        "docs_versioned",
-        "automotive_requirements",
-    }
+    assert (
+        set(checks.REGISTRY)
+        == {
+            "artifacts_exist",
+            "state_valid",
+            "toolchain_lock",
+            "ideas_valid",
+            "workloads_valid",
+            "mrd_valid",
+            "mrd_differentiators",
+            "competitors_valid",
+            "scorecard_valid",
+            "prd_valid",
+            "srs_valid",
+            "spec_valid",
+            "budget_valid",
+            "trace_complete",
+            "frozen_intact",
+            "no_placeholders",
+            "business_case_refreshed",
+            "docs_versioned",
+            "automotive_requirements",
+        }
+        | PHASE2_CHECKS
+    )
     assert all(spec.id == cid for cid, spec in checks.REGISTRY.items())
     assert [cid for cid, spec in checks.REGISTRY.items() if spec.advisory] == [
         "business_case_refreshed"
@@ -46,7 +75,9 @@ def test_registry_has_every_contract_check():
 
 
 def test_every_check_passes_on_the_good_fixture(snap):
-    for cid, spec in checks.REGISTRY.items():
+    # The Phase 1 fixture has no stage-2 documents; tests/unit/test_checks_phase2.py
+    # runs the Phase 2 checks on a built stage-2 project.
+    for cid, spec in PHASE1_CHECKS.items():
         passed, detail = spec.func(snap, G0 if cid == "artifacts_exist" else tuple(snap.files))
         # The fixture's S2 refresh predates the brief-link rule: an advisory miss.
         assert passed or spec.advisory, f"{cid}: {detail}"
@@ -524,10 +555,15 @@ def test_layout2_snapshot_reads_product_research_paths(snap_v2):
     assert snap_v2.layout.version == 2
     assert "docs/product-research/concept/mrd.md" in snap_v2.files
     assert "docs/business/mrd.md" not in snap_v2.files
-    for cid, spec in checks.REGISTRY.items():
+    for cid, spec in PHASE1_CHECKS.items():
         artifacts = G0 if cid == "artifacts_exist" else tuple(snap_v2.files)
         passed, detail = spec.func(snap_v2, artifacts)
         assert passed or spec.advisory, f"{cid}: {detail}"
+
+
+def phase1_versioned(snap):
+    """Return the versioned documents outside the stage-2 root, in layout order."""
+    return tuple(p for p in snap.layout.versioned_documents() if not p.startswith(STAGE2_ROOT))
 
 
 def test_docs_versioned(snap, snap_v2):
@@ -535,7 +571,7 @@ def test_docs_versioned(snap, snap_v2):
         True,
         "layout 1: documents carry no control table",
     )
-    docs = snap_v2.layout.versioned_documents()
+    docs = phase1_versioned(snap_v2)
     assert checks.docs_versioned(snap_v2, docs) == (
         True,
         f"{len(docs)} documents have a control table and revision history",
@@ -574,7 +610,7 @@ def test_docs_versioned_always_includes_the_risk_register(snap_v2):
 
 def test_versioned_present_lists_every_versioned_document_on_disk(snap_v2, snap):
     present = checks.versioned_present(snap_v2)
-    assert present == snap_v2.layout.versioned_documents()
+    assert present == phase1_versioned(snap_v2)
     fewer = checks.with_files(snap_v2, {present[0]: None})
     assert checks.versioned_present(fewer) == present[1:]
     assert checks.versioned_present(snap) == ()

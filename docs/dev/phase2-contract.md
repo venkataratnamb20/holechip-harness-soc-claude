@@ -1,0 +1,509 @@
+# Phase 2 build contract: architecture and plan (S4–S5, G3–G4)
+
+This file fixes the interfaces every Phase 2 component must follow, so skills, commands, subagents, hooks, CLIs and the MCP server written in parallel fit together. It extends [phase1-contract.md](phase1-contract.md): everything Phase 1 defines (state, gate records, CLIs, versioning, evidence tags, the guard, `npu-gate ci`) applies unchanged unless this file says otherwise. If something here conflicts with [PLAN.md](../PLAN.md), this file wins for Phase 2.
+
+Main stage 2 (architecture and plan) covers two sub-stages and two gates:
+
+| Sub-stage | Command | Lead subagent | Accountable | Exit gate |
+| --- | --- | --- | --- | --- |
+| S4 Architecture & performance model | `/npu:arch` | `chief-architect` | `chief-architect` | G3 Architecture review |
+| S5 Micro-architecture | `/npu:uarch` | `rtl-designer` | `chief-architect` | G4 Micro-architecture review |
+
+S4 is responsible work for `chief-architect`, `architecture-researcher`, `performance-modeler` and `ml-numerics-engineer`, with `compiler-engineer` for the ISA. S5 is led by `rtl-designer`, with `dv-engineer` (verification plan), `dft-engineer` (DFT plan) and `physical-design-engineer` (physical-design plan).
+
+**S4 is research-led.** The architecture is chosen from the state of the art, not invented in isolation, and the choice must be shown to meet the frozen specification:
+
+1. **Research** (`architecture-researcher`, skill `architecture-research`): survey published and shipping NPU and accelerator architectures (papers, open-source designs, datasheets, Hot Chips and ISSCC disclosures) into a sourced Reference-architecture table and a Technique table (`sota-survey.md`), with every source pinned in the source pack (`npu-source`).
+2. **Workloads** (`performance-modeler`): what the SRS workloads demand (`workload-analysis.md`).
+3. **Candidates and selection** (`chief-architect`, skill `architecture-selection`): build at least three candidate architectures from the surveyed references and techniques, map each to design points in `perf/arch.toml`, model them (`npu-perf sweep`), score them in a weighted matrix whose criteria cite `REQ-` IDs (`architecture-selection.md`), and record the choice in an ADR.
+4. **Proof** (`performance-modeler`, `ml-numerics-engineer`, `compiler-engineer`): roofline, KPIs with margin at the selected design point, numerics and golden model, ISA, architecture spec.
+
+Exit criteria (PLAN.md): G3 — the selected architecture comes from a sourced survey and a scored comparison of at least three candidates, and the performance model meets the KPIs on the reference workloads with margin, at prefill **and** decode for a language-model workload; golden model v1 passes its tests. G4 — features final, registers defined, ports frozen, block budgets close, and the verification, DFT and physical-design plans exist.
+
+## 1. Repository layout additions
+
+```text
+lib/npu_harness/runs.py          # run records (perf/runs/*.json): IDs, digests, staleness  [shared, written first]
+lib/npu_harness/perfmodel.py     # analytical performance, power and area engine (pure)
+lib/npu_harness/perfinputs.py    # parse and check perf/model.toml, perf/arch.toml, perf/kpis.toml
+lib/npu_harness/goldenrun.py     # run the golden-model tests and read the vector manifest
+lib/npu_harness/cli_perf.py      # npu-perf
+lib/npu_harness/mcp_perf.py      # npu-perf mcp: the perfmodel MCP server
+lib/npu_harness/allocation.py    # REQ -> BLK/KPI/VP allocation report (npu-trace allocation)
+lib/npu_harness/lint.py          # npu-lint dispatch (hooks 7, 8, 10)
+lib/npu_harness/cli_lint.py      # npu-lint
+scripts/cli/npu-perf  scripts/cli/npu-lint
+.mcp.json                        # adds the "perfmodel" server; .codex-plugin/mcp.json and .cursor-plugin/mcp.json too
+skills/<name>/                   # the Phase 2 skills of section 9
+agents/<name>.md                 # the Phase 2 subagents of section 8
+```
+
+All Python stays standard-library only at runtime (Python ≥ 3.11), functional, Google docstrings, TDD, 100 % line and branch coverage (Phase 1 §11).
+
+## 2. Project artifact layout
+
+Stage-2 paths are the **same in layout 1 and layout 2** (they start with `docs/`, `perf/`, `model/` or `constraints/`, so the layout root does not apply). In layout 2 every Markdown document under `docs/architecture-and-plan/` except the generated `allocation.md` is a **versioned document** (control table and revision history, Phase 1 §2) with document IDs `<PREFIX>-AP-<FILE>` (AREA `AP`). In layout 1 they carry no control table, as in Phase 1.
+
+| Key | Path | Written by (skill or CLI) | Owner | Sub-stage | Machine tables |
+| --- | --- | --- | --- | --- | --- |
+| `perf_model` | `perf/model.toml` | transformer-workload-analysis | performance-modeler | S4 | TOML (§5.2) |
+| `perf_arch` | `perf/arch.toml` | design-space-exploration | performance-modeler | S4 | TOML (§5.3) |
+| `perf_kpis` | `perf/kpis.toml` | design-space-exploration | performance-modeler | S4 | TOML (§5.4) |
+| — | `perf/runs/RUN-<10 hex>.json` | `npu-perf` | performance-modeler | S4 | JSON (§5.1) |
+| `sota_survey` | `docs/architecture-and-plan/architecture/sota-survey.md` | architecture-research | architecture-researcher | S4 | Reference-architecture, Technique |
+| `arch_selection` | `docs/architecture-and-plan/architecture/architecture-selection.md` | architecture-selection | chief-architect | S4 | Selection matrix, Candidate |
+| `workload_analysis` | `docs/architecture-and-plan/architecture/workload-analysis.md` | transformer-workload-analysis | performance-modeler | S4 | Operator |
+| `roofline` | `docs/architecture-and-plan/architecture/roofline.md` | roofline-analysis | performance-modeler | S4 | Roofline |
+| `design_space` | `docs/architecture-and-plan/architecture/design-space.md` | design-space-exploration (+ dataflow-and-array-sizing, memory-hierarchy-sizing) | performance-modeler | S4 | Design-point |
+| `performance_model` | `docs/architecture-and-plan/architecture/performance-model.md` | design-space-exploration | performance-modeler | S4 | KPI |
+| `numerics` | `docs/architecture-and-plan/architecture/numerics.md` | numerics-quantization (+ nonlinear-ops-engine) | ml-numerics-engineer | S4 | Numerics |
+| `isa` | `docs/architecture-and-plan/architecture/isa.md` | npu-isa-design | compiler-engineer | S4 | ISA |
+| `arch_spec` | `docs/architecture-and-plan/architecture/architecture-spec.md` | architecture-spec-writer (+ memory-hierarchy-sizing, noc-and-interconnect) | chief-architect | S4 | Block, Memory, Partition |
+| `golden_model` | `docs/architecture-and-plan/architecture/golden-model.md` | python-golden-model | ml-numerics-engineer | S4 | none; cites the golden `RUN-` |
+| `golden_manifest` | `model/vectors/manifest.toml` | test-vector-generation | ml-numerics-engineer | S4 | TOML (§5.5) |
+| — | `model/<package>/*.py`, `model/tests/test_*.py`, `model/vectors/*.jsonl` | python-golden-model, test-vector-generation | ml-numerics-engineer | S4 | code |
+| `allocation` | `docs/architecture-and-plan/allocation.md` | `npu-trace allocation --write` | chief-architect | S4, S5 | generated |
+| `microarch_spec` | `docs/architecture-and-plan/micro-architecture/microarch-spec.md` | microarch-spec-writer | rtl-designer | S5 | Sub-block, Port |
+| `register_map` | `docs/architecture-and-plan/micro-architecture/register-map.md` | register-map | rtl-designer | S5 | Register |
+| `clock_reset` | `docs/architecture-and-plan/micro-architecture/clock-reset.md` | clock-reset-cdc | rtl-designer | S5 | Clock, Reset, CDC |
+| `power_intent` | `docs/architecture-and-plan/micro-architecture/power-intent.md` | low-power-upf | rtl-designer | S5 | Power-domain |
+| `upf` | `constraints/upf/top.upf` | low-power-upf (`scripts/upf_draft.py`) | rtl-designer | S5 | UPF (§4.2) |
+| `block_budget` | `docs/architecture-and-plan/micro-architecture/block-budget.md` | block-budget | rtl-designer | S5 | Budget (Phase 1 header) |
+| `verification_plan` | `docs/architecture-and-plan/micro-architecture/verification-plan.md` | verification-plan | dv-engineer | S5 | VP |
+| `dft_plan` | `docs/architecture-and-plan/micro-architecture/dft-plan.md` | dft-architecture | dft-engineer | S5 | DFT |
+| `pd_plan` | `docs/architecture-and-plan/micro-architecture/pd-plan.md` | physical-design-plan | physical-design-engineer | S5 | PD |
+| — | `rtl/regs/<block>.rdl` (optional, generated) | register-map (`scripts/regmap.py`) | rtl-designer | S5 | SystemRDL |
+
+`npu_harness.layout` registers every key above (both layouts, same path); `Layout.documents()` includes the stage-2 Markdown documents except `allocation.md`; `Layout.versioned_documents()` adds them in layout 2; `validated_dirs` adds `docs/architecture-and-plan/` in both layouts. `perf/`, `model/` and `constraints/` are fixed project paths like `config/`.
+
+## 3. IDs
+
+New ID kinds (`npu_harness.ids.ID_PATTERNS`), citable and checked like the Phase 1 kinds:
+
+| Prefix | Pattern | Meaning | Defined in |
+| --- | --- | --- | --- |
+| `BLK-<slug>` | `BLK-[a-z0-9]+(?:-[a-z0-9]+)*` | Architecture block | Block table, `architecture-spec.md` |
+| `DP-NN` | `DP-\d{2,}` | Design point | Design-point table, `design-space.md` |
+| `KPI-NN` | `KPI-\d{2,}` | Modelled KPI | KPI table, `performance-model.md` |
+| `VP-NNN` | `VP-\d{3,}` | Verification-plan item | VP table, `verification-plan.md` |
+| `RUN-<10 hex>` | `RUN-[0-9a-f]{10}` | Performance or golden-model run | `perf/runs/RUN-*.json` (a file per ID, like `docs/decisions/ADR-*`) |
+| `REF-<slug>` | `REF-[a-z0-9]+(?:-[a-z0-9]+)*` | Surveyed reference architecture | Reference-architecture table, `sota-survey.md` |
+| `TECH-NN` | `TECH-\d{2,}` | Architecture technique | Technique table, `sota-survey.md` |
+| `CAND-NN` | `CAND-\d{2,}` | Candidate architecture | Candidate table, `architecture-selection.md` |
+
+The allocation chain runs downward from the Phase 1 chain: `REQ → BLK` (Block, Memory, Numerics, ISA rows), `REQ → KPI`, `REQ → VP`, and `BLK → sub-block, port, register, clock, power domain, budget, VP`. Every `Block`/`Blocks` cell holds `BLK-` IDs (comma-separated where plural); every `Req` cell holds `REQ-` IDs. A prose citation of a `BLK-`, `DP-`, `KPI-`, `VP-` or `RUN-` ID that does not exist is a `dangling-reference` warning (Phase 1 §4 "Cited IDs"); a `RUN-` ID is defined when `perf/runs/<ID>.json` exists.
+
+The evidence lint (Phase 1 §4) counts a number as evidenced when its line carries a tag or cites a trace ID; the new kinds count as trace IDs. In stage-2 documents a `RUN-` ID is evidence: numbers produced by `npu-perf` cite their run.
+
+## 4. Machine tables (exact headers, exact column order)
+
+Phase 1 §4 rules apply: exact headers, several tables of one kind concatenated, no placeholders, `n/a` or `—` for an empty optional value, quoted text exempt. "Number" means a plain decimal (thousands separators allowed). Tolerances below are relative unless stated.
+
+### 4.1 S4 tables
+
+**Reference-architecture table** (sota-survey.md)
+`| ID | Architecture | Organisation | Year | Kind | Dataflow | Compute | Precision | On-chip memory | Non-GEMM support | Peak TOPS | TOPS/W | Process | Source | Confidence |`
+- ID: `REF-<slug>`, unique. Year: four digits, not after the year of the state's `as_of` when it is set. Kind: `ASIC`, `IP`, `open-source`, `research` or `FPGA`. Dataflow: a Design-point dataflow (`weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar`, `other`).
+- Compute (for example `16x16 systolic, 256 INT8 MACs`), Precision, On-chip memory and Non-GEMM support (for example `softmax and LayerNorm in hardware` or `none documented`) are text; Peak TOPS and TOPS/W are numbers or `n/a` (never 0 for unknown); Process is text or `n/a`.
+- Source: a URL or `[S#]` tag listed under `## Sources`, required. Confidence: `High`, `Medium` or `Low`.
+- At least `min_references` rows (G3 param, default 6) and at least two distinct Dataflow values.
+- **S2 competitor coverage.** Every `COMP-` ID of the S2 Competitor table (`competitors.md`) is cited in sota-survey.md: in any cell of a REF row (its Source cell or a text cell such as Compute), or in a `## Competitor coverage` section on a line that also says what is known of its architecture or why it is a gap (at least three words besides IDs and tags). The section cites the S2 row IDs and adds no number without a tag.
+- **Pinned sources.** A REF row is pinned when one of its sources (a URL in the Source cell, or the `## Sources` entry of an `[S#]` tag it cites, indented continuation lines included) names a source-pack entry of `docs/research/sources/sources.toml` (its `name`) or links its `url` or `final_url`. A REF row whose sources hold URLs and none of them is pinned is reported as a warning, never a failure; a source without a URL (a project file) is neither.
+
+**Technique table** (sota-survey.md)
+`| ID | Technique | Category | Benefit | Cost | Evidence | Refs |`
+- ID: `TECH-NN`, unique. Category: `dataflow`, `numerics`, `sparsity`, `memory`, `non-gemm`, `interconnect`, `scheduling`, `power` or `other`. Evidence: URL or `[S#]`. Refs: one or more `REF-` IDs defined in the Reference-architecture table. At least one row.
+
+**Selection matrix** (architecture-selection.md)
+`| Selection criterion | Weight | Req | <CAND-NN columns…> |`
+- Found by the header prefix `Selection criterion | Weight | Req` (like the Phase 1 scorecard); every further column is a `CAND-` ID of the Candidate table, and every candidate has a column.
+- Weight: decimals summing to 1.00 ± 0.01. Req: one or more `REQ-` IDs (each criterion traces to the specification). Scores: numbers 0–10.
+- The document also holds a `## Weighted totals` section.
+
+**Candidate table** (architecture-selection.md)
+`| ID | Candidate | Based on | Techniques | Design points | Score | Decision | Rationale |`
+- ID: `CAND-NN`, unique. Based on: one or more `REF-` IDs. Techniques: `TECH-` IDs or `—`. Design points: one or more `DP-` IDs defined in design-space.md. Score: the candidate's weighted total from the Selection matrix (within 0.05). Decision: `Selected`, `Fallback` or `Rejected`; exactly one `Selected`. At least `min_candidates` rows (G3 param, default 3).
+- The selected candidate has the highest score (ties allowed) and its Design points include the design point marked `Selected: Yes` in design-space.md (the `Pilot` point need not be listed). Rationale: text; a rejected candidate names the criterion or KPI it misses.
+
+**Operator table** (workload-analysis.md)
+`| Workload | Phase | Operator | GOP | MB | Intensity | Run |`
+- Workload: a `WL-` ID from the workload catalogue. Phase: `prefill`, `decode` or `single`. Operator: free text (for example `QKV projection`, `attention`, `softmax`, `FFN`, `norm`, `activation`, `RoPE`, `LM head`, `total`).
+- GOP (giga-operations; one MAC is two operations), MB (megabytes moved to and from external memory) and Intensity (operations per byte = GOP × 1000 / MB; `—` when MB is 0) are numbers; Intensity must agree with GOP and MB within 1 %.
+- Run: one `RUN-` ID of kind `workload`. Every row must equal the run's row with the same Workload, Phase and Operator (GOP, MB, Intensity within 1 %).
+- Decode rows are per generated token at the mean context length `seq_in + seq_out / 2`; prefill rows cover the whole prompt.
+
+**Roofline table** (roofline.md)
+`| Point | Workload | Phase | Peak GOPS | DRAM GB/s | Intensity | Attainable GOPS | Bound | Run |`
+- Point: a `DP-` ID. Bound: `compute` or `memory`.
+- Arithmetic: `Attainable = min(Peak × utilisation, Intensity × DRAM GB/s)` with the point's own utilisation (its `utilization` override, else `[tech]`); the validator checks `Attainable ≤ Peak` and `Bound` = `memory` exactly when `Intensity × DRAM GB/s < Peak × utilisation`, taking the utilisation the run records for that point (`points[].utilization`) and, for older runs without it, the run's `utilization`. All numbers equal the cited `sweep` run within 1 %.
+
+**Design-point table** (design-space.md)
+`| ID | Dataflow | MACs | Clock (MHz) | SRAM (KB) | DRAM (GB/s) | Precision | Peak (TOPS) | Area (mm2) | Power (W) | Selected | Run |`
+- ID: `DP-NN`, unique. Dataflow: `weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar` or `other`. MACs: integer ≥ 1. Precision: free text such as `INT8`, `W4A8`, `FP16`.
+- Selected: `Yes`, `No` or `Pilot`. Exactly one `Yes` per document: the production point. At most one `Pilot`: the point the shuttle or FPGA pilot builds (often evaluated with its own files such as `perf/pilot/*.toml` and so cited with its own `sweep` run). At least **three** design points (a design-space exploration compares options).
+- Numbers equal the cited `sweep` run's point within 1 %; the `Yes` point and the `Pilot` point must each be `feasible` in the run they cite.
+
+**KPI table** (performance-model.md)
+`| ID | KPI | Req | Workload | Phase | Target | Model | Unit | Margin (%) | Verdict | Run |`
+- ID: `KPI-NN`, unique. Req: one or more `REQ-` IDs. Workload: `WL-` ID (or `—` for a point-level KPI such as area). Phase: `prefill`, `decode`, `single` or `—`.
+- Target: a comparator and a number, `>= 20` or `<= 1.5` (`≥`/`≤` accepted, `T > 0`), or an exact value `= 16` (`== 16` accepted, `X ≥ 0`) for a requirement that fixes a value. Model: number. Margin: `(Model / T − 1) × 100` for `>=`, `(1 − Model / T) × 100` for `<=`; for `= X` it is 0 when `|Model − X| ≤ 0.5 %` of `|X|` (≤ 1e-9 when X is 0), else the negative miss `−100 × |Model − X| / |X|` (−100 when X is 0). The stated Margin agrees with the one recomputed from Target and Model within 0.5 percentage points or 0.1 % of the margin's magnitude, whichever is larger (`npu-perf` prints four significant digits, so pasted rows validate). Verdict: `Pass` when Margin ≥ 0, else `Fail`.
+- Run: a `kpi` run whose `point` is the `Yes` design point or the `Pilot` design point; a table may cite several `kpi` runs (for example the production run and the pilot run). Rows equal their run's rows by ID (Model within 1 %, Verdict equal).
+
+**Numerics table** (numerics.md)
+`| Op | Weights | Activations | Accumulator | Output | Method | Max error | Metric | Golden | Req |`
+- Op: free text (`GEMM`, `softmax`, `RMSNorm`, `LayerNorm`, `GELU`, `SiLU`, `RoPE`, …). Weights, Activations, Accumulator, Output: a format such as `INT4`, `INT8`, `INT16`, `INT32`, `INT64`, `UINT16`, `UINT32`, `FP8-E4M3`, `FP8-E5M2`, `FP16`, `BF16`, `FP32`, `MXFP4`, `MXINT8`, `UINT8`, or `—`.
+- Max error: number ≥ 0 (the bound the hardware promises). Metric: `abs`, `rel`, `lsb` or `ulp`. Golden: the dotted name of the golden-model function (`npu_golden.softmax.softmax_i8`). Req: `REQ-` IDs.
+
+**ISA table** (isa.md)
+`| Opcode | Mnemonic | Format | Operands | Operation | Block | Req |`
+- Opcode: hex `0x…`, unique. Mnemonic: unique, `[A-Z][A-Z0-9_.]*`. Format: free text (`R`, `descriptor`, `CSR`). Block: one `BLK-` ID defined in the Block table. Req: `REQ-` IDs or `—`.
+- For a SoC without its own instruction set, the table lists the programming model's commands or descriptors (Format `descriptor`).
+
+**Block table** (architecture-spec.md)
+`| ID | Block | Function | Interfaces | Req |`
+- ID: `BLK-<slug>`, unique. Req: one or more `REQ-` IDs.
+
+**Memory table** (architecture-spec.md)
+`| Level | Block | Size (KB) | Bandwidth (GB/s) | Holds | Req |`
+- Level: free text (`L0`, `L1`, `L2`, `DRAM`, `host`). Block: a `BLK-` ID or `—` for off-chip memory. Size and Bandwidth: numbers. Req: `REQ-` IDs.
+
+**Partition table** (architecture-spec.md)
+`| Function | Partition | Block | Rationale |`
+- Partition: `HW`, `FW`, `SW` or `Host`. Block: a `BLK-` ID or `—`.
+
+architecture-spec.md must also name the selected design point (`DP-NN`) in prose; it must equal the `Yes` row of design-space.md.
+
+### 4.2 S5 tables
+
+**Sub-block table** (microarch-spec.md)
+`| Block | Sub-block | Function | Clock | Power domain | Req |`
+- Block: a `BLK-` ID. Clock: a name from the Clock table. Power domain: a name from the Power-domain table. Every `BLK-` of the Block table has at least one sub-block row.
+
+**Port table** (microarch-spec.md)
+`| Block | Port | Direction | Width | Protocol | Clock | Description |`
+- Direction: `in`, `out` or `inout`. Width: integer ≥ 1. Clock: a Clock-table name or `async`. Port names unique per block. Every `BLK-` has at least one port.
+
+**Register table** (register-map.md)
+`| Block | Register | Offset | Width | Access | Reset | Fields | Description |`
+- Offset: hex `0x…`, aligned to Width / 8, no two registers of one block overlapping. Width: `8`, `16`, `32` or `64`. Access: `RO`, `RW`, `WO`, `RW1C`, `RW1S` or `RC`. Reset: hex or decimal that fits in Width. Fields: `NAME[msb:lsb]` or `NAME[bit]` items separated by `;`, inside the width and not overlapping. Register names unique per block.
+
+**Clock table** (clock-reset.md)
+`| Clock | Source | Frequency (MHz) | Blocks | Req |` — Clock names unique; Frequency a number > 0; Blocks `BLK-` IDs; Req `REQ-` IDs or `—`.
+
+**Reset table** (clock-reset.md)
+`| Reset | Kind | Source | Clock | Blocks |` — Kind: `async-assert-sync-deassert`, `sync`, `async` or `por`; Clock: a Clock-table name (the clock the release is synchronised to) or `—` for `por`.
+
+**CDC table** (clock-reset.md)
+`| From clock | To clock | Signal | Synchronizer | Block |` — clocks from the Clock table and different; Synchronizer: `2-flop`, `pulse`, `handshake`, `async-fifo`, `gray` or `other`; Block: a `BLK-` ID. Every port whose Clock differs from its block's sub-block clocks needs a CDC row for that block and pair of clocks.
+
+**Power-domain table** (power-intent.md)
+`| Domain | Supply | Voltage (V) | States | Switchable | Isolation | Retention | Blocks | Req |`
+- Domain names unique. States: names from the Phase 1 power-state table, comma-separated. Switchable: `Yes` or `No`; a switchable domain needs Isolation and Retention other than `—` (write `none` with a reason when nothing is retained, for example `none (state reloaded by firmware)`).
+- power-intent.md describes the production die.
+
+**UPF** (`constraints/upf/top.upf`, the production die): one `create_power_domain <Domain>` line per Power-domain row; each switchable domain is named by a `set_isolation` command (`-domain <Domain>`), and by a `set_retention` command unless its Retention starts with the word `none` (any case). Lines starting with `#` are comments. An optional `constraints/upf/pilot.upf` holds the pilot die's power intent: `npu-lint` checks it on its own (no domain created twice, every `-domain` names a domain the file creates), not against the Power-domain table, and no gate reads it.
+
+**Budget table** (block-budget.md): the Phase 1 Budget header and rules (`| Block | Metric | Budget | Unit | Margin | Parent | Req |`, children sum ≤ parent − margin). Leaf and intermediate rows name `BLK-` IDs in Block; each root row's Block and Metric equal a row of the S3 PPA budget and its Budget is ≤ that row's budget. Every `BLK-` has an `Area (pilot)` or an `Area (production)` row (either scope, so a production-only block needs no zero pilot row).
+
+**VP table** (verification-plan.md)
+`| ID | Feature | Block | Req | Method | Coverage goal | Stage |`
+- ID: `VP-NNN`, unique. Block: a `BLK-` ID. Req: `REQ-` IDs. Method: `simulation`, `formal`, `emulation`, `fpga`, `silicon`, `analysis` or `inspection`. Coverage goal: measurable (Phase 1 SRS rule). Stage: `S6`, `S7`, `S9`, `S11`, `S13` or `S14`.
+
+**DFT table** (dft-plan.md)
+`| Item | Approach | Target | Blocks | Req |` — Target measurable, or `n/a` (or `—`) on a row whose Approach starts with `Deferred` or `Not in pilot` (any case), such as a JTAG TAP the pilot tile has no pins for; Blocks `BLK-` IDs or `all`; Req `REQ-` IDs or `—`. For a shuttle or commercial pilot (`pilot` not `fpga` or `none`) the Items include a scan row and a JTAG row (case-insensitive words `scan` and `JTAG`); a deferred row counts.
+
+**PD table** (pd-plan.md)
+`| Item | Value | Unit | Basis |` — Value a number or a short text; Basis an evidence tag, `ADR-`, `RUN-` or `DP-` ID. Required items (case-insensitive): `Die area` (Unit `mm2`), `Utilisation` (Unit `%`), `Clock` (Unit `MHz`). Die area × Utilisation / 100 ≥ the sum of the `Area (pilot)` (or `Area (production)`) leaf rows of block-budget.md; with a fixed tile (state `tile`) Die area ≤ the tile's die area (`npu_harness.tiles.area_mm2`) or the fixed `area_mm2`.
+
+### 4.3 Machine-table kind names
+
+`reference`, `technique`, `selection` (prefix header), `candidate`, `op`, `roofline`, `design_point`, `kpi`, `numerics`, `isa`, `block`, `memory`, `partition`, `subblock`, `port`, `register`, `clock`, `reset`, `cdc`, `power_domain`, `vp`, `dft`, `pd` (plus Phase 1 `budget` for block-budget.md). They are added to `npu_harness.layout.HEADERS` and `npu_harness.validators.RULES`.
+
+## 5. Performance and golden-model files
+
+### 5.1 Run records (`perf/runs/RUN-<10 hex>.json`)
+
+`lib/npu_harness/runs.py` owns this format.
+
+```json
+{
+  "schema_version": 1,
+  "id": "RUN-3fa9c2d1e0",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "1",
+  "created": "2026-12-16T10:00:00Z",
+  "inputs": {"perf/model.toml": "<sha256>", "perf/arch.toml": "<sha256>"},
+  "params": {},
+  "ok": true,
+  "results": {}
+}
+```
+
+- `kind`: `workload`, `sweep`, `kpi`, `golden` or `import`. `inputs`: project-relative POSIX path → SHA-256 of every file the run read. `params`: options that change the result.
+- The ID is `RUN-` + the first 10 hex digits of the SHA-256 of the canonical JSON (sorted keys, no spaces) of `{"kind", "engine", "engine_version", "inputs", "params"}`. Same inputs, same ID: re-running overwrites the record.
+- A record is **stale** when any input's current SHA-256 differs from the recorded one or the file is gone. A stale run is not evidence.
+- `results` by kind:
+  - `workload`: `{"rows": [{"workload", "phase", "operator", "gop", "mb", "intensity"}], "totals": [{"workload", "phase", "gop", "mb", "intensity", "tokens"}]}` (`intensity` is null when `mb` is 0; one `total` row per workload and phase is also listed in `rows` with operator `total`).
+  - `sweep`: `{"utilization": 0.7, "points": [{"id", "dataflow", "macs", "clock_mhz", "sram_kb", "dram_gbps", "precision", "ops_per_mac", "utilization", "regulator_efficiency", "peak_tops", "area_mm2", "power_w", "feasible", "objective"}], "roofline": [{"point", "workload", "phase", "peak_gops", "dram_gbps", "intensity", "attainable_gops", "bound", "metrics": {…}}], "objective": {"metric", "workload", "goal"}, "best": "DP-NN"}`. The top-level `utilization` is the `[tech]` value; each point's `utilization` is the one it was evaluated with (its override, else `[tech]`). Runs recorded before per-point utilisation existed have no `points[].utilization` and stay valid: the checks then use the top-level value. `points[].regulator_efficiency` is the efficiency the point's power and energy were referred with (absent in older runs, which were all core-rail).
+  - `kpi`: `{"point": "DP-NN", "rows": [{"id", "kpi", "req", "workload", "phase", "target", "model", "unit", "margin_pct", "verdict"}]}`.
+  - `golden`: `{"tests": {"runner", "passed", "failed", "errors", "skipped"}, "functions": [{"op", "function", "vectors", "max_error", "bound", "metric", "file"}]}` (a function with a row-sum check also has `sum_error` and `sum_tolerance`); `ok` is true when tests ran, none failed or errored, at least one passed, every vector file matches its manifest hash, every `max_error ≤ bound` and every `sum_error ≤ sum_tolerance`.
+  - `import`: `{"tool": "<name>", "files": {"<path>": "<sha256>"}, "note": "…"}` for a result produced by an external tool (Timeloop/Accelergy, ZigZag, SCALE-Sim, LLMCompass, ONNXim).
+
+### 5.2 `perf/model.toml` (workloads)
+
+```toml
+[[workload]]
+id = "WL-01"            # a WL- ID from the workload catalogue
+kind = "decoder"        # decoder | encoder | ops
+source = "[S3]"         # required provenance (tag, URL or ID)
+layers = 16
+hidden = 2048
+heads = 32
+kv_heads = 8            # default: heads
+head_dim = 64           # default: hidden / heads
+ffn = 8192
+gated_ffn = true        # SwiGLU-style (3 matrices); false: 2 matrices
+vocab = 128256          # 0: no LM head
+seq_in = 512
+seq_out = 128           # decoder only
+batch = 1
+weight_bits = 4         # bits per weight, > 0 and <= 32; fractional for group-scaled formats (4.5)
+act_bits = 8            # integer 1-32
+kv_bits = 8             # bits per KV value, > 0 and <= 32, may be fractional
+
+[[workload]]
+id = "WL-03"
+kind = "ops"            # explicit operators (CNN, DSP, crypto, any non-transformer load)
+phase = "single"
+source = "[A2]"
+[[workload.op]]
+name = "conv stack"
+gop = 3.9
+mb = 25.0
+```
+
+Decoder phases: `prefill` (whole prompt, causal attention, LM head on the last token) and `decode` (one token at mean context `seq_in + seq_out / 2`, reading every weight and the KV cache once per token). Encoder: one `single` phase over `seq_in` tokens, bidirectional attention, no KV cache. Operators: `QKV projection`, `attention` (scores and value product), `softmax`, `output projection`, `FFN`, `norm`, `activation`, `RoPE`, `LM head`, and `total`. External traffic: weights once per phase pass at `weight_bits`, KV cache reads and writes at `kv_bits`, activations kept on chip.
+
+### 5.3 `perf/arch.toml` (design points and technology)
+
+```toml
+[tech]
+node = "sky130"
+source = "[S4], [A3]"           # required
+area_per_mac_um2 = 1500.0
+area_per_kb_sram_um2 = 8000.0
+area_fixed_mm2 = 0.3            # control, IO, interconnect
+energy_per_op_pj = 1.2
+energy_per_byte_dram_pj = 25.0
+static_power_mw = 5.0
+utilization = 0.7               # achievable fraction of peak compute
+regulator_efficiency = 1.0      # optional, 0 < η <= 1 (default 1): supply-to-core conversion
+
+[objective]
+metric = "decode_tokens_per_s"  # a metric of section 5.6
+workload = "WL-01"
+goal = "max"                    # max | min
+[[objective.constraint]]        # optional, any number
+metric = "area_mm2"
+op = "<="
+value = 2.5
+
+[[point]]
+id = "DP-01"                    # optional; default DP-01, DP-02, … in file order
+dataflow = "weight-stationary"
+macs = 256
+clock_mhz = 50
+sram_kb = 64
+dram_gbps = 0.05
+precision = "INT8"
+ops_per_mac = 2                 # default 2
+# Optional per-point overrides (absent: the [tech] value or each workload's own):
+utilization = 0.55              # > 0 and <= 1
+area_per_mac_um2 = 1400.0       # area_per_kb_sram_um2, area_fixed_mm2, energy_per_op_pj,
+energy_per_op_pj = 1.1          # energy_per_byte_dram_pj, static_power_mw, regulator_efficiency likewise
+extra_area_mm2 = 0.2            # >= 0, added to the point's area (engines, ports, DSPs)
+weight_bits = 4.5               # every workload's weight width at this point (> 0, <= 32)
+kv_bits = 8                     # every workload's KV width at this point (> 0, <= 32)
+
+[sweep]                         # optional grid: every combination, after the explicit points
+dataflow = ["weight-stationary"]
+macs = [64, 128, 256]
+clock_mhz = [50]
+sram_kb = [32, 64]
+dram_gbps = [0.05]
+precision = ["INT8"]
+utilization = [0.5, 0.7]        # any override key may be a grid axis too
+```
+
+Per point: `peak_gops = macs × ops_per_mac × clock_mhz / 1000`; `peak_tops = peak_gops / 1000`; `area_mm2 = (macs × area_per_mac_um2 + sram_kb × area_per_kb_sram_um2) / 1e6 + area_fixed_mm2 + extra_area_mm2`. Per workload phase: `attainable_gops = min(peak_gops × utilization, intensity × dram_gbps)`; time = GOP / attainable; energy = (GOP × 1e9 × energy_per_op_pj + MB × 1e6 × energy_per_byte_dram_pj (pJ) + static power × time) / regulator_efficiency; `power_w` of a point is the highest average power over its workload phases. **Supply-referred power:** the energy constants describe the core rail; `regulator_efficiency` (`[tech]`, default 1, or a point override; `0 < η ≤ 1`) is the efficiency of the conversion from the supply the requirements name (a battery, a module or board rail) to the core rail, and every power and energy metric (`power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`) is divided by it. With the default 1 they stay core-rail. Time and throughput do not change. A point is `feasible` when every objective constraint holds. Every constant in these formulas is the point's override when it gives one, else `[tech]`. A point with `weight_bits` or `kv_bits` analyses every `decoder` and `encoder` workload again at those widths, so its bytes, intensity and roofline differ from the `workload` run's operator rows; `ops` workloads state their bytes and do not change. Sweep grid keys are combined in the order of the point keys above, so a grid without override keys numbers its points as before.
+
+### 5.4 `perf/kpis.toml`
+
+```toml
+point = "DP-03"                 # the selected design point
+[[kpi]]
+id = "KPI-01"
+name = "Decode throughput, 1B chat"
+req = "REQ-PERF-001"            # one or more REQ- IDs, comma-separated
+workload = "WL-01"              # omit for point-level metrics
+phase = "decode"
+metric = "decode_tokens_per_s"
+target = ">= 20"                # ">= T" or "<= T" (T > 0), or "= X" / "== X" (X >= 0) for an exact value
+unit = "tokens/s"               # optional; default from section 5.6
+```
+
+The KPI table renders the target as written (up to 12 significant digits) and the model and margin to four significant digits. An exact target (`= X`) passes with margin 0 when the model is within 0.5 % of X (1e-9 when X is 0) and fails with the negative miss otherwise (§4.1). A pilot evaluated on another node keeps its own `kpis.toml` (for example `perf/pilot/kpis.toml` with `point` set to the `Pilot` design point) and records its own `kpi` run.
+
+### 5.5 Golden model and `model/vectors/manifest.toml`
+
+The golden model lives in `model/` as a Python package (template: `skills/python-golden-model/templates/model/`, package `npu_golden`, standard library only, bit-exact integer arithmetic) with tests in `model/tests/` and vectors in `model/vectors/`.
+
+```toml
+[[vector]]
+op = "softmax"
+function = "npu_golden.softmax.softmax_i8"
+file = "model/vectors/softmax_i8.jsonl"   # one JSON object per line: {"in": …, "out": …}
+sha256 = "<sha256 of the file>"
+count = 256
+max_error = 0.0035                         # measured worst case against the float reference
+bound = 0.004                              # the error bound the function promises
+metric = "abs"                             # abs | rel | lsb | ulp
+sum_error = 0.0234                         # optional: worst |row sum - 1| of a probability output
+sum_tolerance = 0.252                      # optional, with sum_error: the row-sum tolerance it promises
+```
+
+`sum_error` and `sum_tolerance` go together and only on a function whose output rows are probabilities (softmax): a per-element `abs` bound cannot see a row that loses its mass. The template's tolerance is `(n / 2 + 1)` output LSBs at the longest vector row (half an LSB of rounding per output, one of saturation). A golden run fails when `sum_error > sum_tolerance`, and so does `golden_model_verified`. The template's softmax has two widths: `softmax_i8` (UINT8, 1/256 steps) refuses rows over 127 logits and `softmax_i8_u16` (UINT16, 1/65536 steps) rows over 32767, because an output LSB must stay below `1 / (2 × row length)`; its first vectors use the production row lengths (`LONG_ROWS`).
+
+`npu-perf golden` runs the tests with `PYTHONPATH=model`, `PYTHONDONTWRITEBYTECODE=1` and a temporary working directory (no caches in `model/`): `python -m pytest -q -p no:cacheprovider --junitxml <tmp> model/tests` when pytest is importable, else `python -m unittest discover -s model/tests -t model`. It reads the manifest, checks each file's hash, `max_error ≤ bound` and `sum_error ≤ sum_tolerance`, and records a `golden` run whose inputs are every `model/**/*.py` file, the manifest and the vector files.
+
+### 5.6 Metrics
+
+Workload-phase metrics: `prefill_tokens_per_s`, `ttft_ms`, `decode_tokens_per_s`, `tpot_ms`, `latency_ms`, `inferences_per_s`, `power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`, `utilization`. Point metrics: `peak_tops`, `area_mm2`, `sram_kb`, `macs`, `clock_mhz`. Default units: tokens/s, ms, ms, ms, inferences/s, W, mJ/token, mJ/inference, TOPS/W, fraction, TOPS, mm2, KB, MACs, MHz.
+
+## 6. Gate definitions
+
+`config/gates.toml` gains a `params` table per gate (numbers only). A project may raise a param, never lower it (the merged value is the maximum). Checks read params from `Snapshot.params` (set by `run_gate` from the gate). G3 params: `kpi_margin_pct = 10.0` (typ.), `min_references = 6`, `min_candidates = 3`.
+
+| Gate | closes | next_stage | Artifacts | Checks | Freeze after pass |
+| --- | --- | --- | --- | --- | --- |
+| G3 Architecture review | S4 | S5 | the ten S4 documents (sota-survey.md, architecture-selection.md and the eight of §2), `allocation.md`, `perf/model.toml`, `perf/arch.toml`, `perf/kpis.toml`, `model/vectors/manifest.toml` | `artifacts_exist`, `state_valid`, `docs_versioned`, `sota_survey_valid`, `selection_valid`, `workload_analysis_valid`, `roofline_valid`, `design_space_valid`, `kpis_met`, `numerics_valid`, `golden_model_verified`, `isa_valid`, `arch_spec_valid`, `perf_runs_intact`, `allocation_complete`, `frozen_intact`, `no_placeholders` | `docs/architecture-and-plan/architecture/**`, `perf/**`, `model/**` |
+| G4 Micro-architecture review | S5 | S6 | the eight S5 documents, `constraints/upf/top.upf`, `allocation.md` | `artifacts_exist`, `state_valid`, `docs_versioned`, `microarch_valid`, `regmap_valid`, `clocks_valid`, `power_intent_valid`, `block_budget_valid`, `verification_planned`, `dft_plan_valid`, `pd_plan_valid`, `allocation_complete`, `frozen_intact`, `no_placeholders` | `docs/architecture-and-plan/**`, `constraints/upf/**` |
+
+Freeze and caches: `integrity.matching_files` skips `__pycache__`, `.pytest_cache`, `.hypothesis` and `.ruff_cache` folders, so running the golden model's tests never trips `frozen_intact`.
+
+Check meanings (each returns `(passed, detail)`; a missing input file fails with `<path> is missing`):
+
+- `sota_survey_valid`: Reference-architecture and Technique tables (§4.1): at least `min_references` sourced references, two or more dataflows, years not after `as_of`, every Technique's Refs defined, every `[S#]` tag listed under `## Sources`, and every `COMP-` of the S2 Competitor table covered (cited in a REF row, or noted under `## Competitor coverage`; without `competitors.md` there is nothing to cover). The detail warns (never fails) about REF rows resting only on unpinned URLs (§4.1 "Pinned sources"), because `npu-source check` only sees the source pack.
+- `selection_valid`: Selection matrix and Candidate table (§4.1): weights sum to 1, every criterion cites existing `REQ-` IDs, every candidate scored, totals equal the Candidate Scores, at least `min_candidates` candidates, exactly one `Selected` with the highest score, every Based-on `REF-`, Technique `TECH-` and Design-point `DP-` defined, and the selected candidate's design points include the `Yes` design point of design-space.md.
+- `workload_analysis_valid`: Operator table rules and run agreement; every `WL-` of the workload catalogue has rows, or is listed under a `## Not modelled` section of workload-analysis.md with a reason; every decoder workload has `prefill` and `decode` rows.
+- `roofline_valid`, `design_space_valid`: table rules, arithmetic and run agreement (§4.1); every roofline `Point` is a design point and its Bound follows the point's own utilisation in the run; exactly one `Yes` point and at most one `Pilot` point, each feasible in the run it cites; at least three points.
+- `kpis_met`: KPI table rules and run agreement; every cited `kpi` run models the `Yes` point or the `Pilot` point; every row's Verdict is `Pass` and its Margin ≥ `kpi_margin_pct`, except a row with an exact target (`= X`), which only needs `Pass` (margin 0); every `Must` `REQ-PERF-` requirement whose SRS Verification is `Analysis` or `Simulation` is cited by a KPI, Numerics or ISA row (a bit-exact or functional performance requirement belongs in Numerics or ISA); `Test`, `Inspection` and `Demonstration` ones are verified by VP rows at G4 (`verification_planned`), so they need no contrived KPI; when any workload has `prefill` and `decode` rows, the KPI table has at least one row of each phase.
+- `numerics_valid`: Numerics table rules; every Golden function appears in the golden run cited by golden-model.md with the same metric and a measured `max_error` ≤ the row's Max error.
+- `golden_model_verified`: golden-model.md cites exactly one `RUN-` of kind `golden`; that run exists, is `ok`, and is not stale; `model/vectors/manifest.toml` parses, its hashes match, every `max_error ≤ bound` and every `sum_error ≤ sum_tolerance` (§5.5).
+- `isa_valid`: ISA table rules; every Block is defined in the Block table.
+- `arch_spec_valid`: Block, Memory and Partition tables; the prose names the selected `DP-`; every `BLK-` cited in any stage-2 table is defined.
+- `perf_runs_intact`: every `RUN-` cited in a stage-2 document exists, parses, has the kind the citing table needs, and is not stale.
+- `allocation_complete` (G3 and G4): every `Must` REQ in areas `PERF`, `PWR`, `AREA`, `MEM`, `NUM`, `IF`, `CLK` is cited in a Req cell of a Block, Memory, Numerics, ISA or KPI row (other areas: warnings in the detail), no `BLK-` reference dangles, and `allocation.md` is present and equal to `npu-trace allocation` output. It never judges verification-plan coverage, so a verification plan drafted before G3 is recorded cannot fail G3; that coverage is `verification_planned` at G4 (every testable `Must` REQ — Verification `Test`, `Simulation`, `Demonstration` or `Inspection`, every method but `Analysis` — and every `BLK-` has a VP row). `npu-trace allocation` still reports both.
+- `microarch_valid`: Sub-block and Port tables; every block has sub-blocks and ports; clocks and domains exist.
+- `regmap_valid`: Register table rules (alignment, overlaps, fields, reset width).
+- `clocks_valid`: Clock, Reset and CDC tables; every crossing covered (§4.2).
+- `power_intent_valid`: Power-domain table; every state exists in the Phase 1 power-state table; `constraints/upf/top.upf` declares every domain, names isolation for every switchable one and retention for every switchable one whose Retention is not `none`. `constraints/upf/pilot.upf` is not read.
+- `block_budget_valid`: Budget rules on block-budget.md, roots tied to the S3 PPA budget, every `BLK-` has an `Area (pilot)` or an `Area (production)` row.
+- `verification_planned`: VP table rules; every `BLK-` and every testable `Must` REQ (`Test`, `Simulation`, `Demonstration` or `Inspection`) covered (as in `allocation_complete` at G4). With `kpis_met` this leaves no `Must` `REQ-PERF-` uncovered: `Analysis` and `Simulation` ones at G3, the others at G4.
+- `dft_plan_valid`: DFT table rules; scan and JTAG rows for a shuttle or commercial pilot (a row deferred to production, Target `n/a`, counts).
+- `pd_plan_valid`: PD table rules and the area fit (§4.2).
+
+`npu-state begin S4 --command /npu:arch` needs G2; `begin S5 --command /npu:uarch` needs G3. `npu-gate exit-check --hook` runs G3 for S4 and G4 for S5. After G4 passes, `npu-state context` says "Main stage 2 (architecture and plan) complete; stage 3 is not built yet." `npu-gate approve-docs` approves at G3 the S4 documents and the risk register, and at G4 the S5 documents, the risk register and any S4 document not already approved at its current version. `npu-gate ci` validates the stage-2 documents too.
+
+## 7. CLI interfaces
+
+Common rules of Phase 1 §7 apply (`--project-dir`, `--json`, exit 0/1/2, `--hook` silent outside a project, exit 141 on a closed stdout).
+
+| Command | Behaviour |
+| --- | --- |
+| `npu-perf workload [--model perf/model.toml] [--no-record] [--format md\|json]` | Analyse every workload of the model file (§5.2); record a `workload` run (unless `--no-record`); print the Operator table rows with the run ID (Markdown) or the record (JSON). Exit 1 when the model file is invalid (problems listed with their key path), 2 for usage errors. |
+| `npu-perf sweep [--model …] [--arch perf/arch.toml] [--no-record] [--format md\|json]` | Evaluate every design point (§5.3); record a `sweep` run; print the Design-point table (Selected `Yes` on the objective's best feasible point, `No` elsewhere; the architect may choose another feasible point) and the Roofline table. |
+| `npu-perf kpi [--model …] [--arch …] [--kpis perf/kpis.toml] [--point DP-NN] [--no-record] [--format md\|json]` | Evaluate the KPIs (§5.4) at the point (`--point`, else `point` in the file); record a `kpi` run; print the KPI table (targets as written, exact targets with margin 0). Exit 1 when any KPI fails (the run is still recorded). For the `Pilot` point run it again with the pilot's files (`--model perf/pilot/model.toml --arch perf/pilot/arch.toml --kpis perf/pilot/kpis.toml`). |
+| `npu-perf golden [--model-dir model] [--timeout SECONDS] [--no-record]` | Run the golden-model tests and check the vectors (§5.5); record a `golden` run; print a summary and the run ID; exit 1 when the run is not `ok`. Default timeout 600 s. |
+| `npu-perf import --tool NAME --file PATH [--file PATH …] [--input PATH …] [--note TEXT]` | Record an `import` run for an external tool's output files (and the inputs it read). |
+| `npu-perf runs [--json]` | List the run records: ID, kind, created, ok, stale. |
+| `npu-perf check [RUN-ID …] [--json]` | Check the given (default: every cited) run for staleness; exit 1 when any is stale or missing. |
+| `npu-perf show RUN-ID [--format md\|json]` | Print a run's tables or record. |
+| `npu-perf mcp` | Serve these operations over MCP stdio (§10). |
+| `npu-gate check G<n> [--json]` | As in Phase 1 §7, plus: while an entry gate of the stage `G<n>` closes is not passed or waived (G3 for G4), print `warning: G<n> cannot be recorded as passed or waived until G<m> is passed` after the check lines (JSON: a `warnings` list, empty otherwise). The exit code still reflects the checks only. |
+| `regmap.py [PATH] [--project-dir DIR] [--out DIR] [--check] [--json]` (`skills/register-map/scripts/`) | Check the Register table (the `regmap_valid` rules) and write `rtl/regs/<block>.rdl`. With `--check` nothing is written; when the output folder already holds `.rdl` files they are compared with what the table would generate (the `// Generated by` line, line endings and trailing spaces aside): a missing, changed or orphaned generated file is an `rdl-drift` error, the JSON lists the compared files under `compared`. Exit 0, 1 (errors or drift), 2 (usage). |
+| `npu-trace allocation [--write] [--json]` | Build the REQ → BLK/KPI/VP allocation report (§6 `allocation_complete`); `--write` writes `docs/architecture-and-plan/allocation.md`. Exit 1 on unallocated `Must` REQs or dangling `BLK-` references. |
+| `npu-trace validate`, `npu-trace evidence` | Default file lists include the stage-2 documents that exist. A directory argument stands for every `*.md` file under it, recursively (`npu-trace evidence docs/architecture-and-plan/architecture`). |
+| `npu-lint [PATH …] [--hook] [--json]` | Hooks 7, 8 and 10 (§11): lint a written file by type; exit 1 on problems; in `--hook` mode print the host's block decision with the problems so the agent fixes them. External tools are optional: a missing tool is skipped silently. Any `perf/**/*.toml` outside `perf/runs/` is a performance input, checked by the schema its content shows (`workload` tables: §5.2, `kpi` tables: §5.4, `tech`/`objective`/`point`/`sweep`: §5.3), so `perf/model-pilot.toml` or `perf/pilot/arch.toml` are checked; `perf/model.toml`, `perf/arch.toml` and `perf/kpis.toml` always use their own schema. |
+| all CLIs | A closed stdout (`npu-perf sweep \| head -1`) ends quietly with exit 141 (Phase 1 §7). |
+
+## 8. Phase 2 subagents
+
+| Name | Model | Preloaded skills | Role |
+| --- | --- | --- | --- |
+| `chief-architect` (extended) | opus | ppa-budget, target-spec-sheet, decision-record, architecture-selection, architecture-spec-writer, noc-and-interconnect | S4 lead; accountable for S3–S6; candidates, selection, architecture spec, ADRs |
+| `architecture-researcher` | opus | architecture-research, datasheet-mining, pdf-reading | State-of-the-art survey of architectures and techniques, with pinned sources |
+| `performance-modeler` | opus | transformer-workload-analysis, roofline-analysis, design-space-exploration, dataflow-and-array-sizing, memory-hierarchy-sizing | Workload analysis, roofline, design space, KPIs, perf runs |
+| `ml-numerics-engineer` | opus | numerics-quantization, nonlinear-ops-engine, python-golden-model, test-vector-generation | Numerics, golden model, vectors |
+| `compiler-engineer` | sonnet | npu-isa-design | ISA and descriptor contract with the compiler |
+| `rtl-designer` | sonnet | microarch-spec-writer, register-map, clock-reset-cdc, low-power-upf, block-budget | S5 lead |
+| `dv-engineer` | sonnet | verification-plan | Verification plan |
+| `dft-engineer` | sonnet | dft-architecture | DFT plan |
+| `physical-design-engineer` | sonnet | physical-design-plan | Physical-design plan |
+
+`npu_harness.layout.AGENTS` lists the Phase 1 and Phase 2 subagents; SRS owners may be any of them. Agent files follow Phase 1 §8.
+
+## 9. Skills
+
+Capability skills follow Phase 1 §9 (frontmatter, section order, under 500 lines, adaptation line for a non-ML SoC, evidence tags, templates with the control table and revision history and `EXAMPLE` markers on sample rows). Command skills follow §10.
+
+| Skill | Stage | Writes | Template |
+| --- | --- | --- | --- |
+| `architecture-research` | S4 (any stage on request) | sota-survey.md; pins every source with `npu-source` | yes |
+| `architecture-selection` | S4 | architecture-selection.md, candidate design points in `perf/arch.toml`, the selection ADR (`scripts/selection_matrix.py` checks and renders the matrix) | yes |
+| `transformer-workload-analysis` | S4 | `perf/model.toml`, workload-analysis.md | yes (both) |
+| `roofline-analysis` | S4 | roofline.md | yes |
+| `design-space-exploration` | S4 | `perf/arch.toml`, `perf/kpis.toml`, design-space.md, performance-model.md | yes (all four) |
+| `dataflow-and-array-sizing` | S4 | guidance for design points in `perf/arch.toml` | — |
+| `memory-hierarchy-sizing` | S4 | the Memory table of architecture-spec.md | — |
+| `numerics-quantization` | S4 | numerics.md | yes |
+| `nonlinear-ops-engine` | S4, S5 | softmax, norm, GELU/SiLU, RoPE methods and error bounds (references) | — |
+| `npu-isa-design` | S4 | isa.md | yes |
+| `noc-and-interconnect` | S4 | interconnect, DMA and host-port rows of architecture-spec.md | — |
+| `architecture-spec-writer` | S4 | architecture-spec.md | yes |
+| `python-golden-model` | S4–S14 | `model/`, golden-model.md (`paths: model/**/*.py`) | yes (package and doc) |
+| `test-vector-generation` | S4–S7 | `model/vectors/`, `manifest.toml` | yes |
+| `microarch-spec-writer` | S5 | microarch-spec.md | yes |
+| `register-map` | S5 | register-map.md, `rtl/regs/*.rdl` (`scripts/regmap.py`; `paths: **/*.rdl`) | yes |
+| `clock-reset-cdc` | S5 | clock-reset.md | yes |
+| `low-power-upf` | S5 | power-intent.md, `constraints/upf/top.upf` (`scripts/upf_draft.py`; `paths: **/*.upf`) | yes |
+| `block-budget` | S5 | block-budget.md | yes |
+| `verification-plan` | S5 | verification-plan.md | yes |
+| `dft-architecture` | S5 | dft-plan.md | yes |
+| `physical-design-plan` | S5 | pd-plan.md | yes |
+
+Command skills: `arch` (`/npu:arch [--sweep] [focus]`) and `uarch` (`/npu:uarch [block] [focus]`), same five steps as Phase 1 §10, ending with `npu-trace allocation --write` and `npu-gate check G3` / `G4`. `/npu:arch` delegates in the order of the S4 note at the top: research, workloads, candidates and selection, then proof. Utility command `arch-research` (`/npu:arch-research [topic] [--refresh]`): run or refresh the survey on its own (any stage; it writes sota-survey.md only while S4 is open, otherwise a research note in `docs/research/`). The gate, stage, next, status and review utilities accept G3 and G4 and main stage 2; the gate-review checklists gain G3 and G4 sections.
+
+## 10. MCP server `perfmodel`
+
+`.mcp.json` gains `"perfmodel": {"type": "stdio", "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-perf", "args": ["mcp"]}`; Codex and Cursor use `npu-perf` on PATH. Same protocol rules as the sources server (`mcp_source.py`): versions 2024-11-05 to 2025-11-25, tool failures are results with `isError: true`, unknown tools and malformed requests are JSON-RPC errors. Tools (each with an optional `project_dir`): `workload`, `sweep`, `kpi`, `golden`, `runs`, `check`, `show`. Names in Claude Code: `mcp__plugin_npu_perfmodel__<tool>`.
+
+## 11. Hooks
+
+| # (PLAN) | Event | Matcher | Handler | Does |
+| --- | --- | --- | --- | --- |
+| 7 | PostToolUse | `Write\|Edit` | `npu-lint --hook` | `*.sv`, `*.svh`, `*.v`: `verilator --lint-only -Wall` and `verible-verilog-lint` when installed |
+| 8 | PostToolUse | `Write\|Edit` | `npu-lint --hook` | `model/**/*.py`: `ruff check` when installed, then pytest on the matching `model/tests/test_<stem>.py` (or the touched test file) when pytest is importable, without writing caches |
+| 10 | PostToolUse | `Write\|Edit` | `npu-lint --hook` | `*.upf`: no domain created twice, every `-domain` created in the file, then domains against power-intent.md with isolation for switchable domains and retention unless Retention is `none` (`constraints/upf/pilot.upf` only the first two); `*.rdl`: balanced braces and an `addrmap`; `perf/**/*.toml` (not `perf/runs/`): the §5 input rules chosen by content |
+| 12 | SubagentStop | npu subagents | `npu-lint --evidence-hook` | Read the stopping subagent's final report (from the hook input, or the last assistant message of its transcript) and block when it states numbers without evidence: every prose line with a number needs an `[S#]`/`[A#]` tag, a URL, a trace ID (including `RUN-`, `REF-`, `KPI-`, `DP-`) or a project file path. Applies only to `npu:` subagents inside an npu project; honours `stop_hook_active`; never crashes on bad input. Claude Code only (the other tools have no subagent-stop event). |
+
+One PostToolUse entry runs `npu-lint --hook` for Claude Code, Codex and Cursor (`hooks/hooks.json`, `hooks/codex-hooks.json`, `hooks/cursor-hooks.json`); Antigravity lists it when the CLIs are on PATH. Timeouts: 120 s (hook 12: 30 s).
+
+## 12. Evals
+
+- `evals/score_phase2.py <project-dir> [--json] [--out REPORT.md]`: 0–100 score from `gates` (G3 and G4 checks passed / run, 40), `kpi_margin` (share of KPI rows at or above the margin; a passing exact-target row counts, 15), `allocation` (share of `Must` REQs allocated and verified, 15), `runs` (share of cited runs fresh, 10), `evidence` (`max(0, 1 − untagged numbers / 20)` over stage-2 documents, 10) and `numerics` (share of Numerics rows with a golden function within bound, 10).
+- Inputs that only a later gate produces (for example the S5 documents when G4 has not been reached) are not counted as missing for the earlier gate's checks; inputs a gate needs itself are.
+- Survey quality: for every `REF-` row that names an architecture in `evals/socs/` (Coral NPU, Gemmini, NVDLA, VTA), compare its stated numbers with `ground_truth.toml` (match within 1 %, within 2x, off; on-chip memory is the sum of the ground truth's on-chip Memory rows in bytes, KB and KiB treated alike, and of the sizes stated in the REF cell except a size after "up to"), and report coverage of those reference designs. A row names a corpus design when it names one of its aliases and its variant: the words of the folder name the family name lacks (`small` for `nvdla-small`), so `NVDLA (nv_full)` is not compared with the nv_small ground truth. The architecture-research template's sample rows already name these designs, so the report also counts references beyond the template's samples.
+- `evals/reports/phase2/`: report per example project, with an independent `gate-reviewer` review of G3 and G4.
+- The five `examples/` projects reach G3 and G4 as the Phase 2 reference designs.

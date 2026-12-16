@@ -124,7 +124,7 @@ def test_good_v2_fixture_passes_every_gate(gate_id):
 
 def test_good_v2_documents_are_the_v1_documents_plus_versioning():
     for v1_path, v2_path in zip(layout.ARTIFACTS, V2.artifacts, strict=True):
-        if v2_path.path not in V2.versioned_documents():
+        if v2_path.path not in V2.versioned_documents() or v2_path.stage in ("S4", "S5"):
             continue
         text = (GOOD_V2 / v2_path.path).read_text(encoding="utf-8")
         assert validators.validate_document(v2_path.path, text) == (), v2_path.path

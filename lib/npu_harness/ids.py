@@ -1,7 +1,8 @@
-"""ID and evidence-tag patterns from the Phase 1 contract (section 3).
+"""ID and evidence-tag patterns from the Phase 1 and Phase 2 contracts (section 3).
 
-Every artifact ID has a fixed shape, for example ``MR-007`` or
-``REQ-PERF-003``. Numbered IDs accept more digits than the minimum so a project
+Every artifact ID has a fixed shape, for example ``MR-007``,
+``REQ-PERF-003``, ``BLK-mac-array`` or ``RUN-3fa9c2d1e0``. Numbered IDs
+accept more digits than the minimum so a project
 can grow past ``MR-999``. Evidence tags are ``[S#]`` (a cited source) and
 ``[A#]`` (a stated assumption).
 """
@@ -45,6 +46,16 @@ ID_PATTERNS: Mapping[str, str] = MappingProxyType(
         "SPEC": r"SPEC-\d{3,}",
         "RISK": r"RISK-\d{3,}",
         "ADR": r"ADR-\d{4,}",
+        # Phase 2 (contract section 3): survey, selection, architecture and
+        # micro-architecture.
+        "REF": r"REF-[a-z0-9]+(?:-[a-z0-9]+)*",
+        "TECH": r"TECH-\d{2,}",
+        "CAND": r"CAND-\d{2,}",
+        "BLK": r"BLK-[a-z0-9]+(?:-[a-z0-9]+)*",
+        "DP": r"DP-\d{2,}",
+        "KPI": r"KPI-\d{2,}",
+        "VP": r"VP-\d{3,}",
+        "RUN": r"RUN-[0-9a-f]{10}",
     }
 )
 

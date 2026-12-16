@@ -46,6 +46,19 @@ def test_check_partial_and_json(run_cli, good_project):
     assert "(partial S1): 7/7" in text.out
 
 
+def test_check_warns_while_an_earlier_gate_is_open(run_cli, fresh, good_project):
+    early = gate(run_cli, fresh, "check", "G1")
+    assert early.out.splitlines()[-1] == (
+        "warning: G1 cannot be recorded as passed or waived until G0 is passed"
+    )
+    data = gate(run_cli, fresh, "check", "G1", "--json").json()
+    assert data["warnings"] == ["G1 cannot be recorded as passed or waived until G0 is passed"]
+    assert early.code == (0 if data["passed"] else 1)
+    ready = gate(run_cli, good_project, "check", "G1", "--json").json()
+    assert ready["warnings"] == []
+    assert "\nwarning: " not in gate(run_cli, good_project, "check", "G1").out
+
+
 def test_check_failures_and_usage_errors(run_cli, tmp_path):
     failed = gate(run_cli, tmp_path, "check", "G2")
     assert failed.code == 1
@@ -173,9 +186,9 @@ def test_record_rejects_record_that_fails_schema(tmp_path, plugin_root):
 
 
 def test_unbuilt_gates_are_refused(run_cli, good_project):
-    checked = gate(run_cli, good_project, "check", "G3")
-    assert checked.code == 1 and "G3 is not built in this plugin version" in checked.err
-    recorded = gate(run_cli, good_project, "record", "G3", "--decision", "pass", "--reviewer", "a")
+    checked = gate(run_cli, good_project, "check", "G5")
+    assert checked.code == 1 and "G5 is not built in this plugin version" in checked.err
+    recorded = gate(run_cli, good_project, "record", "G5", "--decision", "pass", "--reviewer", "a")
     assert recorded.code == 1 and "not built" in recorded.err
 
 
@@ -780,8 +793,8 @@ def test_approve_docs_usage_errors_and_other_gates(run_cli, fresh, good_project)
     assert gate(run_cli, fresh, "approve-docs", "G77").code == 2
     bad_date = gate(run_cli, fresh, "approve-docs", "G1", "--date", "2026-13-01")
     assert bad_date.code == 2 and "invalid date" in bad_date.err
-    later = gate(run_cli, fresh, "approve-docs", "G3")
-    assert later.code == 1 and "approve-docs covers G0, G1 and G2" in later.err
+    later = gate(run_cli, fresh, "approve-docs", "G5")
+    assert later.code == 1 and "approve-docs covers G0, G1, G2, G3 and G4, not G5" in later.err
     v1 = gate(run_cli, good_project, "approve-docs", "G1")
     assert v1.code == 0 and "layout 1" in v1.out
 

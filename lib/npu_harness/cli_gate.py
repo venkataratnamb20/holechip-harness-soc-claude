@@ -3,7 +3,10 @@
 Subcommands (contract section 7):
 
 * ``check G1 [--partial S1] [--json]``: run the checks; exit 1 if any fail.
-  Gates without checks (G3-G12 in this version) are refused as not built.
+  Gates without checks (G5-G12 in this version) are refused as not built.
+  While an earlier gate the gate needs (G3 for G4) is not passed or waived,
+  a ``warning:`` line says the gate cannot be recorded as passed until then
+  (the exit code does not change); ``--json`` lists it under ``warnings``.
 * ``record G1 --decision pass|fail|waive --reviewer NAME [--mode M] [--notes T]
   [--reopen [--cascade]] [--no-tag] [--json]``: re-run the checks, write
   ``.npu/gates/G1.json`` (with the gate's freeze globs and the SHA-256 of every
@@ -22,7 +25,8 @@ Subcommands (contract section 7):
   with a revision row (see :mod:`npu_harness.approval`); it never commits.
 * ``exit-check [--hook]``: Stop hook; keeps Claude working while the active
   stage's gate checks fail (never when ``stop_hook_active`` is true).
-* ``ci [--summary FILE] [--json]``: validate every product-research document,
+* ``ci [--summary FILE] [--json]``: validate every product-research and
+  architecture-and-plan document,
   run ``state_valid``, re-run every passed or waived gate (a failure fails;
   failures a waiver accepted do not) and the next open gate for information;
   write a Markdown summary (to ``$GITHUB_STEP_SUMMARY`` in GitHub Actions).
@@ -101,7 +105,7 @@ def build_parser() -> argparse.ArgumentParser:
     approve = sub.add_parser(
         "approve-docs", help="approve the gate's versioned documents (never commits)"
     )
-    approve.add_argument("gate", help="G0, G1 or G2")
+    approve.add_argument("gate", help="G0 to G4")
     approve.add_argument(
         "--reviewer", default=None, help="revision-row author (default: each document's Owner)"
     )
@@ -148,24 +152,29 @@ def _snapshot(root: Path, gate: gates.GateDef, io: Io) -> checks.Snapshot:
 def cmd_check(args: argparse.Namespace, io: Io) -> int:
     """Run a gate's checks and print one line per check."""
     root = project_dir(args.project_dir, io)
-    gate = _gate(gates.read_gates(root, io.plugin_root), args.gate)
+    defs = gates.read_gates(root, io.plugin_root)
+    gate = _gate(defs, args.gate)
     if args.partial is not None and args.partial not in st.STAGES:
         raise UsageError(f"--partial must be a sub-stage S0 to S16, got '{args.partial}'")
-    results = gates.run_gate(gate, _snapshot(root, gate, io), args.partial)
+    snap = _snapshot(root, gate, io)
+    results = gates.run_gate(gate, snap, args.partial)
     passed = not gates.failing(results)
+    blocking = gates.unpassed_entry_gates(gate, defs, snap.files)
+    warnings = [gates.entry_warning(gate.id, blocking)] if blocking else []
     if args.json:
         data = {
             "gate": gate.id,
             "partial": args.partial,
             "passed": passed,
             "checks": [{"id": r.id, "passed": r.passed, "detail": r.detail} for r in results],
+            "warnings": warnings,
         }
         emit(io, json.dumps(data, indent=2))
     else:
         scope = f" (partial {args.partial})" if args.partial else ""
         count = sum(r.passed for r in results)
         emit(io, f"{gate.id} {gate.name}{scope}: {count}/{len(results)} checks pass")
-        for line in gates.render_results(results):
+        for line in (*gates.render_results(results), *(f"warning: {w}" for w in warnings)):
             emit(io, line)
     return 0 if passed else 1
 
@@ -383,7 +392,8 @@ def cmd_approve_docs(args: argparse.Namespace, io: Io) -> int:
         raise UsageError(f"unknown gate '{args.gate}' (known: {', '.join(g.id for g in defs)})")
     if gate.id not in approval.GATES:
         raise gates.GateError(
-            f"approve-docs covers {', '.join(approval.GATES[:-1])} and G2, not {gate.id}"
+            f"approve-docs covers {', '.join(approval.GATES[:-1])} and {approval.GATES[-1]}, "
+            f"not {gate.id}"
         )
     lay = layout.for_project(root)
     date = args.date or io.now()[:10]

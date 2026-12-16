@@ -43,9 +43,20 @@ def test_scope_per_gate():
     assert approval.scope(V2, "G1") == (*concept, *competition, RISKS)
     assert approval.scope(V2, "G2") == (*requirements, RISKS, *concept, *competition)
     assert "docs/product-research/requirements/traceability.md" not in approval.scope(V2, "G2")
-    assert approval.scope(V2, "G3") == ()
+    assert approval.scope(V2, "G5") == ()
     assert approval.scope(layout.LAYOUTS[1], "G1") == ()
-    assert approval.GATES == ("G0", "G1", "G2")
+    assert approval.GATES == ("G0", "G1", "G2", "G3", "G4")
+
+
+def test_scope_of_the_stage_two_gates():
+    s4 = tuple(p for p in V2.versioned_documents() if p in set(V2.stage_artifacts("S4")))
+    s5 = tuple(p for p in V2.versioned_documents() if p in set(V2.stage_artifacts("S5")))
+    assert "docs/architecture-and-plan/architecture/sota-survey.md" in s4
+    assert "docs/architecture-and-plan/micro-architecture/verification-plan.md" in s5
+    assert approval.scope(V2, "G3") == (*s4, RISKS)
+    assert approval.scope(V2, "G4") == (*s5, RISKS, *s4)
+    assert V2.allocation not in approval.scope(V2, "G3") + approval.scope(V2, "G4")
+    assert approval.scope(layout.LAYOUTS[1], "G3") == ()
 
 
 # ---------------------------------------------------------------- one document

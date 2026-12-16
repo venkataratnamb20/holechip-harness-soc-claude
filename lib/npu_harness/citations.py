@@ -8,8 +8,8 @@ gate still passed (review finding R1). This module finds such citations:
 * :func:`cited` lists every trace ID in a document, with its line, outside
   code blocks and HTML comments (inline code spans count: they cite too).
 * :func:`defined` collects the IDs each defining document holds: the ``ID``
-  column of its machine table, and the ``ADR-NNNN`` of each file under
-  ``docs/decisions/``.
+  column of its machine table, the ``ADR-NNNN`` of each file under
+  ``docs/decisions/`` and the ``RUN-`` ID of each record under ``perf/runs/``.
 * :func:`dangling` keeps the citations whose kind has a defining document in
   the project and whose ID that document does not hold. Kinds whose document
   does not exist yet (for example ``REQ-`` before the SRS is written) are not
@@ -47,7 +47,17 @@ DEFINING: tuple[tuple[str, str, str], ...] = (
     ("REQ", "srs", "srs"),
     ("SPEC", "spec", "spec"),
     ("RISK", "risk_register", "risk"),
+    # Phase 2 (contract §3)
+    ("REF", "sota_survey", "reference"),
+    ("TECH", "sota_survey", "technique"),
+    ("CAND", "arch_selection", "candidate"),
+    ("DP", "design_space", "design_point"),
+    ("KPI", "performance_model", "kpi"),
+    ("BLK", "arch_spec", "block"),
+    ("VP", "verification_plan", "vp"),
 )
+#: Folder of the run records (``RUN-<10 hex>.json``).
+RUNS_DIR = "perf/runs"
 
 #: Any citable ID as a whole word.
 ANY_ID = re.compile(
@@ -61,6 +71,7 @@ _SCHEME = re.compile(
 )
 _FULL = tuple((kind, re.compile(rf"^{pattern}$")) for kind, pattern in PATTERNS.items())
 _ADR_FILE = re.compile(r"^(ADR-\d{4,})(?:-[^/]*)?\.md$")
+_RUN_FILE = re.compile(r"^(RUN-[0-9a-f]{10})\.json$")
 
 #: Kind to ``(where its IDs are defined, the IDs defined there)``.
 Known = Mapping[str, tuple[str, frozenset[str]]]
@@ -124,7 +135,24 @@ def adr_ids(names: Iterable[str]) -> frozenset[str]:
     return frozenset(m.group(1) for m in map(_ADR_FILE.match, names) if m)
 
 
-def defined(docs: Mapping[str, str], lay: Layout, adr_names: Iterable[str]) -> Known:
+def run_ids(names: Iterable[str]) -> frozenset[str]:
+    """Return the run IDs named by files in ``perf/runs/``.
+
+    Args:
+        names: File names (not paths), for example ``RUN-3fa9c2d1e0.json``.
+
+    Returns:
+        The ``RUN-`` IDs of the record files named that way.
+    """
+    return frozenset(m.group(1) for m in map(_RUN_FILE.match, names) if m)
+
+
+def defined(
+    docs: Mapping[str, str],
+    lay: Layout,
+    adr_names: Iterable[str],
+    run_names: Iterable[str] | None = None,
+) -> Known:
     """Collect the IDs the project defines, per kind.
 
     Args:
@@ -132,11 +160,13 @@ def defined(docs: Mapping[str, str], lay: Layout, adr_names: Iterable[str]) -> K
         lay: The project's document layout.
         adr_names: File names in ``docs/decisions/`` (empty when the folder is
             missing).
+        run_names: File names in ``perf/runs/``; None when the folder does not
+            exist (run IDs are then not checked).
 
     Returns:
-        For each kind whose defining document is in ``docs`` (and always for
-        ``ADR``): the defining path and the IDs of its machine table's ``ID``
-        column.
+        For each kind whose defining document is in ``docs`` (always for
+        ``ADR``, and for ``RUN`` when the run folder exists): the defining
+        path and the IDs of its machine table's ``ID`` column.
     """
     known: dict[str, tuple[str, frozenset[str]]] = {}
     for kind, key, table in DEFINING:
@@ -145,6 +175,8 @@ def defined(docs: Mapping[str, str], lay: Layout, adr_names: Iterable[str]) -> K
             rows = (row for found in find_tables(docs[path], HEADERS[table]) for row in found.rows)
             known[kind] = (path, frozenset(row[0] for row in rows))
     known["ADR"] = (DECISIONS_DIR, adr_ids(adr_names))
+    if run_names is not None:
+        known["RUN"] = (RUNS_DIR, run_ids(run_names))
     return MappingProxyType(known)
 
 
@@ -156,7 +188,8 @@ def where(known: Known, kind: str) -> str:
         kind: An ID kind present in ``known``.
 
     Returns:
-        The defining document, or ``docs/decisions`` for ADRs.
+        The defining document, ``docs/decisions`` for ADRs or ``perf/runs``
+        for runs.
     """
     return known[kind][0]
 

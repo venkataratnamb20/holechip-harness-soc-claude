@@ -19,6 +19,7 @@ import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from npu_harness import checks, layout
@@ -46,6 +47,8 @@ class GateDef:
         artifacts: Files that must exist.
         checks: Check IDs to run.
         freeze: Globs frozen after a pass or waive.
+        params: Numeric thresholds the checks read (``kpi_margin_pct`` …); a
+            project may raise them, never lower them.
     """
 
     id: str
@@ -56,6 +59,7 @@ class GateDef:
     artifacts: tuple[str, ...]
     checks: tuple[str, ...]
     freeze: tuple[str, ...]
+    params: Mapping[str, float] = field(default_factory=dict, hash=False)
 
 
 @dataclass(frozen=True)
@@ -123,6 +127,21 @@ def _string_list(gid: str, key: str, value: Any) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _is_number(value: Any) -> bool:
+    """Return True for an int or float that is not a bool."""
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _params(gid: str, value: Any) -> dict[str, float]:
+    """Validate an optional table of numeric params."""
+    if not isinstance(value, dict):
+        raise GateError(f"{gid}.params must be a table of numbers")
+    bad = next((key for key, item in value.items() if not _is_number(item)), None)
+    if bad is not None:
+        raise GateError(f"{gid}.params.{bad} must be a number")
+    return dict(value)
+
+
 def _stage_field(gid: str, key: str, value: Any, allow_empty: bool) -> str:
     """Validate a sub-stage field."""
     if allow_empty and value == "":
@@ -151,6 +170,7 @@ def _parse_gate(gid: str, table: Any) -> GateDef:
         _string_list(gid, "artifacts", table.get("artifacts", [])),
         _string_list(gid, "checks", table.get("checks", [])),
         _string_list(gid, "freeze", table.get("freeze", [])),
+        _params(gid, table.get("params", {})),
     )
 
 
@@ -187,6 +207,17 @@ def _stricter_mode(base: Any, extra: Any) -> Any:
     return max(base, extra, key=MODES.index)
 
 
+def _raised_params(base: Any, extra: Any) -> Any:
+    """Merge params: the larger of two numbers wins; malformed values go to the parser."""
+    if not isinstance(base, dict) or not isinstance(extra, dict):
+        return extra
+    merged = dict(base)
+    for key, value in extra.items():
+        both = _is_number(value) and _is_number(base.get(key))
+        merged[key] = max(base[key], value) if both else value
+    return merged
+
+
 def _tighten(gid: str, base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:
     """Merge one project gate table into the plugin default, tightening only."""
     merged = dict(base)
@@ -197,6 +228,8 @@ def _tighten(gid: str, base: Mapping[str, Any], extra: Mapping[str, Any]) -> dic
             merged[key] = [*base[key], *(item for item in value if item not in base[key])]
         elif key == "mode" and "mode" in base:
             merged[key] = _stricter_mode(base["mode"], value)
+        elif key == "params" and "params" in base:
+            merged[key] = _raised_params(base["params"], value)
         else:
             merged[key] = value
     return merged
@@ -209,8 +242,9 @@ def merge_gate_tables(
 
     For a gate the plugin defines: ``artifacts``, ``checks`` and ``freeze`` are
     the union of both lists (plugin order first); ``mode`` is the stricter of
-    the two (auto < review < approve); ``name`` may be renamed; ``closes`` and
-    ``next_stage`` may not change. A gate only the project defines is taken as
+    the two (auto < review < approve); each numeric ``params`` value is the
+    larger of the two; ``name`` may be renamed; ``closes`` and ``next_stage``
+    may not change. A gate only the project defines is taken as
     written. Malformed project values are kept so the parser reports them.
 
     Args:
@@ -356,6 +390,54 @@ def entry_gates(stage: str, defs: Sequence[GateDef]) -> tuple[str, ...]:
     return entry_gates(st.STAGES[index - 1], defs)
 
 
+def unpassed_entry_gates(
+    gate: GateDef, defs: Sequence[GateDef], files: Mapping[str, str]
+) -> tuple[str, ...]:
+    """Return the gates that must pass before ``gate`` and are not passed or waived yet.
+
+    These are the entry gates of the stage the gate closes (G3 before G4):
+    :func:`apply_decision` refuses a ``pass`` or ``waive`` until they pass, so
+    ``npu-gate check`` warns about them even when every check passes.
+
+    Args:
+        gate: The gate being checked.
+        defs: Gate definitions.
+        files: Snapshot files holding ``.npu/state.json``.
+
+    Returns:
+        Gate IDs in gate order; empty when the state cannot be read (the
+        ``state_valid`` check reports that).
+    """
+    data = checks.state_data(files)
+    if not data:
+        return ()
+    statuses = data.get("gates")
+    statuses = statuses if isinstance(statuses, dict) else {}
+
+    def passed(gid: str) -> bool:
+        entry = statuses.get(gid)
+        return isinstance(entry, dict) and entry.get("status") in st.PASSED_STATUSES
+
+    return tuple(gid for gid in entry_gates(gate.closes, defs) if not passed(gid))
+
+
+def entry_warning(gate_id: str, blocking: Sequence[str]) -> str:
+    """Return the warning that a gate cannot be decided before earlier gates pass.
+
+    Args:
+        gate_id: The gate checked.
+        blocking: The earlier gates that are not passed (not empty).
+
+    Returns:
+        For example ``G4 cannot be recorded as passed or waived until G3 is passed``.
+    """
+    verb = "is" if len(blocking) == 1 else "are"
+    return (
+        f"{gate_id} cannot be recorded as passed or waived until "
+        f"{' and '.join(blocking)} {verb} passed"
+    )
+
+
 def feeding_gate(stage: str, defs: Sequence[GateDef]) -> tuple[GateDef, str | None] | None:
     """Return the gate a sub-stage's work is judged at.
 
@@ -398,7 +480,8 @@ def run_gate(
         gate: The gate.
         snap: Project snapshot.
         partial: Run only checks whose inputs belong to this sub-stage, with
-            scoped checks limited to that stage's artifacts.
+            scoped checks limited to that stage's artifacts. The checks see
+            the gate's ``params`` in ``snap.params``.
         registry: Check registry (injectable for tests).
 
     Returns:
@@ -406,6 +489,7 @@ def run_gate(
         check that raises fails with the exception text; an advisory check
         that misses passes with a ``warning:`` detail.
     """
+    snap = replace(snap, params=MappingProxyType(dict(gate.params)))
     stage_files = set(snap.layout.stage_artifacts(partial)) if partial else set()
     stage_keys = set(snap.layout.keys_for_stage(partial)) if partial else set()
     scope = tuple(a for a in gate.artifacts if not partial or a in stage_files)

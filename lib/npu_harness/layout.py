@@ -1,7 +1,7 @@
-"""Phase 1 artifact layout, machine-table headers and shared vocabularies.
+"""Artifact layout, machine-table headers and shared vocabularies (Phase 1 and 2).
 
 This module is the single source of truth, inside the library, for the
-contract's section 2 (artifact paths), section 4 (exact table headers and
+contracts' section 2 (artifact paths), section 4 (exact table headers and
 enumerations) and section 8 (subagent names used as requirement owners).
 
 Two layouts exist (``layout_version`` in ``state.json``; a state without it is
@@ -15,6 +15,11 @@ layout 1):
 
 Every artifact has a stable key (``"mrd"``, ``"srs"`` …); code asks a
 :class:`Layout` for the path of a key instead of hard-coding paths.
+
+Stage-2 artifacts (S4 and S5, Phase 2 contract §2) have the same path in both
+layouts: documents under ``docs/architecture-and-plan/``, performance inputs
+under ``perf/``, the golden model under ``model/`` and power intent under
+``constraints/``. In layout 2 the stage-2 documents are versioned too.
 """
 
 from __future__ import annotations
@@ -30,14 +35,17 @@ from typing import Any
 
 @dataclass(frozen=True)
 class Artifact:
-    """One Phase 1 artifact with a fixed path in the chip project.
+    """One artifact with a fixed path in the chip project.
 
     Attributes:
         path: Path relative to the project root, POSIX separators.
-        stage: Sub-stage that produces it (``S0`` to ``S3``).
-        table: Machine-table kind it must contain, or None.
+        stage: Sub-stage that produces it (``S0`` to ``S5``).
+        table: Machine-table kind it must contain (the first one when it holds
+            several), or None.
         skill: Skill or CLI that writes it.
         key: Stable name of the artifact, the same in every layout.
+        tables: Every machine-table kind it must contain, when it holds more
+            than one (empty: just ``table``).
     """
 
     path: str
@@ -45,6 +53,12 @@ class Artifact:
     table: str | None
     skill: str
     key: str = ""
+    tables: tuple[str, ...] = ()
+
+    @property
+    def table_kinds(self) -> tuple[str, ...]:
+        """Return every machine-table kind the artifact must contain."""
+        return self.tables or ((self.table,) if self.table else ())
 
 
 #: ``(key, layout-1 path, layout-2 path, stage, table, skill)`` for every artifact.
@@ -184,12 +198,92 @@ _SPECS: tuple[tuple[str, str, str, str, str | None, str], ...] = (
     ),
 )
 
+#: Root of the main-stage-2 documents (architecture and plan), in every layout.
+STAGE2_ROOT = "docs/architecture-and-plan/"
+_ARCH = STAGE2_ROOT + "architecture/"
+_UARCH = STAGE2_ROOT + "micro-architecture/"
+
+#: ``(key, path, stage, table kinds, skill)`` of every stage-2 artifact (Phase 2
+#: contract §2); the path is the same in both layouts.
+_STAGE2: tuple[tuple[str, str, str, tuple[str, ...], str], ...] = (
+    ("perf_model", "perf/model.toml", "S4", (), "transformer-workload-analysis"),
+    ("perf_arch", "perf/arch.toml", "S4", (), "design-space-exploration"),
+    ("perf_kpis", "perf/kpis.toml", "S4", (), "design-space-exploration"),
+    (
+        "sota_survey",
+        _ARCH + "sota-survey.md",
+        "S4",
+        ("reference", "technique"),
+        "architecture-research",
+    ),
+    (
+        "arch_selection",
+        _ARCH + "architecture-selection.md",
+        "S4",
+        ("selection", "candidate"),
+        "architecture-selection",
+    ),
+    (
+        "workload_analysis",
+        _ARCH + "workload-analysis.md",
+        "S4",
+        ("op",),
+        "transformer-workload-analysis",
+    ),
+    ("roofline", _ARCH + "roofline.md", "S4", ("roofline",), "roofline-analysis"),
+    (
+        "design_space",
+        _ARCH + "design-space.md",
+        "S4",
+        ("design_point",),
+        "design-space-exploration",
+    ),
+    (
+        "performance_model",
+        _ARCH + "performance-model.md",
+        "S4",
+        ("kpi",),
+        "design-space-exploration",
+    ),
+    ("numerics", _ARCH + "numerics.md", "S4", ("numerics",), "numerics-quantization"),
+    ("isa", _ARCH + "isa.md", "S4", ("isa",), "npu-isa-design"),
+    (
+        "arch_spec",
+        _ARCH + "architecture-spec.md",
+        "S4",
+        ("block", "memory", "partition"),
+        "architecture-spec-writer",
+    ),
+    ("golden_model", _ARCH + "golden-model.md", "S4", (), "python-golden-model"),
+    ("golden_manifest", "model/vectors/manifest.toml", "S4", (), "test-vector-generation"),
+    ("allocation", STAGE2_ROOT + "allocation.md", "S4", (), "npu-trace allocation --write"),
+    (
+        "microarch_spec",
+        _UARCH + "microarch-spec.md",
+        "S5",
+        ("subblock", "port"),
+        "microarch-spec-writer",
+    ),
+    ("register_map", _UARCH + "register-map.md", "S5", ("register",), "register-map"),
+    ("clock_reset", _UARCH + "clock-reset.md", "S5", ("clock", "reset"), "clock-reset-cdc"),
+    ("power_intent", _UARCH + "power-intent.md", "S5", ("power_domain",), "low-power-upf"),
+    ("upf", "constraints/upf/top.upf", "S5", (), "low-power-upf"),
+    ("block_budget", _UARCH + "block-budget.md", "S5", ("budget",), "block-budget"),
+    ("verification_plan", _UARCH + "verification-plan.md", "S5", ("vp",), "verification-plan"),
+    ("dft_plan", _UARCH + "dft-plan.md", "S5", ("dft",), "dft-architecture"),
+    ("pd_plan", _UARCH + "pd-plan.md", "S5", ("pd",), "physical-design-plan"),
+)
+
+#: Generated documents: no machine table of their own and never versioned.
+_GENERATED = ("traceability", "allocation")
+
 _ROOTS = MappingProxyType({1: "docs/", 2: "docs/product-research/"})
+_FIXED = (".npu/", "config/", "docs/", "perf/", "model/", "constraints/")
 
 
 def _full(version: int, path: str) -> str:
     """Return a document path under the layout's document root (fixed paths stay)."""
-    fixed = path.startswith((".npu/", "config/", "docs/")) or "/" not in path
+    fixed = path.startswith(_FIXED) or "/" not in path
     return path if fixed else _ROOTS[version] + path
 
 
@@ -251,31 +345,38 @@ class Layout:
         """
         return tuple(a.key for a in self.artifacts if a.stage == stage)
 
+    @property
+    def allocation(self) -> str:
+        """Return the path of the generated allocation report (stage 2)."""
+        return self.path("allocation")
+
     def documents(self) -> tuple[str, ...]:
         """Return the Markdown artifacts that hold or may hold machine tables.
 
         Returns:
             Project-relative paths under ``docs/``, without the generated
-            traceability matrix, in contract order.
+            traceability matrix and allocation report, in contract order.
         """
         return tuple(
             a.path
             for a in self.artifacts
-            if a.path.endswith(".md") and a.path.startswith("docs/") and a.key != "traceability"
+            if a.path.endswith(".md") and a.path.startswith("docs/") and a.key not in _GENERATED
         )
 
     def versioned_documents(self) -> tuple[str, ...]:
         """Return the documents that need a control table and revision history.
 
         Returns:
-            Layout 2: every product-research Markdown document except the
-            generated traceability matrix, plus the risk register; empty for
-            layout 1. ADRs, research notes and status reports are exempt.
+            Layout 2: every product-research and architecture-and-plan
+            Markdown document except the generated traceability matrix and
+            allocation report, plus the risk register (last); empty for layout
+            1. ADRs, research notes and status reports are exempt.
         """
         if self.version < 2:
             return ()
-        research = (p for p in self.documents() if p.startswith(_ROOTS[2]))
-        return (*research, self.path("risk_register"))
+        roots = (_ROOTS[2], STAGE2_ROOT)
+        documents = (p for p in self.documents() if p.startswith(roots))
+        return (*documents, self.path("risk_register"))
 
     def in_validated_dirs(self, rel_path: str) -> bool:
         """Return True for Markdown files the PostToolUse hook should validate.
@@ -284,19 +385,28 @@ class Layout:
             rel_path: Path relative to the project root.
 
         Returns:
-            Whether the file is a ``.md`` file under a product-research folder.
+            Whether the file is a ``.md`` file under a product-research or
+            architecture-and-plan folder.
         """
         return rel_path.endswith(".md") and rel_path.startswith(self.validated_dirs)
 
 
+def _stage2_artifact(spec: tuple[str, str, str, tuple[str, ...], str]) -> Artifact:
+    """Build one stage-2 artifact (the same in every layout)."""
+    key, path, stage, kinds, skill = spec
+    first = kinds[0] if kinds else None
+    return Artifact(path, stage, first, skill, key, kinds if len(kinds) > 1 else ())
+
+
 def _layout(version: int, validated: tuple[str, ...]) -> Layout:
-    """Build one layout from :data:`_SPECS`."""
+    """Build one layout from :data:`_SPECS` and :data:`_STAGE2`."""
     column = 1 if version == 1 else 2
-    artifacts = tuple(
+    phase1 = tuple(
         Artifact(_full(version, spec[column]), spec[3], spec[4], spec[5], spec[0])
         for spec in _SPECS
     )
-    return Layout(version, artifacts, validated)
+    stage2 = tuple(_stage2_artifact(spec) for spec in _STAGE2)
+    return Layout(version, (*phase1, *stage2), (*validated, STAGE2_ROOT))
 
 
 LAYOUTS: Mapping[int, Layout] = MappingProxyType(
@@ -473,12 +583,132 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
             "Trigger",
             "Status",
         ),
+        # Phase 2, S4 (contract §4.1); the selection matrix is found by prefix.
+        "reference": (
+            "ID",
+            "Architecture",
+            "Organisation",
+            "Year",
+            "Kind",
+            "Dataflow",
+            "Compute",
+            "Precision",
+            "On-chip memory",
+            "Non-GEMM support",
+            "Peak TOPS",
+            "TOPS/W",
+            "Process",
+            "Source",
+            "Confidence",
+        ),
+        "technique": ("ID", "Technique", "Category", "Benefit", "Cost", "Evidence", "Refs"),
+        "candidate": (
+            "ID",
+            "Candidate",
+            "Based on",
+            "Techniques",
+            "Design points",
+            "Score",
+            "Decision",
+            "Rationale",
+        ),
+        "op": ("Workload", "Phase", "Operator", "GOP", "MB", "Intensity", "Run"),
+        "roofline": (
+            "Point",
+            "Workload",
+            "Phase",
+            "Peak GOPS",
+            "DRAM GB/s",
+            "Intensity",
+            "Attainable GOPS",
+            "Bound",
+            "Run",
+        ),
+        "design_point": (
+            "ID",
+            "Dataflow",
+            "MACs",
+            "Clock (MHz)",
+            "SRAM (KB)",
+            "DRAM (GB/s)",
+            "Precision",
+            "Peak (TOPS)",
+            "Area (mm2)",
+            "Power (W)",
+            "Selected",
+            "Run",
+        ),
+        "kpi": (
+            "ID",
+            "KPI",
+            "Req",
+            "Workload",
+            "Phase",
+            "Target",
+            "Model",
+            "Unit",
+            "Margin (%)",
+            "Verdict",
+            "Run",
+        ),
+        "numerics": (
+            "Op",
+            "Weights",
+            "Activations",
+            "Accumulator",
+            "Output",
+            "Method",
+            "Max error",
+            "Metric",
+            "Golden",
+            "Req",
+        ),
+        "isa": ("Opcode", "Mnemonic", "Format", "Operands", "Operation", "Block", "Req"),
+        "block": ("ID", "Block", "Function", "Interfaces", "Req"),
+        "memory": ("Level", "Block", "Size (KB)", "Bandwidth (GB/s)", "Holds", "Req"),
+        "partition": ("Function", "Partition", "Block", "Rationale"),
+        # Phase 2, S5 (contract §4.2)
+        "subblock": ("Block", "Sub-block", "Function", "Clock", "Power domain", "Req"),
+        "port": ("Block", "Port", "Direction", "Width", "Protocol", "Clock", "Description"),
+        "register": (
+            "Block",
+            "Register",
+            "Offset",
+            "Width",
+            "Access",
+            "Reset",
+            "Fields",
+            "Description",
+        ),
+        "clock": ("Clock", "Source", "Frequency (MHz)", "Blocks", "Req"),
+        "reset": ("Reset", "Kind", "Source", "Clock", "Blocks"),
+        "cdc": ("From clock", "To clock", "Signal", "Synchronizer", "Block"),
+        "power_domain": (
+            "Domain",
+            "Supply",
+            "Voltage (V)",
+            "States",
+            "Switchable",
+            "Isolation",
+            "Retention",
+            "Blocks",
+            "Req",
+        ),
+        "vp": ("ID", "Feature", "Block", "Req", "Method", "Coverage goal", "Stage"),
+        "dft": ("Item", "Approach", "Target", "Blocks", "Req"),
+        "pd": ("Item", "Value", "Unit", "Basis"),
     }
 )
 
 #: The scorecard header is ``Criterion | Weight | <COMP- IDs> | OURS``.
 SCORECARD_PREFIX: tuple[str, ...] = ("Criterion", "Weight")
 OURS = "OURS"
+#: The selection matrix header is ``Selection criterion | Weight | Req | <CAND- IDs>``.
+SELECTION_PREFIX: tuple[str, ...] = ("Selection criterion", "Weight", "Req")
+#: Table kinds found by a header prefix rather than an exact header.
+PREFIX_KINDS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {"scorecard": SCORECARD_PREFIX, "selection": SELECTION_PREFIX}
+)
 
 PRIORITIES: tuple[str, ...] = ("Must", "Should", "Could")
 CONFIDENCE: tuple[str, ...] = ("High", "Medium", "Low")
@@ -504,7 +734,7 @@ SPEC_CATEGORIES: tuple[str, ...] = (
     "Safety",
 )
 
-#: Phase 1 subagents (contract section 8); valid SRS owners.
+#: Phase 1 subagents (contract section 8).
 PHASE1_AGENTS: tuple[str, ...] = (
     "cad-engineer",
     "product-manager",
@@ -515,6 +745,65 @@ PHASE1_AGENTS: tuple[str, ...] = (
     "gate-reviewer",
     "research-librarian",
 )
+#: Phase 1 and Phase 2 subagents (Phase 2 contract section 8); valid SRS owners.
+AGENTS: tuple[str, ...] = (
+    *PHASE1_AGENTS,
+    "architecture-researcher",
+    "performance-modeler",
+    "ml-numerics-engineer",
+    "compiler-engineer",
+    "rtl-designer",
+    "dv-engineer",
+    "dft-engineer",
+    "physical-design-engineer",
+)
+
+# Phase 2 vocabularies (contract §4).
+REF_KINDS: tuple[str, ...] = ("ASIC", "IP", "open-source", "research", "FPGA")
+TECH_CATEGORIES: tuple[str, ...] = (
+    "dataflow",
+    "numerics",
+    "sparsity",
+    "memory",
+    "non-gemm",
+    "interconnect",
+    "scheduling",
+    "power",
+    "other",
+)
+CANDIDATE_DECISIONS: tuple[str, ...] = ("Selected", "Fallback", "Rejected")
+PHASES: tuple[str, ...] = ("prefill", "decode", "single")
+DATAFLOWS: tuple[str, ...] = (
+    "weight-stationary",
+    "output-stationary",
+    "input-stationary",
+    "row-stationary",
+    "vector",
+    "scalar",
+    "other",
+)
+BOUNDS: tuple[str, ...] = ("compute", "memory")
+YES_NO: tuple[str, ...] = ("Yes", "No")
+#: Design-point ``Selected`` values: the production point, others, the pilot point.
+SELECTIONS: tuple[str, ...] = ("Yes", "No", "Pilot")
+VERDICTS: tuple[str, ...] = ("Pass", "Fail")
+ERROR_METRICS: tuple[str, ...] = ("abs", "rel", "lsb", "ulp")
+PARTITIONS: tuple[str, ...] = ("HW", "FW", "SW", "Host")
+DIRECTIONS: tuple[str, ...] = ("in", "out", "inout")
+REGISTER_WIDTHS: tuple[str, ...] = ("8", "16", "32", "64")
+ACCESS_TYPES: tuple[str, ...] = ("RO", "RW", "WO", "RW1C", "RW1S", "RC")
+RESET_KINDS: tuple[str, ...] = ("async-assert-sync-deassert", "sync", "async", "por")
+SYNCHRONIZERS: tuple[str, ...] = ("2-flop", "pulse", "handshake", "async-fifo", "gray", "other")
+VP_METHODS: tuple[str, ...] = (
+    "simulation",
+    "formal",
+    "emulation",
+    "fpga",
+    "silicon",
+    "analysis",
+    "inspection",
+)
+VP_STAGES: tuple[str, ...] = ("S6", "S7", "S9", "S11", "S13", "S14")
 
 #: Layout-1 folders the PostToolUse validation hook checks.
 VALIDATED_DIRS: tuple[str, ...] = LAYOUTS[1].validated_dirs
@@ -570,9 +859,10 @@ def phase1_documents() -> tuple[str, ...]:
     """Return the layout-1 Markdown artifacts that hold or may hold machine tables.
 
     Returns:
-        Project-relative paths, in contract order (no traceability matrix).
+        Project-relative paths, in contract order (no traceability matrix and
+        no stage-2 documents).
     """
-    return LAYOUTS[1].documents()
+    return tuple(p for p in LAYOUTS[1].documents() if not p.startswith(STAGE2_ROOT))
 
 
 def in_validated_dirs(rel_path: str) -> bool:

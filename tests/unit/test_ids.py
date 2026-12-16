@@ -22,6 +22,18 @@ from npu_harness import ids
         ("RISK", "RISK-004"),
         ("ADR", "ADR-0002"),
         ("MR", "MR-1000"),
+        ("BLK", "BLK-mac-array"),
+        ("BLK", "BLK-dma"),
+        ("DP", "DP-03"),
+        ("DP", "DP-120"),
+        ("KPI", "KPI-01"),
+        ("VP", "VP-007"),
+        ("RUN", "RUN-0123456789"),
+        ("RUN", "RUN-abcdef0123"),
+        ("REF", "REF-gemmini"),
+        ("REF", "REF-intel-npu-4"),
+        ("TECH", "TECH-03"),
+        ("CAND", "CAND-02"),
     ],
 )
 def test_valid_ids(kind, text):
@@ -40,6 +52,16 @@ def test_valid_ids(kind, text):
         ("SPEC", "spec-001"),
         ("ADR", "ADR-002"),
         ("NOPE", "MR-001"),
+        ("BLK", "BLK-Mac"),
+        ("BLK", "BLK-mac-"),
+        ("DP", "DP-1"),
+        ("KPI", "KPI-1"),
+        ("VP", "VP-07"),
+        ("RUN", "RUN-ABCDEF0123"),
+        ("RUN", "RUN-012345678"),
+        ("REF", "REF-Gemmini"),
+        ("TECH", "TECH-3"),
+        ("CAND", "CAND-2"),
     ],
 )
 def test_invalid_ids(kind, text):
@@ -48,6 +70,14 @@ def test_invalid_ids(kind, text):
 
 def test_kind_of():
     assert ids.kind_of("REQ-MEM-010") == "REQ"
+    assert ids.kind_of("BLK-softmax-unit") == "BLK"
+    assert ids.kind_of("DP-02") == "DP"
+    assert ids.kind_of("KPI-04") == "KPI"
+    assert ids.kind_of("VP-010") == "VP"
+    assert ids.kind_of("RUN-3fa9c2d1e0") == "RUN"
+    assert ids.kind_of("REF-nvdla-small") == "REF"
+    assert ids.kind_of("TECH-12") == "TECH"
+    assert ids.kind_of("CAND-03") == "CAND"
     assert ids.kind_of("COMP-coral-edge-tpu") == "COMP"
     assert ids.kind_of("hello") is None
 

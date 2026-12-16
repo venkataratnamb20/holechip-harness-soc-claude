@@ -22,7 +22,10 @@ def test_ci_passes_a_healthy_project_and_reports_the_next_gate(run_cli, good_pro
         "| G0 Kickoff (passed) | ✓ | 3/3 checks pass; new since the decision (advisory): "
         "docs_versioned ✓ |"
     ) in result.out
-    assert "No open gate is built after G2" in result.out
+    # G3 is built from Phase 2 on: the open gate is reported for information only.
+    assert "| Next: G3 Architecture review (open, information only) | ✗ | 5/17 checks pass" in (
+        result.out
+    )
 
 
 def test_ci_json_shape(run_cli, good_project_v2):
@@ -37,7 +40,8 @@ def test_ci_json_shape(run_cli, good_project_v2):
         "next_gate",
         "summary_file",
     ]
-    assert data["ok"] is True and data["layout_version"] == 2 and data["next_gate"] is None
+    assert data["ok"] is True and data["layout_version"] == 2
+    assert data["next_gate"]["gate"] == "G3" and data["next_gate"]["ok"] is False
     assert list(data["validation"]) == ["ok", "files", "errors", "warnings", "issues"]
     assert data["state_valid"]["passed"] is True
     g1 = data["decided_gates"][1]
@@ -233,3 +237,14 @@ def test_integrity_checks_stay_required_when_an_older_record_omits_them(run_cli,
     assert frozen and all(not c["passed"] and not c["new"] for c in frozen)
     text = ci(run_cli, good_project_v2).out
     assert "failing: frozen_intact" in text and "## Problems" in text
+
+
+def test_summary_when_every_built_gate_is_decided():
+    from npu_harness import ci as ci_module
+
+    g4 = ci_module.GateRun("G4", "Micro-architecture review", "passed", True, ())
+    report = ci_module.CiReport("p", 2, (), (), (True, "ok"), (g4,), None)
+    assert "| Next gate | — | No open gate is built after G4 |" in ci_module.render_summary(report)
+    empty = ci_module.CiReport("p", 2, (), (), (True, "ok"), (), None)
+    text = ci_module.render_summary(empty)
+    assert "No open gate is built after the decided gates" in text

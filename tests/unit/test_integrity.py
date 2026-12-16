@@ -184,3 +184,17 @@ def test_files_present_at_the_decision_are_never_added(names):
     }
     assert integrity.added(records, paths, [], ()) == ()
     assert len(integrity.added(records, (*paths, "docs/requirements/zz_new.md"), [], ())) == 1
+
+
+def test_matching_files_skips_tool_caches(tmp_path):
+    for folder in (
+        "model",
+        "model/__pycache__",
+        "model/.pytest_cache",
+        "model/.hypothesis",
+        "model/.ruff_cache",
+        "model/tests/__pycache__",
+    ):
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+        (tmp_path / folder / "f.py").write_text("x")
+    assert integrity.matching_files(tmp_path, ["model/**"]) == ("model/f.py",)

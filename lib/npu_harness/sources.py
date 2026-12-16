@@ -298,7 +298,9 @@ def kind_of(data: bytes, content_type: str, url: str) -> str:
         url: The URL (its extension is the last hint).
 
     Returns:
-        ``pdf``, ``html``, ``text`` or ``other``.
+        ``pdf``, ``html``, ``text`` or ``other``. Content that is valid UTF-8
+        without NUL bytes is ``text`` whatever its suffix (``Configs.scala``,
+        ``nv_small.spec``, ``vta_config.json``).
     """
     path = urllib.parse.urlsplit(url).path.lower()
     start = data[:1024].lstrip().lower()
@@ -310,7 +312,18 @@ def kind_of(data: bytes, content_type: str, url: str) -> str:
         return "html"
     if content_type.startswith("text/") or path.endswith(_TEXT_SUFFIXES):
         return "text"
-    return "other"
+    return "text" if _is_utf8_text(data) else "other"
+
+
+def _is_utf8_text(data: bytes) -> bool:
+    """Return True for non-empty bytes that decode as UTF-8 and hold no NUL byte."""
+    if not data or b"\x00" in data:
+        return False
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
 
 
 # ------------------------------------------------------------------ text

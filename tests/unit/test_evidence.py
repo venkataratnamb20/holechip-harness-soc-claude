@@ -105,7 +105,15 @@ def test_line_heuristic_matches_the_phase1_scorer(parts):
     assert evidence.untagged_numbers_in_line(line) == score_phase1.untagged_numbers_in_line(line)
 
 
-@given(st.integers(1, 999), st.sampled_from(["[S1]", "[A2]", "SPEC-501", "REQ-PERF-001", "BM-04"]))
+_EVIDENCE = (
+    *("[S1]", "[A2]", "SPEC-501", "REQ-PERF-001", "BM-04"),
+    # Phase 2 trace IDs (contract §3)
+    *("REF-gemmini", "TECH-03", "CAND-02", "BLK-mac-array", "DP-02", "KPI-01", "VP-001"),
+    "RUN-0123456789",
+)
+
+
+@given(st.integers(1, 999), st.sampled_from(_EVIDENCE))
 def test_a_tag_or_trace_id_evidences_a_line(value, evidence_ref):
     text = f"Target {value} W {evidence_ref}.\n"
     found = evidence.scan("a.md", text)
