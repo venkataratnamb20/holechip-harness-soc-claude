@@ -4,6 +4,11 @@
       "type": "stdio",
       "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-source",
       "args": ["mcp"]
+    },
+    "perfmodel": {
+      "type": "stdio",
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-perf",
+      "args": ["mcp"]
     }
   }
 }

@@ -3,6 +3,10 @@
     "sources": {
       "command": "npu-source",
       "args": ["mcp"]
+    },
+    "perfmodel": {
+      "command": "npu-perf",
+      "args": ["mcp"]
     }
   }
 }
