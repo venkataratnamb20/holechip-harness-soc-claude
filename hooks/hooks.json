@@ -1,5 +1,5 @@
 {
-  "description": "npu Phase 1 hooks: put the plugin's scripts/cli on PATH and inject stage and gate state at session start, deny Write/Edit/NotebookEdit/Bash changes to project state and frozen paths (and ask the user before gate decisions and ECOs run in Bash), validate Phase 1 machine tables after each write, keep a stage command working until its gate checks pass, and announce state changes. Every handler exits 0 silently outside an npu project (no .npu/state.json).",
+  "description": "npu hooks (phases 1 and 2): put the plugin's scripts/cli on PATH and inject stage and gate state at session start, deny Write/Edit/NotebookEdit/Bash changes to project state and frozen paths (and ask the user before gate decisions and ECOs run in Bash), validate the machine tables after each write, lint written HDL, golden-model Python, UPF, SystemRDL and perf inputs (npu-lint, hooks 7, 8 and 10), block an npu subagent report that states numbers without evidence (hook 12), keep a stage command working until its gate checks pass, and announce state changes. Every handler exits 0 silently outside an npu project (no .npu/state.json).",
   "hooks": {
     "SessionStart": [
       {
@@ -47,6 +47,28 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-trace\" validate --hook",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-lint\" --hook",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^npu:",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-lint\" --evidence-hook",
             "timeout": 30
           }
         ]

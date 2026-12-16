@@ -11,6 +11,12 @@
         "command": "./scripts/cli/npu-guard --hook",
         "matcher": "Write|Delete"
       }
+    ],
+    "postToolUse": [
+      {
+        "command": "./scripts/cli/npu-lint --hook",
+        "matcher": "Write"
+      }
     ]
   }
 }

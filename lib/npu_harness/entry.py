@@ -76,3 +76,13 @@ def guard() -> int:
 def source() -> int:
     """Run ``npu-source``."""
     return launch(_cli("cli_source"))
+
+
+def perf() -> int:
+    """Run ``npu-perf``."""
+    return launch(_cli("cli_perf"))
+
+
+def lint() -> int:
+    """Run ``npu-lint``."""
+    return launch(_cli("cli_lint"))

@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "npu-harness"
-version = "0.4.0"
+version = "0.5.0"
 description = "Agent harness (Claude Code, Codex, Cursor, Antigravity) that takes an NLP inference NPU from concept to silicon"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -25,6 +25,8 @@ npu-gate = "npu_harness.entry:gate"
 npu-trace = "npu_harness.entry:trace"
 npu-guard = "npu_harness.entry:guard"
 npu-source = "npu_harness.entry:source"
+npu-perf = "npu_harness.entry:perf"
+npu-lint = "npu_harness.entry:lint"
 
 [tool.setuptools]
 package-dir = { "" = "lib" }

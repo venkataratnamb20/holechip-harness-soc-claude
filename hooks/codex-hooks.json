@@ -1,5 +1,5 @@
 {
-  "description": "npu hooks for Codex: inject stage and gate state at session start, deny shell commands and apply_patch edits that change project state or frozen paths (gate decisions and ECOs are refused with instructions, because Codex hooks cannot ask), and keep a stage command working until its gate checks pass. Codex sets CLAUDE_PLUGIN_ROOT for compatibility.",
+  "description": "npu hooks for Codex: inject stage and gate state at session start, deny shell commands and apply_patch edits that change project state or frozen paths (gate decisions and ECOs are refused with instructions, because Codex hooks cannot ask), lint written HDL, golden-model Python, UPF, SystemRDL and perf inputs after each apply_patch (npu-lint, hooks 7, 8 and 10), and keep a stage command working until its gate checks pass. Codex sets CLAUDE_PLUGIN_ROOT for compatibility.",
   "hooks": {
     "SessionStart": [
       {
@@ -20,6 +20,18 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-guard\" --hook",
             "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-lint\" --hook",
+            "timeout": 120
           }
         ]
       }

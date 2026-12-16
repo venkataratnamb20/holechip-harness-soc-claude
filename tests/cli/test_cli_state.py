@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -99,7 +100,10 @@ def test_begin_end_and_entry_gate_refusal(run_cli, tmp_path):
     assert busy.code == 1 and "/npu:init (S0) is running" in busy.err
     ended = run_cli(cli_state.main, ["end", "--project-dir", str(tmp_path)])
     assert ended.code == 0
+    assert ended.out == "Ended /npu:init (S0). No stage command is running now.\n"
     assert st.read_state(tmp_path, cli_common.PLUGIN_ROOT).active is None
+    idle = run_cli(cli_state.main, ["end", "--project-dir", str(tmp_path)])
+    assert (idle.code, idle.out) == (0, "No stage command was running.\n")
     refused = run_cli(
         cli_state.main, ["begin", "S1", "--command", "/npu:concept", "--project-dir", str(tmp_path)]
     )
@@ -187,11 +191,45 @@ def test_context_hook_never_crashes(run_cli, tmp_path, monkeypatch):
     assert "disk on fire" in result.err
 
 
-def test_context_after_all_gates_pass(good_project, run_cli):
+def test_context_after_phase_one_points_at_g3(good_project, run_cli):
     result = run_cli(cli_state.main, ["context", "--project-dir", str(good_project)])
-    assert "Main stage 1 (product research) complete; stage 2 is not built yet." in result.out
-    assert "Next gate" not in result.out
-    assert "Frozen (edit only with an ECO the user approves)" in result.out
+    out = result.out
+    assert "Next gate: G3 Architecture review [auto]." in out
+    assert "complete; stage" not in out
+    # Fifteen G3 artifacts are missing: the line names three and counts the rest.
+    assert "Missing artifacts: docs/architecture-and-plan/architecture/sota-survey.md, " in out
+    assert "and 12 more (npu-gate check G3 lists them)" in out
+    # Frozen paths come before the gate detail, so truncation never drops them.
+    frozen = out.index("Frozen (edit only with an ECO the user approves)")
+    assert frozen < out.index("Next gate: G3")
+
+
+def _pass_stage_two(root):
+    path = root / ".npu" / "state.json"
+    data = json.loads(path.read_text())
+    for gid in ("G3", "G4"):
+        data["gates"][gid] = dict(data["gates"]["G2"], record=f".npu/gates/{gid}.json")
+    data["stage"] = "S6"
+    path.write_text(json.dumps(data))
+
+
+def test_context_after_stage_two(good_project, run_cli):
+    _pass_stage_two(good_project)
+    out = run_cli(cli_state.main, ["context", "--project-dir", str(good_project)]).out
+    assert "Main stage 2 (architecture and plan) complete; stage 3 is not built yet." in out
+    assert "Next gate" not in out
+
+
+def test_context_lists_a_few_missing_artifacts_in_full(good_project, plugin_root):
+    from npu_harness import checks, gates
+
+    state = st.read_state(good_project, plugin_root)
+    g3 = gates.gate_by_id(gates.read_gates(good_project, plugin_root), "G3")
+    snap = checks.read_snapshot(good_project, plugin_root)
+    few = replace(g3, artifacts=g3.artifacts[:4])
+    text = cli_state.render_context(state, (few,), snap)
+    assert "Missing artifacts: " + ", ".join(g3.artifacts[:4]) in text
+    assert "more (npu-gate check" not in text
 
 
 def test_render_context_no_gate_ahead_and_open_ecos(good_project, plugin_root):
@@ -222,6 +260,26 @@ def test_doctor_text_fails_without_git(run_cli, tmp_path, monkeypatch):
     result = run_cli(cli_state.main, ["doctor", "--project-dir", str(tmp_path)])
     assert result.code == 1
     assert "✗ git: not found (required)" in result.out
+
+
+def test_doctor_reports_optional_stage_two_tools(run_cli, tmp_path, monkeypatch):
+    found = {"git": "/usr/bin/git", "python3": "/usr/bin/python3", "ruff": "/usr/bin/ruff"}
+    monkeypatch.setattr(cli_state.shutil, "which", found.get)
+    monkeypatch.setattr(cli_state.lint, "has_module", lambda name: name == "pytest")
+    text = run_cli(cli_state.main, ["doctor", "--project-dir", str(tmp_path)])
+    out = text.out
+    assert "Stage 2 tools (optional, never in the lock):" in out
+    assert "✓ ruff (/usr/bin/ruff): hook 8: lint the golden model" in out
+    assert "✓ pytest (python module)" in out
+    assert "! verilator: not found (optional, hook 7: HDL lint)" in out
+    data = run_cli(
+        cli_state.main, ["doctor", "--json", "--write-lock", "--project-dir", str(tmp_path)]
+    ).json()
+    stage2 = {tool["name"]: tool for tool in data["stage2"]}
+    assert stage2["ruff"]["found"] is True and stage2["verilator"]["found"] is False
+    # Optional tools never change the exit code or reach the lock.
+    assert data["ok"] is (text.code == 0)
+    assert "peakrdl" not in (tmp_path / "config" / "toolchain.lock").read_text()
 
 
 def test_eco_open_close(run_cli, tmp_path):
@@ -350,14 +408,24 @@ def test_begin_refuses_closed_and_unbuilt_stages(run_cli, good_project):
     assert closed.code == 1 and "G2 has passed" in closed.err
     unbuilt = run_cli(
         cli_state.main,
-        ["begin", "S4", "--command", "/npu:arch", "--project-dir", str(good_project)],
+        ["begin", "S6", "--command", "/npu:rtl", "--project-dir", str(good_project)],
     )
-    assert unbuilt.code == 1 and "S4 is not built" in unbuilt.err
+    assert unbuilt.code == 1 and "S6 is not built" in unbuilt.err
     beyond = run_cli(
         cli_state.main,
         ["begin", "S16", "--command", "/npu:release", "--project-dir", str(good_project)],
     )
     assert beyond.code == 1 and "not built" in beyond.err
+
+
+def test_begin_opens_stage_four_after_g2(run_cli, good_project):
+    begun = run_cli(
+        cli_state.main,
+        ["begin", "S4", "--command", "/npu:architecture", "--project-dir", str(good_project)],
+    )
+    assert begun.code == 0, begun.err
+    state = json.loads((good_project / ".npu" / "state.json").read_text())
+    assert state["active"]["stage"] == "S4"
 
 
 def test_begin_resumes_the_same_command(run_cli, tmp_path):

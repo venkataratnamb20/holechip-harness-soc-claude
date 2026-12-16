@@ -157,3 +157,49 @@ def test_probe_tools_uses_the_profile_and_the_lock_records_it():
     lock = doctor.render_lock(statuses, NOW, "fpga")
     assert 'profile = "fpga"' in lock
     assert doctor.check_lock(lock)[0]
+
+
+# ---------------------------------------------------------------- phase 2: optional stage-2 tools
+
+
+def test_stage2_tools_are_optional_and_kept_out_of_the_profiles():
+    names = [tool.name for tool in doctor.STAGE2_TOOLS]
+    assert names == [
+        "ruff",
+        "pytest",
+        "verilator",
+        "verible-verilog-lint",
+        "peakrdl",
+        "timeloop-model",
+        "zigzag",
+        "scalesim",
+    ]
+    for specs in doctor.TOOL_PROFILES.values():
+        assert not {spec.name for spec in specs} & (set(names) - {"verilator"})
+
+
+def test_probe_stage2_finds_programs_and_modules():
+    statuses = doctor.probe_stage2(
+        lambda name: f"/bin/{name}" if name in {"ruff", "peakrdl"} else None,
+        lambda name: name == "pytest",
+    )
+    found = {s.name: (s.found, s.path, s.required) for s in statuses}
+    assert found["ruff"] == (True, "/bin/ruff", False)
+    assert found["pytest"] == (True, "python module", False)
+    assert found["zigzag"] == (False, "", False)
+    assert found["verilator"] == (False, "", False)
+    lines = doctor.stage2_lines(statuses)
+    assert lines[0] == "✓ ruff (/bin/ruff): hook 8: lint the golden model"
+    assert lines[1].startswith("✓ pytest (python module): hook 8")
+    assert "! zigzag: not found (optional, design-space exploration engine" in lines[6]
+    ok, _ = doctor.evaluate(statuses)
+    assert ok
+
+
+def test_stage2_lines_without_a_known_purpose():
+    unknown = doctor.ToolStatus("other", False, False, "", "")
+    known = doctor.ToolStatus("other", False, True, "", "/x")
+    assert doctor.stage2_lines((unknown, known), ()) == (
+        "! other: not found (optional, stage 2)",
+        "✓ other (/x)",
+    )

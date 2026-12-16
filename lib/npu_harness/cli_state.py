@@ -31,7 +31,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from npu_harness import checks, doctor, envhook, gates, hookio, integrity, layout
+from npu_harness import checks, doctor, envhook, gates, hookio, integrity, layout, lint
 from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
@@ -48,7 +48,13 @@ from npu_harness.cli_common import (
 
 _DETAIL_LIMIT = 160
 _PROJECT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-PHASE_GATES = ("G0", "G1", "G2")
+#: Missing artifacts named in the context block before the rest are counted.
+_MISSING_SHOWN = 3
+#: ``(number, name, gates)`` of each main stage this plugin version builds.
+MAIN_STAGES: tuple[tuple[int, str, tuple[str, ...]], ...] = (
+    (1, "product research", ("G0", "G1", "G2")),
+    (2, "architecture and plan", ("G3", "G4")),
+)
 
 
 # --------------------------------------------------------------------------
@@ -343,7 +349,10 @@ def _gate_lines(gate: gates.GateDef, partial: str | None, snap: checks.Snapshot)
     results = gates.run_gate(gate, snap, partial)
     missing = gates.missing_artifacts(gate, snap.files, partial, snap.layout)
     if missing:
-        lines.append("Missing artifacts: " + ", ".join(missing))
+        shown = missing if len(missing) <= _MISSING_SHOWN + 1 else missing[:_MISSING_SHOWN]
+        rest = len(missing) - len(shown)
+        more = f" and {rest} more (npu-gate check {gate.id} lists them)" if rest else ""
+        lines.append("Missing artifacts: " + ", ".join(shown) + more)
     failed = gates.failing(results)
     if failed:
         lines.append("Failing checks:")
@@ -382,14 +391,7 @@ def render_context(
         f"{state.tracker}, automotive {_flag(state.automotive)}, CI {state.ci}, EDA vendor "
         f"{vendor}; documents in layout {state.layout_version}.",
     ]
-    fed = gates.feeding_gate(stage, defs)
-    phase_done = all(st.is_passed(state, gid) for gid in PHASE_GATES)
-    if fed is not None and not gates.is_built(fed[0]) and phase_done:
-        lines.append("Main stage 1 (product research) complete; stage 2 is not built yet.")
-    elif fed is None or st.is_passed(state, fed[0].id) or not gates.is_built(fed[0]):
-        lines.append("No open gate ahead of this stage.")
-    else:
-        lines += _gate_lines(fed[0], fed[1], snap)
+    # Freeze warnings come before the gate detail: truncation must never drop them.
     intact, detail = checks.frozen_intact(snap, ())
     if not intact:
         lines.append("Frozen files changed without an ECO: " + _short(detail))
@@ -398,6 +400,15 @@ def render_context(
     open_ecos = [e.id for e in state.eco if e.status == "open"]
     if open_ecos:
         lines.append("Open ECOs: " + ", ".join(open_ecos))
+    fed = gates.feeding_gate(stage, defs)
+    done = [entry for entry in MAIN_STAGES if all(st.is_passed(state, g) for g in entry[2])]
+    if fed is not None and not gates.is_built(fed[0]) and done:
+        number, name, _ = done[-1]
+        lines.append(f"Main stage {number} ({name}) complete; stage {number + 1} is not built yet.")
+    elif fed is None or st.is_passed(state, fed[0].id) or not gates.is_built(fed[0]):
+        lines.append("No open gate ahead of this stage.")
+    else:
+        lines += _gate_lines(fed[0], fed[1], snap)
     return hookio.truncate("\n".join(lines))
 
 
@@ -539,10 +550,14 @@ def cmd_begin(args: argparse.Namespace, io: Io) -> int:
 
 
 def cmd_end(args: argparse.Namespace, io: Io) -> int:
-    """Clear the running stage command."""
+    """Clear the running stage command and say which one ended."""
     root, state = _load(args, io)
     st.write_state(root, st.end(state))
-    emit(io, "No stage command is running now.")
+    active = state.active
+    if active is None:
+        emit(io, "No stage command was running.")
+    else:
+        emit(io, f"Ended {active.command} ({active.stage}). No stage command is running now.")
     return 0
 
 
@@ -635,17 +650,22 @@ def cmd_doctor(args: argparse.Namespace, io: Io) -> int:
         shutil.which, doctor.run_command, platform.python_version(), sys.executable, profile
     )
     ok, lines = doctor.evaluate(statuses)
+    stage2 = doctor.probe_stage2(shutil.which, lint.has_module)
     if args.json:
         data = {
             "ok": ok,
             "profile": profile,
             "pilot": pilot,
             "tools": doctor.statuses_to_dicts(statuses),
+            "stage2": doctor.statuses_to_dicts(stage2),
         }
         emit(io, json.dumps(data, indent=2))
     else:
         emit(io, f"Tool profile: {profile} (pilot {pilot})")
         for line in lines:
+            emit(io, line)
+        emit(io, "Stage 2 tools (optional, never in the lock):")
+        for line in doctor.stage2_lines(stage2):
             emit(io, line)
     if args.write_lock:
         lock = project_dir(args.project_dir, io) / layout.LOCK_PATH

@@ -12,6 +12,11 @@ Every tool but git is optional (a warning when missing). ``--write-lock``
 records what it found, and the profile, in ``config/toolchain.lock``, which
 gate G0's ``toolchain_lock`` check reads back.
 
+Main stage 2 adds optional tools (:data:`STAGE2_TOOLS`: ruff, pytest, HDL
+linters, PeakRDL and external performance engines). :func:`probe_stage2` finds
+them for ``npu-lint --tools``; they are never written to the lock and never
+fail the doctor or G0.
+
 Probing is dependency-injected: :func:`probe_tools` takes ``which`` and
 ``run`` functions, so tests never depend on the tools installed on the host.
 """
@@ -274,6 +279,81 @@ def check_lock(text: str) -> tuple[bool, str]:
     if not _tool(tools, "git").get("found"):
         return False, "git not found in toolchain.lock"
     return True, f"toolchain.lock OK: python {version}, git found"
+
+
+@dataclass(frozen=True)
+class OptionalTool:
+    """An optional tool that main stage 2 (architecture and plan) can use.
+
+    Attributes:
+        name: Program name, or module name when ``module`` is True.
+        module: True for a Python module (probed with the import system).
+        purpose: What it is used for, shown when it is missing.
+    """
+
+    name: str
+    module: bool
+    purpose: str
+
+
+#: Optional stage-2 tools: lint hooks 7, 8 and 10, register maps and external
+#: performance engines. They are never written to ``config/toolchain.lock``
+#: and never fail the doctor or G0.
+STAGE2_TOOLS: tuple[OptionalTool, ...] = (
+    OptionalTool("ruff", False, "hook 8: lint the golden model"),
+    OptionalTool("pytest", True, "hook 8 and npu-perf golden: golden-model tests"),
+    OptionalTool("verilator", False, "hook 7: HDL lint"),
+    OptionalTool("verible-verilog-lint", False, "hook 7: HDL lint"),
+    OptionalTool("peakrdl", False, "register-map: SystemRDL to RTL, headers and docs"),
+    OptionalTool("timeloop-model", False, "design-space exploration engine (npu-perf import)"),
+    OptionalTool("zigzag", True, "design-space exploration engine (npu-perf import)"),
+    OptionalTool("scalesim", True, "design-space exploration engine (npu-perf import)"),
+)
+
+
+def probe_stage2(
+    which: Callable[[str], str | None],
+    has_module: Callable[[str], bool],
+    tools: Sequence[OptionalTool] = STAGE2_TOOLS,
+) -> tuple[ToolStatus, ...]:
+    """Find the optional stage-2 tools (no version probing, so it stays fast).
+
+    Args:
+        which: Resolves a program name to a path (``shutil.which``).
+        has_module: Whether a Python module is importable.
+        tools: The tools to look for.
+
+    Returns:
+        One optional status per tool; a module's path reads ``python module``.
+    """
+    statuses = []
+    for tool in tools:
+        found = (
+            ("python module" if has_module(tool.name) else "") if tool.module else which(tool.name)
+        )
+        statuses.append(ToolStatus(tool.name, False, bool(found), "", found or ""))
+    return tuple(statuses)
+
+
+def stage2_lines(
+    statuses: Sequence[ToolStatus], tools: Sequence[OptionalTool] = STAGE2_TOOLS
+) -> tuple[str, ...]:
+    """Render the stage-2 probe as warning-style lines.
+
+    Args:
+        statuses: Results of :func:`probe_stage2`.
+        tools: The tools probed (for their purpose).
+
+    Returns:
+        ``✓ name (path): purpose`` or ``! name: not found (optional, purpose)``.
+    """
+    purposes = {tool.name: tool.purpose for tool in tools}
+    return tuple(
+        f"✓ {s.name} ({s.path}): {purposes.get(s.name, '')}".rstrip(": ")
+        if s.found
+        else f"! {s.name}: not found (optional, {purposes.get(s.name, 'stage 2')})"
+        for s in statuses
+    )
 
 
 def statuses_to_dicts(statuses: Sequence[ToolStatus]) -> list[dict[str, Any]]:

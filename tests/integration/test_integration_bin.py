@@ -29,6 +29,7 @@ def test_hooks_json_shape():
         "SessionStart",
         "PreToolUse",
         "PostToolUse",
+        "SubagentStop",
         "Stop",
         "FileChanged",
     }
@@ -37,6 +38,8 @@ def test_hooks_json_shape():
     assert HOOKS["hooks"]["PreToolUse"][1]["matcher"] == "Bash"
     assert HOOKS["hooks"]["PreToolUse"][1]["hooks"] == HOOKS["hooks"]["PreToolUse"][0]["hooks"]
     assert HOOKS["hooks"]["PostToolUse"][0]["matcher"] == "Write|Edit"
+    assert HOOKS["hooks"]["PostToolUse"][1]["matcher"] == "Write|Edit"
+    assert HOOKS["hooks"]["SubagentStop"][0]["matcher"] == "^npu:"
     assert "matcher" not in HOOKS["hooks"]["Stop"][0]
     assert HOOKS["hooks"]["FileChanged"][0]["matcher"] == "state.json|gates.toml"
 
