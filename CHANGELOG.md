@@ -2,6 +2,37 @@
 
 All notable changes to the `npu` plugin. Versions follow [Semantic Versioning](https://semver.org/); the version is the same in `pyproject.toml`, `lib/npu_harness/__init__.py` and every tool's manifest.
 
+## 0.5.0 — 2026-12-16
+
+Main stage 2, architecture and plan (S4–S5, gates G3–G4): the architecture is chosen from the state of the art and proven against the frozen specification before RTL starts. Binding spec: [docs/dev/phase2-contract.md](docs/dev/phase2-contract.md).
+
+### Added
+
+- `/npu:arch` (S4), `/npu:uarch` (S5) and `/npu:arch-research`. S4 runs in a fixed order: state-of-the-art survey, workload analysis, candidates and selection, then proof by the performance model and the golden model.
+- Research and selection: the `architecture-research` skill (a sourced Reference-architecture table and a Technique table in `sota-survey.md`, every source pinned with `npu-source` and dated no later than `as_of`) and the `architecture-selection` skill (at least three candidates built from the survey, mapped to design points, modelled and scored in a weighted matrix whose criteria cite `REQ-` IDs; `scripts/selection_matrix.py` checks and totals the matrix; the choice goes into an ADR).
+- `npu-perf` and the `perfmodel` MCP server: an analytical model of decoder, encoder and explicit-operator workloads (operations, bytes and intensity per operator for prefill and decode), design-point sweeps with roofline, area and power, KPI evaluation with margins, the golden-model runner, and `import` for results from Timeloop/Accelergy, ZigZag, SCALE-Sim, LLMCompass or ONNXim. Every run is a content-addressed record in `perf/runs/` (`RUN-<10 hex>`) that lists the SHA-256 of its inputs, so a document citing a run whose inputs changed fails G3.
+- The golden-model template `npu_golden` (standard library only, bit-exact integer GEMM with INT8 and packed INT4 weights, requantization, softmax, RMSNorm, LayerNorm, GELU, SiLU and RoPE), seeded vector generation with measured worst-case error against a float reference, and a manifest the gate checks.
+- 22 capability skills (research, selection, workload analysis, roofline, design space, dataflow and array sizing, memory hierarchy, interconnect, numerics, non-linear ops, golden model, test vectors, ISA, architecture spec; micro-architecture spec, register map with a SystemRDL writer, clocks, resets and CDC, power intent with a UPF draft writer, block budgets, verification plan, DFT plan, physical-design plan) and 8 subagents (`architecture-researcher`, `performance-modeler`, `ml-numerics-engineer`, `compiler-engineer`, `rtl-designer`, `dv-engineer`, `dft-engineer`, `physical-design-engineer`).
+- Gates G3 (17 checks) and G4 (14 checks), gate parameters in `config/gates.toml` (`kpi_margin_pct`, `min_references`, `min_candidates`; a project may only raise them), approval of the stage-2 documents, and `npu-trace allocation` (requirements to blocks, KPIs and verification items; `allocation.md`).
+- `npu-lint` for hooks 7, 8 and 10 (HDL lint, golden-model ruff and pytest without caches, UPF, SystemRDL and perf inputs) and hook 12 (`--evidence-hook` on SubagentStop: an `npu:` subagent's report that states numbers without a source, run ID or trace ID is sent back once).
+- New ID kinds `REF-`, `TECH-`, `CAND-`, `DP-`, `KPI-`, `BLK-`, `VP-` and `RUN-`, citable and checked like the Phase 1 IDs.
+
+### Changed
+
+- `chief-architect` leads S4 and owns the selection; the gate, stage, next, status, review, doctor and harness-setup skills, the gate-reviewer and program-manager agents and the Cursor/Antigravity rule cover G3–G4. The gate-review checklists gain G3 and G4 sections with automated and human-judgement items.
+- `npu-gate ci` validates the stage-2 documents; freeze-file scans skip Python and lint caches.
+
+### Hardened after independent review
+
+Two independent G3 and G4 reviews of the examples ([edge-llm-m2](evals/reports/phase2/review-edge-llm-m2.md), [secure-iot-mcu](evals/reports/phase2/review-secure-iot-mcu.md)) failed items that every automated check had passed. The harness now catches or guides them:
+
+- `sota_survey_valid` requires every S2 competitor (`COMP-`) to be cited in a REF row or noted under `## Competitor coverage`, and warns about REF rows resting only on URLs the source pack does not pin.
+- The golden-model template gains `softmax_i8_u16` (UINT16 probabilities for rows up to 32767); `softmax_i8` refuses rows over 127, where its 1/256 steps would round a uniform row to zero. Vectors start at production row lengths (`LONG_ROWS`), and probability outputs record a row-sum check (`sum_error`, `sum_tolerance`) that the golden run and G3 enforce.
+- `kpis_met` asks for a KPI, Numerics or ISA row only for `Must` `REQ-PERF-` rows verified by Analysis or Simulation; `verification_planned` now also covers Inspection requirements, so nothing falls through and no contrived KPI is needed.
+- `perf/arch.toml` takes an optional `regulator_efficiency` (`[tech]` and per point): power and energy are referred to the supply the requirements name.
+- `npu-gate check` warns when an earlier gate is not passed (JSON `warnings`); `regmap.py --check` reports drift between `rtl/regs/*.rdl` and the register table.
+- Skills, agents and the G3/G4 checklists cover golden functions for every data-transforming operation at production sizes, the partition against the S3 power states (G3-H19), supply-referred power, and firmware sign-off of ports and registers.
+
 ## 0.4.0 — 2026-12-15
 
 Datasheets that agents can download, read and cite, with no software to install.

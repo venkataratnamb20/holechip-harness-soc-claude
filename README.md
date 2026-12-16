@@ -8,10 +8,11 @@ This is a plugin (`npu`) for Claude Code, the Claude app, Codex, Cursor and Anti
 
 ## Status
 
-**Phase 1, product research (S0–S3, gates G0–G2), is built and evaluated.** It covers harness setup, ideation, market sizing, workloads, cost and business case, competitor analysis, requirements and the target spec sheet. Main stages 2–7 are planned in [PLAN.md](docs/PLAN.md) and not built yet.
+**Main stages 1 and 2 are built.** Phase 1, product research (S0–S3, gates G0–G2), covers harness setup, ideation, market sizing, workloads, cost and business case, competitor analysis, requirements and the target spec sheet. Phase 2, architecture and plan (S4–S5, gates G3–G4), surveys the state of the art, selects an architecture against the frozen specification, proves it with a performance model and a bit-exact golden model, and plans the micro-architecture. Main stages 3–7 are planned in [PLAN.md](docs/PLAN.md) and not built yet.
 
 - Phase 1 interfaces: [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md)
-- Evaluation report: [evals/reports/phase1/report.md](evals/reports/phase1/report.md)
+- Phase 2 interfaces: [docs/dev/phase2-contract.md](docs/dev/phase2-contract.md)
+- Evaluation reports: [Phase 1](evals/reports/phase1/report.md), [Phase 2](evals/reports/phase2/report.md)
 - Five example projects and their quality scores: [examples/](examples/README.md), [examples-quality.md](evals/reports/phase1/examples-quality.md)
 
 ## Install
@@ -27,7 +28,7 @@ From a shell: `claude plugin marketplace add venkataratnamb20/holechip-harness-s
 
 **Claude app and claude.ai (chat and Cowork)**: Customize > Plugins > Personal plugins > + > Add marketplace > Add from a repository, enter `venkataratnamb20/holechip-harness-soc-claude`, then install `npu`. Chat loads the skills and command skills; agents and hooks load in Cowork and Claude Code only.
 
-**The CLIs anywhere** (`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`): Claude Code puts the plugin's `scripts/cli/` on PATH through a SessionStart hook. Any other tool or shell can install them with
+**The CLIs anywhere** (`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf`, `npu-lint`): Claude Code puts the plugin's `scripts/cli/` on PATH through a SessionStart hook. Any other tool or shell can install them with
 
 ```bash
 pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude
@@ -51,13 +52,13 @@ cd holechip-harness-soc-claude
 ./install.sh --target all --project-dir ~/chips/my-npu --dry-run      # then again without --dry-run
 ```
 
-| Tool | Manifest | Skills | Commands | Subagents | Hooks | MCP server | Rules |
+| Tool | Manifest | Skills | Commands | Subagents | Hooks | MCP servers | Rules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | `.claude-plugin/` | yes | `/npu:*` | yes | `hooks/hooks.json` | `.mcp.json` | `CLAUDE.md` in the project |
 | Claude app, claude.ai | `.claude-plugin/` | yes | `/npu:*` | Cowork only | Cowork only | Cowork on your computer | `CLAUDE.md` in the project |
 | Codex | `.codex-plugin/`, `.agents/plugins/` | yes | `/skills` or a `$` mention | — | `hooks/codex-hooks.json` | `.codex-plugin/mcp.json` (CLIs on PATH) | `AGENTS.md` in the project |
-| Cursor | `.cursor-plugin/` or the installer | yes (`npu-<skill>`) | `/npu-<skill>` | plugin only | `hooks/cursor-hooks.json` | `.cursor-plugin/mcp.json` (CLIs on PATH) | `rules/npu-harness.mdc`, `AGENTS.md` |
-| Antigravity | `.antigravity-plugin/` or the installer | yes | ask for the skill | — | experimental | add `npu-source mcp` by hand | `AGENTS.md` in the project |
+| Cursor | `.cursor-plugin/` or the installer | yes (`npu-<skill>`) | `/npu-<skill>` | plugin only | `hooks/cursor-hooks.json` (lint reports as context; Cursor cannot block after a write) | `.cursor-plugin/mcp.json` (CLIs on PATH) | `rules/npu-harness.mdc`, `AGENTS.md` |
+| Antigravity | `.antigravity-plugin/` or the installer | yes | ask for the skill | — | experimental | add `npu-source mcp` and `npu-perf mcp` by hand | `AGENTS.md` in the project |
 
 Outside Claude Code the command skills keep `disable-model-invocation: true`, so the agent runs them only when you invoke them: `/npu-init` in Cursor, `/skills` or `$` in Codex, or by name where the tool has no skill menu. `/npu:init` writes an `AGENTS.md` next to `CLAUDE.md` so Codex, Cursor and Antigravity read the project rules. The freeze guard answers each tool in its own hook format; Codex cannot ask the user yet, so a command that needs approval is denied there with instructions to ask. The gate checks (`npu-gate check`, `npu-gate ci`) catch a frozen file changed by any tool.
 
@@ -72,9 +73,13 @@ The hooks and CLIs need Python 3.11 or later; they use the standard library only
 /npu:gate G1                                                     # concept approval
 /npu:requirements                                                # S3: PRD, SRS, PPA budget, power states, interfaces, target spec sheet
 /npu:gate G2                                                     # spec freeze
+/npu:arch                                                        # S4: SOTA survey, workloads, candidates and selection, perf model, golden model, ISA, architecture spec
+/npu:gate G3                                                     # architecture review
+/npu:uarch                                                       # S5: micro-architecture, registers, clocks and CDC, power intent, block budgets, DV/DFT/PD plans
+/npu:gate G4                                                     # micro-architecture review
 ```
 
-`/npu:stage 1` runs the same sequence and stops at each gate. `/npu:status`, `/npu:next`, `/npu:trace`, `/npu:risk`, `/npu:research`, `/npu:sources`, `/npu:review` and `/npu:doctor` are utilities. For a retrospective or non-commercial project, `/npu:init` also takes `--as-of YYYY-MM-DD`, `--pilot fpga|none|commercial-shuttle` and `--business-model open-source|academic|internal`.
+`/npu:stage 1` and `/npu:stage 2` run the same sequences and stop at each gate. `/npu:arch-research` runs or refreshes the state-of-the-art survey on its own. `/npu:status`, `/npu:next`, `/npu:trace`, `/npu:risk`, `/npu:research`, `/npu:sources`, `/npu:review` and `/npu:doctor` are utilities. For a retrospective or non-commercial project, `/npu:init` also takes `--as-of YYYY-MM-DD`, `--pilot fpga|none|commercial-shuttle` and `--business-model open-source|academic|internal`.
 
 ## What Phase 1 contains
 
@@ -86,12 +91,33 @@ The hooks and CLIs need Python 3.11 or later; they use the standard library only
 | Hooks | 6 | `hooks/hooks.json`: state context, freeze guard for Write/Edit and Bash, table validation, stage exit check, state-change notice |
 | CLIs | 5 | `scripts/cli/npu-state`, `npu-gate`, `npu-guard`, `npu-trace`, `npu-source` (library in `lib/npu_harness/`; also `pip install`-able) |
 | MCP server | 1 | `sources` (`npu-source mcp`): fetch, add, read, find, list and check the source pack |
-| Gate definitions | G0–G2 active | `config/gates.toml` (G3–G12 are stubs and are refused) |
+| Gate definitions | G0–G2 | `config/gates.toml` (G3–G4 come with Phase 2; G5–G12 are stubs and are refused) |
+
+## What Phase 2 adds
+
+Main stage 2 chooses the architecture from the state of the art and proves that it meets the frozen specification before any RTL is written.
+
+| Part | Count | Where |
+| --- | --- | --- |
+| Command skills | 3 | `/npu:arch` (S4), `/npu:uarch` (S5), `/npu:arch-research` (survey on its own) |
+| Capability skills | 22 | Research and selection: `architecture-research`, `architecture-selection`. Modelling: `transformer-workload-analysis`, `roofline-analysis`, `design-space-exploration`, `dataflow-and-array-sizing`, `memory-hierarchy-sizing`, `noc-and-interconnect`. Numerics: `numerics-quantization`, `nonlinear-ops-engine`, `python-golden-model`, `test-vector-generation`. Specs: `npu-isa-design`, `architecture-spec-writer`. S5: `microarch-spec-writer`, `register-map`, `clock-reset-cdc`, `low-power-upf`, `block-budget`, `verification-plan`, `dft-architecture`, `physical-design-plan` |
+| Subagents | 8 new, 1 extended | `architecture-researcher`, `performance-modeler`, `ml-numerics-engineer`, `compiler-engineer`, `rtl-designer`, `dv-engineer`, `dft-engineer`, `physical-design-engineer`; `chief-architect` now leads S4 and selects the architecture |
+| Hooks | 2 new | `npu-lint --hook` after every write (golden-model ruff and pytest, HDL lint, UPF, SystemRDL, perf inputs); `npu-lint --evidence-hook` on SubagentStop (a report that states numbers without a source, run ID or trace ID is sent back) |
+| CLIs | 2 new | `npu-perf` (workload, sweep, kpi, golden, import, runs, check, show), `npu-lint`; `npu-trace allocation` maps requirements to blocks, KPIs and verification items |
+| MCP server | 1 new | `perfmodel` (`npu-perf mcp`): the performance model and the golden-model runner as tools |
+| Gate definitions | G3, G4 | 17 checks at G3 (survey, selection, workloads, roofline, design space, KPIs with margin, numerics, golden model, ISA, architecture spec, fresh runs, allocation) and 14 at G4 (sub-blocks and ports, register map, clocks and CDC, power intent and UPF, block budgets, verification, DFT and PD plans) |
+
+How S4 picks an architecture:
+
+1. **Survey.** `architecture-researcher` surveys published, open-source and shipping NPUs and accelerators into a Reference-architecture table and a Technique table (`sota-survey.md`), every source pinned in the project's source pack and dated no later than the project's as-of date.
+2. **Workloads.** `npu-perf workload` turns the frozen workload catalogue into operations, bytes and arithmetic intensity per operator, for prefill and decode.
+3. **Candidates and selection.** At least three candidates built from the surveyed references and techniques are mapped to design points, modelled with `npu-perf sweep` (roofline, area, power) and scored in a weighted matrix whose criteria cite requirement IDs. The winner is recorded in an ADR.
+4. **Proof.** At the selected design point, every KPI must pass with the G3 margin (10 % by default) at prefill and decode (`npu-perf kpi`), and golden model v1, a bit-exact integer package copied from the template, must pass its tests and stay inside its error bounds (`npu-perf golden`). Every number the documents take from the model cites a content-addressed run (`RUN-…`), and a run whose inputs changed is stale and fails G3.
 
 The design principles are:
 
 - **Gate-driven.** No stage starts until its entry gate passes. Gate records, project state and gate settings change only through the CLIs, and recording a gate decision asks the user.
-- **Frozen means frozen.** G1 and G2 freeze their documents. Edits need an approved ECO; frozen files are hashed so changes made outside the tools are caught.
+- **Frozen means frozen.** G1 to G4 freeze their documents (G3 also freezes `perf/` and the golden model in `model/`). Edits need an approved ECO; frozen files are hashed so changes made outside the tools are caught.
 - **Traceable.** Every requirement has an ID that links market need → product requirement → system requirement → spec-sheet row.
 - **Evidence first.** Every number carries a source `[S#]` or assumption `[A#]` tag, and datasheets are downloaded into the project's source pack and cited by page.
 - **Open-source first, commercial later.** Every stage runs on open tools and an open PDK.
@@ -101,7 +127,7 @@ The design principles are:
 | Main stage | Sub-stages and gates | Open-source tools |
 | --- | --- | --- |
 | 1. Product research (built) | S0 setup (G0), S1 concept, S2 competitors (G1), S3 requirements (G2) | Claude Code, this plugin's CLIs, MLPerf workloads, requirements in markdown tables |
-| 2. Architecture and plan | S4 architecture (G3), S5 micro-architecture (G4) | Timeloop/Accelergy, ZigZag, SCALE-Sim v3, LLMCompass, gem5, Python golden model, TVM, MLIR, IREE, PeakRDL |
+| 2. Architecture and plan (built) | S4 architecture (G3), S5 micro-architecture (G4) | The plugin's analytical model (`npu-perf`) and golden-model template; external results from Timeloop/Accelergy, ZigZag, SCALE-Sim v3, LLMCompass or ONNXim recorded with `npu-perf import`; PeakRDL for the SystemRDL the register-map script writes |
 | 3. Design | S6 RTL (G5), S8 DFT; S7 verification starts | Verilator lint, Verible, svlint, pyslang, Yosys, Fault, cocotb |
 | 4. Layout, PnR etc. | S9 synthesis and LEC (G7), S10 PnR, S11 signoff | Yosys and ABC, EQY, LibreLane 3 or OpenROAD-flow-scripts, OpenSTA, OpenROAD PSM, KLayout, Magic, Netgen |
 | 5. Test and verification | S7 closes (G6) | cocotb, pyuvm and cocotb-coverage on Verilator or Icarus, SymbiYosys, EQY, nextpnr on Lattice ECP5 or iCE40 |
@@ -137,6 +163,8 @@ Phase 1 was tested on six open-source designs, four NPUs and two SoCs: NVDLA (nv
 
 Update 1 added five [example projects](examples/README.md), each a minimum viable version of a product class on the market: an edge LLM M.2 module, a client PC NPU IP, an automotive ADAS vision SoC, a secure IoT MCU and a smart-camera SoC. Each was built blind to a market quality bar drawn from real datasheets, then scored by an independent reviewer. All five pass G0–G2 and score 87–94 out of 100. The [example quality report](evals/reports/phase1/examples-quality.md) gives the results and the remaining weaknesses; the defects the examples found fed a second fix round.
 
+Phase 2 (0.5.0) was tested on the five example projects. Fresh agents took each one through S4 and S5 from the skill files alone, and all five pass every G3 and G4 check. Two independent gate reviews then sampled edge-llm-m2 and secure-iot-mcu. They confirmed the references and KPIs they re-checked, but failed both gates on required judgement items: survey depth, golden-model coverage, and incomplete ports and registers. The harness was hardened from those findings, and the examples' gates stay unrecorded until the projects are reworked. The [Phase 2 report](evals/reports/phase2/report.md) has the details.
+
 Update 2 (0.4.0) made datasheets readable and citable without installing anything. The built-in PDF reader matches poppler's pdftotext on 18 real datasheets (714 pages) with mean token recall 0.989 and number recall 0.978. The `sources` MCP server passes a session driven by the official MCP Python SDK, including a live download from GitHub. `evals/plugin/` holds a `claude plugin eval` suite for the command and skills. The [PDF and source-pack report](evals/reports/pdf-extraction/report.md) has the details.
 
 ## Development
@@ -162,8 +190,8 @@ holechip-harness-soc-claude/
 ├── .antigravity-plugin/   # Antigravity manifest and hooks (experimental)
 ├── AGENTS.md              # instructions for agents working on this repository
 ├── install.sh install.ps1 # installers for every tool (scripts/install.py)
-├── agents/                # 8 Phase 1 subagents
-├── skills/                # 14 command skills + 24 capability skills (one source for every tool)
+├── agents/                # 16 subagents (8 Phase 1, 8 Phase 2)
+├── skills/                # 17 command skills + 46 capability skills (one source for every tool)
 ├── rules/npu-harness.mdc  # always-on rule for Cursor and Antigravity
 ├── hooks/                 # hooks.json (Claude Code), codex-hooks.json, cursor-hooks.json
 ├── lib/npu_harness/       # shared library (stdlib only); setup.py + pyproject.toml make it pip-installable
@@ -180,20 +208,20 @@ holechip-harness-soc-claude/
 │   ├── aggregate_phase1.py
 │   └── score_quality.py   # example quality scorer
 ├── examples/              # five example projects; see examples/README.md
-├── .mcp.json             # the sources MCP server for Claude Code (Codex and Cursor: .codex-plugin/, .cursor-plugin/)
-├── scripts/cli/           # npu-state, npu-gate, npu-guard, npu-trace, npu-source (put on PATH by a SessionStart hook)
+├── .mcp.json             # the sources and perfmodel MCP servers for Claude Code (Codex and Cursor: .codex-plugin/, .cursor-plugin/)
+├── scripts/cli/           # npu-state, npu-gate, npu-guard, npu-trace, npu-source, npu-perf, npu-lint (put on PATH by a SessionStart hook)
 ├── scripts/plugin_health.py  # plugin self-check, incl. every tool's manifest and version
 ├── scripts/install.py     # multi-tool installer
 ├── tests/                 # see tests/README.md
 │   ├── unit/              # library modules
 │   ├── guard/             # freeze guard and Bash guard, incl. the bypass table
-│   ├── cli/               # the five CLIs in process
-│   ├── integration/       # CLI launchers, hook JSON, full Phase 1 flow
+│   ├── cli/               # the seven CLIs and both MCP servers in process
+│   ├── integration/       # CLI launchers, hook JSON, MCP sessions, full Phase 1 flow
 │   ├── plugin/            # plugin self-check, packaging, installer
 │   ├── skills/            # skill scripts and skill files
 │   ├── evals/             # scorer and aggregator
 │   └── fixtures/          # a valid and a defective Phase 1 project
-└── docs/                  # PLAN.md, Phase 1 contract, research, images
+└── docs/                  # PLAN.md, Phase 1 and Phase 2 contracts, research, images
 ```
 
 ## Project decisions
@@ -215,6 +243,7 @@ These used to be open decisions; they are now settled. `/npu:init` asks each one
 
 - [docs/PLAN.md](docs/PLAN.md): the full harness plan for all seven stages
 - [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md): Phase 1 paths, IDs, tables, CLIs and gates
+- [docs/dev/phase2-contract.md](docs/dev/phase2-contract.md): Phase 2 paths, IDs, tables, run records, perf inputs, CLIs, MCP server, hooks and gates
 - [AGENTS.md](AGENTS.md): working on this repository with any agent
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [docs/research/README.md](docs/research/README.md): the evidence behind the plan

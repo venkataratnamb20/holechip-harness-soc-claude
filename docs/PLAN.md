@@ -578,6 +578,7 @@ Build the plugin in six phases. Each phase ends with a gate passed on a small re
 2. **Architecture and golden model (S4).**
    - Build: workload analysis, roofline, design-space exploration, `npu-perfmodel`, the golden model skill, and hooks 7 and 8.
    - Exit: G3 on a 1B-class language model at decode and prefill.
+   - Status (December 2026): built together with S5 and G4 (the micro-architecture half of main stage 2), with state-of-the-art architecture research and selection added to S4. All five example projects pass every G3 and G4 check; see the Phase 2 contract and evaluation report in the repository.
 3. **Front-end loop (S5–S7).**
    - Build: RTL and verification skills; `npu-flow` v1 (Verilator, cocotb, SymbiYosys); the wave and pyslang servers; hooks 10 to 13.
    - Exit: the reference design meets G6 coverage in CI.
