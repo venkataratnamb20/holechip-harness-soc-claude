@@ -1,0 +1,41 @@
+# perf/model.toml — workloads for the S4 performance model (Phase 2 contract §5.2).
+#
+# Copy to perf/model.toml, then replace every value: all values below are an
+# EXAMPLE (a 1B-class decoder and one explicit-operator workload). Each
+# [[workload]] names a WL- ID of the workload catalogue and a `source` that
+# carries the evidence for its shape: [S#] and [A#] tags (defined in
+# docs/architecture-and-plan/architecture/workload-analysis.md), a URL or a
+# trace ID. `npu-perf workload` reads this file and records a `workload` run.
+
+# --- A transformer decoder (language model): prefill and decode phases -----
+[[workload]]
+id = "WL-01"            # a WL- ID from the workload catalogue
+kind = "decoder"        # decoder | encoder | ops
+source = "EXAMPLE: [S1], [A1]"  # required provenance of every number below
+layers = 16             # transformer blocks
+hidden = 2048           # model width (d_model)
+heads = 32              # attention (query) heads
+kv_heads = 8            # key/value heads (grouped-query attention); default: heads
+head_dim = 64           # default: hidden / heads
+ffn = 8192              # feed-forward inner width
+gated_ffn = true        # SwiGLU-style (3 matrices); false: 2 matrices
+vocab = 128256          # vocabulary size; 0: no LM head
+seq_in = 512            # prompt tokens (prefill)
+seq_out = 128           # generated tokens (decode); decoder only
+batch = 1               # concurrent sequences
+weight_bits = 4         # stored bits per weight, scales included; fractional allowed:
+                        # 4.5 = 4-bit weights + a 16-bit scale per group of 32
+act_bits = 8            # activation precision (integer bits)
+kv_bits = 8             # stored bits per KV-cache element; fractional allowed
+
+# --- Any non-transformer load: explicit operators, one phase ---------------
+[[workload]]
+id = "WL-10"
+kind = "ops"            # explicit operators (CNN, DSP, crypto, any non-transformer load)
+phase = "single"
+source = "EXAMPLE: [A2]"
+
+[[workload.op]]
+name = "conv stack"     # operator name as it appears in the Operator table
+gop = 3.9               # giga-operations (one MAC is two operations)
+mb = 25.0               # megabytes moved to and from external memory

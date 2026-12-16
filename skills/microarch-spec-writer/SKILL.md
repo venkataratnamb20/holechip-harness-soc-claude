@@ -1,0 +1,92 @@
+---
+name: microarch-spec-writer
+description: Use when S5 refines the frozen G3 architecture into sub-blocks and frozen ports for RTL - each architecture block split into sub-blocks with their clock and power domain, every block port with direction, width, protocol and clock, and the block-to-block interfaces - or when docs/architecture-and-plan/micro-architecture/microarch-spec.md is created, edited or reviewed.
+when_to_use: Trigger phrases include "micro-architecture", "uarch spec", "block spec", "sub-blocks", "port list", "freeze the ports", "interface between blocks", "valid/ready".
+paths:
+  - docs/architecture-and-plan/micro-architecture/microarch-spec.md
+---
+
+# Micro-architecture specification (S5)
+
+## Purpose
+
+Turn each architecture block of the frozen G3 architecture spec into the structure S6 writes in RTL: sub-blocks with their clock and power domain, and every block port with direction, width, protocol and clock. G4 freezes the ports ("features final, registers defined, ports frozen"; `${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, S5 row), so RTL, testbenches and physical design can start from a fixed boundary. The register map, clocks and resets, power intent and block budget are separate S5 documents that this one names.
+
+The `rtl-designer` writes the file; the `chief-architect` is accountable for S5 (phase2-contract §8).
+
+**Other SoCs:** for a microcontroller or root of trust, the blocks are the CPU subsystem, bus fabric, memories, peripherals and security blocks; the tables and rules stay the same, with bus protocols (AHB, APB, TileLink) in the Protocol column.
+
+## Inputs
+
+- `.npu/state.json` through `npu-state show --json`: `pilot` (open-shuttle, fpga, commercial-shuttle or none), `pdk`, `tile`, frozen paths and open ECOs.
+- `docs/architecture-and-plan/architecture/architecture-spec.md` (frozen at G3): the Block table (`BLK-` IDs, functions, interfaces), the Memory and Partition tables, and the selected design point `DP-NN`.
+- `docs/architecture-and-plan/architecture/isa.md`, `numerics.md` and `design-space.md` (frozen at G3): opcodes, number formats and array size each sub-block must implement.
+- `docs/product-research/requirements/interfaces.md` and `srs.md` (frozen at G2): external interfaces and the `REQ-` IDs to cite.
+- `docs/architecture-and-plan/micro-architecture/clock-reset.md` and `power-intent.md`: clock and power-domain names (written in the same S5 pass; agree the names first).
+- `${CLAUDE_SKILL_DIR}/templates/microarch-spec.md`: template.
+
+## Outputs
+
+`docs/architecture-and-plan/micro-architecture/microarch-spec.md` (phase2-contract §2) with: the H1, the document control table (Document `{{DOC_PREFIX}}-AP-MICROARCH-SPEC`, Owner `rtl-designer`), `## 1. Scope`, `## 2. Sub-blocks`, `## 3. Ports`, `## 4. Interfaces between blocks`, `## 5. Timing and area notes`, `## Sources`, `## Assumptions` and, last, `## Revision history`.
+
+Sub-block table (exact header, phase2-contract §4.2):
+
+```text
+| Block | Sub-block | Function | Clock | Power domain | Req |
+```
+
+Port table (exact header):
+
+```text
+| Block | Port | Direction | Width | Protocol | Clock | Description |
+```
+
+| Column | Rule |
+| --- | --- |
+| `Block` | One `BLK-` ID from the frozen Block table; every block has at least one sub-block and one port |
+| `Clock` | A name from the Clock table of `clock-reset.md`; a port may say `async` |
+| `Power domain` | A name from the Power-domain table of `power-intent.md` |
+| `Direction` | `in`, `out` or `inout` |
+| `Width` | Integer ≥ 1 (bits) |
+| `Port` | Unique within its block; the RTL port name |
+| `Req` | One or more `REQ-` IDs |
+
+## Procedure
+
+1. **Read the state and the frozen S4 documents** (`npu-state show --json`, the architecture spec, ISA, numerics, design space). Copy `${CLAUDE_SKILL_DIR}/templates/microarch-spec.md`: fill the control table (Document `{{DOC_PREFIX}}-AP-MICROARCH-SPEC` with the prefix in the project's `CLAUDE.md`, Version `0.1`, Status `Draft`, today's date, Owner `rtl-designer`) and the first revision row.
+2. **Agree the names.** With the clock-reset and power-intent authors (normally yourself), fix the clock names and power-domain names before filling the tables, so all three documents use the same words.
+3. **Split each block into sub-blocks**: datapath, control, storage and interface parts that S6 writes as separate modules. Give each its clock and power domain. A block with sub-blocks on two clocks contains a clock crossing; list it in `clock-reset.md`.
+4. **Define every port of every block**: direction, width in bits, protocol (valid/ready, AXI4, APB, SPI mode 0, wire, pulse) and clock. Ports between two blocks appear on both, with the same width and protocol. External pins use the protocol of `interfaces.md`.
+5. **Write the interface rules**: handshake semantics, ordering, back-pressure, and what may not be combinational.
+6. **Write timing and area notes**: pipeline depth against the clock of the selected design point; areas go in `block-budget.md`, not here.
+7. **Freeze the ports.** Ports change after G4 only through an ECO the user approves; say so in section 3. Have the compiler engineer review the firmware-facing ports (interrupts, mailboxes, DMA requests, test and pin modes), check that every master port has its slave and every request its receiver, and end section 3 with a dated sign-off line by the RTL designer and the chief architect (for example "Port list signed off by rtl-designer and chief-architect, 2026-12-16"); G4-H2 fails without it.
+8. **Run the Quality checks** and fix every finding.
+
+## Quality checks
+
+```bash
+npu-trace validate docs/architecture-and-plan/micro-architecture/microarch-spec.md
+npu-trace evidence docs/architecture-and-plan/micro-architecture/microarch-spec.md
+npu-trace allocation
+npu-gate check G4
+```
+
+- Every `BLK-` of the frozen Block table has sub-blocks and ports (G4 `microarch_valid`); no block appears that the architecture does not define.
+- Every clock and power-domain name exists in `clock-reset.md` and `power-intent.md`.
+- Both ends of every internal connection agree on width, protocol and clock.
+- Every number in prose carries `[S#]` or `[A#]`; G4's `docs_versioned` passes.
+
+## Pitfalls
+
+- **New blocks in S5.** A block the architecture does not have breaks the allocation chain; add it through an ECO on the architecture spec, not here.
+- **Silent clock crossings.** A port clocked differently from its sub-block is a crossing: list it in the CDC table.
+- **Width mismatches** between the two ends of a connection surface only at S6 lint; check them now.
+- **Ports that change after G4** need an ECO; finish the review before the gate.
+- **Areas in the wrong file.** Budgets live in `block-budget.md`; this file names sub-blocks only.
+
+## References
+
+- Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md` §2, §4.2 (Sub-block and Port tables), §6 (G4).
+- Plan: `${CLAUDE_PLUGIN_ROOT}/docs/PLAN.md`, S5 row of the stage-by-stage plan.
+- AMBA AXI and ACE protocol specification (valid/ready handshake rules): https://developer.arm.com/documentation/ihi0022/latest/
+- OpenTitan hardware design guide (block structure, comportability): https://opentitan.org/book/doc/contributing/hw/design.html

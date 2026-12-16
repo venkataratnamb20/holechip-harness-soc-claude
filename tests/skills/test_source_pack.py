@@ -143,3 +143,16 @@ def test_every_mcp_tool_named_in_the_plugin_exists():
     files += [PLUGIN_ROOT / "rules" / "npu-harness.mdc", PLUGIN_ROOT / "README.md"]
     named = {match for path in files for match in MCP_NAME.findall(read(path))}
     assert named and named <= set(TOOLS), named - set(TOOLS)
+
+
+PERF_NAME = re.compile(r"mcp__plugin_npu_perfmodel__([a-z_]+)")
+
+
+def test_every_perfmodel_tool_named_in_the_plugin_exists():
+    """Skills, agents, rules and the README name only tools the perfmodel server offers."""
+    from npu_harness.mcp_perf import TOOLS
+
+    files = [*SKILLS.glob("*/SKILL.md"), *SKILLS.glob("*/references/*.md"), *AGENTS.glob("*.md")]
+    files += [PLUGIN_ROOT / "rules" / "npu-harness.mdc", PLUGIN_ROOT / "README.md"]
+    named = {match for path in files for match in PERF_NAME.findall(read(path))}
+    assert named <= set(TOOLS), named - set(TOOLS)

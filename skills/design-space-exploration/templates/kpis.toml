@@ -1,0 +1,70 @@
+# perf/kpis.toml — KPIs the selected design point must meet (Phase 2 contract §5.4).
+#
+# Copy to perf/kpis.toml, then replace every value: all values below are an
+# EXAMPLE. Each target comes from a REQ- row of the SRS (same number, same
+# direction); `npu-perf kpi` evaluates them at `point` and records a `kpi` run.
+# G3 passes only when every KPI passes with at least the gate's margin
+# (kpi_margin_pct, typically 10 %).
+#
+# Targets: ">= X" and "<= X" need the margin. A requirement that fixes a value
+# takes an exact target, which passes within 0.5 % of X with margin 0 and is
+# exempt from the gate's margin, for example a fixed MAC count:
+# metric = "macs"
+# target = "= 16"
+# Every Must REQ-PERF- verified by Analysis or Simulation needs a KPI here, a
+# Numerics row (numerics.md, for a bit-exact requirement) or an ISA row (isa.md,
+# for a functional one); Test, Inspection and Demonstration ones are covered by
+# VP rows at G4. Do not write contrived KPIs just to cite a requirement.
+# Pilot-scope requirements are proven at the pilot point: put them in
+# perf/kpis-pilot.toml with point = the design point marked Selected `Pilot`
+# (and --arch perf/arch-pilot.toml when the pilot is on another node).
+
+point = "DP-03"                 # the selected design point (the Yes row of design-space.md)
+
+[[kpi]]
+id = "KPI-01"
+name = "EXAMPLE: Decode throughput, WL-01"
+req = "REQ-PERF-001"            # one or more REQ- IDs, comma-separated
+workload = "WL-01"              # omit for point-level metrics
+phase = "decode"                # prefill | decode | single
+metric = "decode_tokens_per_s"  # a metric of contract section 5.6
+target = ">= 60"                # comparator and number, as in the SRS acceptance criterion
+unit = "tokens/s"               # optional; default from contract section 5.6
+
+[[kpi]]
+id = "KPI-02"
+name = "EXAMPLE: Time to first token, WL-01"
+req = "REQ-PERF-002"
+workload = "WL-01"
+phase = "prefill"
+metric = "ttft_ms"
+target = "<= 250"
+unit = "ms"
+
+[[kpi]]
+id = "KPI-03"
+name = "EXAMPLE: Decode energy per token, WL-01"
+req = "REQ-PWR-001"
+workload = "WL-01"
+phase = "decode"
+metric = "energy_mj_per_token"
+target = "<= 20"
+unit = "mJ/token"
+
+[[kpi]]
+id = "KPI-04"
+name = "EXAMPLE: Die area"
+req = "REQ-AREA-001"
+metric = "area_mm2"             # a point-level metric: no workload or phase
+target = "<= 25"
+unit = "mm2"
+
+[[kpi]]
+id = "KPI-05"
+name = "EXAMPLE: Average power, WL-01 prefill"
+req = "REQ-PWR-001"
+workload = "WL-01"
+phase = "prefill"
+metric = "power_w"
+target = "<= 10"
+unit = "W"

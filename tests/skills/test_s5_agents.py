@@ -1,0 +1,85 @@
+"""Conformance tests for the S5 subagents (phase2-contract §8; Phase 1 §8)."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+HELPER = Path(__file__).with_name("_s5_skill_checks.py")
+
+
+def _load():
+    """Load the shared S5 check helper once."""
+    name = "npu_s5_skill_checks"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, HELPER)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+chk = _load()
+AGENTS = chk.REPO / "agents"
+
+#: Contract §8: name -> (model, preloaded skills, documents it owns).
+EXPECTED = {
+    "rtl-designer": (
+        "sonnet",
+        [
+            "microarch-spec-writer",
+            "register-map",
+            "clock-reset-cdc",
+            "low-power-upf",
+            "block-budget",
+        ],
+        [
+            "microarch-spec.md",
+            "register-map.md",
+            "clock-reset.md",
+            "power-intent.md",
+            "block-budget.md",
+        ],
+    ),
+    "dv-engineer": ("sonnet", ["verification-plan"], ["verification-plan.md"]),
+    "dft-engineer": ("sonnet", ["dft-architecture"], ["dft-plan.md"]),
+    "physical-design-engineer": ("sonnet", ["physical-design-plan"], ["pd-plan.md"]),
+}
+_ALLOWED = {"name", "description", "model", "skills", "tools", "memory"}
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_frontmatter(name):
+    text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
+    meta = chk.s3.frontmatter(text)
+    model, skills, _ = EXPECTED[name]
+    assert set(meta) <= _ALLOWED
+    assert meta["name"] == name and meta["model"] == model
+    assert meta["skills"] == skills
+    for skill in skills:
+        assert (chk.SKILLS / skill / "SKILL.md").is_file(), skill
+    description = str(meta["description"])
+    assert "S5" in description and "/npu:uarch" in description
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_body_sections_outputs_and_rules(name):
+    text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
+    for heading in (
+        "## Responsibilities by sub-stage",
+        "## Inputs",
+        "## Outputs (exact paths)",
+        "## Rules",
+        "## Quality checks before you report",
+        "## Report back",
+        "## Handoff",
+    ):
+        assert heading in text, heading
+    for document in EXPECTED[name][2]:
+        assert chk.STAGE_DIR + document in text, document
+    for needle in ("npu-gate record", "npu-gate check G4", "[S#]", "[A#]", "npu-state show --json"):
+        assert needle in text, needle
+    assert chk.CONTRACT in text

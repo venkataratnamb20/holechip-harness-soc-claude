@@ -44,7 +44,12 @@ A short answer in chat: the recommended command, why, and what it will produce. 
    | G1 checks green, G1 open | `/npu:gate G1` (default `auto`: you answer the human items; then approve, commit and tag) |
    | G1 passed, G2 red | `/npu:requirements` |
    | G2 checks green, G2 open | `/npu:gate G2` (default `auto`, including the change-control question) or `--mode review` for an independent review first |
-   | G2 passed | Main stage 1 is complete; main stage 2 (`/npu:arch`) is not built yet (Phase 2+). Meanwhile: `/npu:status --write`, `/npu:risk review`, `/npu:review <file>` |
+   | G2 passed, `npu-gate check G3` red, no `docs/architecture-and-plan/architecture/sota-survey.md` yet | `/npu:arch` (S4, research-led: it surveys the state of the art, builds and scores at least three candidate architectures against the frozen SRS, selects one with an ADR, then proves it with the performance model, numerics, golden model, ISA and architecture spec). `/npu:arch-research [topic]` only refreshes the survey or researches one topic |
+   | G2 passed, S4 started, G3 red | `/npu:arch` again (it resumes); name the failing G3 checks and their owners |
+   | G3 checks green, G3 open | `/npu:gate G3` (default `auto`: you answer the human items, including the survey, candidate and selection items; the pass freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**`) or `--mode review` |
+   | G3 passed, `npu-gate check G4` red | `/npu:uarch` (S5: `microarch-spec.md`, `register-map.md` with `rtl/regs/*.rdl` from `skills/register-map/scripts/regmap.py`, `clock-reset.md`, `power-intent.md` with `constraints/upf/top.upf` from `skills/low-power-upf/scripts/upf_draft.py`, `block-budget.md`, `verification-plan.md`, `dft-plan.md`, `pd-plan.md` under `docs/architecture-and-plan/micro-architecture/`); if only the register map or the UPF is red, name the script's `--check` output and the rtl-designer |
+   | G4 checks green, G4 open | `/npu:gate G4` (the pass freezes `docs/architecture-and-plan/**` and `constraints/upf/**`) or `--mode review` |
+   | G4 passed | Main stage 2 is complete; main stage 3 (`/npu:rtl`) is not built yet (Phase 3+). Meanwhile: `/npu:status --write`, `/npu:risk review`, `/npu:review <file>`, `/npu:arch-research <topic>` for a research note |
 
    Run `npu-gate check` for the gate in question if the context block does not already show its result.
 
@@ -56,13 +61,17 @@ A short answer in chat: the recommended command, why, and what it will produce. 
 npu-state show
 npu-state context
 npu-gate check G1 --partial S1
+npu-gate check G3
+npu-gate check G4
 ```
 
 ## Pitfalls
 
 - Recommend exactly one next command; list alternatives only if the user asked.
+- Do not send the user to `/npu:uarch` before G3 passes: S5 builds on the architecture G3 freezes.
 - Never suggest editing frozen files directly; suggest asking for an ECO (`npu-state eco open --paths ... --reason ...`, run only with the user's approval).
 
 ## References
 
 - Phase 1 interface contract (§6 gates, §10 commands): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md`
+- Phase 2 interface contract (S4 and S5, G3 and G4): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md`

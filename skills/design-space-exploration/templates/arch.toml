@@ -1,0 +1,99 @@
+# perf/arch.toml — design points and technology for the S4 sweep (Phase 2 contract §5.3).
+#
+# Copy to perf/arch.toml, then replace every value: all values below are an
+# EXAMPLE for a 16 nm-class production target. The [tech] constants are
+# assumptions or cited figures for the project's node; their evidence goes in
+# `source` and is listed in docs/architecture-and-plan/architecture/design-space.md.
+# `npu-perf sweep` evaluates every [[point]] and every [sweep] combination and
+# records a `sweep` run; `npu-perf kpi` re-uses the same file.
+#
+# One [tech] per file: this file holds the production node. A shuttle or FPGA
+# pilot on another node gets its own perf/arch-pilot.toml (same format, the
+# pilot PDK's [tech], the tile area as a constraint); its point is the one
+# marked Selected `Pilot` in design-space.md. `npu-lint` checks both files.
+# The model is roofline-level: see "Model limitations" in the
+# design-space-exploration skill before reading a margin.
+
+[tech]
+node = "EXAMPLE: 16nm-class"
+source = "EXAMPLE: [A3], [A4], [A5]"  # required: evidence for every constant below
+area_per_mac_um2 = 250.0        # one MAC with its share of array wiring and registers
+area_per_kb_sram_um2 = 1500.0   # on-chip SRAM per KB, macro and periphery included
+area_fixed_mm2 = 6.0            # control, IO, interconnect, PHYs: area that does not scale
+energy_per_op_pj = 0.3          # per operation (a MAC is two operations)
+energy_per_byte_dram_pj = 20.0  # per byte moved to or from external memory
+static_power_mw = 300.0         # leakage and always-on logic while active
+utilization = 0.7               # achievable fraction of peak compute
+# regulator_efficiency = 0.85   # optional, 0 < η <= 1 (default 1): conversion from the plane
+                                # the requirements state (battery, module rail) to the core
+                                # rail; power and energy are divided by it (supply-referred)
+
+[objective]
+metric = "decode_tokens_per_s"  # a metric of contract section 5.6
+workload = "WL-01"              # the workload the objective is measured on
+goal = "max"                    # max | min
+
+[[objective.constraint]]        # optional, any number; a point is feasible when all hold
+metric = "area_mm2"
+op = "<="
+value = 25.0
+
+[[objective.constraint]]
+metric = "power_w"              # a workload-phase metric names its workload and phase
+workload = "WL-01"
+phase = "prefill"
+op = "<="
+value = 10.0
+
+[[point]]
+id = "DP-01"                    # optional; default DP-01, DP-02, … in file order
+dataflow = "weight-stationary"  # weight-, output-, input-, row-stationary, vector, scalar, other
+macs = 8192
+clock_mhz = 1200
+sram_kb = 4096
+dram_gbps = 68.0                # external memory bandwidth
+precision = "W4A8"
+ops_per_mac = 2                 # default 2
+
+[[point]]
+id = "DP-02"
+dataflow = "weight-stationary"
+macs = 16384
+clock_mhz = 1200
+sram_kb = 8192
+dram_gbps = 68.0
+precision = "W4A8"
+
+[[point]]
+id = "DP-03"
+dataflow = "weight-stationary"
+macs = 16384
+clock_mhz = 1200
+sram_kb = 8192
+dram_gbps = 136.0
+precision = "W4A8"
+# Optional per-point overrides of the [tech] defaults. Dataflow is only a label
+# to the engine: a candidate's dataflow, extra blocks and number formats reach
+# the model through these keys, each derived from the dataflow or memory
+# analysis and justified next to the point in design-space.md. Uncomment and set
+# only the ones that differ, for example:
+# utilization = 0.55              # this dataflow's achievable fraction of peak
+# area_per_mac_um2 = 280.0        # PE with a wider accumulator
+# area_per_kb_sram_um2 = 1700.0   # banked SRAM with more periphery
+# area_fixed_mm2 = 6.5            # replaces [tech] area_fixed_mm2 for this point
+# extra_area_mm2 = 1.2            # added on top: a vector unit, a wider PHY
+# energy_per_op_pj = 0.35
+# energy_per_byte_dram_pj = 15.0  # another memory type at this point
+# static_power_mw = 350.0
+# regulator_efficiency = 0.9      # this point's power conversion, when candidates differ
+# weight_bits = 4.5               # storage width; fractional: 4-bit weights + 16-bit scale per 32
+# kv_bits = 8                     # KV-cache storage width at this point
+
+# Optional grid: every combination, numbered after the explicit points.
+# [sweep]
+# dataflow = ["weight-stationary", "output-stationary"]
+# macs = [4096, 8192, 16384]
+# clock_mhz = [1000, 1200]
+# sram_kb = [4096, 8192]
+# dram_gbps = [68.0, 136.0]
+# precision = ["W4A8"]

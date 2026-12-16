@@ -1,4 +1,4 @@
-# npu harness: product research checks for this chip project (Phase 1, S0-S3).
+# npu harness: gate checks for this chip project (main stages 1 and 2, S0-S5).
 #
 # Written by /npu:init when the project's ci setting is "github"; copy it to
 # .github/workflows/npu-product-research.yaml in the chip project.
@@ -7,9 +7,15 @@
 #   https://github.com/TinyTapeout/ttsky-verilog-template/tree/main/.github/workflows
 #
 # What it does: checks out this project and the npu plugin, sets up Python 3.11,
-# and runs `npu-gate ci`, which validates every product-research document, re-runs
-# the checks of every passed gate (catching drift in frozen files), reports the next
-# open gate for information, and writes a summary to the job page.
+# and runs `npu-gate ci`, which validates every product-research and
+# architecture-and-plan document, re-runs the checks of every passed gate
+# (catching drift in frozen files, stale performance runs and golden-model
+# changes), reports the next open gate for information, and writes a summary to
+# the job page. Once the project has a golden model (S4), it also runs the
+# golden-model tests (`npu-perf golden --no-record`, which records nothing) and
+# lints the UPF, SystemRDL and perf inputs (`npu-lint`). It runs on every push and
+# pull request, so changes under docs/, perf/, model/ and constraints/ are all
+# checked.
 #
 # Pin the plugin: set the repository variable NPU_PLUGIN_REF (Settings > Secrets and
 # variables > Actions > Variables) to a plugin tag or commit. Default: main.
@@ -57,16 +63,26 @@ jobs:
         shell: bash
         run: echo "$GITHUB_WORKSPACE/.npu-plugin/scripts/cli" >> "$GITHUB_PATH"
 
-      - name: Product research checks
+      - name: Gate checks (product research, architecture and plan)
         shell: bash
         run: npu-gate ci --project-dir "$GITHUB_WORKSPACE" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Golden model tests (from S4)
+        if: ${{ hashFiles('model/tests/**') != '' }}
+        shell: bash
+        run: npu-perf golden --no-record --project-dir "$GITHUB_WORKSPACE"
+
+      - name: Lint UPF, SystemRDL and perf inputs (from S4)
+        if: ${{ hashFiles('perf/*.toml', 'constraints/upf/*.upf', 'rtl/regs/*.rdl') != '' }}
+        shell: bash
+        run: npu-lint --project-dir "$GITHUB_WORKSPACE"
 
   # ---------------------------------------------------------------------------
   # Later phases (not built yet). Placeholders shaped like the Tiny Tapeout
   # template's workflows; uncomment and adapt when the stage ships.
   # ---------------------------------------------------------------------------
 
-  # test:                       # Phase 3 (S6-S7): cocotb tests against the golden model
+  # test:                       # Phase 3 (S6-S7): cocotb tests of the RTL against the golden model
   #   needs: product-research
   #   runs-on: ubuntu-26.04
   #   steps:

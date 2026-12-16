@@ -126,6 +126,7 @@ def test_option_tags_may_be_a_list():
         ({"criterion": []}, "at least one [[criterion]]"),
         ({"criterion": ["x"]}, "criterion[1] must be a table"),
         ({"criterion": [{"weight": tagged(1, "A2")}]}, "criterion[1].name"),
+        ({"criterion": [{"name": "X", "weight": 0.5}]}, "criterion[1].weight must be a table"),
         ({"criterion": [{"name": "X", "weight": tagged(2, "A2")}]}, "criterion[1].weight.value"),
         ({"criterion": [{"name": "X", "weight": tagged(1, "A9")}]}, "criterion[1].weight.tag"),
         ({"option": []}, "at least one [[option]]"),

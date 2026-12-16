@@ -1,23 +1,23 @@
 ---
 name: gate-review
-description: Use when a gate (G0 Kickoff, G1 Concept approval, G2 Spec freeze) must be checked, reviewed, approved or recorded; when /npu:gate runs in auto, review or approve mode; when the program manager assembles a gate package; or when the gate reviewer scores a checklist item by item with file:line evidence.
+description: Use when a gate (G0 Kickoff, G1 Concept approval, G2 Spec freeze, G3 Architecture review, G4 Micro-architecture review) must be checked, reviewed, approved or recorded; when /npu:gate runs in auto, review or approve mode; when the program manager assembles a gate package; or when the gate reviewer scores a checklist item by item with file:line evidence.
 ---
 
 # Gate review
 
 ## Purpose
 
-Decide whether a sub-stage's evidence is good enough to move on, in a way that a stranger can audit. A gate has two halves: automated checks from `config/gates.toml`, run by `npu-gate check`, and human-judgement items that no script can score (for example "differentiators agreed" at G1 or "change control configured" at G2). The checklists for G0, G1 and G2 are in `${CLAUDE_SKILL_DIR}/references/checklists.md`; this skill holds the modes, the scoring rules and the exact record commands.
+Decide whether a sub-stage's evidence is good enough to move on, in a way that a stranger can audit. A gate has two halves: automated checks from `config/gates.toml`, run by `npu-gate check`, and human-judgement items that no script can score (for example "differentiators agreed" at G1, "change control configured" at G2, "candidates genuinely different" at G3 or "registers reviewed for firmware" at G4). The checklists for G0 to G4 are in `${CLAUDE_SKILL_DIR}/references/checklists.md`; this skill holds the modes, the scoring rules and the exact record commands.
 
 **Other SoCs:** the gates, modes and record format are the same; the checklist items say how to read them for a non-NPU product, an IP block, an FPGA or no-build pilot, a non-commercial business model and an automotive project.
 
 ## Inputs
 
-- Gate ID: `G0`, `G1` or `G2` (G3 and later are not built yet; the CLI refuses gates with no checks).
+- Gate ID: `G0` to `G4` (G5 and later are not built yet; the CLI refuses gates with no checks).
 - Mode: `auto`, `review` or `approve`. Default: the gate's mode in `.npu/state.json` (from `config/gates.toml`), `auto` for every gate unless the project changed it.
 - Project facts from `npu-state show --json`: product kind (in `CLAUDE.md`), `pilot`, `pdk`, `shuttle`, `tile`, `automotive`, `business_model`, `as_of`.
 - Gate definitions: the project's `config/gates.toml` if present, else `${CLAUDE_PLUGIN_ROOT}/config/gates.toml`. Each gate lists `artifacts`, `checks`, `freeze`, `closes` and `next_stage`.
-- Evidence: the artifact files the gate lists, plus `npu-gate check G<n> --json`, `npu-trace validate --json`, `npu-trace evidence --json` and `npu-trace matrix --json`.
+- Evidence: the artifact files the gate lists, plus `npu-gate check G<n> --json`, `npu-trace validate --json`, `npu-trace evidence --json` and `npu-trace matrix --json`; at G3 and G4 also `npu-trace allocation --json`, `npu-perf check --json` (every cited run fresh), `npu-perf runs` and `npu-source check` (the survey's pinned sources).
 - Checklists: `${CLAUDE_SKILL_DIR}/references/checklists.md`.
 
 ## Outputs
@@ -39,7 +39,7 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 
    | Mode | Who judges the human items | Record command (main session) |
    | --- | --- | --- |
-   | `auto` | G0: nobody (checks only). G1, G2: the user answers the required items; unattended, nobody (see below) | `npu-gate record G<n> --decision pass --reviewer <auto for G0, else the user's name, or "<role> (unattended)"> --mode auto [--notes ...]`, only when every check passes; otherwise record nothing |
+   | `auto` | G0: nobody (checks only). G1 to G4: the user answers the required items; unattended, nobody (see below) | `npu-gate record G<n> --decision pass --reviewer <auto for G0, else the user's name, or "<role> (unattended)"> --mode auto [--notes ...]`, only when every check passes; otherwise record nothing |
    | `review` | `npu:gate-reviewer` | `npu-gate record G<n> --decision pass\|fail --reviewer gate-reviewer --mode review --notes "<verdict notes>"` |
    | `approve` | `npu:gate-reviewer`, then the user approves | Show the verdict, get an explicit yes, then `npu-gate record G<n> --decision pass --reviewer "<approver>" --mode approve --notes "<verdict notes>; approved by <approver>"` |
 
@@ -54,13 +54,13 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
    npu-gate check G<n> --json
    ```
 
-   Each line maps to a check ID in `lib/npu_harness/checks.py` and prints pass or fail with a detail. `frozen_intact` (G1, G2) fails when a file frozen by an earlier pass changed without an open ECO, whichever tool changed it. `docs_versioned` (G1, G2) checks every document's control table and revision history. `automotive_requirements` (G2) passes with "automotive profile off" when off; when on it needs `REQ-SAF-NNN` rows, a `Safety` spec row naming an ASIL and a spec row naming an AEC-Q100 grade.
+   Each line maps to a check ID in `lib/npu_harness/checks.py` and prints pass or fail with a detail. `frozen_intact` (G1 to G4) fails when a file frozen by an earlier pass changed without an open ECO, whichever tool changed it. `docs_versioned` (G1 to G4) checks every document's control table and revision history. At G3, `sota_survey_valid` and `selection_valid` check the survey and the scored candidate comparison, `kpis_met` the KPI margins against the `kpi_margin_pct` param, and `perf_runs_intact` and `golden_model_verified` that every modelled number and the golden model rest on fresh runs; at G4 the micro-architecture checks cover registers, clocks and CDC, power intent and UPF, block budgets and the verification, DFT and physical-design plans. `automotive_requirements` (G2) passes with "automotive profile off" when off; when on it needs `REQ-SAF-NNN` rows, a `Safety` spec row naming an ASIL and a spec row naming an AEC-Q100 grade.
 
 3. **Score the checklist.** Open the gate's table in `${CLAUDE_SKILL_DIR}/references/checklists.md`. Score every item `pass` or `fail`, each with at least one `path:line` citation (use `grep -n` to find the line). Read each item against the product kind, pilot, business model and as-of date; the table says how. In as-of mode, evidence dated on or before `as_of` satisfies a source item, and a cited source dated after it is a finding.
 
-4. **Decide.** Verdict `pass` only when every automated check and every required item pass. Items marked "automotive" apply only when `automotive` is true; "tile fit" only for a shuttle pilot. Write the notes (under 600 characters) as: what passed, what failed with citations, what is advised.
+4. **Decide.** Verdict `pass` only when every automated check and every required item pass. Items marked "automotive" apply only when `automotive` is true; "tile fit" only for a shuttle pilot. At G3 read the survey and selection items (G3-H1 to G3-H5) first: an architecture that was not chosen from a sourced survey and a scored comparison fails the gate however good its KPIs look. Write the notes (under 600 characters) as: what passed, what failed with citations, what is advised.
 
-5. **Approve and commit (main session, pass only).** Run `npu-gate approve-docs G<n> --reviewer "<approver>"` (first with `--dry-run`): it sets the gate's versioned documents to `Approved` at the next major version (`0.x` → `1.0`, `1.y` → `2.0`) with a revision row "Approved for G<n>", covers the risk register at every gate, re-approves at G2 any concept or competition document edited after G1, never edits a frozen file and never commits. Re-run `npu-trace validate` and `npu-gate check G<n>`. Then, whenever the project is inside a git work tree (its own repository or nested, such as `examples/<name>`), run from the project root `git add -- <project path>` and `git commit -m "docs(<project>): approve for G<n>" -- <project path>` with `.` as the project path. `/npu:gate` step 4 has the details.
+5. **Approve and commit (main session, pass only).** Run `npu-gate approve-docs G<n> --reviewer "<approver>"` (first with `--dry-run`): it sets the gate's versioned documents to `Approved` at the next major version (`0.x` → `1.0`, `1.y` → `2.0`) with a revision row "Approved for G<n>", covers the risk register at every gate, re-approves at G2 any concept or competition document edited after G1 and at G4 any S4 document not approved at its current version, never edits a frozen file and never commits. Re-run `npu-trace validate` and `npu-gate check G<n>`. Then, whenever the project is inside a git work tree (its own repository or nested, such as `examples/<name>`), run from the project root `git add -- <project path>` and `git commit -m "docs(<project>): approve for G<n>" -- <project path>` with `.` as the project path. `/npu:gate` step 4 has the details.
 
 6. **Record (main session only).** Run the record command for the mode after the user's yes where the mode needs one. After `pass` or `waive`, `npu-gate record` stores the document versions and the commit, appends the gate's freeze globs, hashes the frozen files, moves the stage to `next_stage`, tags the latest commit that touched the project path (warning when it is not HEAD) and prints `to_commit`. Commit those files: `git add -- <to_commit files>` and `git commit -m "chore(<project>): record G<n>" -- <to_commit files>`. Show the user `npu-state show` afterwards; pushing commits and tags is their decision.
 
@@ -70,17 +70,23 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 npu-gate check G0
 npu-gate check G1
 npu-gate check G2
+npu-gate check G3
+npu-gate check G4
 npu-gate approve-docs G1 --dry-run
 npu-trace validate
 npu-trace evidence docs/product-research    # numbers without a tag or trace ID (G1-H11, G2-H14)
 npu-trace matrix
+npu-trace allocation        # G3, G4: REQ to block, KPI and VP allocation
+npu-perf check              # G3: every cited run fresh
+npu-source check            # G3: the survey's pinned sources
 npu-state show
 ```
 
 ## Pitfalls
 
 - Recording a gate from the gate reviewer or any other subagent bypasses the human loop; only the main session records, after the user's yes where the mode needs one.
-- Auto mode on G1 and G2 still needs the required human items; green checks cannot see whether differentiators are agreed or change control is accepted.
+- Auto mode on G1 to G4 still needs the required human items; green checks cannot see whether differentiators are agreed, change control is accepted, the survey is complete or the candidates are genuinely different.
+- At G3 a KPI that passes only on a stale or hand-edited run is no evidence; `perf_runs_intact` catches stale runs, the reviewer catches optimistic `[tech]` assumptions.
 - A fork of the main conversation inherits the authors' reasoning and is not independent; the reviewer must be the named `npu:gate-reviewer` subagent.
 - A green automated run is not a pass in review mode; the required human items still need evidence.
 - Holding a non-NPU product, an FPGA pilot or a free IP to NPU, shuttle or revenue wording fails good projects; read the items against the project facts.
@@ -92,7 +98,8 @@ npu-state show
 
 ## References
 
-- Checklists G0–G2: `${CLAUDE_SKILL_DIR}/references/checklists.md`
+- Checklists G0–G4: `${CLAUDE_SKILL_DIR}/references/checklists.md`
+- Phase 2 interface contract (§4 tables, §6 G3 and G4 checks and params; plugin guidance, not a project source): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md`
 - Phase 1 interface contract §5 to §7 and update 1 §4 to §7 (plugin guidance, not project sources): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md`, `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-update-1.md`
 - ISO 26262-1:2018 Road vehicles — Functional safety: https://www.iso.org/standard/68383.html
 - Automotive Electronics Council, AEC-Q100 "Failure Mechanism Based Stress Test Qualification for Integrated Circuits" (temperature grades), published on the AEC documents page

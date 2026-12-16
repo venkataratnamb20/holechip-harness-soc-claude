@@ -3,7 +3,7 @@ name: review
 description: Use when the user runs /npu:review with a file or folder path to get an adversarial fresh-eyes review by the independent gate reviewer - untagged numbers, placeholders, dangling IDs, table errors, arithmetic that does not add up, and contradictions with upstream files - with file:line findings. Read-only; records nothing. User-invoked only.
 argument-hint: "<path>"
 disable-model-invocation: true
-allowed-tools: Bash(npu-state show *) Bash(npu-trace validate *) Bash(npu-trace matrix) Bash(npu-trace matrix --json)
+allowed-tools: Bash(npu-state show *) Bash(npu-trace validate *) Bash(npu-trace matrix) Bash(npu-trace matrix --json) Bash(npu-trace allocation) Bash(npu-trace allocation --json) Bash(npu-perf check *) Bash(npu-perf runs *) Bash(npu-lint *)
 ---
 
 # /npu:review — adversarial review of an artifact
@@ -40,13 +40,18 @@ A findings report in chat. No file is written; if the user wants to keep it, off
 
    Each finding has `path:line`, what is wrong, and the evidence.
 
-5. **Next step.** Name the owner of the file (from the contract §2 table) and the command that would fix it (for example `/npu:compete --refresh` or `/npu:trace --fix`). If the file is frozen, say the fix needs an ECO.
+   For a stage-2 document (`docs/architecture-and-plan/**`), the reviewer also checks that every number taken from a performance or golden-model run cites a fresh `RUN-` (`npu-perf check`), that the survey's references are sourced and dated within the state's `as_of`, that the selection matrix's criteria trace to `REQ-` IDs and its totals match the Candidate table, and, for UPF, SystemRDL or `perf/*.toml` files, the `npu-lint` findings.
+
+5. **Next step.** Name the owner of the file (from the contract §2 table of `phase1-contract.md`, or of `phase2-contract.md` for `docs/architecture-and-plan/**`, `perf/`, `model/` and `constraints/upf/`) and the command that would fix it (for example `/npu:compete --refresh`, `/npu:trace --fix`, `/npu:arch-research --refresh` or `/npu:arch`). If the file is frozen, say the fix needs an ECO.
 
 ## Quality checks
 
 ```bash
 npu-trace validate <path>
 npu-trace matrix          # when the path is under docs/product-research/requirements/ or is docs/product-research/concept/mrd.md
+npu-trace allocation      # when the path is under docs/architecture-and-plan/
+npu-perf check            # stage-2 documents: every cited run fresh
+npu-lint <path>           # UPF, SystemRDL, HDL and perf/*.toml files
 ```
 
 ## Pitfalls
@@ -57,3 +62,4 @@ npu-trace matrix          # when the path is under docs/product-research/require
 ## References
 
 - `gate-reviewer` subagent: `${CLAUDE_PLUGIN_ROOT}/agents/gate-reviewer.md`
+- Phase 2 interface contract (stage-2 tables, runs and checks): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md`

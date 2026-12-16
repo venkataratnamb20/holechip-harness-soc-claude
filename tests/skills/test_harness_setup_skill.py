@@ -1,15 +1,158 @@
-"""Behavioural tests for the harness-setup templates (examples-findings E10, C12, I14, I13, A12)."""
+"""Behavioural tests for the harness-setup templates (examples-findings E10, C12, I14, I13, A12).
+
+Phase 2 findings: the ``.gitignore`` template must not hide the ``perf/runs/``
+run records that G3 reads, every example carries the same lines, and projects
+made before 0.5.0 get a migration note.
+"""
 
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 DIR = REPO / "skills" / "harness-setup"
 SKILL = (DIR / "SKILL.md").read_text(encoding="utf-8")
 CLAUDE = (DIR / "templates" / "CLAUDE.md").read_text(encoding="utf-8")
 WORKFLOW = (DIR / "templates" / "npu-product-research.yaml").read_text(encoding="utf-8")
+GITIGNORE = (DIR / "templates" / "gitignore").read_text(encoding="utf-8")
+EXAMPLES = sorted(p for p in (REPO / "examples").iterdir() if (p / ".npu").is_dir())
+
+#: Paths a project commits: the G3 run records above all.
+KEPT = (
+    "perf/runs/RUN-0123456789.json",
+    "perf/model.toml",
+    "perf/arch-pilot.toml",
+    "model/npu_golden/gemm.py",
+    "model/vectors/manifest.toml",
+    "constraints/upf/top.upf",
+    "rtl/regs/ctrl.rdl",
+    "docs/architecture-and-plan/architecture/design-space.md",
+    "docs/research/sources/sources.toml",
+    ".npu/state.json",
+    ".npu/gates/G3.json",
+    "CLAUDE.md",
+)
+#: Paths that never belong in the repository.
+IGNORED = (
+    "runs/sim-0001/out.log",
+    "wave.vcd",
+    "model/__pycache__/x.cpython-313.pyc",
+    "model/tests/__pycache__/test_gemm.cpython-313.pyc",
+    "model/.pytest_cache/v/cache",
+    ".pytest_cache/v/cache",
+    ".hypothesis/examples/x",
+    ".ruff_cache/0.1/x",
+    ".npu/logs/session.log",
+    ".npu/compact/snapshot.json",
+    ".npu-plugin/README.md",
+    ".claude/settings.local.json",
+    "docs/research/sources/nvdla-primer.pdf",
+    "docs/research/sources/nvdla-primer.txt",
+    "pdk/sky130A/libs.ref/x.lib",
+    "foundry.nda.pdf",
+)
+
+
+def _ignored(root: Path, ignore_text: str, paths: tuple[str, ...]) -> set[str]:
+    """Return the paths ``git check-ignore`` ignores under a ``.gitignore`` with that text."""
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    (root / ".gitignore").write_text(ignore_text, encoding="utf-8")
+    result = subprocess.run(
+        ["git", "-C", str(root), "check-ignore", "--no-index", "--stdin"],
+        input="\n".join(paths) + "\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return set(result.stdout.split())
+
+
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+
+
+@needs_git
+def test_gitignore_keeps_run_records_and_project_files(tmp_path):
+    assert _ignored(tmp_path, GITIGNORE, KEPT) == set()
+
+
+@needs_git
+def test_gitignore_keeps_caches_logs_and_source_files_out(tmp_path):
+    assert _ignored(tmp_path, GITIGNORE, IGNORED) == set(IGNORED)
+
+
+@needs_git
+def test_gitignore_appended_after_an_old_unanchored_runs_line_keeps_run_records(tmp_path):
+    """A project .gitignore that already ignores ``runs/`` gets the run records back."""
+    ignored = _ignored(tmp_path, "runs/\n*.log\n" + GITIGNORE, KEPT)
+    assert ignored == set()
+
+
+def test_gitignore_anchors_runs_and_says_why():
+    lines = GITIGNORE.splitlines()
+    assert "/runs/" in lines and "runs/" not in lines
+    assert "!perf/runs/" in lines
+    index = lines.index("/runs/")
+    comments = []
+    while index > 0 and lines[index - 1].startswith("#"):
+        index -= 1
+        comments.append(lines[index])
+    assert "perf/runs/" in "\n".join(comments)  # the comment above the line explains it
+
+
+@pytest.mark.parametrize("example", EXAMPLES, ids=lambda p: p.name)
+def test_every_example_gitignore_equals_the_template(example):
+    assert (example / ".gitignore").read_text(encoding="utf-8") == GITIGNORE
+
+
+def test_skill_explains_the_migration_of_projects_made_before_0_5_0():
+    note = SKILL.split("### Projects made before 0.5.0", 1)[1].split("\n## ", 1)[0]
+    for needle in (
+        "CLAUDE.md",
+        "AGENTS.md",
+        ".gitignore",
+        "/runs/",
+        "!perf/runs/",
+        "`AP`",
+        "/npu:arch",
+        "/npu:uarch",
+        "perf/runs/",
+        "model/",
+        "G3",
+        "G4",
+        "`npu-perf` and `npu-lint`",
+    ):
+        assert needle in note, needle
+    assert "unanchored" in SKILL.split("**Advise on `.gitignore`.**", 1)[1].split("\n7. ", 1)[0]
+
+
+@pytest.mark.parametrize("example", EXAMPLES, ids=lambda p: p.name)
+def test_example_instructions_describe_stage_two(example):
+    """The examples' CLAUDE.md and AGENTS.md describe S4 and S5, not 'not built yet'."""
+    claude = (example / "CLAUDE.md").read_text(encoding="utf-8")
+    agents = (example / "AGENTS.md").read_text(encoding="utf-8")
+    assert "not built yet (Phase 2+)" not in claude
+    for needle in (
+        "| S4 Architecture and performance model (research-led) | `/npu:arch` |",
+        "| S5 Micro-architecture | `/npu:uarch` |",
+        "`/npu:arch-research",
+        "`AP` for `docs/architecture-and-plan/`",
+        "perf/runs/RUN-<10 hex>.json",
+        "model/vectors/manifest.toml",
+        "constraints/upf/top.upf",
+        "G3 freezes",
+        "G4 freezes",
+        "`RUN-`",
+        "npu-perf check",
+    ):
+        assert needle in claude, (example.name, needle)
+    assert "{{" not in claude and "{{" not in agents
+    assert "`npu-perf` and `npu-lint`" in agents and "-AP-<FILE>" in agents
+    assert "npu-perf check" in agents
 
 
 def test_workflow_comment_says_a_nested_workflow_never_runs():
