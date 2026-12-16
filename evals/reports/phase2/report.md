@@ -114,6 +114,14 @@ Each reviewer worked in a fresh context, as `gate-reviewer`, from the evidence o
   - new metrics such as µA and Mbit/s.
 - **Agent eval suite.** The `claude plugin eval` suite was not run here, because Claude Code is not signed in inside this container.
 
+## Architecture evaluation of all five examples
+
+After the hardening rounds, every example was tested again and reviewed independently on one rubric (8 criteria, 40 points). The results are in [architecture-review/README.md](architecture-review/README.md).
+
+**Tests:** every recorded run reproduces from its inputs, and every check and tool passes on all five projects. The one exception is a run that no document cites any more.
+
+**Reviews:** every reviewed project fails G3 and G4 on judgement items, at a mean of 22.75 of 40. The weakest criteria are golden-model coverage and model fidelity. Every reference, KPI and selection matrix the reviewers re-checked was confirmed.
+
 ## Reproduce
 
 ```bash
