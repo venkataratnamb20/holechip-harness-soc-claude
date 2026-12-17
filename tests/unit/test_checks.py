@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from npu_harness import checks, schema
+from npu_harness import checks, layout, schema
 from npu_harness.layout import STAGE2_ROOT, TRACEABILITY_PATH
 
 G0 = (".npu/state.json", "CLAUDE.md", "config/toolchain.lock")
@@ -564,8 +564,9 @@ def test_layout2_snapshot_reads_product_research_paths(snap_v2):
 
 
 def phase1_versioned(snap):
-    """Return the versioned documents outside the stage-2 root, in layout order."""
-    return tuple(p for p in snap.layout.versioned_documents() if not p.startswith(STAGE2_ROOT))
+    """Return the versioned documents outside the stage-2 and stage-3 roots, in layout order."""
+    later = (STAGE2_ROOT, *layout.STAGE3_ROOTS)
+    return tuple(p for p in snap.layout.versioned_documents() if not p.startswith(later))
 
 
 def test_docs_versioned(snap, snap_v2):

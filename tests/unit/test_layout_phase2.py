@@ -148,7 +148,8 @@ def test_headers_are_distinct():
 
 def test_agents_add_the_phase2_subagents():
     assert layout.AGENTS[: len(layout.PHASE1_AGENTS)] == layout.PHASE1_AGENTS
-    assert set(layout.AGENTS) - set(layout.PHASE1_AGENTS) == {
+    phase2 = layout.AGENTS[len(layout.PHASE1_AGENTS) : len(layout.PHASE1_AGENTS) + 8]
+    assert set(phase2) == {
         "architecture-researcher",
         "performance-modeler",
         "ml-numerics-engineer",
@@ -170,7 +171,7 @@ def test_phase2_vocabularies():
     assert layout.REF_KINDS == ("ASIC", "IP", "open-source", "research", "FPGA")
     assert layout.TECH_CATEGORIES[0] == "dataflow" and "non-gemm" in layout.TECH_CATEGORIES
     assert layout.CANDIDATE_DECISIONS == ("Selected", "Fallback", "Rejected")
-    assert layout.SIGNOFF_SCOPES == (
+    assert layout.SIGNOFF_SCOPES[:19] == (
         # S4 documents
         "survey",
         "selection",
