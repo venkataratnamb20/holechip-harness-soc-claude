@@ -12,9 +12,11 @@ markers, and ``sources.toml`` with the URL, SHA-256 and retrieval date.
 * ``add FILE --url URL [--name N] [--title T] [--published P]``: record a file
   downloaded by hand (it is copied into the sources folder).
 * Both record the access date (``retrieved``: today or ``--date``), the
-  document's own date when ``--published`` gives it (kept on a later fetch
-  without it), and the project stage they ran in (``stage``), so a source can
-  be judged against the as-of date of the stage it serves.
+  document's own date when ``--published`` gives it (``undated`` for a page
+  that carries none; kept on a later fetch without it), and the project stage
+  they ran in (``stage``), so a source can be judged against the as-of date of
+  the stage it serves. A GitHub URL holds no date, so the commit date of a
+  file pinned at a commit is given with ``--published`` too.
 * ``text NAME|PATH [--pages A-B] [--engine E] [--write]``: print the text of a
   stored source or of any PDF, page by page; ``--write`` re-extracts a stored
   source's text file.
@@ -24,7 +26,7 @@ markers, and ``sources.toml`` with the URL, SHA-256 and retrieval date.
   present and unchanged (a fresh clone has only ``sources.toml``). ``check``
   also prints ``note:`` lines (never a failure) for sources published after
   the as-of date of their stage, or accessed after it without a publication
-  date.
+  date, and one note for the ``undated`` sources accessed after it.
 * ``mcp``: serve the same operations as MCP tools over stdin and stdout
   (:mod:`npu_harness.mcp_source`), for agents that work through MCP.
 
@@ -87,17 +89,20 @@ def page_range(text: str) -> tuple[int, int]:
 
 
 def published_date(text: str) -> str:
-    """Parse ``--published``: ``YYYY``, ``YYYY-MM`` or a calendar date ``YYYY-MM-DD``.
+    """Parse ``--published``: ``YYYY``, ``YYYY-MM``, a calendar date ``YYYY-MM-DD`` or ``undated``.
 
     Args:
-        text: The option value.
+        text: The option value; ``undated`` (any case) records a document that
+            carries no date of its own, such as a README on a branch.
 
     Returns:
-        The date as given.
+        The date as given, or ``undated``.
 
     Raises:
         argparse.ArgumentTypeError: For anything else.
     """
+    if text.lower() == so.UNDATED:
+        return so.UNDATED
     padded = {4: f"{text}-01-01", 7: f"{text}-01"}.get(len(text), text)
     try:
         valid = bool(re.fullmatch(r"\d{4}(?:-\d{2}){0,2}", text)) and bool(
@@ -107,7 +112,8 @@ def published_date(text: str) -> str:
         valid = False
     if not valid:
         raise argparse.ArgumentTypeError(
-            f"invalid publication date '{text}': use YYYY, YYYY-MM or YYYY-MM-DD"
+            f"invalid publication date '{text}': use YYYY, YYYY-MM or YYYY-MM-DD, or undated "
+            "for a document that carries no date"
         )
     return text
 
@@ -137,7 +143,10 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--published",
             type=published_date,
-            help="the document's own date: YYYY, YYYY-MM or YYYY-MM-DD (kept when omitted)",
+            help=(
+                "the document's own date: YYYY, YYYY-MM or YYYY-MM-DD (a repository file pinned "
+                "at a commit: its commit date), or undated when it carries none (kept when omitted)"
+            ),
         )
         command.add_argument("--json", action="store_true")
     text = sub.add_parser("text", help="print the text of a source or a PDF, page by page")
@@ -185,6 +194,7 @@ def _save(
     final_url: str,
     content_type: str,
     stem: str,
+    local: str = "",
 ) -> int:
     """Store a source, update the manifest and report it with its citation."""
     folder = _folder(args, io)
@@ -201,6 +211,7 @@ def _save(
         retrieved=args.date or io.now()[:10],
         title=args.title,
         content_type=content_type,
+        local=local,
     )
     # The access date is today's; the document's own date survives a re-fetch.
     previous = next((item for item in entries if item.name == name), None)
@@ -272,7 +283,15 @@ def cmd_add(args: argparse.Namespace, io: Io) -> int:
     data = path.read_bytes()
     extracted = so.extract_text(data, so.kind_of(data, "", path.name), args.engine)
     return _save(
-        args, io, data, extracted, url=args.url, final_url=args.url, content_type="", stem=path.stem
+        args,
+        io,
+        data,
+        extracted,
+        url=args.url,
+        final_url=args.url,
+        content_type="",
+        stem=path.stem,
+        local=path.name,
     )
 
 
@@ -353,6 +372,7 @@ def cmd_list(args: argparse.Namespace, io: Io) -> int:
         size = f"{entry.bytes // 1024:,} KB"
         label = entry.title or entry.url
         dated = f" (published {entry.published})" if entry.published else ""
+        dated = " (undated)" if entry.published == so.UNDATED else dated
         emit(io, f"{entry.name}  {entry.pages} pages  {size}  {entry.retrieved}{dated}  {label}")
     return 0
 

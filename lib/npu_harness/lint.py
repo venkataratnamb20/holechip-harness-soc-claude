@@ -14,8 +14,9 @@
   -no_isolation`` without ``-elements``; then every ``create_power_domain``
   against the Power-domain table of ``power-intent.md`` (the production die),
   isolation for every switchable domain (a ``-no_isolation`` exception does
-  not count) and retention for every switchable domain that retains
-  something (Retention not ``none``). The optional
+  not count) and retention for every switchable domain that retains flops
+  (Retention neither ``none`` nor ``sram:``, an SRAM macro's own retention
+  mode). The optional
   ``constraints/upf/pilot.upf`` is checked on its own, not against the table.
 * **SystemRDL** (``*.rdl``, hook 10): balanced braces and at least one
   ``addrmap``.
@@ -80,6 +81,8 @@ _EXCERPT = 12
 _HDL_SUFFIXES = (".sv", ".svh", ".v")
 _PERF_FILE = re.compile(r"^perf/(?!runs/)(?:[^/]+/)*[^/]+\.toml$")
 _NONE = re.compile(r"^\s*none(?![\w-])", re.IGNORECASE)
+#: A Retention cell kept by an SRAM macro's own retention mode: no set_retention needed.
+_SRAM = re.compile(r"^\s*sram\s*:", re.IGNORECASE)
 _SKIP_DIRS = frozenset({"node_modules", "__pycache__"})
 _CREATE = re.compile(r"^\s*create_power_domain\s+(\S+)")
 _DOMAIN_OPT = re.compile(r"-domain\s+(\S+)")
@@ -266,7 +269,8 @@ def upf_problems(rel: str, text: str, intent: str | None) -> tuple[Problem, ...]
         ``-elements``; and, when the power intent has a Power-domain table:
         domains missing from the UPF, domains the table does not define,
         switchable domains without an isolating ``set_isolation``, and
-        switchable domains that retain state (Retention not ``none``) without
+        switchable domains that retain state in flops (Retention neither
+        ``none`` nor ``sram:``, an SRAM macro's own retention mode) without
         ``set_retention``.
     """
     created = _created(text)
@@ -306,7 +310,8 @@ def upf_problems(rel: str, text: str, intent: str | None) -> tuple[Problem, ...]
     switchable = [row for row in rows if row[4].strip().lower() == "yes"]
     for row in switchable:
         name = row[0]
-        commands = ("set_isolation",) if _NONE.match(row[6]) else ("set_isolation", "set_retention")
+        flops = not (_NONE.match(row[6]) or _SRAM.match(row[6]))
+        commands = ("set_isolation", "set_retention") if flops else ("set_isolation",)
         found += [
             Problem(rel, UPF, f"switchable power domain {name} has no {command} -domain {name}")
             for command in commands

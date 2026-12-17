@@ -63,8 +63,11 @@ _STORE = {
     },
     "published": {
         "type": "string",
-        "pattern": r"^\d{4}(-\d{2}){0,2}$",
-        "description": "the document's own date (YYYY, YYYY-MM or YYYY-MM-DD), not the access date",
+        "pattern": r"^(\d{4}(-\d{2}){0,2}|undated)$",
+        "description": (
+            "the document's own date (YYYY, YYYY-MM or YYYY-MM-DD; a repository file pinned at a "
+            "commit: its commit date), not the access date; undated when it carries no date"
+        ),
     },
 }
 _MARK = re.compile(r"(?m)^--- page (\d+) ---$")
