@@ -18,9 +18,11 @@ Rule names used in :attr:`Issue.rule`:
   ``budget`` (PPA budget tree, see :mod:`npu_harness.budget`);
 * Phase 2 cells: ``year``, ``positive``, ``positive-or-na``, ``nonnegative``,
   ``int-min``, ``hex``, ``mnemonic``, ``golden``, ``target``;
+* Phase 2 cells (S5): ``date`` (a Sign-off date);
 * Phase 2 rows: ``intensity``, ``roofline``, ``margin``, ``verdict``,
   ``alignment``, ``reset-width``, ``fields``, ``reset-clock``, ``cdc``,
-  ``switchable``;
+  ``switchable``, ``states`` (a Partition function on a block names its power
+  states), ``peer`` (a Port counterpart);
 * Phase 2 tables: ``duplicate-row``, ``duplicate-opcode``,
   ``duplicate-mnemonic``, ``design-points``, ``selected``, ``dataflows``,
   ``overlap``;
@@ -31,6 +33,7 @@ Rule names used in :attr:`Issue.rule`:
 
 from __future__ import annotations
 
+import datetime
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping
@@ -77,6 +80,9 @@ _COMPARATORS = MappingProxyType(
 )
 _FIELD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\[(\d+)(?::(\d+))?\]$")
 _DEFERRED = re.compile(r"^\s*(?:deferred|not in pilot)(?![a-z])", re.IGNORECASE)
+#: One Port counterpart: ``BLK-<block>.<port>``.
+_PEER = re.compile(r"^(BLK-[a-z0-9]+(?:-[a-z0-9]+)*)\.(\S+)$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 #: Relative tolerance of Phase 2 arithmetic (contract §4.1).
 TOLERANCE = 0.01
 #: Absolute tolerance, in percentage points, of a KPI margin.
@@ -787,6 +793,62 @@ def _switchable_check(cell: str, row: Mapping[str, str]) -> str | None:
     return None
 
 
+def _states_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that a Partition function on a block names the power states it runs in."""
+    if ids.is_id("BLK", row["Block"]) and _is_empty_value(cell):
+        return "a function on a block names the S3 power states it runs in (comma-separated)"
+    return None
+
+
+def parse_peers(cell: str) -> tuple[tuple[str, str], ...] | None:
+    """Parse a Port-table Peer cell into ``(block, port)`` counterparts.
+
+    Args:
+        cell: ``external`` (the port leaves the design) or one or more
+            comma-separated ``BLK-<block>.<port>`` items.
+
+    Returns:
+        The counterparts in cell order; ``()`` for ``external``; None when the
+        cell is neither.
+    """
+    if cell.strip() == layout.PEER_EXTERNAL:
+        return ()
+    items = cell.split(",")
+    found = [match for item in items if (match := _PEER.match(item.strip())) is not None]
+    peers = tuple((match.group(1), match.group(2)) for match in found)
+    return peers if len(peers) == len(items) else None
+
+
+def _peer_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check a Peer cell: ``external`` or counterparts ``BLK-<block>.<port>`` in other blocks."""
+    peers = parse_peers(cell)
+    if peers is None:
+        return (
+            f"'{cell}' must be {layout.PEER_EXTERNAL} or one or more comma-separated "
+            "BLK-<block>.<port> counterparts"
+        )
+    if any(block == row["Block"] for block, _ in peers):
+        return "a counterpart lies in another block (a connection inside a block is not a port)"
+    return None
+
+
+def _scopes_check(cell: str) -> str | None:
+    """Check a Sign-off Scope cell: one or more of :data:`layout.SIGNOFF_SCOPES`."""
+    items = [item.strip() for item in cell.split(",")]
+    if all(item in layout.SIGNOFF_SCOPES for item in items):
+        return None
+    return f"'{cell}' must be one or more of: {', '.join(layout.SIGNOFF_SCOPES)}"
+
+
+def _date_check(cell: str) -> str | None:
+    """Check an ISO date ``YYYY-MM-DD``."""
+    try:
+        valid = bool(_ISO_DATE.match(cell)) and bool(datetime.date.fromisoformat(cell))
+    except ValueError:
+        valid = False
+    return None if valid else f"'{cell}' must be a date written YYYY-MM-DD"
+
+
 # --------------------------------------------------------------------------
 # Whole-table checks
 # --------------------------------------------------------------------------
@@ -954,6 +1016,23 @@ _REQ_OR_DASH = _or_dash(_REQ)
 _BLK = _id_check("BLK")
 _RUN = ColumnRule("Run", "bad-id", _id_check("RUN"))
 
+
+def _domain_rules(kind: str, name: str) -> TableRules:
+    """Build the rules of a power-domain table (production, or the pilot die's)."""
+    return TableRules(
+        kind,
+        required=(name, "Supply", "Voltage (V)", "States", "Switchable", "Blocks", "Req"),
+        columns=(
+            ColumnRule("Voltage (V)", "positive", _positive_check),
+            ColumnRule("Switchable", "enum", _enum_check(layout.YES_NO)),
+            ColumnRule("Blocks", "refs", _refs_check(("BLK",))),
+            ColumnRule("Req", "refs", _REQ_OR_DASH),
+        ),
+        table_checks=(_unique_rows(name),),
+        row_rules=(RowRule("Switchable", "switchable", _switchable_check),),
+    )
+
+
 #: Phase 2 rules (contract §4.1 and §4.2).
 _PHASE2_RULES: dict[str, TableRules] = {
     "reference": TableRules(
@@ -1087,6 +1166,7 @@ _PHASE2_RULES: dict[str, TableRules] = {
             ColumnRule("Req", "refs", _REQ_OR_DASH),
         ),
         table_checks=(_isa_unique,),
+        blank_hint=" (write — for a control, DMA or synchronisation command)",
     ),
     "block": TableRules(
         "block",
@@ -1111,6 +1191,7 @@ _PHASE2_RULES: dict[str, TableRules] = {
             ColumnRule("Partition", "enum", _enum_check(layout.PARTITIONS)),
             ColumnRule("Block", "bad-id", _or_dash(_BLK)),
         ),
+        row_rules=(RowRule("States", "states", _states_check),),
     ),
     "subblock": TableRules(
         "subblock",
@@ -1127,6 +1208,17 @@ _PHASE2_RULES: dict[str, TableRules] = {
             ColumnRule("Width", "int-min", _int_min_check(1)),
         ),
         table_checks=(_unique_rows("Block", "Port"),),
+        blank_hint=f" (write {layout.PEER_EXTERNAL} for a port that leaves the design)",
+        row_rules=(RowRule("Peer", "peer", _peer_check),),
+    ),
+    "signoff": TableRules(
+        "signoff",
+        required=_ALL["signoff"][:-1],
+        columns=(
+            ColumnRule("Role", "enum", _enum_check(layout.AGENTS)),
+            ColumnRule("Scope", "enum", _scopes_check),
+            ColumnRule("Date", "date", _date_check),
+        ),
     ),
     "register": TableRules(
         "register",
@@ -1173,18 +1265,8 @@ _PHASE2_RULES: dict[str, TableRules] = {
         ),
         row_rules=(RowRule("To clock", "cdc", _cdc_check),),
     ),
-    "power_domain": TableRules(
-        "power_domain",
-        required=("Domain", "Supply", "Voltage (V)", "States", "Switchable", "Blocks", "Req"),
-        columns=(
-            ColumnRule("Voltage (V)", "positive", _positive_check),
-            ColumnRule("Switchable", "enum", _enum_check(layout.YES_NO)),
-            ColumnRule("Blocks", "refs", _refs_check(("BLK",))),
-            ColumnRule("Req", "refs", _REQ_OR_DASH),
-        ),
-        table_checks=(_unique_rows("Domain"),),
-        row_rules=(RowRule("Switchable", "switchable", _switchable_check),),
-    ),
+    "power_domain": _domain_rules("power_domain", "Domain"),
+    "pilot_domain": _domain_rules("pilot_domain", "Pilot domain"),
     "vp": TableRules(
         "vp",
         required=_ALL["vp"],

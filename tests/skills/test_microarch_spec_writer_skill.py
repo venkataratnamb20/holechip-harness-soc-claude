@@ -27,7 +27,7 @@ OUT = chk.STAGE_DIR + "microarch-spec.md"
 SPEC = chk.SkillSpec(
     name="microarch-spec-writer",
     output=OUT,
-    tables=("subblock", "port"),
+    tables=("subblock", "port", "signoff"),
     template="microarch-spec.md",
     commands=(
         f"npu-trace validate {OUT}",

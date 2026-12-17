@@ -57,6 +57,30 @@ def test_allocation_write_and_failures(run_cli, kit):
     assert data["ok"] is False
 
 
+def test_an_analysis_requirement_needs_an_analysis_vp_row(run_cli, kit):
+    vplan = kit / VPLAN
+    vplan.write_text(
+        vplan.read_text().replace("| analysis | pass: STA", "| simulation | pass: STA")
+    )
+    result = trace(run_cli, kit, "allocation", "--write")
+    assert result.code == 1
+    assert (
+        "npu-trace allocation: Must requirements verified by Analysis without an analysis VP "
+        "row: REQ-PERF-002, REQ-CLK-001, REQ-MEM-002"
+    ) in result.err
+    assert trace(run_cli, kit, "allocation", "--json").json()["unanalysed"] == [
+        "REQ-PERF-002",
+        "REQ-CLK-001",
+        "REQ-MEM-002",
+    ]
+
+
+def test_the_generated_allocation_report_passes_the_evidence_lint(run_cli, kit):
+    result = trace(run_cli, kit, "evidence", ALLOCATION, "--strict", "--json")
+    data = result.json()
+    assert result.code == 0 and data["issues"] == [], data
+
+
 def test_allocation_without_stage_two_documents(run_cli, good_project_v2):
     result = trace(run_cli, good_project_v2, "allocation", "--write")
     # No blocks yet: every Must hardware requirement is unallocated.
@@ -97,3 +121,22 @@ def test_run_ids_are_not_checked_before_any_run(run_cli, good_project_v2):
     concept.write_text(concept.read_text() + "\nThe sweep RUN-ffffffffff is pending.\n")
     result = trace(run_cli, good_project_v2, "validate", str(concept))
     assert "RUN-ffffffffff" not in result.out
+
+
+def test_gate_checks_report_the_new_rules_through_npu_gate(run_cli, kit):
+    from npu_harness import cli_gate
+
+    def check(gid):
+        result = run_cli(cli_gate.main, ["check", gid, "--json", "--project-dir", str(kit)])
+        return result.code, {c["id"]: c for c in result.json()["checks"]}
+
+    code, g3 = check("G3")
+    assert code == 0 and g3["isa_numerics_mapped"]["passed"] is True
+    micro = kit / phase2kit.UARCH / "microarch-spec.md"
+    text = micro.read_text()
+    micro.write_text(text.replace("| BLK-host-if.cmd_out | Commands |", "| external | Commands |"))
+    code, g4 = check("G4")
+    assert code == 1 and g4["microarch_valid"]["passed"] is False
+    assert (
+        "BLK-host-if.cmd_out: BLK-mac-array.cmd_in does not name" in g4["microarch_valid"]["detail"]
+    )

@@ -48,7 +48,8 @@ CONTRACT = "${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md"
 #: Exact machine-table headers (phase2-contract §4.2; the Budget header is Phase 1's).
 HEADERS: dict[str, str] = {
     "subblock": "| Block | Sub-block | Function | Clock | Power domain | Req |",
-    "port": "| Block | Port | Direction | Width | Protocol | Clock | Description |",
+    "port": "| Block | Port | Direction | Width | Protocol | Clock | Peer | Description |",
+    "signoff": "| Role | Scope | Date | Note |",
     "register": "| Block | Register | Offset | Width | Access | Reset | Fields | Description |",
     "clock": "| Clock | Source | Frequency (MHz) | Blocks | Req |",
     "reset": "| Reset | Kind | Source | Clock | Blocks |",

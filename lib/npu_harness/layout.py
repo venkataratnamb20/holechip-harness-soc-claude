@@ -663,13 +663,32 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
             "Golden",
             "Req",
         ),
-        "isa": ("Opcode", "Mnemonic", "Format", "Operands", "Operation", "Block", "Req"),
+        "isa": (
+            "Opcode",
+            "Mnemonic",
+            "Format",
+            "Operands",
+            "Operation",
+            "Numerics",
+            "Block",
+            "Req",
+        ),
         "block": ("ID", "Block", "Function", "Interfaces", "Req"),
         "memory": ("Level", "Block", "Size (KB)", "Bandwidth (GB/s)", "Holds", "Req"),
-        "partition": ("Function", "Partition", "Block", "Rationale"),
+        "partition": ("Function", "Partition", "Block", "States", "Rationale"),
         # Phase 2, S5 (contract §4.2)
         "subblock": ("Block", "Sub-block", "Function", "Clock", "Power domain", "Req"),
-        "port": ("Block", "Port", "Direction", "Width", "Protocol", "Clock", "Description"),
+        "port": (
+            "Block",
+            "Port",
+            "Direction",
+            "Width",
+            "Protocol",
+            "Clock",
+            "Peer",
+            "Description",
+        ),
+        "signoff": ("Role", "Scope", "Date", "Note"),
         "register": (
             "Block",
             "Register",
@@ -685,6 +704,18 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "cdc": ("From clock", "To clock", "Signal", "Synchronizer", "Block"),
         "power_domain": (
             "Domain",
+            "Supply",
+            "Voltage (V)",
+            "States",
+            "Switchable",
+            "Isolation",
+            "Retention",
+            "Blocks",
+            "Req",
+        ),
+        # The pilot die's domains (power-intent.md, ``## 4. Pilot die``): same columns.
+        "pilot_domain": (
+            "Pilot domain",
             "Supply",
             "Voltage (V)",
             "States",
@@ -804,6 +835,12 @@ VP_METHODS: tuple[str, ...] = (
     "inspection",
 )
 VP_STAGES: tuple[str, ...] = ("S6", "S7", "S9", "S11", "S13", "S14")
+#: What a Sign-off row covers (contract §4.2): the micro-architecture spec, its
+#: Port table, and the register map.
+SIGNOFF_SCOPES: tuple[str, ...] = ("micro-architecture", "ports", "registers")
+#: The Peer cell of a port that leaves the design (a chip pin, or for an IP the
+#: integrator's SoC) instead of naming a counterpart port.
+PEER_EXTERNAL = "external"
 
 #: Layout-1 folders the PostToolUse validation hook checks.
 VALIDATED_DIRS: tuple[str, ...] = LAYOUTS[1].validated_dirs

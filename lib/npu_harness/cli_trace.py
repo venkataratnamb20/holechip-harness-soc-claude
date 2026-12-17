@@ -27,7 +27,8 @@
   :mod:`npu_harness.allocation`); ``--write`` writes
   ``docs/architecture-and-plan/allocation.md``. Exit 1 on unallocated ``Must``
   requirements, uncovered blocks or requirements once the verification plan
-  exists, or dangling ``REQ-``/``BLK-`` references.
+  exists (an ``Analysis`` requirement needs an ``analysis`` VP row), or
+  dangling ``REQ-``/``BLK-`` references.
 """
 
 from __future__ import annotations

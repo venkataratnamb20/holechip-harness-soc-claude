@@ -611,9 +611,10 @@ MEMORY = [
     ("DRAM", "—", "4194304", "34", "Model weights", "REQ-MEM-002"),
 ]
 PARTITION = [
-    ("GEMM", "HW", "BLK-mac-array", "Dominates prefill"),
-    ("Softmax", "HW", "BLK-softmax", "Avoids a host round trip"),
-    ("Tokeniser", "Host", "—", "Cheap on a CPU"),
+    ("GEMM", "HW", "BLK-mac-array", "Active", "Dominates prefill"),
+    ("Softmax", "HW", "BLK-softmax", "Active", "Avoids a host round trip"),
+    ("Doorbell and wake", "HW", "BLK-host-if", "Active, Idle, Retention", "Wakes the core"),
+    ("Tokeniser", "Host", "—", "—", "Cheap on a CPU"),
 ]
 
 
@@ -746,11 +747,12 @@ def _s4_docs(root: Path, ids: dict[str, str]) -> None:
             "descriptor",
             "src, dst, k",
             "Matrix multiply",
+            "GEMM",
             "BLK-mac-array",
             "REQ-NUM-001",
         ),
-        ("0x02", "SOFTMAX", "descriptor", "src, dst", "Row softmax", "BLK-softmax", "—"),
-        ("0x03", "DMA", "descriptor", "src, dst, len", "Copy", "BLK-host-if", "REQ-IF-001"),
+        ("0x02", "SOFTMAX", "descriptor", "src, dst", "Row softmax", "softmax", "BLK-softmax", "—"),
+        ("0x03", "DMA", "descriptor", "src, dst, len", "Copy", "—", "BLK-host-if", "REQ-IF-001"),
     ]
     _write(root, ARCH + "isa.md", versioned("ISA", "ISA", table("isa", isa)))
     spec = (
@@ -777,13 +779,47 @@ SUBBLOCKS = [
     ("BLK-host-if", "PCIe EP", "Endpoint", "pcie_clk", "PD_AON", "REQ-IF-001"),
 ]
 PORTS = [
-    ("BLK-mac-array", "act_in", "in", "128", "valid/ready", "core_clk", "Activations"),
-    ("BLK-softmax", "x_in", "in", "128", "valid/ready", "core_clk", "Scores"),
-    ("BLK-sram", "rd_data", "out", "256", "valid/ready", "core_clk", "Read data"),
-    ("BLK-host-if", "pcie_rx", "in", "4", "PCIe", "pcie_clk", "Lanes"),
-    ("BLK-host-if", "cmd_out", "out", "64", "AXI", "core_clk", "Commands to the core"),
-    ("BLK-host-if", "wake", "in", "1", "wire", "async", "Wake pin"),
+    (
+        "BLK-mac-array",
+        "act_in",
+        "in",
+        "128",
+        "valid/ready",
+        "core_clk",
+        "BLK-sram.rd_data",
+        "Activations",
+    ),
+    ("BLK-mac-array", "cmd_in", "in", "64", "AXI", "core_clk", "BLK-host-if.cmd_out", "Commands"),
+    ("BLK-softmax", "x_in", "in", "128", "valid/ready", "core_clk", "BLK-sram.rd_data", "Scores"),
+    (
+        "BLK-sram",
+        "rd_data",
+        "out",
+        "256",
+        "valid/ready",
+        "core_clk",
+        "BLK-mac-array.act_in, BLK-softmax.x_in",
+        "Read data, half to each reader",
+    ),
+    ("BLK-host-if", "pcie_rx", "in", "4", "PCIe", "pcie_clk", "external", "Lanes"),
+    (
+        "BLK-host-if",
+        "cmd_out",
+        "out",
+        "64",
+        "AXI",
+        "core_clk",
+        "BLK-mac-array.cmd_in",
+        "Commands to the core",
+    ),
+    ("BLK-host-if", "wake", "in", "1", "wire", "async", "external", "Wake pin"),
 ]
+#: Dated sign-offs of the micro-architecture spec, its ports and the register map.
+UARCH_SIGNOFFS = [
+    ("rtl-designer", "micro-architecture, ports", "2026-12-16", "Ports frozen"),
+    ("chief-architect", "micro-architecture, ports", "2026-12-16", "—"),
+]
+REGISTER_SIGNOFFS = [("compiler-engineer", "registers", "2026-12-16", "Driver view reviewed")]
 REGISTERS = [
     ("BLK-host-if", "CTRL", "0x00", "32", "RW", "0x0", "EN[0]; START[1]", "Control"),
     ("BLK-host-if", "STATUS", "0x04", "32", "RO", "0", "BUSY[0]", "Status"),
@@ -875,6 +911,15 @@ VPS = [
     ),
     ("VP-005", "PCIe link", "BLK-host-if", "REQ-IF-001", "simulation", "link trains (pass)", "S7"),
     (
+        "VP-007",
+        "Peak compute, core clock and external bandwidth",
+        "BLK-mac-array",
+        "REQ-PERF-002, REQ-CLK-001, REQ-MEM-002",
+        "analysis",
+        "pass: STA closes at 1000 MHz",
+        "S11",
+    ),
+    (
         "VP-006",
         "Pilot process",
         "BLK-mac-array",
@@ -897,13 +942,17 @@ PD = [
 
 def _s5_docs(root: Path) -> None:
     """Write the eight S5 documents and the UPF draft."""
-    micro = table("subblock", SUBBLOCKS) + "\n" + table("port", PORTS)
-    _write(root, UARCH + "microarch-spec.md", versioned("Micro-architecture", "UARCH", micro))
-    _write(
-        root,
-        UARCH + "register-map.md",
-        versioned("Register map", "REG", table("register", REGISTERS)),
+    micro = (
+        table("subblock", SUBBLOCKS)
+        + "\n"
+        + table("port", PORTS)
+        + "\n## Sign-off\n\n"
+        + table("signoff", UARCH_SIGNOFFS)
     )
+    _write(root, UARCH + "microarch-spec.md", versioned("Micro-architecture", "UARCH", micro))
+    registers = table("register", REGISTERS) + "\n## Sign-off\n\n"
+    registers += table("signoff", REGISTER_SIGNOFFS)
+    _write(root, UARCH + "register-map.md", versioned("Register map", "REG", registers))
     clocks = table("clock", CLOCKS) + "\n" + table("reset", RESETS) + "\n" + table("cdc", CDC)
     _write(root, UARCH + "clock-reset.md", versioned("Clocks and resets", "CLK", clocks))
     _write(

@@ -6,13 +6,17 @@ contract §3 and §6 ``allocation_complete``):
 
 * **S4 (G3):** every ``Must`` requirement in a hardware area (``PERF``,
   ``PWR``, ``AREA``, ``MEM``, ``NUM``, ``IF``, ``CLK``) is cited in the ``Req``
-  cell of a Block, Memory, ISA, Numerics or KPI row. A ``Must`` requirement of
+  cell of a Block, Memory, ISA, Numerics or KPI row. A KPI row allocates only
+  the requirements of the area its metric measures (:func:`kpi_area`: a
+  throughput KPI carries ``PERF`` requirements, a power KPI ``PWR`` ones), so a
+  broad ``Req`` cell does not inflate the allocation. A ``Must`` requirement of
   another area that nothing cites is a warning.
 * **S5 (G4, once ``verification-plan.md`` exists):** every ``Must``
   requirement verified by ``Test``, ``Simulation``, ``Demonstration`` or
-  ``Inspection`` (every method but ``Analysis``) has a VP row, and every
-  block has a VP row. A ``Must`` ``REQ-PERF-`` verified by ``Analysis`` or
-  ``Simulation`` is proven at G3 by a KPI, Numerics or ISA row (``kpis_met``).
+  ``Inspection`` has a VP row, every ``Must`` requirement verified by
+  ``Analysis`` has a VP row whose Method is ``analysis``, and every block has a
+  VP row. A ``Must`` ``REQ-PERF-`` verified by ``Analysis`` or ``Simulation``
+  is also proven at G3 by a KPI, Numerics or ISA row (``kpis_met``).
 * Always: every ``REQ-`` cited in a stage-2 ``Req`` cell (the selection
   matrix included) exists in the SRS, and every ``BLK-`` cited in a stage-2
   table is defined in the Block table.
@@ -24,6 +28,7 @@ to equal the current rendering. Everything here is pure.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -39,8 +44,25 @@ from npu_harness.tables import (
 
 #: Requirement areas whose ``Must`` rows must be allocated to hardware at G3.
 HARDWARE_AREAS: tuple[str, ...] = ("PERF", "PWR", "AREA", "MEM", "NUM", "IF", "CLK")
-#: Verification methods that need a verification-plan row at G4 (all but ``Analysis``).
+#: Verification methods that any verification-plan row covers at G4 (all but ``Analysis``).
 TESTABLE: tuple[str, ...] = ("Test", "Simulation", "Demonstration", "Inspection")
+#: The SRS method whose ``Must`` rows need a VP row with the VP Method ``analysis``.
+ANALYSIS = "Analysis"
+#: Requirement areas a KPI can measure, by its metric (contract §5.6): throughput,
+#: latency, utilisation, peak compute and MAC count (``PERF``); power, energy and
+#: efficiency (``PWR``); area (``AREA``); on-chip memory (``MEM``); clock (``CLK``).
+KPI_AREAS: tuple[str, ...] = ("PERF", "PWR", "AREA", "MEM", "CLK")
+#: ``(area, unit pattern)`` tried in order on the lower-cased KPI unit; any other unit
+#: (``tokens/s``, ``ms``, ``fraction``, ``TOPS``, ``MACs``, ``frames/s``) is ``PERF``.
+_UNIT_AREAS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    # Power (W), energy (J), current (A), and efficiency per W or per J.
+    ("PWR", re.compile(r"^[pnuµμmk]?[wja](?![a-z])|(?:/|\bper\s+)[pnuµμmk]?[wj](?![a-z])")),
+    # Area: mm2, µm², um^2, cm2, or gate equivalents (GE, kGE, MGE).
+    ("AREA", re.compile(r"^(?:[mµμu]m|cm)(?:2|²|\^2)(?![a-z0-9])|^[km]?ge(?![a-z])")),
+    # Memory capacity: B, KB, KiB, MB, MiB, GB, bytes (a rate such as MB/s is not).
+    ("MEM", re.compile(r"^(?:[kmgt]?i?b|bytes?)(?![a-z/])")),
+    ("CLK", re.compile(r"^[kmg]?hz(?![a-z])")),
+)
 _DASH = "—"
 #: ``(artifact key, table kind, column holding the BLK- ID)`` of the tables
 #: that allocate a requirement to a block.
@@ -63,6 +85,7 @@ class Allocation:
         kpis: ``KPI-`` IDs that cite it.
         numerics: Numerics-table ops that cite it.
         vps: ``VP-`` IDs that cite it.
+        analyses: Those of ``vps`` whose Method is ``analysis``.
     """
 
     req: str
@@ -72,6 +95,7 @@ class Allocation:
     kpis: tuple[str, ...]
     numerics: tuple[str, ...]
     vps: tuple[str, ...]
+    analyses: tuple[str, ...] = ()
 
     @property
     def allocated(self) -> bool:
@@ -131,6 +155,17 @@ class Report:
         )
 
     @property
+    def unanalysed(self) -> tuple[str, ...]:
+        """Return the ``Must`` requirements verified by Analysis without an analysis VP row."""
+        if not self.planned:
+            return ()
+        return tuple(
+            r.req
+            for r in self.rows
+            if r.priority == "Must" and r.verification == ANALYSIS and not r.analyses
+        )
+
+    @property
     def blocks_without_vp(self) -> tuple[str, ...]:
         """Return the blocks without a VP row (G4 only)."""
         if not self.planned:
@@ -140,7 +175,13 @@ class Report:
     @property
     def ok(self) -> bool:
         """True when nothing is unallocated, unverified, uncovered or dangling."""
-        return not (self.unallocated or self.unverified or self.blocks_without_vp or self.dangling)
+        return not (
+            self.unallocated
+            or self.unverified
+            or self.unanalysed
+            or self.blocks_without_vp
+            or self.dangling
+        )
 
 
 def _records(text: str, kind: str) -> tuple[Mapping[str, str], ...]:
@@ -157,6 +198,40 @@ def _citing(rows: tuple[Mapping[str, str], ...], req: str, column: str) -> tuple
             row[column] for row in rows if req in ids.find_ids(row.get("Req", ""), ("REQ",))
         )
     )
+
+
+def kpi_area(unit: str) -> str:
+    """Return the requirement area a KPI measures, from its Unit cell.
+
+    The KPI table carries no metric column, so the unit stands for the metric
+    (contract §5.6 default units, or the author's own such as ``frames/s``).
+
+    Args:
+        unit: The KPI's Unit cell, such as ``tokens/s``, ``W`` or ``mm2 die``.
+
+    Returns:
+        One of :data:`KPI_AREAS`: ``PWR`` for power, energy, current and
+        per-watt or per-joule efficiency; ``AREA`` for area and gate counts;
+        ``MEM`` for a memory capacity; ``CLK`` for a frequency; ``PERF`` for
+        anything else (throughput, latency, utilisation, peak compute, MACs).
+    """
+    text = unit.strip().lower()
+    return next((area for area, pattern in _UNIT_AREAS if pattern.search(text)), "PERF")
+
+
+def kpi_allocates(row: Mapping[str, str], req: str) -> bool:
+    """Tell whether a KPI row allocates a requirement.
+
+    Args:
+        row: A KPI-table row (its ``Req`` and ``Unit`` cells are read).
+        req: A ``REQ-`` ID.
+
+    Returns:
+        True when the row's Req cell cites the requirement and the requirement's
+        area (``REQ-<AREA>-NNN``) is the one the KPI's unit measures.
+    """
+    cited = req in ids.find_ids(row.get("Req", ""), ("REQ",))
+    return cited and req.split("-")[1] == kpi_area(row.get("Unit", ""))
 
 
 def _req_cells(text: str) -> tuple[str, ...]:
@@ -213,6 +288,7 @@ def build(files: Mapping[str, str], lay: Layout) -> Report:
     kpi_rows = _records(text("performance_model"), "kpi")
     numeric_rows = _records(text("numerics"), "numerics")
     vp_rows = _records(text("verification_plan"), "vp")
+    analysis_rows = tuple(r for r in vp_rows if r["Method"].strip().lower() == "analysis")
     allocating = tuple((_records(text(key), kind), column) for key, kind, column in _ALLOCATING)
     rows = tuple(
         Allocation(
@@ -227,9 +303,10 @@ def build(files: Mapping[str, str], lay: Layout) -> Report:
                     if ids.is_id("BLK", block)
                 )
             ),
-            _citing(kpi_rows, row["ID"], "ID"),
+            tuple(dict.fromkeys(k["ID"] for k in kpi_rows if kpi_allocates(k, row["ID"]))),
             _citing(numeric_rows, row["ID"], "Op"),
             _citing(vp_rows, row["ID"], "ID"),
+            _citing(analysis_rows, row["ID"], "ID"),
         )
         for row in srs
     )
@@ -251,9 +328,13 @@ def _summary(report: Report) -> list[str]:
     def listed(items: tuple[str, ...]) -> str:
         return ", ".join(items) if items else "none"
 
+    # The counts go in a table: `npu-trace evidence` lints prose lines, not tables.
     lines = [
-        f"- Requirements: {len(report.rows)}; blocks: {len(report.blocks)}; "
-        f"verification plan: {'yes' if report.planned else 'not yet (S5)'}.",
+        "| Requirements | Blocks | Verification plan |",
+        "| --- | --- | --- |",
+        f"| {len(report.rows)} | {len(report.blocks)} | "
+        f"{'yes' if report.planned else 'not yet (S5)'} |",
+        "",
         f"- Unallocated Must hardware requirements: {listed(report.unallocated)}.",
         f"- Must requirements of other areas not yet carried (warning): "
         f"{listed(report.unallocated_other)}.",
@@ -262,6 +343,8 @@ def _summary(report: Report) -> list[str]:
     if report.planned:
         lines += [
             f"- Testable Must requirements without a VP row: {listed(report.unverified)}.",
+            "- Analysis Must requirements without an analysis VP row: "
+            f"{listed(report.unanalysed)}.",
             f"- Blocks without a VP row: {listed(report.blocks_without_vp)}.",
         ]
     return lines
@@ -348,6 +431,11 @@ def problems(report: Report) -> tuple[str, ...]:
     found = list(allocation_problems(report))
     if report.unverified:
         found.append("testable Must requirements without a VP row: " + ", ".join(report.unverified))
+    if report.unanalysed:
+        found.append(
+            "Must requirements verified by Analysis without an analysis VP row: "
+            + ", ".join(report.unanalysed)
+        )
     if report.blocks_without_vp:
         found.append("blocks without a VP row: " + ", ".join(report.blocks_without_vp))
     return tuple(found)
@@ -361,7 +449,8 @@ def report_to_dict(report: Report) -> dict[str, Any]:
 
     Returns:
         ``{"ok", "planned", "blocks", "rows": [...], "unallocated",
-        "unallocated_other", "unverified", "blocks_without_vp", "dangling"}``.
+        "unallocated_other", "unverified", "unanalysed", "blocks_without_vp",
+        "dangling"}``.
     """
     return {
         "ok": report.ok,
@@ -376,12 +465,14 @@ def report_to_dict(report: Report) -> dict[str, Any]:
                 "kpis": list(r.kpis),
                 "numerics": list(r.numerics),
                 "vps": list(r.vps),
+                "analyses": list(r.analyses),
             }
             for r in report.rows
         ],
         "unallocated": list(report.unallocated),
         "unallocated_other": list(report.unallocated_other),
         "unverified": list(report.unverified),
+        "unanalysed": list(report.unanalysed),
         "blocks_without_vp": list(report.blocks_without_vp),
         "dangling": list(report.dangling),
     }

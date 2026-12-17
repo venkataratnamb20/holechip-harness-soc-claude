@@ -35,6 +35,7 @@ SPEC = chk.S4Skill(
     runs=False,
 )
 ARCH_SPEC = chk.SKILLS / "architecture-spec-writer" / "templates" / "architecture-spec.md"
+NUMERICS = chk.SKILLS / "numerics-quantization" / "templates" / "numerics.md"
 
 
 @pytest.mark.parametrize("check", chk.SKILL_CHECKS + chk.TEMPLATE_CHECKS, ids=chk.check_id)
@@ -53,8 +54,23 @@ def test_opcodes_and_mnemonics_are_unique_and_well_formed():
 
 def test_every_block_is_defined_in_the_architecture_spec_template():
     blocks = {row[0] for row in chk.rows(chk.fill(ARCH_SPEC.read_text(encoding="utf-8")), "block")}
-    used = {row[5] for row in chk.rows(chk.fill(SPEC.template_text), "isa")}
+    used = {row[6] for row in chk.rows(chk.fill(SPEC.template_text), "isa")}
     assert used <= blocks, used - blocks
+
+
+def test_every_numerics_op_is_a_row_of_the_numerics_template():
+    from npu_harness.layout import HEADERS
+    from npu_harness.tables import find_tables
+
+    numerics = chk.fill(NUMERICS.read_text(encoding="utf-8"))
+    ops = {row[0] for table in find_tables(numerics, HEADERS["numerics"]) for row in table.rows}
+    named = {
+        op.strip()
+        for row in chk.rows(chk.fill(SPEC.template_text), "isa")
+        for op in row[5].split(";")
+        if op.strip() != "—"
+    }
+    assert named and named <= ops, named - ops
 
 
 def test_skill_maps_operators_and_versions_the_contract():

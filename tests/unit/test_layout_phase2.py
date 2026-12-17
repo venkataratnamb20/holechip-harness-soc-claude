@@ -113,18 +113,21 @@ HEADERS = {
     "kpi": "ID | KPI | Req | Workload | Phase | Target | Model | Unit | Margin (%) | Verdict | Run",
     "numerics": "Op | Weights | Activations | Accumulator | Output | Method | Max error | Metric"
     " | Golden | Req",
-    "isa": "Opcode | Mnemonic | Format | Operands | Operation | Block | Req",
+    "isa": "Opcode | Mnemonic | Format | Operands | Operation | Numerics | Block | Req",
     "block": "ID | Block | Function | Interfaces | Req",
     "memory": "Level | Block | Size (KB) | Bandwidth (GB/s) | Holds | Req",
-    "partition": "Function | Partition | Block | Rationale",
+    "partition": "Function | Partition | Block | States | Rationale",
     "subblock": "Block | Sub-block | Function | Clock | Power domain | Req",
-    "port": "Block | Port | Direction | Width | Protocol | Clock | Description",
+    "port": "Block | Port | Direction | Width | Protocol | Clock | Peer | Description",
+    "signoff": "Role | Scope | Date | Note",
     "register": "Block | Register | Offset | Width | Access | Reset | Fields | Description",
     "clock": "Clock | Source | Frequency (MHz) | Blocks | Req",
     "reset": "Reset | Kind | Source | Clock | Blocks",
     "cdc": "From clock | To clock | Signal | Synchronizer | Block",
     "power_domain": "Domain | Supply | Voltage (V) | States | Switchable | Isolation | Retention"
     " | Blocks | Req",
+    "pilot_domain": "Pilot domain | Supply | Voltage (V) | States | Switchable | Isolation"
+    " | Retention | Blocks | Req",
     "vp": "ID | Feature | Block | Req | Method | Coverage goal | Stage",
     "dft": "Item | Approach | Target | Blocks | Req",
     "pd": "Item | Value | Unit | Basis",
@@ -166,6 +169,8 @@ def test_phase2_vocabularies():
     assert layout.REF_KINDS == ("ASIC", "IP", "open-source", "research", "FPGA")
     assert layout.TECH_CATEGORIES[0] == "dataflow" and "non-gemm" in layout.TECH_CATEGORIES
     assert layout.CANDIDATE_DECISIONS == ("Selected", "Fallback", "Rejected")
+    assert layout.SIGNOFF_SCOPES == ("micro-architecture", "ports", "registers")
+    assert layout.PEER_EXTERNAL == "external"
 
 
 def test_npu_perf_renders_the_layout_headers():

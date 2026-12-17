@@ -23,7 +23,7 @@ def test_ci_passes_a_healthy_project_and_reports_the_next_gate(run_cli, good_pro
         "docs_versioned ✓ |"
     ) in result.out
     # G3 is built from Phase 2 on: the open gate is reported for information only.
-    assert "| Next: G3 Architecture review (open, information only) | ✗ | 5/17 checks pass" in (
+    assert "| Next: G3 Architecture review (open, information only) | ✗ | 5/18 checks pass" in (
         result.out
     )
 
