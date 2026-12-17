@@ -2,6 +2,57 @@
 
 All notable changes to the `npu` plugin. Versions follow [Semantic Versioning](https://semver.org/); the version is the same in `pyproject.toml`, `lib/npu_harness/__init__.py` and every tool's manifest.
 
+## 0.7.0 — 2026-12-17
+
+Main stage 3, design (S6–S8, gate G5): RTL and IP integration, the start of verification, and DFT, on open-source EDA tools, with an open-shuttle pilot built from the official Tiny Tapeout template of its PDK. Binding spec: [docs/dev/phase3-contract.md](docs/dev/phase3-contract.md).
+
+### Added
+
+- **Stage 3 and G5.**
+  - `/npu:rtl` (S6, RTL and IP integration), `/npu:verify` (S7, functional verification, which starts beside the RTL and closes at G6) and `/npu:dft` (S8); `/npu:stage 3` runs them in that order and stops at G5.
+  - G5 RTL freeze closes S8 with 19 checks: `artifacts_exist`, `state_valid`, `docs_versioned`, `rtl_plan_valid`, `ip_valid`, `lint_clean`, `waivers_valid`, `cdc_reviewed`, `sdc_valid`, `registers_implemented`, `tile_valid`, `synth_fits`, `tests_pass`, `golden_compared`, `dft_rules_clean`, `dft_implemented`, `eda_runs_intact`, `frozen_intact` and `no_placeholders`.
+  - G5 judges the RTL that goes to silicon on the open track: the `pilot` target and the pilot blocks for an open-shuttle pilot (production-only blocks may be `Deferred` with a reason), otherwise the `production` target and every block.
+  - After a pass G5 freezes `rtl/**`, `pilot/tt/src/**`, `pilot/tt/info.yaml`, `pilot/tt/docs/**`, `constraints/sdc/**`, `eda/config.toml`, the design documents `rtl-design.md`, `tile-integration.md`, `cdc-review.md` and `dft-implementation.md`, and every file in a subfolder of `docs/design/`. `docs/design/waivers.md`, `tb/**`, `pilot/tt/test/**`, `formal/**`, `docs/verification/**` and `eda/runs/**` stay open, because S7 continues to G6.
+  - One gate parameter, `tile_area_headroom_pct = 40.0`: the quick-synthesis area must leave that share of the tile free. A project may raise it, never lower it.
+  - `npu-gate check G5 --partial S6` runs the checks that need no S7 or S8 document; `npu-gate approve-docs G5` approves the stage-3 documents and the risk register.
+- **Seven stage-3 machine tables** with exact headers, validated by `npu-trace validate` and the table hook: Module and IP (`rtl-design.md`), Pin (`tile-integration.md`, open-shuttle pilot only), CDC review (`cdc-review.md`), Waiver (`waivers.md`), DFT implementation (`dft-implementation.md`) and Test (`verification-status.md`). The Sign-off table gains the scopes `rtl`, `ip`, `tile`, `cdc`, `sdc`, `waivers`, `dft-implementation` and `tests`. In layout 2 the documents under `docs/design/` and `docs/verification/` are versioned documents (areas `DE` and `VE`).
+- **New ID kinds** `IP-NNN` (integrated IP), `WAIV-NNN` (waiver of a tool finding or a gate rule) and `TEST-NNN` (a test, proof or check that verifies VP rows), citable and checked like the earlier kinds. `npu-trace allocation` prints a `VP → TEST` verification-status table once `verification-status.md` exists.
+- **Waivers.** A waiver names its Tool (`verilator`, `verible`, `yosys`, `sdc`, `cdc`, `dft`, `tt`, `ip` or `gate`), Rule, Location, Owner, a different Approver, an Expiry (a gate or a date) and a Status. Only `Approved` waivers waive; a waiver waives only findings of its own tool and cannot carry a finding through its expiry gate, and an `Approved` lint or DFT waiver that waives nothing in the latest fresh runs fails `waivers_valid`.
+- **The EDA run store `eda/runs/`.** `lint`, `sim`, `synth`, `dftcheck`, `ttcheck` and `import` runs are content-addressed records (`RUN-<10 hex>`) like the performance runs, at engine version 1; a test pins each result shape to that version. A run whose inputs changed is stale and is not evidence at G5. A `RUN-` ID is defined when either store holds it.
+- **`npu-eda`**, the eighth CLI. Every EDA tool is an external program found at run time (`PATH`, `$NPU_EDA_HOME/bin`, `[tools] home` in `eda/config.toml`); a missing tool is exit 2, never an import error.
+  - `doctor`: paths and versions of Icarus Verilog, Verilator, Yosys, SymbiYosys, EQY, Verible, nextpnr and cocotb, and which are required.
+  - `lint`: Verilator `--lint-only -Wall` (and Verible when present) on a target's sources, with the waivers applied.
+  - `sim`: cocotb in each of the target's `sim_dirs`, results read from `results.xml`, the golden vector files the tests read recorded as `results.vectors`.
+  - `synth`: quick Yosys synthesis with cell, flop and latch counts and an area from a pinned liberty file or a per-PDK estimate; for the `pilot` target, the tile fit against the Tiny Tapeout tile size with the G5 headroom.
+  - `dftcheck`: DFT rules on the Yosys netlist (`latch`, `comb-loop`, `undeclared-clock`, `gated-clock`, `async-reset`, `undriven`, `multi-driven`), with test bypasses found by constant propagation.
+  - `tt init`, `tt check`, `tt workflows [--write]`, `tt pinout`: scaffold `pilot/tt/` from the vendored template, check it with the rules of the Tiny Tapeout precheck, write the project's `tt-test.yaml` and `tt-gds.yaml` workflows, and print the Pin table `info.yaml` implies.
+  - `import`: record an outside result, such as the reports of the Tiny Tapeout GDS action.
+  - `runs`, `show`, `check`: list, print and check the runs cited in the stage-3 documents (`missing`, `invalid`, `stale`, `outdated`, `failed`).
+  - `mcp`: serve these operations over MCP stdio.
+- **The `eda` MCP server** (`npu-eda mcp`, standard library only): tools `eda_doctor`, `eda_lint`, `eda_sim`, `eda_synth`, `eda_dftcheck`, `eda_tt_check`, `eda_runs` and `eda_show`. Declared for Claude Code (`.mcp.json`), Codex (`.codex-plugin/mcp.json`) and Cursor (`.cursor-plugin/mcp.json`).
+- **Vendored Tiny Tapeout templates** in `skills/tiny-tapeout-tile/templates/` (also in the wheel), each with its Apache-2.0 `LICENSE` and a `NOTICE` naming the source commit:
+  - sky130: `ttsky-verilog-template` at `9b7c4c5` (`tt-gds-action@ttsky27a`);
+  - IHP SG13G2: `ttihp-verilog-template` at `3b87b05` (`tt-gds-action@ttihp27a`);
+  - GF180MCU: `ttgf-verilog-template` at `e0d770f` (`tt-gds-action@ttgf26c`).
+- **`regmap.py --emit-sv`** writes one SystemVerilog register block per block (`<block>_regs.sv`, an APB subordinate or a simple register bus) into `rtl/regs/gen/`, or `pilot/tt/src` for a tile, with a first-line header naming the register map and its version. `--check --emit-sv` reports drift (`sv-drift`), and `registers_implemented` reads the header at G5.
+- **Hooks 13–15**, dispatched by the existing `npu-lint --hook` entry (no new hook entries):
+  - 13: RTL under `rtl/` and `pilot/tt/src/` is linted with its whole target, as `npu-eda lint` does, with the waivers applied (an Icarus parse when Verilator is missing);
+  - 14: `constraints/sdc/*.sdc` must parse, its `create_clock` names and periods must match the Clock table, and every timing exception needs a `# reason:` or a `# WAIV-NNN` comment;
+  - 15: `pilot/tt/info.yaml` and `pilot/tt/docs/info.md` are checked against the Tiny Tapeout rules that need no other file.
+- **14 capability skills:** `tiny-tapeout-tile`, `sv-rtl-coding-standards`, `rtl-lint`, `waiver-management`, `ip-integration`, `cdc-implementation`, `sdc-constraints`, `cocotb-testbench`, `bit-exact-compare`, `formal-sva`, `synthesis-check`, `dft-implementation`, `regression-triage` and `fpga-prototyping`. The HDL, cocotb and SymbiYosys templates are tested with the real tools when they are installed.
+- **Two subagents:** `formal-engineer` (SVA properties and SymbiYosys runs in S7; never changes RTL) and `security-architect` (reviews the S6 RTL and the S8 test access against the security and debug requirements; advisory at G5).
+- **S6, S7 and S8 run together.** `npu-state begin S7` and `begin S8` need G4 and S6 begun; beginning one design stage while another is active makes it the active command without ending the other. `npu-state end [STAGE]` ends one of them, and a plain `npu-state end` exits 1 and lists them when several run. The Stop hook follows the active command: S6 runs G5 `--partial S6`, S8 runs G5, and S7 never blocks, because its exit gate G6 is not built.
+- **`evals/score_phase3.py`** scores a project out of 100: G5 checks passed (40), tests passing (15), S6 verification-plan rows covered (15), unwaived lint and DFT findings (15), tile fit (10) and waivers per thousand lines of RTL (5).
+- **`.github/workflows/tt-examples.yaml`**: on every push, Icarus and cocotb run `npu-eda sim --target pilot --no-record` for each example that has `pilot/tt/` (it passes when none has one); on `workflow_dispatch`, one job per example tile builds the GDS with the Tiny Tapeout GDS action at the tag of the tile's PDK, then runs the precheck and the gate-level test.
+
+### Changed
+
+- **G4 freezes `rtl/regs/*.rdl`** instead of `rtl/regs/**`, so S6 can write the generated register RTL into `rtl/regs/gen/`; G5 then freezes `rtl/**`. A project whose G4 record already froze `rtl/regs/**` writes `rtl/regs/gen/` under an ECO.
+- **Hook 7 no longer covers the RTL** under `rtl/` and `pilot/tt/src/`: hook 13 lints those files with their target. Other HDL (a test bench, for example) keeps hook 7's single-file lint.
+- `rtl-designer`, `dv-engineer`, `dft-engineer`, `physical-design-engineer`, `compiler-engineer` and `chief-architect` gain their S6–S8 duties and skills; `gate-reviewer` and the gate-review checklists cover G5.
+- The `eda-env-doctor`, `register-map`, `gate-review`, `gate`, `next`, `stage`, `status`, `uarch` and `harness-setup` skills cover stage 3; the project `CLAUDE.md` and `AGENTS.md` templates and the Cursor/Antigravity rule carry the stage-3 rules.
+- `npu-trace validate` and `npu-trace evidence` include the stage-3 documents that exist; `npu-state show` and `npu-state context` report the design stages begun and running together.
+
 ## 0.6.0 — 2026-12-17
 
 Stricter architecture gates. Five independent architecture reviews of the examples ([summary](evals/reports/phase2/architecture-review/README.md)) failed every project on judgement items that all 31 automated checks had passed, and listed 16 harness defects. This release fixes them. Projects made with 0.5.0 must migrate (see "Migrating a 0.5.0 project" below).
