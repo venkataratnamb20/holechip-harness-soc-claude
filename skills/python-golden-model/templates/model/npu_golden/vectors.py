@@ -18,10 +18,14 @@ bound exits 1.
 
 **Production sizes.** Row-wise operators (softmax, the norms) take their first
 vectors at :data:`LONG_ROWS`, the longest sequence and hidden size the
-requirements name, and the rest at random short lengths; set
-:data:`LONG_ROWS` from the SRS and the workload catalogue. A softmax output
-width allows rows up to :func:`npu_golden.softmax.max_row_length`, so the
-UINT8 case stops at 127 logits and the UINT16 case carries the long rows.
+requirements name, and the rest at random short lengths; the GEMM cases take
+their first vectors at the production reduction lengths :data:`LONG_K` (the
+largest of ``hidden`` and ``ffn``), and RoPE at the production head
+dimensions :data:`ROPE_DIMS`. Set all three from ``perf/model.toml``: the
+warnings of ``npu-perf golden`` name each size the vectors do not reach. A
+softmax output width allows rows up to
+:func:`npu_golden.softmax.max_row_length`, so the UINT8 case stops at 127
+logits and the UINT16 case carries the long rows.
 
 **Row sums.** A case whose output rows are probabilities has a ``row_sum``
 function and a stated ``sum_tolerance``; the manifest records the worst
@@ -51,6 +55,12 @@ from npu_golden import activation, gemm, norm, quant, rope, softmax
 #: Production row lengths: the longest sequence (softmax) and hidden size (norm)
 #: the requirements name, longest first. Replace them with the project's own.
 LONG_ROWS: tuple[int, ...] = (4096, 2048, 1152)
+#: Production GEMM reduction lengths K: the largest of hidden and ffn the
+#: workloads name, longest first. Replace them with the project's own.
+LONG_K: tuple[int, ...] = (8192, 2048)
+#: Production RoPE head dimensions (even), largest first; the random vectors
+#: use the last one.
+ROPE_DIMS: tuple[int, ...] = (128, 64)
 DEFAULT_COUNT = 64
 DEFAULT_SEED = 2026
 DEFAULT_PREFIX = "model/vectors"
@@ -125,9 +135,16 @@ def _worst(got: Sequence[float], ref: Sequence[float], scale: float = 1.0) -> fl
     return max(abs(g * scale - r) for g, r in zip(got, ref, strict=True))
 
 
-def _gemm_case(rng: random.Random, _index: int) -> Vector:
+def _gemm_shape(rng: random.Random, index: int) -> tuple[int, int, int]:
+    """``(m, k, n)``: the first vectors one row by two columns at :data:`LONG_K`, then small."""
+    if index < len(LONG_K):
+        return 1, LONG_K[index], 2
+    return rng.randint(1, 4), rng.randint(1, 16), rng.randint(1, 4)
+
+
+def _gemm_case(rng: random.Random, index: int) -> Vector:
     """INT8 x INT8 GEMM."""
-    m, k, n = rng.randint(1, 4), rng.randint(1, 16), rng.randint(1, 4)
+    m, k, n = _gemm_shape(rng, index)
     a = [_i8(rng, k) for _ in range(m)]
     b = [_i8(rng, n) for _ in range(k)]
     out = gemm.gemm_i8(a, b)
@@ -136,9 +153,9 @@ def _gemm_case(rng: random.Random, _index: int) -> Vector:
     return {"a": a, "b": b}, out, error
 
 
-def _w4a8_case(rng: random.Random, _index: int) -> Vector:
+def _w4a8_case(rng: random.Random, index: int) -> Vector:
     """INT8 activations x packed INT4 weights."""
-    m, k, n = rng.randint(1, 4), rng.randint(1, 16), rng.randint(1, 4)
+    m, k, n = _gemm_shape(rng, index)
     a = [_i8(rng, k) for _ in range(m)]
     weights = [[rng.randint(-8, 7) for _ in range(n)] for _ in range(k)]
     packed = gemm.pack_int4([w for row in weights for w in row])
@@ -243,21 +260,22 @@ def _activation_case(
     return build
 
 
-_ROPE_DIM, _ROPE_POSITIONS = 64, 128
+_ROPE_POSITIONS = 128
 
 
 @cache
-def _rope_table() -> rope.RopeTable:
-    """The RoPE table the vectors use (head_dim 64, 128 positions)."""
-    return rope.rope_table(_ROPE_DIM, _ROPE_POSITIONS)
+def _rope_table(head_dim: int) -> rope.RopeTable:
+    """The RoPE table the vectors use for a head dimension (128 positions)."""
+    return rope.rope_table(head_dim, _ROPE_POSITIONS)
 
 
-def _rope_case(rng: random.Random, _index: int) -> Vector:
-    """Fixed-point RoPE; error in output LSBs."""
-    x, pos = _i8(rng, _ROPE_DIM), rng.randint(0, _ROPE_POSITIONS - 1)
-    out = rope.rope_i8(x, pos, _rope_table())
+def _rope_case(rng: random.Random, index: int) -> Vector:
+    """Fixed-point RoPE; error in output LSBs. The first vectors use each of ROPE_DIMS."""
+    dim = ROPE_DIMS[min(index, len(ROPE_DIMS) - 1)]
+    x, pos = _i8(rng, dim), rng.randint(0, _ROPE_POSITIONS - 1)
+    out = rope.rope_i8(x, pos, _rope_table(dim))
     error = _worst(out, rope.rope_ref(x, pos))
-    inputs = {"x": x, "pos": pos, "head_dim": _ROPE_DIM, "base": 10000.0, "frac_bits": 14}
+    inputs = {"x": x, "pos": pos, "head_dim": dim, "base": 10000.0, "frac_bits": 14}
     return inputs, out, error
 
 

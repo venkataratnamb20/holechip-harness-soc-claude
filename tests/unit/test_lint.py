@@ -204,6 +204,10 @@ KPIS_OK = '[[kpi]]\nid = "KPI-01"\nmetric = "peak_tops"\ntarget = ">= 1"\n'
         ("perf/kpis.toml", '[[kpi]]\nid = "KPI-02"\nmetric = "x"\ntarget = "≤ 2.5"\n'),
         ("perf/kpis.toml", '[[kpi]]\nid = "KPI-03"\nmetric = "macs"\ntarget = "= 16"\n'),
         ("perf/kpis.toml", '[[kpi]]\nid = "KPI-03"\nmetric = "macs"\ntarget = "== 16"\n'),
+        (
+            "perf/kpis.toml",
+            '[[kpi]]\nid = "KPI-04"\nmetric = "power_w"\ntarget = "<= 2"\nplane = "supply"\n',
+        ),
         ("perf/notes.toml", "a = 1\n"),
         ("perf/model-pilot.toml", MODEL_OK),
         ("perf/pilot/arch.toml", ARCH_OK),
@@ -245,6 +249,16 @@ def test_other_perf_files_get_the_rules_of_their_content(rel, text, message):
         ("perf/kpis.toml", '[[kpi]]\nid = "K1"\nmetric = "m"\ntarget = ">= 1"\n', "id"),
         ("perf/kpis.toml", '[[kpi]]\nid = "KPI-01"\ntarget = ">= 1"\n', "metric"),
         ("perf/kpis.toml", '[[kpi]]\nid = "KPI-01"\nmetric = "m"\ntarget = "20"\n', "target"),
+        (
+            "perf/kpis.toml",
+            '[[kpi]]\nid = "KPI-01"\nmetric = "energy_mj_per_token"\ntarget = "<= 2"\n',
+            "kpi[0].plane is required for metric energy_mj_per_token (core or supply)",
+        ),
+        (
+            "perf/kpis.toml",
+            '[[kpi]]\nid = "KPI-01"\nmetric = "tops_per_w"\ntarget = ">= 2"\nplane = "pcb"\n',
+            "kpi[0].plane 'pcb' must be core or supply",
+        ),
     ],
 )
 def test_perf_inputs_with_problems(rel, text, message):

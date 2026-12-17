@@ -13,6 +13,13 @@ Modules:
 RTL, gate-level simulation and silicon must reproduce these functions bit for
 bit; the float references here only measure how far the integer datapath is
 from real arithmetic.
+
+``__template_version__`` is the version of the plugin template this package was
+copied from or last migrated to; ``npu-perf golden`` warns when it is older than
+the plugin's (the python-golden-model skill's "Template versions" section says
+what each version changed and how to migrate). Raise it only after doing a
+version's migration steps.
 """
 
 __version__ = "1.1.0"
+__template_version__ = 3

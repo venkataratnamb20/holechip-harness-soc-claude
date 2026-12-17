@@ -17,10 +17,10 @@
 | ID | KPI | Req | Workload | Phase | Target | Model | Unit | Margin (%) | Verdict | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | KPI-01 | EXAMPLE: Decode throughput, WL-01 | REQ-PERF-001 | WL-01 | decode | >= 60 | 216.8 | tokens/s | 261.3 | Pass | RUN-3c4d5e6f70 |
-| KPI-02 | EXAMPLE: Time to first token, WL-01 | REQ-PERF-002 | WL-01 | prefill | <= 250 | 36.88 | ms | 85.25 | Pass | RUN-3c4d5e6f70 |
+| KPI-02 | EXAMPLE: Time to first token, WL-01 | REQ-PERF-002 | WL-01 | prefill | <= 250 | 37.83 | ms | 84.87 | Pass | RUN-3c4d5e6f70 |
 | KPI-03 | EXAMPLE: Decode energy per token, WL-01 | REQ-PWR-001 | WL-01 | decode | <= 20 | 14.7 | mJ/token | 26.52 | Pass | RUN-3c4d5e6f70 |
 | KPI-04 | EXAMPLE: Die area | REQ-AREA-001 | — | — | <= 25 | 22.38 | mm2 | 10.46 | Pass | RUN-3c4d5e6f70 |
-| KPI-05 | EXAMPLE: Average power, WL-01 prefill | REQ-PWR-001 | WL-01 | prefill | <= 10 | 8.897 | W | 11.03 | Pass | RUN-3c4d5e6f70 |
+| KPI-05 | EXAMPLE: Average power, WL-01 prefill | REQ-PWR-001 | WL-01 | prefill | <= 10 | 8.682 | W | 13.18 | Pass | RUN-3c4d5e6f70 |
 
 ## 3. Margins and risks
 

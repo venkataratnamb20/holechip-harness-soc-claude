@@ -233,7 +233,7 @@ architecture-spec.md must also name the selected design point (`DP-NN`) in prose
   "id": "RUN-3fa9c2d1e0",
   "kind": "sweep",
   "engine": "builtin",
-  "engine_version": "1",
+  "engine_version": "2",
   "created": "2026-12-16T10:00:00Z",
   "inputs": {"perf/model.toml": "<sha256>", "perf/arch.toml": "<sha256>"},
   "params": {},
@@ -245,11 +245,12 @@ architecture-spec.md must also name the selected design point (`DP-NN`) in prose
 - `kind`: `workload`, `sweep`, `kpi`, `golden` or `import`. `inputs`: project-relative POSIX path → SHA-256 of every file the run read. `params`: options that change the result.
 - The ID is `RUN-` + the first 10 hex digits of the SHA-256 of the canonical JSON (sorted keys, no spaces) of `{"kind", "engine", "engine_version", "inputs", "params"}`. Same inputs, same ID: re-running overwrites the record.
 - A record is **stale** when any input's current SHA-256 differs from the recorded one or the file is gone. A stale run is not evidence.
+- `engine_version` of the builtin engine (`npu_harness.perfmodel.ENGINE_VERSION`, used for `workload`, `sweep`, `kpi` and `golden` runs) changes whenever results change meaning or shape; `tests/unit/test_engine_schema.py` pins the key paths of every kind's `results` to the version, so a change of shape fails until the version is bumped. Version `1`: one compute roof per point, phase time from the phase-total roofline. Version `2` (current): per-operator time, engines and per-precision rates, duty-cycle power, KPI planes, golden coverage fields (the additions below are marked *v2*). Records of an older version still parse and are checked for staleness like any other; their results lack the *v2* fields and keep the meaning of their version.
 - `results` by kind:
   - `workload`: `{"rows": [{"workload", "phase", "operator", "gop", "mb", "intensity"}], "totals": [{"workload", "phase", "gop", "mb", "intensity", "tokens"}]}` (`intensity` is null when `mb` is 0; one `total` row per workload and phase is also listed in `rows` with operator `total`).
-  - `sweep`: `{"utilization": 0.7, "points": [{"id", "dataflow", "macs", "clock_mhz", "sram_kb", "dram_gbps", "precision", "ops_per_mac", "utilization", "regulator_efficiency", "peak_tops", "area_mm2", "power_w", "feasible", "objective"}], "roofline": [{"point", "workload", "phase", "peak_gops", "dram_gbps", "intensity", "attainable_gops", "bound", "metrics": {…}}], "objective": {"metric", "workload", "goal"}, "best": "DP-NN"}`. The top-level `utilization` is the `[tech]` value; each point's `utilization` is the one it was evaluated with (its override, else `[tech]`). Runs recorded before per-point utilisation existed have no `points[].utilization` and stay valid: the checks then use the top-level value. `points[].regulator_efficiency` is the efficiency the point's power and energy were referred with (absent in older runs, which were all core-rail).
-  - `kpi`: `{"point": "DP-NN", "rows": [{"id", "kpi", "req", "workload", "phase", "target", "model", "unit", "margin_pct", "verdict"}]}`.
-  - `golden`: `{"tests": {"runner", "passed", "failed", "errors", "skipped"}, "functions": [{"op", "function", "vectors", "max_error", "bound", "metric", "file"}]}` (a function with a row-sum check also has `sum_error` and `sum_tolerance`); `ok` is true when tests ran, none failed or errored, at least one passed, every vector file matches its manifest hash, every `max_error ≤ bound` and every `sum_error ≤ sum_tolerance`.
+  - `sweep`: `{"utilization": 0.7, "points": [{"id", "dataflow", "macs", "clock_mhz", "sram_kb", "dram_gbps", "precision", "ops_per_mac", "utilization", "regulator_efficiency", "peak_tops", "area_mm2", "power_w", "feasible", "objective", "engines"}], "roofline": [{"point", "workload", "phase", "peak_gops", "dram_gbps", "intensity", "attainable_gops", "bound", "metrics": {…}, "effective_gops", "operators"}], "objective": {"metric", "workload", "phase", "goal", "constraints"}, "best": "DP-NN"}`. The top-level `utilization` is the `[tech]` value; each point's `utilization` is the one it was evaluated with (its override, else `[tech]`). Runs recorded before per-point utilisation existed have no `points[].utilization` and stay valid: the checks then use the top-level value. `points[].regulator_efficiency` is the efficiency the point's power and energy were referred with (absent in older runs, which were all core-rail). The point fields `macs`, `clock_mhz`, `precision`, `ops_per_mac`, `utilization` and `peak_tops` describe the point's own array (the `main` engine); `area_mm2` and `power_w` cover the whole point. *v2:* `points[].engines` lists every engine, `main` first: `[{"name", "macs", "clock_mhz", "ops_per_mac", "precision", "rates": {"<precision>": <ops per MAC per cycle>}, "utilization", "peak_tops" (at its own precision), "area_mm2" (MACs and its own fixed area), "runs"}]`. The roofline row is the phase roofline on the main engine at its base rate (§4.1 arithmetic, as in version 1); its `metrics` come from the per-operator phase time (§5.3), and *v2* adds `effective_gops` (phase GOP over that time) and `operators`: `[{"operator", "engine", "precision", "gop", "mb", "peak_gops" (the engine's at that precision), "utilization", "time_ms", "bound"}]`.
+  - `kpi`: `{"point": "DP-NN", "rows": [{"id", "kpi", "req", "workload", "phase", "target", "model", "unit", "margin_pct", "verdict", "plane", "reason"}]}`. *v2:* `plane` is the KPI's `core` or `supply` (null for other metrics or when missing); `reason` is null, or why the row is `Fail` whatever its margin (§5.4): a missing plane, a `supply` plane on a defaulted regulator efficiency, or an `avg_power_w` whose rate needs a duty cycle above 1. Several reasons are joined with `; `.
+  - `golden`: `{"tests": {"runner", "passed", "failed", "errors", "skipped", "detail"}, "functions": [{"op", "function", "vectors", "max_error", "bound", "metric", "file", "max_dim"}], "problems": […], "warnings": […], "template_version": 3}` (a function with a row-sum check also has `sum_error` and `sum_tolerance`); `ok` is true when tests ran, none failed or errored, at least one passed, every vector file matches its manifest hash and every line of it is a JSON object with an `in` value, every `max_error ≤ bound` and every `sum_error ≤ sum_tolerance`. *v2:* `max_dim` is the largest list length at any nesting depth of any vector's `in` value (0 for a missing or changed file); `warnings` never affect `ok` (§5.5); `template_version` is the project's `__template_version__` or null.
   - `import`: `{"tool": "<name>", "files": {"<path>": "<sha256>"}, "note": "…"}` for a result produced by an external tool (Timeloop/Accelergy, ZigZag, SCALE-Sim, LLMCompass, ONNXim).
 
 ### 5.2 `perf/model.toml` (workloads)
@@ -273,19 +274,23 @@ batch = 1
 weight_bits = 4         # bits per weight, > 0 and <= 32; fractional for group-scaled formats (4.5)
 act_bits = 8            # integer 1-32
 kv_bits = 8             # bits per KV value, > 0 and <= 32, may be fractional
+precision = "W4A8"      # optional (v2): the precision it runs at, an engine `rates` key (§5.3)
+rate = 10               # optional (v2), > 0: required rate for duty-cycle power (decode tokens/s)
 
 [[workload]]
 id = "WL-03"
 kind = "ops"            # explicit operators (CNN, DSP, crypto, any non-transformer load)
 phase = "single"
 source = "[A2]"
+rate = 30               # optional (v2): frames or inferences per second
 [[workload.op]]
 name = "conv stack"
 gop = 3.9
 mb = 25.0
+precision = "INT8"      # optional (v2): overrides the workload's precision for this operator
 ```
 
-Decoder phases: `prefill` (whole prompt, causal attention, LM head on the last token) and `decode` (one token at mean context `seq_in + seq_out / 2`, reading every weight and the KV cache once per token). Encoder: one `single` phase over `seq_in` tokens, bidirectional attention, no KV cache. Operators: `QKV projection`, `attention` (scores and value product), `softmax`, `output projection`, `FFN`, `norm`, `activation`, `RoPE`, `LM head`, and `total`. External traffic: weights once per phase pass at `weight_bits`, KV cache reads and writes at `kv_bits`, activations kept on chip.
+Decoder phases: `prefill` (whole prompt, causal attention, LM head on the last token) and `decode` (one token at mean context `seq_in + seq_out / 2`, reading every weight and the KV cache once per token). `rate` applies to a decoder's `decode` phase (tokens per second) and to every phase of an `encoder` or `ops` workload (inferences per second); `precision` selects an engine's per-precision rate and defaults to each engine's own precision. Encoder: one `single` phase over `seq_in` tokens, bidirectional attention, no KV cache. Operators: `QKV projection`, `attention` (scores and value product), `softmax`, `output projection`, `FFN`, `norm`, `activation`, `RoPE`, `LM head`, and `total`. External traffic: weights once per phase pass at `weight_bits`, KV cache reads and writes at `kv_bits`, activations kept on chip.
 
 ### 5.3 `perf/arch.toml` (design points and technology)
 
@@ -327,6 +332,20 @@ energy_per_op_pj = 1.1          # energy_per_byte_dram_pj, static_power_mw, regu
 extra_area_mm2 = 0.2            # >= 0, added to the point's area (engines, ports, DSPs)
 weight_bits = 4.5               # every workload's weight width at this point (> 0, <= 32)
 kv_bits = 8                     # every workload's KV width at this point (> 0, <= 32)
+rates = { INT4 = 4 }            # optional (v2): ops per MAC per cycle of the point's array at other precisions
+
+[[point.engine]]                # optional (v2), any number: other engines of this point
+name = "vector"                 # required, unique in the point, [a-z][a-z0-9_-]*; "main" is the point's own array
+macs = 64                       # required, >= 1: MAC or ALU lanes
+clock_mhz = 400                 # default: the point's clock_mhz
+ops_per_mac = 2                 # default 2
+precision = "INT16"             # default: the point's precision
+rates = { INT8 = 4 }            # optional
+utilization = 0.6               # default: the point's (its override, else [tech])
+energy_per_op_pj = 0.8          # default: the point's
+area_per_mac_um2 = 900.0        # default: the point's
+extra_area_mm2 = 0.05           # default 0: the engine's own fixed area
+runs = ["softmax", "norm", "WL-03:MFCC", "WL-10"]   # required, non-empty: operator selectors
 
 [sweep]                         # optional grid: every combination, after the explicit points
 dataflow = ["weight-stationary"]
@@ -338,7 +357,13 @@ precision = ["INT8"]
 utilization = [0.5, 0.7]        # any override key may be a grid axis too
 ```
 
-Per point: `peak_gops = macs × ops_per_mac × clock_mhz / 1000`; `peak_tops = peak_gops / 1000`; `area_mm2 = (macs × area_per_mac_um2 + sram_kb × area_per_kb_sram_um2) / 1e6 + area_fixed_mm2 + extra_area_mm2`. Per workload phase: `attainable_gops = min(peak_gops × utilization, intensity × dram_gbps)`; time = GOP / attainable; energy = (GOP × 1e9 × energy_per_op_pj + MB × 1e6 × energy_per_byte_dram_pj (pJ) + static power × time) / regulator_efficiency; `power_w` of a point is the highest average power over its workload phases. **Supply-referred power:** the energy constants describe the core rail; `regulator_efficiency` (`[tech]`, default 1, or a point override; `0 < η ≤ 1`) is the efficiency of the conversion from the supply the requirements name (a battery, a module or board rail) to the core rail, and every power and energy metric (`power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`) is divided by it. With the default 1 they stay core-rail. Time and throughput do not change. A point is `feasible` when every objective constraint holds. Every constant in these formulas is the point's override when it gives one, else `[tech]`. A point with `weight_bits` or `kv_bits` analyses every `decoder` and `encoder` workload again at those widths, so its bytes, intensity and roofline differ from the `workload` run's operator rows; `ops` workloads state their bytes and do not change. Sweep grid keys are combined in the order of the point keys above, so a grid without override keys numbers its points as before.
+Per point: `peak_gops = macs × ops_per_mac × clock_mhz / 1000` (the point's own array, the `main` engine, at its base rate); `peak_tops = peak_gops / 1000`; `area_mm2 = Σ over engines (macs × area_per_mac_um2) / 1e6 + sram_kb × area_per_kb_sram_um2 / 1e6 + area_fixed_mm2 + extra_area_mm2 + Σ over engines extra_area_mm2` (a point without engines: the version-1 formula).
+
+**Engines (v2).** The point's own fields describe its `main` engine; each `[[point.engine]]` adds another with its own roof. An engine's peak at a precision is `macs × rate × clock_mhz / 1000` GOPS, where `rate` is its `rates` entry for the precision, else its `ops_per_mac` (an engine without a rate for a precision runs it at its base rate). Every operator of every workload phase runs on one engine: the one whose `runs` selects it most specifically, a `WL-NN:operator` selector first, then an operator name (any workload's operator of that name, for transformers the names of §5.2), then a `WL-NN` (every operator of that workload); unselected operators run on `main`. Parsing refuses the same selector on two engines; `npu-perf sweep` and `kpi` refuse a selector that picks no operator of the model file. An operator's precision is its own `precision`, else its workload's, else its engine's. `[[point.engine]]` and `rates` belong to explicit `[[point]]` tables, not to the `[sweep]` grid.
+
+**Time (v2, per operator).** Each operator takes `max(GOP / (peak × utilization), MB / (1000 × dram_gbps))` seconds on its engine (peak at its precision, the engine's utilisation; all engines share the point's DRAM bandwidth), and a workload phase takes the **sum** of its operators' times: a memory-bound operator inside a compute-bound phase costs its own time instead of being averaged into the phase intensity (engine version 1 used `GOP / attainable` of the phase). Every time, throughput and energy metric comes from this phase time; operators run one after another (no overlap between operators or engines). The phase roofline of §4.1 is still reported per phase on the main engine at its base rate: `attainable_gops = min(peak_gops × utilization, intensity × dram_gbps)` with the point's utilisation, so it is an upper bound and `effective_gops = GOP / time ≤ attainable_gops`. Energy = (Σ over operators of GOP × 1e9 × energy_per_op_pj of its engine + MB × 1e6 × energy_per_byte_dram_pj (pJ) + static power × time) / regulator_efficiency; `power_w` of a phase is energy / time, and `power_w` of a point is the highest over its workload phases. The phase metric `utilization` is Σ (GOP / peak of its engine) / time, the fraction of the phase time the engines spend at peak.
+
+**Duty-cycle power (v2).** A phase whose workload has a `rate` (§5.2) also gets `duty_cycle = rate × time / units` and `avg_power_w = (dynamic energy / units × rate + static power) / regulator_efficiency`, where units are the phase's tokens for `decode` and its inferences otherwise, and the dynamic energy excludes static power: active energy at the required rate plus static power over the whole period. `power_w` (static power over busy time only) is kept beside it; `avg_power_w ≥ static power`, and `avg_power_w ≤ power_w` while `duty_cycle ≤ 1`. A `duty_cycle` above 1 means the point cannot sustain the rate. **Supply-referred power:** the energy constants describe the core rail; `regulator_efficiency` (`[tech]`, default 1, or a point override; `0 < η ≤ 1`) is the efficiency of the conversion from the supply the requirements name (a battery, a module or board rail) to the core rail, and every power and energy metric (`power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`) is divided by it. With the default 1 they stay core-rail. Time and throughput do not change. A point is `feasible` when every objective constraint holds. Every constant in these formulas is the point's override when it gives one, else `[tech]`. A point with `weight_bits` or `kv_bits` analyses every `decoder` and `encoder` workload again at those widths, so its bytes, intensity and roofline differ from the `workload` run's operator rows; `ops` workloads state their bytes and do not change. Sweep grid keys are combined in the order of the point keys above, so a grid without override keys numbers its points as before.
 
 ### 5.4 `perf/kpis.toml`
 
@@ -353,7 +378,19 @@ phase = "decode"
 metric = "decode_tokens_per_s"
 target = ">= 20"                # ">= T" or "<= T" (T > 0), or "= X" / "== X" (X >= 0) for an exact value
 unit = "tokens/s"               # optional; default from section 5.6
+
+[[kpi]]
+id = "KPI-02"
+name = "Decode energy per token at the battery"
+req = "REQ-PWR-001"
+workload = "WL-01"
+phase = "decode"
+metric = "energy_mj_per_token"
+target = "<= 20"
+plane = "supply"                # v2: core | supply; required for power, energy and TOPS/W metrics only
 ```
+
+**Plane (v2).** Every KPI of a power, energy or TOPS/W metric (`power_w`, `avg_power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`) states the plane its requirement is written at: `core` (the core or NPU rail) or `supply` (the battery, module or board rail the SRS names). `plane` on any other metric is a parse error. A `supply` KPI is modelled supply-referred (divided by the point's `regulator_efficiency`, §5.3) and needs that efficiency stated explicitly, as a point override or in `[tech]`; the default 1 is the core rail. A `core` KPI is modelled at the core rail (the supply-referred value × η, or ÷ η for `tops_per_w`), whatever efficiency the file states. The file still parses without a plane so that `npu-perf kpi` can record the run, but the `kpi` run gives a row with a missing plane, or a `supply` plane on a defaulted efficiency, the verdict `Fail` and a `reason`; `npu-lint` reports a missing plane as a problem. An `avg_power_w` KPI also fails with a reason when its workload's rate needs a `duty_cycle` above 1. A `rate` metric (`avg_power_w`, `duty_cycle`) on a phase without a rate is a cross-file problem.
 
 The KPI table renders the target as written (up to 12 significant digits) and the model and margin to four significant digits. An exact target (`= X`) passes with margin 0 when the model is within 0.5 % of X (1e-9 when X is 0) and fails with the negative miss otherwise (§4.1). A pilot evaluated on another node keeps its own `kpis.toml` (for example `perf/pilot/kpis.toml` with `point` set to the `Pilot` design point) and records its own `kpi` run.
 
@@ -377,11 +414,29 @@ sum_tolerance = 0.252                      # optional, with sum_error: the row-s
 
 `sum_error` and `sum_tolerance` go together and only on a function whose output rows are probabilities (softmax): a per-element `abs` bound cannot see a row that loses its mass. The template's tolerance is `(n / 2 + 1)` output LSBs at the longest vector row (half an LSB of rounding per output, one of saturation). A golden run fails when `sum_error > sum_tolerance`, and so does `golden_model_verified`. The template's softmax has two widths: `softmax_i8` (UINT8, 1/256 steps) refuses rows over 127 logits and `softmax_i8_u16` (UINT16, 1/65536 steps) rows over 32767, because an output LSB must stay below `1 / (2 × row length)`; its first vectors use the production row lengths (`LONG_ROWS`).
 
-`npu-perf golden` runs the tests with `PYTHONPATH=model`, `PYTHONDONTWRITEBYTECODE=1` and a temporary working directory (no caches in `model/`): `python -m pytest -q -p no:cacheprovider --junitxml <tmp> model/tests` when pytest is importable, else `python -m unittest discover -s model/tests -t model`. It reads the manifest, checks each file's hash, `max_error ≤ bound` and `sum_error ≤ sum_tolerance`, and records a `golden` run whose inputs are every `model/**/*.py` file, the manifest and the vector files.
+`npu-perf golden` runs the tests with `PYTHONPATH=model`, `PYTHONDONTWRITEBYTECODE=1` and a temporary working directory (no caches in `model/`): `python -m pytest -q -p no:cacheprovider --junitxml <tmp> model/tests` when pytest is importable, else `python -m unittest discover -s model/tests -t model`. It reads the manifest, checks each file's hash, that every non-blank line is a JSON object with an `in` value, `max_error ≤ bound` and `sum_error ≤ sum_tolerance`, records each function's `max_dim`, and records a `golden` run whose inputs are every `model/**/*.py` file, the manifest, the vector files and, when it exists, the workload file (`--model`, default `perf/model.toml`).
+
+**Coverage warnings (v2).** The run's `warnings` (also printed) never change `ok`; the G3 checks decide what fails. `npu-perf golden` warns:
+- when the project's golden package declares no `__template_version__` (in `model/*/__init__.py`, `__template_version__ = N`) or an older one than the plugin's template (`npu_harness.goldenrun.TEMPLATE_VERSION`, currently 3); the python-golden-model skill's "Template versions" section lists what each version changed and how a project migrates;
+- for each probability-output function (`goldencov.is_probability`) without `sum_error` and `sum_tolerance`;
+- for each operator class whose vectors stop short of the production dimension of the workload file (`goldencov.size_gaps`), and when that file is missing or invalid (sizes not checked).
+
+**`npu_harness.goldencov` (pure, standard library).** The API the G3 coverage check builds on:
+
+| Function | Returns |
+| --- | --- |
+| `op_class(op: str, function: str = "") -> str \| None` | `softmax`, `rope`, `norm`, `gemm` or None, from the lower-case words of the manifest `op` and the last part of the dotted function name, first match in that order: a word ending in `softmax` or equal to `sparsemax`, `entmax`, `attention`, `attn` → `softmax`; `rope`, `rotary` → `rope`; a word ending in `norm` or `normalization`/`normalisation` → `norm`; `gemm`, `gemv`, `matmul`, `mmul`, `linear`, `dense`, `fc`, `projection`, `proj`, `ffn`, `mlp` → `gemm`. Activations, requantisation, convolutions and crypto have no class. |
+| `is_probability(op: str, function: str = "") -> bool` | A word ends in `softmax` (or is `sparsemax`/`entmax`) and no word is `log`. |
+| `max_dim(value: Any) -> int` | Largest list length at any nesting depth of a JSON value (objects: the largest of their values; scalars and strings: 0). |
+| `production_dims(model: perfinputs.Model) -> dict[str, int]` | Over the `decoder` and `encoder` workloads: `softmax` the longest context (`seq_in + seq_out` for a decoder, `seq_in` for an encoder), `gemm` the largest of `hidden` and `ffn`, `norm` the largest `hidden`, `rope` the largest `head_dim`; `{}` without a transformer workload (`ops` workloads state no dimensions). |
+| `size_gaps(functions: Sequence[Mapping], dims: Mapping[str, int]) -> tuple[SizeGap, ...]` | One `SizeGap(op_class, required, reached, functions)` per class (in `CLASSES` order) that has a dimension in `dims` and at least one function, none of whose `max_dim` reaches it. A class is covered when **any** of its functions reaches the dimension (a short-row variant such as `softmax_i8` beside `softmax_i8_u16` is not a gap); a class without functions is not a size gap; an entry without `max_dim` (an engine-version-1 golden run) reaches 0. |
+| `missing_row_sums(functions: Sequence[Mapping]) -> tuple[str, ...]` | The `function` of each `is_probability` entry without `sum_error`. |
+
+`CLASSES` is `("softmax", "rope", "norm", "gemm")` and `DIMENSIONS` names each class's dimension for messages.
 
 ### 5.6 Metrics
 
-Workload-phase metrics: `prefill_tokens_per_s`, `ttft_ms`, `decode_tokens_per_s`, `tpot_ms`, `latency_ms`, `inferences_per_s`, `power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`, `utilization`. Point metrics: `peak_tops`, `area_mm2`, `sram_kb`, `macs`, `clock_mhz`. Default units: tokens/s, ms, ms, ms, inferences/s, W, mJ/token, mJ/inference, TOPS/W, fraction, TOPS, mm2, KB, MACs, MHz.
+Workload-phase metrics: `prefill_tokens_per_s`, `ttft_ms`, `decode_tokens_per_s`, `tpot_ms`, `latency_ms`, `inferences_per_s`, `power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`, `utilization`, and (v2, only for a phase with a `rate`) `avg_power_w`, `duty_cycle`. Point metrics: `peak_tops`, `area_mm2`, `sram_kb`, `macs`, `clock_mhz` (the point's own array). Default units: tokens/s, ms, ms, ms, inferences/s, W, mJ/token, mJ/inference, TOPS/W, fraction, W, fraction, TOPS, mm2, KB, MACs, MHz. Plane metrics (§5.4): `power_w`, `avg_power_w`, `energy_mj_per_token`, `energy_mj_per_inference`, `tops_per_w`.
 
 ## 6. Gate definitions
 
@@ -426,8 +481,8 @@ Common rules of Phase 1 §7 apply (`--project-dir`, `--json`, exit 0/1/2, `--hoo
 | --- | --- |
 | `npu-perf workload [--model perf/model.toml] [--no-record] [--format md\|json]` | Analyse every workload of the model file (§5.2); record a `workload` run (unless `--no-record`); print the Operator table rows with the run ID (Markdown) or the record (JSON). Exit 1 when the model file is invalid (problems listed with their key path), 2 for usage errors. |
 | `npu-perf sweep [--model …] [--arch perf/arch.toml] [--no-record] [--format md\|json]` | Evaluate every design point (§5.3); record a `sweep` run; print the Design-point table (Selected `Yes` on the objective's best feasible point, `No` elsewhere; the architect may choose another feasible point) and the Roofline table. |
-| `npu-perf kpi [--model …] [--arch …] [--kpis perf/kpis.toml] [--point DP-NN] [--no-record] [--format md\|json]` | Evaluate the KPIs (§5.4) at the point (`--point`, else `point` in the file); record a `kpi` run; print the KPI table (targets as written, exact targets with margin 0). Exit 1 when any KPI fails (the run is still recorded). For the `Pilot` point run it again with the pilot's files (`--model perf/pilot/model.toml --arch perf/pilot/arch.toml --kpis perf/pilot/kpis.toml`). |
-| `npu-perf golden [--model-dir model] [--timeout SECONDS] [--no-record]` | Run the golden-model tests and check the vectors (§5.5); record a `golden` run; print a summary and the run ID; exit 1 when the run is not `ok`. Default timeout 600 s. |
+| `npu-perf kpi [--model …] [--arch …] [--kpis perf/kpis.toml] [--point DP-NN] [--no-record] [--format md\|json]` | Evaluate the KPIs (§5.4) at the point (`--point`, else `point` in the file); record a `kpi` run; print the KPI table (targets as written, exact targets with margin 0) and, on stderr, `npu-perf kpi: KPI-NN: <reason>` for every row that fails whatever its margin (a missing or inconsistent plane, an unsustainable rate). Exit 1 when any KPI fails (the run is still recorded). For the `Pilot` point run it again with the pilot's files (`--model perf/pilot/model.toml --arch perf/pilot/arch.toml --kpis perf/pilot/kpis.toml`). |
+| `npu-perf golden [--model-dir model] [--model perf/model.toml] [--timeout SECONDS] [--no-record] [--format md\|json]` | Run the golden-model tests and check the vectors (§5.5); record a `golden` run (params `model_dir` and `model`); print a summary, the functions with their Max dim, the problems, the coverage warnings (§5.5) and the run ID; exit 1 when the run is not `ok` (warnings never change the exit code). `--model` is the workload file whose production sizes the vectors are compared with. Default timeout 600 s. |
 | `npu-perf import --tool NAME --file PATH [--file PATH …] [--input PATH …] [--note TEXT]` | Record an `import` run for an external tool's output files (and the inputs it read). |
 | `npu-perf runs [--json]` | List the run records: ID, kind, created, ok, stale. |
 | `npu-perf check [RUN-ID …] [--json]` | Check the given (default: every cited) run for staleness; exit 1 when any is stale or missing. |

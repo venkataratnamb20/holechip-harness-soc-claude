@@ -18,6 +18,20 @@
 # Pilot-scope requirements are proven at the pilot point: put them in
 # perf/kpis-pilot.toml with point = the design point marked Selected `Pilot`
 # (and --arch perf/arch-pilot.toml when the pilot is on another node).
+#
+# Power plane: every power, energy and TOPS/W KPI (power_w, avg_power_w,
+# energy_mj_per_token, energy_mj_per_inference, tops_per_w) states the plane
+# its REQ- row names: plane = "core" (the NPU or core rail) or "supply" (the
+# battery, module or board rail). A supply KPI needs regulator_efficiency
+# written in perf/arch.toml ([tech] or the point); without a plane, or on the
+# supply plane with the default efficiency, `npu-perf kpi` fails the KPI and
+# says why. A core KPI is reported at the core rail even when arch.toml sets an
+# efficiency.
+# Average power at a real-time rate: give the workload a `rate` in
+# perf/model.toml (frames or inferences per second; decode tokens per second
+# for a decoder) and use metric = "avg_power_w" (active energy at the rate plus
+# static power over the whole period); the KPI fails when the point cannot
+# sustain the rate (duty_cycle above 1).
 
 point = "DP-03"                 # the selected design point (the Yes row of design-space.md)
 
@@ -50,6 +64,7 @@ phase = "decode"
 metric = "energy_mj_per_token"
 target = "<= 20"
 unit = "mJ/token"
+plane = "core"                  # core | supply: the plane the REQ- row states its target at
 
 [[kpi]]
 id = "KPI-04"
@@ -68,3 +83,4 @@ phase = "prefill"
 metric = "power_w"
 target = "<= 10"
 unit = "W"
+plane = "core"

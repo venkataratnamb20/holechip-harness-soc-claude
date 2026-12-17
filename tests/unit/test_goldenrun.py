@@ -260,6 +260,7 @@ def test_a_passing_model_is_ok_and_leaves_no_caches(tmp_path, has_pytest, packag
             "bound": 0.5,
             "metric": "abs",
             "file": "model/vectors/double.jsonl",
+            "max_dim": 0,
         },
     )
     tests = ("model/tests/__init__.py",) if package else ()
@@ -373,4 +374,7 @@ def test_results_hold_tests_functions_and_problems(tmp_path):
         "tests": result.tests.to_dict(),
         "functions": list(result.functions),
         "problems": [],
+        "warnings": list(result.warnings),
+        "template_version": None,
     }
+    assert len(result.warnings) == 2  # no perf/model.toml, no template marker

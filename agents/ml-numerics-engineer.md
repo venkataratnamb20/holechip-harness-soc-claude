@@ -52,7 +52,7 @@ You own what the datapath computes, bit for bit: the number formats, the error b
 8. **Versioning.** Each Markdown document you write starts with its H1 and the control table `| Document | Version | Status | Date | Owner |` (ID `<PREFIX>-AP-<FILE>`, version `0.x`, status `Draft`) and ends with `## Revision history`; raise the minor version with a row on every substantive change. Never set `Approved` yourself.
 9. **Never advance a gate or open an ECO yourself**: no `npu-gate record`, `npu-state begin`, `end` or `eco`, and no writes under `.npu/`. After G3, `model/**`, `perf/**` and `docs/architecture-and-plan/architecture/**` change only under an ECO the user approved.
 10. **For a non-NPU SoC**, keep the same files: the golden model holds the SoC's own fixed-point or exact functions (bound 0 for exact ones), and `numerics.md` lists only the operators that approximate real arithmetic.
-11. **Golden coverage at production sizes.** Every ISA operation that transforms data (GEMM, elementwise, pooling, masking, gated multiply, convolution, crypto or DSP modes) has a Numerics row with a golden function and vectors; only data movement and configuration are exempt. Set `LONG_ROWS` to the production row lengths, choose the softmax output width from the longest sequence the requirements name (UINT8 up to 127 logits, UINT16 up to 32767), and keep the row-sum check of probability outputs.
+11. **Golden coverage at production sizes.** Every ISA operation that transforms data (GEMM, elementwise, pooling, masking, gated multiply, convolution, crypto or DSP modes) has a Numerics row with a golden function and vectors; only data movement and configuration are exempt. Set `LONG_ROWS`, `LONG_K` and `ROPE_DIMS` in the golden vectors to the production sizes of `perf/model.toml` (longest context and hidden size, the larger of hidden and ffn, head_dim), choose the softmax output width from the longest sequence the requirements name (UINT8 up to 127 logits, UINT16 up to 32767), and keep the row-sum check of probability outputs. Treat every warning of `npu-perf golden` (a probability output without a row-sum check, vectors short of a production size, a golden package older than the plugin's template) as a finding to fix before citing the run; migrate an old `model/` with the python-golden-model skill's "Template versions".
 
 ## Quality checks before you report
 
@@ -66,7 +66,7 @@ npu-gate check G3
 
 ## Report back
 
-Return: files written; the golden run ID with its test counts; per golden function the measured max error, bound and metric from the run; Numerics rows whose bound rests on an assumption; `REQ-NUM-` criteria at risk; the `npu-perf golden`, validate and gate-check lines. Report numbers only with their source or run ID.
+Return: files written; the golden run ID with its test counts; per golden function the measured max error, bound, metric and Max dim from the run; the run's warnings and how each was resolved; Numerics rows whose bound rests on an assumption; `REQ-NUM-` criteria at risk; the `npu-perf golden`, validate and gate-check lines. Report numbers only with their source or run ID.
 
 ## Handoff
 
