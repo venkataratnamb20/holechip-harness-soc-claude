@@ -18,6 +18,8 @@ Scope per gate (layout 2 only; layout-1 documents carry no control table):
   report) and the risk register.
 * ``G4``: the S5 micro-architecture documents, the risk register, and any S4
   document changed since its approval.
+* ``G5``: the stage-3 design and verification documents (S6, S7 and S8) and
+  the risk register.
 
 A document already ``Approved`` or ``Frozen`` at a major version ``X.0`` with
 no later revision row is skipped; any other present document gets Status
@@ -38,7 +40,7 @@ from npu_harness.layout import Layout
 from npu_harness.tables import find_tables, mask_ignored_lines, render_row
 
 #: Gates whose documents ``approve-docs`` covers.
-GATES: tuple[str, ...] = ("G0", "G1", "G2", "G3", "G4")
+GATES: tuple[str, ...] = ("G0", "G1", "G2", "G3", "G4", "G5")
 APPROVED = "Approved"
 _SETTLED = ("Approved", "Frozen")
 
@@ -115,7 +117,7 @@ def scope(lay: Layout, gate_id: str) -> tuple[str, ...]:
 
     Args:
         lay: The project's document layout.
-        gate_id: ``G0`` to ``G4``.
+        gate_id: ``G0`` to ``G5``.
 
     Returns:
         Paths in approval order; empty for layout 1 and for other gates.
@@ -131,12 +133,14 @@ def scope(lay: Layout, gate_id: str) -> tuple[str, ...]:
 
     concept, competition, requirements = of_stage("S1"), of_stage("S2"), of_stage("S3")
     architecture, micro = of_stage("S4"), of_stage("S5")
+    design = (*of_stage("S6"), *of_stage("S7"), *of_stage("S8"))
     return {
         "G0": (risks,),
         "G1": (*concept, *competition, risks),
         "G2": (*requirements, risks, *concept, *competition),
         "G3": (*architecture, risks),
         "G4": (*micro, risks, *architecture),
+        "G5": (*design, risks),
     }[gate_id]
 
 
@@ -223,7 +227,7 @@ def plan(
 
     Args:
         lay: The project's document layout.
-        gate_id: ``G0`` to ``G4``.
+        gate_id: ``G0`` to ``G5``.
         docs: Project-relative path to text of the documents that exist.
         state: Parsed ``state.json`` (``frozen`` and ``eco``): a frozen
             document needs an open ECO before its approval can change.

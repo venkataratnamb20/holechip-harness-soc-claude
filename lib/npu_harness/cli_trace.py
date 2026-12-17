@@ -3,7 +3,8 @@
 * ``validate [PATH ...] [--json] [--hook]``: validate the machine tables (and
   document-level rules) of the given files, or of every document of the
   project's layout that exists (product research and, from Phase 2, the
-  ``docs/architecture-and-plan/`` documents). A relative PATH is read from the current
+  ``docs/architecture-and-plan/`` documents; from Phase 3, ``docs/design/``
+  and ``docs/verification/``). A relative PATH is read from the current
   directory when it exists there, else from the project root; a directory
   stands for every ``*.md`` file under it (recursively). Trace IDs cited
   anywhere in a document (prose included) that no project document defines
@@ -14,7 +15,8 @@
   files under the layout's document folders
   (``docs/product-research/`` in layout 2; ``docs/business/``,
   ``docs/competition/`` and ``docs/requirements/`` in layout 1; and
-  ``docs/architecture-and-plan/`` in both) and prints
+  ``docs/architecture-and-plan/``, ``docs/design/`` and
+  ``docs/verification/`` in both) and prints
   ``{"decision": "block", "reason": ...}`` on errors so Claude fixes them.
 * ``matrix [--write] [--json]``: build MR -> PR -> REQ -> SPEC; ``--write``
   writes the layout's ``traceability.md``. Exit 1 on dangling references or
@@ -36,7 +38,9 @@
   ``docs/architecture-and-plan/allocation.md``. Exit 1 on unallocated ``Must``
   requirements, uncovered blocks or requirements once the verification plan
   exists (an ``Analysis`` requirement needs an ``analysis`` VP row), or
-  dangling ``REQ-``/``BLK-`` references.
+  dangling ``REQ-``/``BLK-`` references. Once ``verification-status.md``
+  exists it also prints the stage-3 chain VP -> TEST (JSON:
+  ``verification``), which ``--write`` leaves out of ``allocation.md``.
 """
 
 from __future__ import annotations
@@ -207,9 +211,12 @@ def known_ids(root: Path, docs: dict[str, str]) -> citations.Known:
     texts = {rel: docs.get(rel) or _read(root / rel) for rel in lay.documents()}
     folder = root / citations.DECISIONS_DIR
     names = sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
-    run_folder = root / citations.RUNS_DIR
-    run_names = sorted(p.name for p in run_folder.iterdir()) if run_folder.is_dir() else None
-    return citations.defined({k: v for k, v in texts.items() if v}, lay, names, run_names)
+    perf_runs, eda_runs = (
+        sorted(p.name for p in folder.iterdir()) if folder.is_dir() else None
+        for folder in (root / citations.RUNS_DIR, root / citations.EDA_RUNS_DIR)
+    )
+    present = {k: v for k, v in texts.items() if v}
+    return citations.defined(present, lay, names, perf_runs, eda_runs)
 
 
 def _defined_in(known: citations.Known, ref: str, kind: str) -> str:
@@ -217,7 +224,7 @@ def _defined_in(known: citations.Known, ref: str, kind: str) -> str:
     if kind == "ADR":
         return f"no {citations.DECISIONS_DIR}/{ref}-*.md exists"
     if kind == "RUN":
-        return f"no {citations.RUNS_DIR}/{ref}.json exists"
+        return f"no {citations.run_files(ref, citations.where(known, kind))} exists"
     return f"{citations.where(known, kind)} does not define it"
 
 
@@ -397,9 +404,12 @@ def cmd_matrix(args: argparse.Namespace, io: Io) -> int:
     else:
         emit(io, text.rstrip())
         for path, found, where in cited:
-            files = {"ADR": f"{found.ref}-*.md", "RUN": f"{found.ref}.json"}
+            files = {
+                "ADR": f"{where}/{found.ref}-*.md",
+                "RUN": citations.run_files(found.ref, where),
+            }
             what = (
-                f"but no {where}/{files[found.kind]} exists"
+                f"but no {files[found.kind]} exists"
                 if found.kind in files
                 else f"which {where} does not define"
             )
@@ -496,10 +506,15 @@ def cmd_allocation(args: argparse.Namespace, io: Io) -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
         warn(io, f"wrote {lay.allocation}")
+    tests = allocation.verification(files, lay)
     if args.json:
-        emit(io, json.dumps(allocation.report_to_dict(report), indent=2))
+        data = allocation.report_to_dict(report)
+        data["verification"] = allocation.verification_to_dicts(tests)
+        emit(io, json.dumps(data, indent=2))
     else:
         emit(io, text.rstrip())
+        if tests:
+            emit(io, "\n" + allocation.render_verification(tests).rstrip())
         for problem in allocation.problems(report):
             warn(io, f"npu-trace allocation: {problem}")
     return 0 if report.ok else 1

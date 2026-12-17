@@ -1,4 +1,4 @@
-"""ID and evidence-tag patterns from the Phase 1 and Phase 2 contracts (section 3).
+"""ID and evidence-tag patterns from the Phase 1 to Phase 3 contracts (section 3).
 
 Every artifact ID has a fixed shape, for example ``MR-007``,
 ``REQ-PERF-003``, ``BLK-mac-array`` or ``RUN-3fa9c2d1e0``. Numbered IDs
@@ -56,6 +56,10 @@ ID_PATTERNS: Mapping[str, str] = MappingProxyType(
         "KPI": r"KPI-\d{2,}",
         "VP": r"VP-\d{3,}",
         "RUN": r"RUN-[0-9a-f]{10}",
+        # Phase 3 (contract section 3): integrated IP, waivers and tests.
+        "IP": r"IP-\d{3,}",
+        "WAIV": r"WAIV-\d{3,}",
+        "TEST": r"TEST-\d{3,}",
     }
 )
 

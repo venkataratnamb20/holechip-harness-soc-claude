@@ -1,4 +1,4 @@
-"""Artifact layout, machine-table headers and shared vocabularies (Phase 1 and 2).
+"""Artifact layout, machine-table headers and shared vocabularies (Phases 1 to 3).
 
 This module is the single source of truth, inside the library, for the
 contracts' section 2 (artifact paths), section 4 (exact table headers and
@@ -20,6 +20,12 @@ Stage-2 artifacts (S4 and S5, Phase 2 contract §2) have the same path in both
 layouts: documents under ``docs/architecture-and-plan/``, performance inputs
 under ``perf/``, the golden model under ``model/`` and power intent under
 ``constraints/``. In layout 2 the stage-2 documents are versioned too.
+
+Stage-3 artifacts (S6 to S8, Phase 3 contract §2) also have one path in both
+layouts: documents under ``docs/design/`` (document IDs with AREA ``DE``) and
+``docs/verification/`` (AREA ``VE``), versioned in layout 2, and the EDA
+configuration ``eda/config.toml``. ``rtl/``, ``tb/``, ``pilot/``, ``formal/``
+and ``eda/`` are fixed project paths.
 """
 
 from __future__ import annotations
@@ -274,11 +280,79 @@ _STAGE2: tuple[tuple[str, str, str, tuple[str, ...], str], ...] = (
     ("pd_plan", _UARCH + "pd-plan.md", "S5", ("pd",), "physical-design-plan"),
 )
 
+#: Roots of the main-stage-3 documents (design and verification), in every layout.
+STAGE3_DESIGN = "docs/design/"
+STAGE3_VERIFICATION = "docs/verification/"
+STAGE3_ROOTS: tuple[str, ...] = (STAGE3_DESIGN, STAGE3_VERIFICATION)
+#: The AREA of the document IDs of each stage-3 root (``<PREFIX>-DE-RTL``).
+DOCUMENT_AREAS: Mapping[str, str] = MappingProxyType(
+    {STAGE3_DESIGN: "DE", STAGE3_VERIFICATION: "VE"}
+)
+
+#: ``(key, path, stage, table kinds, skill, owner)`` of every stage-3 artifact
+#: (Phase 3 contract §2); the path is the same in both layouts. The IP,
+#: CDC-review and Waiver tables are optional machine tables (a project may
+#: integrate no IP, cross no clocks or waive nothing): they are validated where
+#: they appear and required only by the G5 checks that read them.
+_STAGE3: tuple[tuple[str, str, str, tuple[str, ...], str, str], ...] = (
+    (
+        "rtl_design",
+        STAGE3_DESIGN + "rtl-design.md",
+        "S6",
+        ("module",),
+        "sv-rtl-coding-standards",
+        "rtl-designer",
+    ),
+    (
+        "tile_integration",
+        STAGE3_DESIGN + "tile-integration.md",
+        "S6",
+        ("pin",),
+        "tiny-tapeout-tile",
+        "rtl-designer",
+    ),
+    ("cdc_review", STAGE3_DESIGN + "cdc-review.md", "S6", (), "cdc-implementation", "rtl-designer"),
+    ("waivers", STAGE3_DESIGN + "waivers.md", "S6", (), "waiver-management", "rtl-designer"),
+    ("eda_config", "eda/config.toml", "S6", (), "rtl", "rtl-designer"),
+    (
+        "verification_status",
+        STAGE3_VERIFICATION + "verification-status.md",
+        "S7",
+        ("test",),
+        "cocotb-testbench",
+        "dv-engineer",
+    ),
+    (
+        "dft_implementation",
+        STAGE3_DESIGN + "dft-implementation.md",
+        "S8",
+        ("dft_impl",),
+        "dft-implementation",
+        "dft-engineer",
+    ),
+)
+#: Owner (subagent) of each stage-3 artifact key.
+OWNERS: Mapping[str, str] = MappingProxyType({spec[0]: spec[5] for spec in _STAGE3})
+
 #: Generated documents: no machine table of their own and never versioned.
 _GENERATED = ("traceability", "allocation")
 
 _ROOTS = MappingProxyType({1: "docs/", 2: "docs/product-research/"})
-_FIXED = (".npu/", "config/", "docs/", "perf/", "model/", "constraints/")
+#: Project paths that stay at the root in every layout (the layout root never applies).
+FIXED_PATHS: tuple[str, ...] = (
+    ".npu/",
+    "config/",
+    "docs/",
+    "perf/",
+    "model/",
+    "constraints/",
+    "rtl/",
+    "tb/",
+    "pilot/",
+    "formal/",
+    "eda/",
+)
+_FIXED = FIXED_PATHS
 
 
 def _full(version: int, path: str) -> str:
@@ -367,14 +441,15 @@ class Layout:
         """Return the documents that need a control table and revision history.
 
         Returns:
-            Layout 2: every product-research and architecture-and-plan
-            Markdown document except the generated traceability matrix and
-            allocation report, plus the risk register (last); empty for layout
-            1. ADRs, research notes and status reports are exempt.
+            Layout 2: every product-research, architecture-and-plan, design
+            and verification Markdown document except the generated
+            traceability matrix and allocation report, plus the risk register
+            (last); empty for layout 1. ADRs, research notes and status
+            reports are exempt.
         """
         if self.version < 2:
             return ()
-        roots = (_ROOTS[2], STAGE2_ROOT)
+        roots = (_ROOTS[2], STAGE2_ROOT, *STAGE3_ROOTS)
         documents = (p for p in self.documents() if p.startswith(roots))
         return (*documents, self.path("risk_register"))
 
@@ -385,8 +460,8 @@ class Layout:
             rel_path: Path relative to the project root.
 
         Returns:
-            Whether the file is a ``.md`` file under a product-research or
-            architecture-and-plan folder.
+            Whether the file is a ``.md`` file under a product-research,
+            architecture-and-plan, design or verification folder.
         """
         return rel_path.endswith(".md") and rel_path.startswith(self.validated_dirs)
 
@@ -398,15 +473,22 @@ def _stage2_artifact(spec: tuple[str, str, str, tuple[str, ...], str]) -> Artifa
     return Artifact(path, stage, first, skill, key, kinds if len(kinds) > 1 else ())
 
 
+def _stage3_artifact(spec: tuple[str, str, str, tuple[str, ...], str, str]) -> Artifact:
+    """Build one stage-3 artifact (the same in every layout)."""
+    key, path, stage, kinds, skill, _owner = spec
+    return _stage2_artifact((key, path, stage, kinds, skill))
+
+
 def _layout(version: int, validated: tuple[str, ...]) -> Layout:
-    """Build one layout from :data:`_SPECS` and :data:`_STAGE2`."""
+    """Build one layout from :data:`_SPECS`, :data:`_STAGE2` and :data:`_STAGE3`."""
     column = 1 if version == 1 else 2
     phase1 = tuple(
         Artifact(_full(version, spec[column]), spec[3], spec[4], spec[5], spec[0])
         for spec in _SPECS
     )
     stage2 = tuple(_stage2_artifact(spec) for spec in _STAGE2)
-    return Layout(version, (*phase1, *stage2), (*validated, STAGE2_ROOT))
+    stage3 = tuple(_stage3_artifact(spec) for spec in _STAGE3)
+    return Layout(version, (*phase1, *stage2, *stage3), (*validated, STAGE2_ROOT, *STAGE3_ROOTS))
 
 
 LAYOUTS: Mapping[int, Layout] = MappingProxyType(
@@ -728,8 +810,28 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "vp": ("ID", "Feature", "Block", "Req", "Method", "Coverage goal", "Stage"),
         "dft": ("Item", "Approach", "Target", "Blocks", "Req"),
         "pd": ("Item", "Value", "Unit", "Basis"),
+        # Phase 3, S6 to S8 (Phase 3 contract §4)
+        "module": ("Module", "File", "Block", "Target", "Status", "Note"),
+        "ip": ("ID", "IP", "Source", "Version", "License", "Blocks", "Interface", "Note"),
+        "pin": ("Pin", "Port", "Block", "Direction", "Description"),
+        "cdc_review": ("From clock", "To clock", "Signal", "Synchronizer", "Instance", "Status"),
+        "waiver": (
+            "ID",
+            "Tool",
+            "Rule",
+            "Location",
+            "Reason",
+            "Owner",
+            "Approver",
+            "Expiry",
+            "Status",
+        ),
+        "dft_impl": ("Item", "Approach", "Implementation", "Blocks", "Status", "Note"),
+        "test": ("ID", "Test", "VP", "Block", "Kind", "Status"),
     }
 )
+#: The machine-table kinds of Phase 3 (contract §4), in contract order.
+STAGE3_KINDS: tuple[str, ...] = ("module", "ip", "pin", "cdc_review", "waiver", "dft_impl", "test")
 
 #: The scorecard header is ``Criterion | Weight | <COMP- IDs> | OURS``.
 SCORECARD_PREFIX: tuple[str, ...] = ("Criterion", "Weight")
@@ -787,6 +889,9 @@ AGENTS: tuple[str, ...] = (
     "dv-engineer",
     "dft-engineer",
     "physical-design-engineer",
+    # Phase 3 (Phase 3 contract §8): the others are extended Phase 2 subagents.
+    "formal-engineer",
+    "security-architect",
 )
 
 # Phase 2 vocabularies (contract §4).
@@ -867,6 +972,17 @@ SIGNOFF_SCOPES: tuple[str, ...] = (
     "verification",
     "dft",
     "pd",
+    # S6 to S8 (Phase 3 contract §4): rtl-design.md (rtl, ip), tile-integration.md,
+    # cdc-review.md, the SDC files, waivers.md, dft-implementation.md and
+    # verification-status.md. G5 requires rtl, tile, cdc and dft-implementation.
+    "rtl",
+    "ip",
+    "tile",
+    "cdc",
+    "sdc",
+    "waivers",
+    "dft-implementation",
+    "tests",
 )
 #: The Clock of a port with no clock (a pin or an asynchronous input), also the
 #: CDC From clock of an asynchronous input synchronised into a clock.
@@ -874,6 +990,61 @@ ASYNC_CLOCK = "async"
 #: The Peer cell of a port that leaves the design (a chip pin, or for an IP the
 #: integrator's SoC) instead of naming a counterpart port.
 PEER_EXTERNAL = "external"
+
+# Phase 3 vocabularies (Phase 3 contract §4).
+#: Module-table Target: the open-shuttle tile, the production die, or both.
+MODULE_TARGETS: tuple[str, ...] = ("pilot", "production", "both")
+MODULE_STATUSES: tuple[str, ...] = ("Implemented", "Deferred")
+#: Licences an IP row may carry without an ``ip`` waiver (permissive or open hardware).
+PERMISSIVE_LICENSES: tuple[str, ...] = (
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "CERN-OHL-P-2.0",
+    "CERN-OHL-W-2.0",
+    "CERN-OHL-S-2.0",
+    "SHL-0.51",
+    "SHL-2.1",
+)
+#: The pins of a Tiny Tapeout tile (Pin table), each used at most once.
+TT_PINS: tuple[str, ...] = (
+    *(f"ui_in[{n}]" for n in range(8)),
+    *(f"uo_out[{n}]" for n in range(8)),
+    *(f"uio[{n}]" for n in range(8)),
+    "clk",
+    "rst_n",
+    "ena",
+)
+WAIVER_TOOLS: tuple[str, ...] = (
+    "verilator",
+    "verible",
+    "yosys",
+    "sdc",
+    "cdc",
+    "dft",
+    "tt",
+    "ip",
+    "gate",
+)
+#: Only an ``Approved`` waiver waives a finding; ``Closed`` ones are history.
+WAIVER_STATUSES: tuple[str, ...] = ("Proposed", "Approved", "Closed")
+#: The CDC-review Status of a reviewed crossing (else a ``WAIV-`` ID).
+REVIEWED = "Reviewed"
+DFT_IMPL_STATUSES: tuple[str, ...] = ("Implemented", "Deferred", "Not applicable")
+TEST_KINDS: tuple[str, ...] = ("cocotb", "formal", "lint", "synth", "inspection", "analysis")
+TEST_STATUSES: tuple[str, ...] = ("Pass", "Fail", "Planned")
+#: ``eda/config.toml`` target names (Phase 3 contract §5.2).
+PILOT_TARGET = "pilot"
+PRODUCTION_TARGET = "production"
+#: The Tiny Tapeout tile's project file and documentation (``pilot/tt/``).
+TT_INFO = "pilot/tt/info.yaml"
+TT_DOCS = "pilot/tt/docs/info.md"
+#: G5 artifacts that only an open-shuttle pilot needs.
+PILOT_ONLY: tuple[str, ...] = (STAGE3_DESIGN + "tile-integration.md", TT_INFO)
+#: Folder of the generated register RTL (``regmap.py --emit-sv``).
+REGS_GEN = "rtl/regs/gen"
 
 #: Layout-1 folders the PostToolUse validation hook checks.
 VALIDATED_DIRS: tuple[str, ...] = LAYOUTS[1].validated_dirs
@@ -930,9 +1101,10 @@ def phase1_documents() -> tuple[str, ...]:
 
     Returns:
         Project-relative paths, in contract order (no traceability matrix and
-        no stage-2 documents).
+        no stage-2 or stage-3 documents).
     """
-    return tuple(p for p in LAYOUTS[1].documents() if not p.startswith(STAGE2_ROOT))
+    later = (STAGE2_ROOT, *STAGE3_ROOTS)
+    return tuple(p for p in LAYOUTS[1].documents() if not p.startswith(later))
 
 
 def in_validated_dirs(rel_path: str) -> bool:

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from npu_harness import checks, schema
+from npu_harness import checks, layout, schema
 from npu_harness.layout import STAGE2_ROOT, TRACEABILITY_PATH
 
 G0 = (".npu/state.json", "CLAUDE.md", "config/toolchain.lock")
@@ -36,7 +36,30 @@ PHASE2_CHECKS = frozenset(
         "pd_plan_valid",
     }
 )
-PHASE1_CHECKS = {cid: spec for cid, spec in checks.REGISTRY.items() if cid not in PHASE2_CHECKS}
+#: The G5 checks (Phase 3 contract §6); tests/unit/test_checks_phase3.py tests them.
+PHASE3_CHECKS = frozenset(
+    {
+        "rtl_plan_valid",
+        "ip_valid",
+        "lint_clean",
+        "waivers_valid",
+        "cdc_reviewed",
+        "sdc_valid",
+        "registers_implemented",
+        "tile_valid",
+        "synth_fits",
+        "tests_pass",
+        "golden_compared",
+        "dft_rules_clean",
+        "dft_implemented",
+        "eda_runs_intact",
+    }
+)
+PHASE1_CHECKS = {
+    cid: spec
+    for cid, spec in checks.REGISTRY.items()
+    if cid not in PHASE2_CHECKS and cid not in PHASE3_CHECKS
+}
 
 
 @pytest.fixture
@@ -69,6 +92,7 @@ def test_registry_has_every_contract_check():
             "automotive_requirements",
         }
         | PHASE2_CHECKS
+        | PHASE3_CHECKS
     )
     assert all(spec.id == cid for cid, spec in checks.REGISTRY.items())
     assert [cid for cid, spec in checks.REGISTRY.items() if spec.advisory] == [
@@ -564,8 +588,9 @@ def test_layout2_snapshot_reads_product_research_paths(snap_v2):
 
 
 def phase1_versioned(snap):
-    """Return the versioned documents outside the stage-2 root, in layout order."""
-    return tuple(p for p in snap.layout.versioned_documents() if not p.startswith(STAGE2_ROOT))
+    """Return the versioned documents outside the stage-2 and stage-3 roots, in layout order."""
+    later = (STAGE2_ROOT, *layout.STAGE3_ROOTS)
+    return tuple(p for p in snap.layout.versioned_documents() if not p.startswith(later))
 
 
 def test_docs_versioned(snap, snap_v2):

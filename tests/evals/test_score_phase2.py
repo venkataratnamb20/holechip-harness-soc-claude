@@ -455,7 +455,9 @@ def test_later_artifacts_are_optional_inputs(kit):
     assert UARCH + "verification-plan.md" in optional
     assert "constraints/upf/top.upf" in optional
     assert "docs/architecture-and-plan/allocation.md" not in optional
-    assert sp.later_artifacts(gates.gate_by_id(defs, "G4"), defs) == frozenset()
+    # The stage-3 documents only G5 needs are optional inputs at G4.
+    g5 = gates.gate_by_id(defs, "G5")
+    assert sp.later_artifacts(gates.gate_by_id(defs, "G4"), defs) == frozenset(g5.artifacts)
 
 
 def test_s4_only_project_needs_no_s5_files_for_g3(s4_only):

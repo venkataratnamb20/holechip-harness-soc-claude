@@ -1,7 +1,8 @@
 """The ``npu-gate ci`` report: what a chip project's CI checks (update 1, section 6).
 
-``npu-gate ci`` validates every project document (product research and the
-stage-2 architecture-and-plan documents that exist), runs
+``npu-gate ci`` validates every project document (product research, the
+stage-2 architecture-and-plan documents and the stage-3 design and
+verification documents that exist), runs
 ``state_valid``, re-runs the checks of every passed or waived gate (a failure
 fails the build: this catches drift in frozen files) and runs the next open
 gate's checks for information. A check that already failed when a gate was

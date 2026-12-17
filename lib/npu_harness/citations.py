@@ -9,7 +9,8 @@ gate still passed (review finding R1). This module finds such citations:
   code blocks and HTML comments (inline code spans count: they cite too).
 * :func:`defined` collects the IDs each defining document holds: the ``ID``
   column of its machine table, the ``ADR-NNNN`` of each file under
-  ``docs/decisions/`` and the ``RUN-`` ID of each record under ``perf/runs/``.
+  ``docs/decisions/`` and the ``RUN-`` ID of each record under ``perf/runs/``
+  or ``eda/runs/`` (a run is defined when either store holds it).
 * :func:`dangling` keeps the citations whose kind has a defining document in
   the project and whose ID that document does not hold. Kinds whose document
   does not exist yet (for example ``REQ-`` before the SRS is written) are not
@@ -70,9 +71,15 @@ DEFINING: tuple[tuple[str, str, str], ...] = (
     ("KPI", "performance_model", "kpi"),
     ("BLK", "arch_spec", "block"),
     ("VP", "verification_plan", "vp"),
+    # Phase 3 (contract §3)
+    ("IP", "rtl_design", "ip"),
+    ("WAIV", "waivers", "waiver"),
+    ("TEST", "verification_status", "test"),
 )
-#: Folder of the run records (``RUN-<10 hex>.json``).
+#: Folder of the performance-model run records (``RUN-<10 hex>.json``).
 RUNS_DIR = "perf/runs"
+#: Folder of the EDA run records (Phase 3 contract §5.1).
+EDA_RUNS_DIR = "eda/runs"
 
 #: Any citable ID as a whole word.
 ANY_ID = re.compile(
@@ -227,6 +234,7 @@ def defined(
     lay: Layout,
     adr_names: Iterable[str],
     run_names: Iterable[str] | None = None,
+    eda_run_names: Iterable[str] | None = None,
 ) -> Known:
     """Collect the IDs the project defines, per kind.
 
@@ -236,12 +244,16 @@ def defined(
         adr_names: File names in ``docs/decisions/`` (empty when the folder is
             missing).
         run_names: File names in ``perf/runs/``; None when the folder does not
-            exist (run IDs are then not checked).
+            exist.
+        eda_run_names: File names in ``eda/runs/``; None when the folder does
+            not exist. Run IDs are checked when either store exists.
 
     Returns:
         For each kind whose defining document is in ``docs`` (always for
-        ``ADR``, and for ``RUN`` when the run folder exists): the defining
-        path and the IDs of its machine table's ``ID`` column.
+        ``ADR``, and for ``RUN`` when a run store exists): where its IDs are
+        defined and the IDs of its machine table's ``ID`` column. A run is
+        defined in ``perf/runs``, ``eda/runs`` or ``perf/runs or eda/runs``
+        (the stores that exist).
     """
     known: dict[str, tuple[str, frozenset[str]]] = {}
     for kind, key, table in DEFINING:
@@ -250,9 +262,29 @@ def defined(
             rows = (row for found in find_tables(docs[path], HEADERS[table]) for row in found.rows)
             known[kind] = (path, frozenset(row[0] for row in rows))
     known["ADR"] = (DECISIONS_DIR, adr_ids(adr_names))
-    if run_names is not None:
-        known["RUN"] = (RUNS_DIR, run_ids(run_names))
+    stores = [
+        (folder, names)
+        for folder, names in ((RUNS_DIR, run_names), (EDA_RUNS_DIR, eda_run_names))
+        if names is not None
+    ]
+    if stores:
+        found = frozenset().union(*(run_ids(names) for _, names in stores))
+        known["RUN"] = (" or ".join(folder for folder, _ in stores), found)
     return MappingProxyType(known)
+
+
+def run_files(ref: str, where_runs: str) -> str:
+    """Name the record files that would define a run ID.
+
+    Args:
+        ref: A ``RUN-`` ID.
+        where_runs: Where runs are defined (``known["RUN"][0]`` of
+            :func:`defined`), for example ``perf/runs or eda/runs``.
+
+    Returns:
+        For example ``perf/runs/RUN-0123456789.json or eda/runs/RUN-0123456789.json``.
+    """
+    return " or ".join(f"{folder}/{ref}.json" for folder in where_runs.split(" or "))
 
 
 def where(known: Known, kind: str) -> str:
@@ -263,8 +295,8 @@ def where(known: Known, kind: str) -> str:
         kind: An ID kind present in ``known``.
 
     Returns:
-        The defining document, ``docs/decisions`` for ADRs or ``perf/runs``
-        for runs.
+        The defining document, ``docs/decisions`` for ADRs, or the run stores
+        (``perf/runs``, ``eda/runs`` or both) for runs.
     """
     return known[kind][0]
 

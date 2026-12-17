@@ -75,7 +75,7 @@ def test_g4_items():
 
 
 def test_checklists_title_and_freeze_globs():
-    assert CHECKLISTS.startswith("# Gate checklists: G0 to G4\n")
+    assert CHECKLISTS.startswith("# Gate checklists: G0 to G5\n")
     assert (
         "freeze: `docs/architecture-and-plan/architecture/**`, `perf/**`, `model/**`" in CHECKLISTS
     )
@@ -91,7 +91,7 @@ def test_gate_and_gate_review_accept_g3_and_g4():
     assert "`model/**`" in gate and "`constraints/upf/**`" in gate
     review = read("skills/gate-review/SKILL.md")
     assert "G4 Micro-architecture review" in review.split("---\n", 2)[1]
-    assert "`G0` to `G4`" in review
+    assert "`G0` to `G5`" in review
 
 
 @pytest.mark.parametrize("name", ["gate", "stage", "next", "status", "review", "doctor"])
@@ -154,7 +154,7 @@ def test_workflow_gitignore_and_agents_templates():
 
 def test_agents_and_rules_cover_stage_two():
     reviewer = read("agents/gate-reviewer.md")
-    assert "(G0 to G4)" in reviewer and "npu-perf check" in reviewer
+    assert "(G0 to G5)" in reviewer and "npu-perf check" in reviewer
     assert "npu-trace allocation --write" in reviewer  # listed among the forbidden writes
     manager = read("agents/program-manager.md")
     assert "| S4–S5 |" in manager and "Before G0 to G4" in manager

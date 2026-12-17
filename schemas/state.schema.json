@@ -193,6 +193,45 @@
         }
       }
     },
+    "running": {
+      "description": "Optional: the design-stage commands (S6, S7, S8) running together, in the order they were (re)begun; active is the last of them. `npu-state end STAGE` ends one. Absent when none runs.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "stage",
+          "command",
+          "started_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "stage": {
+            "enum": [
+              "S6",
+              "S7",
+              "S8"
+            ]
+          },
+          "command": {
+            "type": "string",
+            "pattern": "^/npu:[a-z][a-z0-9-]*$"
+          },
+          "started_at": {
+            "$ref": "#/$defs/timestamp"
+          }
+        }
+      }
+    },
+    "begun": {
+      "description": "Optional: when each design sub-stage (S6 RTL, S7 verification, S8 DFT) was first begun with `npu-state begin`. S7 and S8 need S6 begun, and the three commands may run together (the active one is the latest begun). Absent in states written before the field existed.",
+      "type": "object",
+      "patternProperties": {
+        "^S[678]$": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "additionalProperties": false
+    },
     "gates": {
       "type": "object",
       "patternProperties": {

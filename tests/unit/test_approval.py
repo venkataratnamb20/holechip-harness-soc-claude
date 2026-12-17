@@ -43,9 +43,21 @@ def test_scope_per_gate():
     assert approval.scope(V2, "G1") == (*concept, *competition, RISKS)
     assert approval.scope(V2, "G2") == (*requirements, RISKS, *concept, *competition)
     assert "docs/product-research/requirements/traceability.md" not in approval.scope(V2, "G2")
-    assert approval.scope(V2, "G5") == ()
+    assert approval.scope(V2, "G6") == ()
     assert approval.scope(layout.LAYOUTS[1], "G1") == ()
-    assert approval.GATES == ("G0", "G1", "G2", "G3", "G4")
+    assert approval.GATES == ("G0", "G1", "G2", "G3", "G4", "G5")
+
+
+def test_scope_of_g5_is_the_stage3_documents_and_the_risk_register():
+    assert approval.scope(V2, "G5") == (
+        "docs/design/rtl-design.md",
+        "docs/design/tile-integration.md",
+        "docs/design/cdc-review.md",
+        "docs/design/waivers.md",
+        "docs/verification/verification-status.md",
+        "docs/design/dft-implementation.md",
+        RISKS,
+    )
 
 
 def test_scope_of_the_stage_two_gates():

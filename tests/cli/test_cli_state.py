@@ -216,8 +216,9 @@ def _pass_stage_two(root):
 def test_context_after_stage_two(good_project, run_cli):
     _pass_stage_two(good_project)
     out = run_cli(cli_state.main, ["context", "--project-dir", str(good_project)]).out
-    assert "Main stage 2 (architecture and plan) complete; stage 3 is not built yet." in out
-    assert "Next gate" not in out
+    # Stage 3 is built: S6 work is judged at G5 in partial mode until S8 joins it.
+    assert "Next gate: G5 RTL freeze [auto], checked with --partial S6." in out
+    assert "Main stage 2" not in out
 
 
 def test_context_lists_a_few_missing_artifacts_in_full(good_project, plugin_root):
@@ -408,9 +409,9 @@ def test_begin_refuses_closed_and_unbuilt_stages(run_cli, good_project):
     assert closed.code == 1 and "G2 has passed" in closed.err
     unbuilt = run_cli(
         cli_state.main,
-        ["begin", "S6", "--command", "/npu:rtl", "--project-dir", str(good_project)],
+        ["begin", "S9", "--command", "/npu:synth", "--project-dir", str(good_project)],
     )
-    assert unbuilt.code == 1 and "S6 is not built" in unbuilt.err
+    assert unbuilt.code == 1 and "S9 is not built" in unbuilt.err
     beyond = run_cli(
         cli_state.main,
         ["begin", "S16", "--command", "/npu:release", "--project-dir", str(good_project)],

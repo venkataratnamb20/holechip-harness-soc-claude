@@ -58,10 +58,23 @@ changed is stale evidence. Gate params (``kpi_margin_pct``,
 margins are judged at the specified operating point (the frozen clock and MAC
 count of the engine), ports are wired to named counterparts, and the
 micro-architecture and register map carry dated sign-offs.
+
+Phase 3 (Phase 3 contract §6) adds the G5 checks ``rtl_plan_valid``,
+``ip_valid``, ``lint_clean``, ``waivers_valid``, ``cdc_reviewed``,
+``sdc_valid``, ``registers_implemented``, ``tile_valid``, ``synth_fits``,
+``tests_pass``, ``golden_compared``, ``dft_rules_clean``, ``dft_implemented``
+and ``eda_runs_intact``, defined in :mod:`npu_harness.designchecks` (which
+builds on the helpers here) and registered below. For them the snapshot also
+reads the EDA run records (``eda/runs/``), every target's sources and SDC
+file, the Module table's files, the generated register RTL and the Tiny
+Tapeout ``info.yaml`` and ``docs/info.md`` (:func:`npu_harness.rtlfiles.design_paths`).
+``artifacts_exist`` skips the G5 artifacts only an open-shuttle pilot needs
+(:data:`npu_harness.layout.PILOT_ONLY`) for other pilots.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import tomllib
@@ -83,6 +96,7 @@ from npu_harness import (
     layout,
     perfinputs,
     perfmodel,
+    rtlfiles,
     runs,
     schema,
     tiles,
@@ -131,8 +145,13 @@ class Snapshot:
         layout: The project's document layout (from ``layout_version``).
         params: The numeric params of the gate being run (set by
             :func:`npu_harness.gates.run_gate`).
-        inputs: Current SHA-256 of every file a run record or the golden
-            vector manifest names (absent when missing or unreadable).
+        inputs: Current SHA-256 of every file a run record (of either store)
+            or the golden vector manifest names (absent when missing or
+            unreadable).
+        today: The date the checks judge expiries against (``YYYY-MM-DD``,
+            UTC; today by default).
+        gate: The ID of the gate being run (set by
+            :func:`npu_harness.gates.run_gate`; empty outside a gate run).
     """
 
     files: Mapping[str, str]
@@ -144,6 +163,8 @@ class Snapshot:
     layout: layout.Layout = layout.LAYOUTS[1]
     params: Mapping[str, float] = field(default_factory=dict)
     inputs: Mapping[str, str] = field(default_factory=dict)
+    today: str = field(default_factory=lambda: dt.datetime.now(dt.UTC).date().isoformat())
+    gate: str = ""
 
 
 CheckFn = Callable[[Snapshot, tuple[str, ...]], tuple[bool, str]]
@@ -220,9 +241,10 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
 
     Returns:
         The snapshot: readable files in ``files`` (the run records under
-        ``perf/runs/`` included), files that exist but could not be read in
-        ``unreadable``, the digests of every file a gate record hashed in
-        ``digests``, the files now under the frozen globs in
+        ``perf/runs/`` and ``eda/runs/`` included, and the stage-3 files of
+        :func:`npu_harness.rtlfiles.design_paths`), files that exist but could
+        not be read in ``unreadable``, the digests of every file a gate record
+        hashed in ``digests``, the files now under the frozen globs in
         ``frozen_files``, and the current digests of every file a run record
         or the vector manifest names in ``inputs``.
     """
@@ -237,12 +259,9 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
     )
     files: dict[str, str] = {}
     unreadable: dict[str, str] = {}
-    for rel in dict.fromkeys(rels):
-        text, problem = _read_text(project_dir / rel)
-        if text is not None:
-            files[rel] = text
-        elif problem is not None:
-            unreadable[rel] = problem
+    _read_into(project_dir, rels, files, unreadable)
+    # The stage-3 files are named by eda/config.toml and rtl-design.md, read above.
+    _read_into(project_dir, rtlfiles.design_paths(project_dir, files), files, unreadable)
     records = integrity.parse_records(files)
     hashed = {path for record in records.values() for path in record.get("frozen_hashes") or {}}
     globs = integrity.freeze_globs(records, _state_field(files, "frozen"))
@@ -258,9 +277,37 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
     )
 
 
+def _read_into(
+    project_dir: Path, rels: Iterable[str], files: dict[str, str], unreadable: dict[str, str]
+) -> None:
+    """Read project files not read yet: text into ``files``, reasons into ``unreadable``."""
+    for rel in dict.fromkeys(rels):
+        if rel in files or rel in unreadable:
+            continue
+        text, problem = _read_text(project_dir / rel)
+        if text is not None:
+            files[rel] = text
+        elif problem is not None:
+            unreadable[rel] = problem
+
+
 def _input_paths(files: Mapping[str, str], lay: layout.Layout) -> tuple[str, ...]:
-    """Return the files run records and the vector manifest name (for their digests)."""
-    named = [path for record in runs.parse_records(files)[0].values() for path in record.inputs]
+    """Return the files run records and the vector manifest name (for their digests).
+
+    EDA run inputs that are work output (:func:`rtlfiles.is_work_file`) are
+    left out: no check judges them.
+    """
+    stored = (
+        (store, record)
+        for store in runs.RUN_DIRS
+        for record in runs.parse_records(files, store)[0].values()
+    )
+    named = [
+        path
+        for store, record in stored
+        for path in record.inputs
+        if store != runs.EDA_RUN_DIR or not rtlfiles.is_work_file(path)
+    ]
     try:
         manifest = tomllib.loads(files.get(lay.path("golden_manifest"), ""))
     except tomllib.TOMLDecodeError:
@@ -381,8 +428,36 @@ def budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str
     return True, f"{len(rows)} budget rows in {roots} trees are consistent"
 
 
+def open_shuttle(files: Mapping[str, str]) -> bool:
+    """Tell whether the project's pilot is an open shuttle (the default pilot).
+
+    Args:
+        files: Snapshot files holding ``.npu/state.json``.
+
+    Returns:
+        True when the state's ``pilot`` is ``open-shuttle`` or not set.
+    """
+    return state_data(files).get("pilot", "open-shuttle") == "open-shuttle"
+
+
+def required_artifacts(artifacts: Iterable[str], files: Mapping[str, str]) -> tuple[str, ...]:
+    """Return the gate artifacts this project needs.
+
+    Args:
+        artifacts: The gate's artifacts.
+        files: Snapshot files holding ``.npu/state.json``.
+
+    Returns:
+        The artifacts without the tile files of :data:`layout.PILOT_ONLY`
+        when the pilot is not an open shuttle.
+    """
+    pilot = open_shuttle(files)
+    return tuple(a for a in artifacts if pilot or a not in layout.PILOT_ONLY)
+
+
 def artifacts_exist(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check that every artifact exists and is not blank."""
+    """Check that every artifact exists and is not blank (tile files: open-shuttle pilot only)."""
+    artifacts = required_artifacts(artifacts, snap.files)
     missing = [a for a in artifacts if a not in snap.files and a not in snap.unreadable]
     unreadable = [f"{a} ({snap.unreadable[a]})" for a in artifacts if a in snap.unreadable]
     empty = [a for a in artifacts if a in snap.files and not snap.files[a].strip()]
@@ -2483,6 +2558,11 @@ SIGNOFFS: Mapping[str, tuple[tuple[str, str], ...]] = MappingProxyType(
             ("chief-architect", "ports"),
         ),
         "register_map": (("compiler-engineer", "registers"),),
+        # G5 (Phase 3 contract §6)
+        "rtl_design": (("rtl-designer", "rtl"), ("chief-architect", "rtl")),
+        "cdc_review": (("rtl-designer", "cdc"),),
+        "tile_integration": (("rtl-designer", "tile"),),
+        "dft_implementation": (("dft-engineer", "dft-implementation"),),
     }
 )
 #: ``(name, Item spellings, units allowed)`` of the required PD items (contract §4.2).
@@ -2682,6 +2762,57 @@ _ALLOCATION_READS = (
     "allocation",
 )
 
+_STAGE3_DOCS = tuple(
+    a.key
+    for a in layout.LAYOUTS[2].artifacts
+    if a.path.startswith(layout.STAGE3_ROOTS) and a.path.endswith(".md")
+)
+
+
+def _g5(name: str) -> CheckFn:
+    """Return a G5 check of :mod:`npu_harness.designchecks`, imported when it first runs.
+
+    ``designchecks`` builds on this module's helpers, so it is imported at call
+    time rather than here (an import cycle otherwise).
+
+    Args:
+        name: The check's function name in ``designchecks``.
+
+    Returns:
+        The check function.
+    """
+
+    def check(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
+        from npu_harness import designchecks
+
+        return getattr(designchecks, name)(snap, artifacts)
+
+    check.__name__ = check.__qualname__ = name
+    check.__doc__ = f"Run the G5 check {name} (npu_harness.designchecks)."
+    return check
+
+
+#: G5 checks and the stage-3 artifacts each reads. Upstream S0 to S5 inputs
+#: (the state, the architecture and micro-architecture documents) are frozen by
+#: G4 and not listed, so ``--partial S6`` runs every check that needs no S7 or
+#: S8 document.
+_G5_READS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("rtl_plan_valid", ("rtl_design", "eda_config")),
+    ("ip_valid", ("rtl_design", "waivers")),
+    ("lint_clean", ("eda_config", "waivers")),
+    ("waivers_valid", ("waivers",)),
+    ("cdc_reviewed", ("cdc_review", "rtl_design", "eda_config", "waivers")),
+    ("sdc_valid", ("eda_config", "waivers")),
+    ("registers_implemented", ()),
+    ("tile_valid", ("tile_integration",)),
+    ("synth_fits", ("eda_config", "rtl_design", "waivers")),
+    ("tests_pass", ("verification_status", "eda_config")),
+    ("golden_compared", ("rtl_design", "eda_config")),
+    ("dft_rules_clean", ("eda_config", "waivers")),
+    ("dft_implemented", ("dft_implementation", "eda_config")),
+    ("eda_runs_intact", _STAGE3_DOCS),
+)
+
 REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
     {
         spec.id: spec
@@ -2781,6 +2912,8 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             CheckSpec(
                 "pd_plan_valid", pd_plan_valid, ("pd_plan", "block_budget", "state", "budget")
             ),
+            # Phase 3: G5 (S6 to S8)
+            *(CheckSpec(name, _g5(name), reads) for name, reads in _G5_READS),
         )
     }
 )

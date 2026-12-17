@@ -1,4 +1,4 @@
-"""Lint what agents write: hooks 7, 8, 10 and 12 of the plan (Phase 2 contract §11).
+"""Lint what agents write: hooks 7, 8, 10, 12 and 14 of the plan (Phase 2 and 3 contracts §11).
 
 ``npu-lint`` picks the checks from the path of a written file:
 
@@ -28,6 +28,12 @@
   (``core`` or ``supply``); ``npu_harness.perfinputs.lint_text`` decides
   instead when that function exists.
 
+* **SDC** (``constraints/sdc/*.sdc``, hook 14): the file parses
+  (:mod:`npu_harness.sdc`), every path exception carries a ``# reason:`` or
+  ``# WAIV-NNN`` comment, and, when ``clock-reset.md`` has a Clock table,
+  every ``create_clock`` names a Clock-table clock with the period of its
+  frequency (within 0.5 %).
+
 Hook 12 (``SubagentStop``) checks the final report of an ``npu:`` subagent:
 every prose line that states a number needs an ``[S#]``/``[A#]`` tag, a URL, a
 trace ID or a project file path (:func:`unevidenced_lines`).
@@ -54,10 +60,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from npu_harness import citations, evidence, hosts
-from npu_harness.tables import all_rows, find_tables, split_lines
+from npu_harness import citations, evidence, hosts, sdc
+from npu_harness.tables import all_rows, find_tables, row_records, split_lines
 
 HDL, GOLDEN, UPF, RDL, PERF = "hdl", "golden", "upf", "rdl", "perf"
+#: Hook 14: the SDC files of ``constraints/sdc/`` (Phase 3 contract §11).
+SDC = "sdc"
+CLOCK_RESET = "docs/architecture-and-plan/micro-architecture/clock-reset.md"
+CLOCK_HEADER: tuple[str, ...] = ("Clock", "Source", "Frequency (MHz)", "Blocks", "Req")
 POWER_INTENT = "docs/architecture-and-plan/micro-architecture/power-intent.md"
 #: The optional pilot die's UPF: linted on its own, never against power-intent.md.
 PILOT_UPF = "constraints/upf/pilot.upf"
@@ -80,6 +90,7 @@ _NO_TESTS = 5
 _EXCERPT = 12
 _HDL_SUFFIXES = (".sv", ".svh", ".v")
 _PERF_FILE = re.compile(r"^perf/(?!runs/)(?:[^/]+/)*[^/]+\.toml$")
+_SDC_FILE = re.compile(r"^constraints/sdc/[^/]+\.sdc$")
 _NONE = re.compile(r"^\s*none(?![\w-])", re.IGNORECASE)
 #: A Retention cell kept by an SRAM macro's own retention mode: no set_retention needed.
 _SRAM = re.compile(r"^\s*sram\s*:", re.IGNORECASE)
@@ -183,8 +194,8 @@ def kind_of(rel: str) -> str | None:
         rel: Project-relative POSIX path.
 
     Returns:
-        :data:`HDL`, :data:`GOLDEN`, :data:`UPF`, :data:`RDL`, :data:`PERF` or
-        None for files no linter handles.
+        :data:`HDL`, :data:`GOLDEN`, :data:`UPF`, :data:`RDL`, :data:`PERF`,
+        :data:`SDC` or None for files no linter handles.
     """
     if rel.endswith(_HDL_SUFFIXES):
         return HDL
@@ -194,6 +205,8 @@ def kind_of(rel: str) -> str | None:
         return UPF
     if rel.endswith(".rdl"):
         return RDL
+    if _SDC_FILE.match(rel):
+        return SDC
     return PERF if _PERF_FILE.match(rel) else None
 
 
@@ -359,6 +372,51 @@ def rdl_problems(rel: str, text: str) -> tuple[Problem, ...]:
     if not _ADDRMAP.search(code):
         found.append(Problem(rel, RDL, "no addrmap: a SystemRDL register map needs one"))
     return tuple(found)
+
+
+# --------------------------------------------------------------------------
+# SDC (hook 14)
+# --------------------------------------------------------------------------
+
+
+def sdc_problems(rel: str, text: str, clock_reset: str | None) -> tuple[Problem, ...]:
+    """Check an SDC file's structure against the Clock table.
+
+    Args:
+        rel: Project-relative path of the SDC file.
+        text: SDC source.
+        clock_reset: Text of ``clock-reset.md``, or None when it does not exist.
+
+    Returns:
+        Parse problems (unbalanced brackets, clocks without a name or a
+        numeric period), path exceptions without a reason or waiver, and,
+        when the Clock table exists, clocks it does not define and Clock-table
+        clocks whose ``-period`` is not ``1000 / MHz`` within 0.5 %. Which
+        clocks each target must create is G5's ``sdc_valid`` question.
+    """
+    found = sdc.parse(text)
+    problems = [*found.problems, *sdc.unjustified(found)]
+    rows = [
+        row for table in find_tables(clock_reset or "", CLOCK_HEADER) for row in row_records(table)
+    ]
+    if rows:
+        mhz = {row["Clock"]: _frequency(row["Frequency (MHz)"]) for row in rows}
+        problems += [
+            f"create_clock {name} is not a clock of the Clock table of {CLOCK_RESET}"
+            for name in sdc.unknown_clocks(found, mhz)
+        ]
+        used = {c.name: mhz[c.name] for c in found.clocks if mhz.get(c.name)}
+        problems += sdc.clock_problems(found, used)
+    return tuple(Problem(rel, SDC, message) for message in problems)
+
+
+def _frequency(cell: str) -> float | None:
+    """Parse a Clock-table frequency (a positive number), or None."""
+    try:
+        value = float(cell.replace(",", ""))
+    except ValueError:
+        return None
+    return value if value > 0 else None
 
 
 # --------------------------------------------------------------------------
@@ -640,11 +698,13 @@ def lint_file(
         return upf_problems(rel, text, intent)
     if kind == RDL:
         return rdl_problems(rel, text)
+    if kind == SDC:
+        return sdc_problems(rel, text, _read(root / CLOCK_RESET)[0])
     return perf_problems(rel, text, perf_checker() if perf is _DEFAULT else perf)
 
 
 def find_lintable(root: Path) -> tuple[str, ...]:
-    """List the HDL, UPF, SystemRDL and perf-input files of a project.
+    """List the HDL, UPF, SystemRDL, perf-input and SDC files of a project.
 
     Golden-model Python is left out: it is linted when named, and
     ``npu-perf golden`` runs its whole test suite.
@@ -662,7 +722,7 @@ def find_lintable(root: Path) -> tuple[str, ...]:
         base = Path(folder).relative_to(root)
         for name in files:
             rel = (base / name).as_posix()
-            if kind_of(rel) in (HDL, UPF, RDL, PERF):
+            if kind_of(rel) in (HDL, UPF, RDL, PERF, SDC):
                 found.append(rel)
     return tuple(sorted(found))
 

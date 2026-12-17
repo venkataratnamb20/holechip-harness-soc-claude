@@ -50,6 +50,11 @@ DEFAULT_PILOT = "open-shuttle"
 DEFAULT_BUSINESS_MODEL = "commercial"
 STAGES: tuple[str, ...] = tuple(f"S{n}" for n in range(17))
 PASSED_STATUSES = frozenset({"passed", "waived"})
+#: The design sub-stages of main stage 3 (Phase 3 contract §6): S6 RTL, S7
+#: verification (starts in stage 3, closes at G6) and S8 DFT. Their commands may
+#: run together, and S7 and S8 start only after S6 has begun.
+DESIGN_STAGES: tuple[str, ...] = ("S6", "S7", "S8")
+_PREREQUISITES: Mapping[str, str] = MappingProxyType({"S7": "S6", "S8": "S6"})
 _COMMAND = re.compile(r"^/npu:[a-z][a-z0-9-]*$")
 _STAGE = re.compile(r"^S(\d+)$")
 
@@ -167,6 +172,11 @@ class State:
             stage's research is pinned to when it differs from ``as_of`` (a
             live project whose S4 runs after the concept date). A stage
             without one uses ``as_of`` (:func:`as_of_for`).
+        begun: ``(stage, ISO-8601 time)`` pairs in stage order: when each
+            design sub-stage (:data:`DESIGN_STAGES`) was first begun.
+        running: The design-stage commands running together, in the order
+            they were (re)begun; ``active`` is the last of them while it is a
+            design stage. Empty outside main stage 3.
     """
 
     schema_version: int
@@ -190,6 +200,8 @@ class State:
     eda_vendor: str = "undecided"
     layout_version: int = 1
     stage_as_of: tuple[tuple[str, str], ...] = ()
+    begun: tuple[tuple[str, str], ...] = ()
+    running: tuple[Active, ...] = ()
 
 
 # --------------------------------------------------------------------------
@@ -379,10 +391,13 @@ def state_to_dict(state: State) -> dict[str, Any]:
         state: The state.
 
     Returns:
-        JSON-ready data in the contract's key order; ``stage_as_of`` only when
-        a stage date is recorded, so older states are written unchanged.
+        JSON-ready data in the contract's key order; ``stage_as_of`` and
+        ``begun`` only when set, so older states are written unchanged.
     """
     stage_dates = {"stage_as_of": dict(state.stage_as_of)} if state.stage_as_of else {}
+    begun = {"begun": dict(state.begun)} if state.begun else {}
+    if state.running:
+        begun["running"] = [dataclasses.asdict(run) for run in state.running]
     return {
         "schema_version": state.schema_version,
         "project": state.project,
@@ -402,6 +417,7 @@ def state_to_dict(state: State) -> dict[str, Any]:
         "layout_version": state.layout_version,
         "stage": state.stage,
         "active": dataclasses.asdict(state.active) if state.active else None,
+        **begun,
         "gates": {gid: _gate_to_dict(gate) for gid, gate in state.gates},
         "frozen": list(state.frozen),
         "eco": [{**dataclasses.asdict(eco), "paths": list(eco.paths)} for eco in state.eco],
@@ -414,7 +430,7 @@ def state_from_dict(data: Mapping[str, Any]) -> State:
     Fields added after schema version 1 was first written (``as_of``,
     ``pilot``, ``business_model``, ``shuttle``, ``tile``, ``tracker``,
     ``automotive``, ``ci``, ``eda_vendor``, ``layout_version``,
-    ``stage_as_of``) take their defaults when absent; a missing
+    ``stage_as_of``, ``begun``) take their defaults when absent; a missing
     ``layout_version`` means layout 1.
 
     Args:
@@ -446,6 +462,8 @@ def state_from_dict(data: Mapping[str, Any]) -> State:
         data.get("eda_vendor", "undecided"),
         data.get("layout_version", 1),
         _in_stage_order(data.get("stage_as_of", {}).items()),
+        _in_stage_order(data.get("begun", {}).items()),
+        tuple(Active(**run) for run in data.get("running", [])),
     )
 
 
@@ -642,6 +660,32 @@ def next_open_gate(state: State) -> str | None:
     return next((gid for gid, _ in state.gates if not is_passed(state, gid)), None)
 
 
+def prerequisite(stage: str) -> str | None:
+    """Return the sub-stage that must have begun before a stage can start.
+
+    Args:
+        stage: A sub-stage.
+
+    Returns:
+        ``S6`` for S7 and S8 (verification and DFT start with the RTL), else
+        None.
+    """
+    return _PREREQUISITES.get(stage)
+
+
+def concurrent(running: str, starting: str) -> bool:
+    """Tell whether two sub-stages' commands may run together.
+
+    Args:
+        running: The sub-stage of the active command.
+        starting: The sub-stage being begun.
+
+    Returns:
+        True when both are design sub-stages (:data:`DESIGN_STAGES`).
+    """
+    return running in DESIGN_STAGES and starting in DESIGN_STAGES
+
+
 # --------------------------------------------------------------------------
 # Transitions
 # --------------------------------------------------------------------------
@@ -655,6 +699,7 @@ def begin(
     required: Sequence[str],
     exit_gate: str | None = None,
     built: bool = True,
+    after: str | None = None,
 ) -> State:
     """Start (or resume) a stage command.
 
@@ -667,16 +712,22 @@ def begin(
         exit_gate: The gate that judges this stage's work; a stage whose exit
             gate has passed is closed.
         built: False when this plugin version has no checks for the stage.
+        after: A sub-stage that must have begun first (:func:`prerequisite`).
 
     Returns:
-        The state with ``active`` set and ``stage`` moved forward (never back).
-        Re-running the command that is already active resumes it and keeps its
-        start time.
+        The state with ``active`` set to the command and ``stage`` moved
+        forward (never back). Re-running the command that is already active
+        resumes it and keeps its start time. Design sub-stages may run
+        together (:func:`concurrent`): beginning one while another is active
+        adds it to ``running`` and makes it the active (latest begun)
+        command; a design stage already running resumes with its start time;
+        ``begun`` keeps the first start of each.
 
     Raises:
         StateError: For an unknown or unbuilt stage, a closed stage, a
-            malformed command, another active command, or an entry gate that is
-            not passed.
+            malformed command, another active command (outside the design
+            sub-stages), an entry gate that is not passed, or a prerequisite
+            stage that has not begun.
     """
     stage_index(stage)
     if not _COMMAND.match(command):
@@ -688,7 +739,8 @@ def begin(
             f"{stage} is closed: its exit gate {exit_gate} has passed; later changes need an ECO"
         )
     active = state.active
-    if active is not None and active.command != command:
+    switching = active is not None and active.command != command
+    if switching and not concurrent(active.stage, stage):
         raise StateError(
             f"{active.command} ({active.stage}) is running since {active.started_at}; "
             "finish it or run `npu-state end` first"
@@ -700,24 +752,59 @@ def begin(
             for gid in blocking
         )
         raise StateError(f"{stage} cannot start: entry gate not passed: {details}")
-    started = active.started_at if active is not None else now
+    begun = dict(state.begun)
+    if after is not None and after not in begun:
+        raise StateError(
+            f"{stage} cannot start before {after} has begun; begin {after} with its command first"
+        )
+    started = active.started_at if active is not None and not switching else now
+    known = next((r for r in state.running if r.command == command), None)
+    started = known.started_at if known is not None else started
+    running = state.running
+    if stage in DESIGN_STAGES:
+        begun.setdefault(stage, now)
+        others = tuple(r for r in running if r.stage != stage)
+        running = (*others, Active(stage, command, started))
     return dataclasses.replace(
         state,
         active=Active(stage, command, started),
         stage=later_stage(state.stage, stage),
+        begun=_in_stage_order(begun.items()),
+        running=running,
     )
 
 
-def end(state: State) -> State:
-    """Clear the running stage command.
+def end(state: State, stage: str | None = None) -> State:
+    """End a running stage command.
 
     Args:
         state: The state.
+        stage: The sub-stage to end; None ends the one running command.
 
     Returns:
-        The state with ``active`` set to None.
+        Without ``stage``: the state with nothing running. With ``stage``: the
+        state without that command; when it was the active one, the design
+        command (re)begun most recently among those left becomes active.
+
+    Raises:
+        StateError: Without ``stage`` while several design stages run
+            together (the message lists them), or for a ``stage`` that is not
+            running.
     """
-    return dataclasses.replace(state, active=None)
+    if stage is None:
+        if len(state.running) > 1:
+            listed = ", ".join(f"{r.stage} ({r.command})" for r in state.running)
+            raise StateError(
+                f"several design stages are running: {listed}; end one with "
+                f"`npu-state end {state.running[-1].stage}`"
+            )
+        return dataclasses.replace(state, active=None, running=())
+    current = state.active is not None and state.active.stage == stage
+    if not current and all(r.stage != stage for r in state.running):
+        raise StateError(f"{stage} is not running")
+    left = tuple(r for r in state.running if r.stage != stage)
+    active = (left[-1] if left else None) if current else state.active
+    return dataclasses.replace(state, active=active, running=left)
 
 
 def set_stage(state: State, stage: str) -> State:

@@ -41,10 +41,10 @@ def test_project_override_may_only_tighten(plugin_root, tmp_path):
         '[G1]\nmode = "approve"\nartifacts = ["docs/extra.md"]\n\n'
         '[G0]\nchecks = ["artifacts_exist"]\nmode = "review"\n\n'
         '[G2]\nchecks = []\nfreeze = []\nname = "Spec freeze (project)"\n\n'
-        '[G5]\nchecks = ["artifacts_exist"]\n',
+        '[G6]\nchecks = ["artifacts_exist"]\n',
     )
     defs = gates.read_gates(tmp_path, plugin_root)
-    g0, g1, g2, g5 = (gates.gate_by_id(defs, g) for g in ("G0", "G1", "G2", "G5"))
+    g0, g1, g2, g6 = (gates.gate_by_id(defs, g) for g in ("G0", "G1", "G2", "G6"))
     assert g1.mode == "approve"
     assert g1.artifacts[-1] == "docs/extra.md" and len(g1.artifacts) == 11
     assert g0.checks == ("artifacts_exist", "state_valid", "toolchain_lock", "docs_versioned")
@@ -54,7 +54,7 @@ def test_project_override_may_only_tighten(plugin_root, tmp_path):
         "docs/business/**",
     )
     assert g2.name == "Spec freeze (project)"
-    assert g5.checks == ("artifacts_exist",) and gates.is_built(g5)
+    assert g6.checks == ("artifacts_exist",) and gates.is_built(g6)
 
 
 def test_merge_keeps_invalid_project_values_for_the_parser():
@@ -90,7 +90,8 @@ def test_unknown_check_ids_fail_at_load(plugin_root, tmp_path):
 def test_is_built(defs):
     assert gates.is_built(gates.gate_by_id(defs, "G2"))
     assert gates.is_built(gates.gate_by_id(defs, "G4"))
-    assert not gates.is_built(gates.gate_by_id(defs, "G5"))
+    assert gates.is_built(gates.gate_by_id(defs, "G5"))
+    assert not gates.is_built(gates.gate_by_id(defs, "G6"))
 
 
 def test_bad_project_override_raises(plugin_root, tmp_path):
@@ -398,7 +399,7 @@ def test_advisory_checks_never_fail_a_gate(good_project, plugin_root):
 
 def test_every_built_gate_checks_state_integrity(defs):
     built = [gate for gate in defs if gates.is_built(gate)]
-    assert [g.id for g in built] == ["G0", "G1", "G2", "G3", "G4"]
+    assert [g.id for g in built] == ["G0", "G1", "G2", "G3", "G4", "G5"]
     assert all("state_valid" in gate.checks for gate in built)
     assert all("frozen_intact" in gate.checks for gate in built[1:])
     assert "business_case_refreshed" in gates.gate_by_id(defs, "G1").checks
@@ -475,7 +476,7 @@ def test_g3_and_g4_are_defined_with_params(defs):
     assert g3.params == {"kpi_margin_pct": 10.0, "min_references": 6, "min_candidates": 3}
     assert g4.params == {}
     assert g3.freeze == ("docs/architecture-and-plan/architecture/**", "perf/**", "model/**")
-    assert g4.freeze == ("docs/architecture-and-plan/**", "constraints/upf/**", "rtl/regs/**")
+    assert g4.freeze == ("docs/architecture-and-plan/**", "constraints/upf/**", "rtl/regs/*.rdl")
     assert "sota_survey_valid" in g3.checks and "selection_valid" in g3.checks
     assert "verification_planned" in g4.checks
     assert gates.gate_by_id(defs, "G1").params == {}
@@ -492,8 +493,9 @@ def test_g3_and_g4_artifacts_are_layout_artifacts(plugin_root, tmp_path):
         assert set(g3.artifacts) <= paths and set(g4.artifacts) <= paths
         assert set(g3.artifacts) == set(lay.stage_artifacts("S4"))
         assert set(g4.artifacts) == {*lay.stage_artifacts("S5"), lay.allocation}
-        # The SystemRDL generated from the register map freezes with it, in both layouts.
-        assert "rtl/regs/**" in g4.freeze
+        # The SystemRDL generated from the register map freezes with it, in both layouts;
+        # the register RTL S6 generates into rtl/regs/gen/ does not (G5 freezes it).
+        assert "rtl/regs/*.rdl" in g4.freeze
 
 
 def test_project_params_may_only_raise(plugin_root, tmp_path):

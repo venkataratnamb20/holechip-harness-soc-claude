@@ -13,8 +13,9 @@
 #   checks      check IDs from lib/npu_harness/checks.py
 #   freeze      globs frozen after a pass or waive (** = any directories)
 #   params      numeric thresholds the checks read (G3: kpi_margin_pct,
-#               min_references, min_candidates); a project may raise a param,
-#               never lower it (the merged value is the maximum)
+#               min_references, min_candidates; G5: tile_area_headroom_pct); a
+#               project may raise a param, never lower it (the merged value is
+#               the maximum)
 #   [Gn.layout2] artifacts and freeze for projects with layout_version 2
 #               (docs/product-research/**); the top-level lists are layout 1
 #
@@ -25,7 +26,16 @@
 # docs/dev/phase2-contract.md): their paths are the same in both layouts, so
 # they need no [Gn.layout2] table.
 #
-# G5-G12 are stubs until their phases are built: they carry no artifacts or
+# G5 (main stage 3, design: S6 RTL, S7 verification starts, S8 DFT) is built by
+# Phase 3 (see docs/dev/phase3-contract.md); its paths are the same in both
+# layouts. tile-integration.md and pilot/tt/info.yaml are needed only for an
+# open-shuttle pilot (artifacts_exist skips them for other pilots). G5 freezes
+# the RTL, the tile, the SDC, eda/config.toml and the design documents except
+# waivers.md; tb/**, pilot/tt/test/**, formal/** and docs/verification/** stay
+# open, because S7 verification continues to G6. G4 freezes the SystemRDL
+# regmap.py generates (rtl/regs/*.rdl), not rtl/regs/gen/, which S6 writes.
+#
+# G6-G12 are stubs until their phases are built: they carry no artifacts or
 # checks yet, so `npu-state init` can list every gate from G0 to G12, while
 # `npu-gate check|record` and `npu-state begin` refuse them as "not built".
 #
@@ -218,16 +228,58 @@ checks = [
   "frozen_intact",
   "no_placeholders",
 ]
-freeze = ["docs/architecture-and-plan/**", "constraints/upf/**", "rtl/regs/**"]
+freeze = ["docs/architecture-and-plan/**", "constraints/upf/**", "rtl/regs/*.rdl"]
 
 [G5]
 name = "RTL freeze"
 closes = "S8"
 next_stage = "S9"
 mode = "auto"
-artifacts = []
-checks = []
-freeze = []
+artifacts = [
+  "docs/design/rtl-design.md",
+  "docs/design/cdc-review.md",
+  "docs/design/waivers.md",
+  "docs/design/dft-implementation.md",
+  "docs/verification/verification-status.md",
+  "eda/config.toml",
+  "docs/design/tile-integration.md",
+  "pilot/tt/info.yaml",
+]
+checks = [
+  "artifacts_exist",
+  "state_valid",
+  "docs_versioned",
+  "rtl_plan_valid",
+  "ip_valid",
+  "lint_clean",
+  "waivers_valid",
+  "cdc_reviewed",
+  "sdc_valid",
+  "registers_implemented",
+  "tile_valid",
+  "synth_fits",
+  "tests_pass",
+  "golden_compared",
+  "dft_rules_clean",
+  "dft_implemented",
+  "eda_runs_intact",
+  "frozen_intact",
+  "no_placeholders",
+]
+freeze = [
+  "rtl/**",
+  "pilot/tt/src/**",
+  "pilot/tt/info.yaml",
+  "pilot/tt/docs/**",
+  "constraints/sdc/**",
+  "eda/config.toml",
+  "docs/design/rtl-design.md",
+  "docs/design/tile-integration.md",
+  "docs/design/cdc-review.md",
+  "docs/design/dft-implementation.md",
+  "docs/design/*/**",
+]
+params = { tile_area_headroom_pct = 40.0 }
 
 [G6]
 name = "Verification complete"
