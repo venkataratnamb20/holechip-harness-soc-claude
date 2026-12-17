@@ -11,6 +11,8 @@ model`` and pytest, from the project root, without writing caches into
 
 from __future__ import annotations
 
+import dataclasses
+import functools
 import hashlib
 import importlib
 import importlib.util
@@ -75,6 +77,29 @@ def test_template_tests_pass(stem):
     assert result.testsRun > 0, stem
     assert result.wasSuccessful(), stream.getvalue()
     assert not result.skipped, result.skipped
+
+
+def test_write_test_accepts_a_case_that_states_its_reduction(monkeypatch):
+    """A project case with ``reduction`` (v4 asks a convolution to state it) passes WriteTest.
+
+    Round 2 defect R2-1: WriteTest compared each manifest row with a fixed key
+    set without ``reduction``, so it failed as soon as a project followed the
+    version-4 guidance; the template's own cases state no reduction.
+    """
+    module = _load("npu_golden_template_tests_reduced_write", TESTS / "test_vectors.py")
+    reduced = (
+        dataclasses.replace(vectors.CASES[0], reduction=lambda _inputs: 7),
+        *vectors.CASES[1:],
+    )
+    monkeypatch.setattr(vectors, "CASES", reduced)
+    monkeypatch.setattr(
+        vectors, "write_vectors", functools.partial(vectors.write_vectors, cases=reduced)
+    )
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(module.WriteTest)
+    stream = io.StringIO()
+    result = unittest.TextTestRunner(stream=stream, verbosity=0).run(suite)
+    assert result.testsRun == 2
+    assert result.wasSuccessful(), stream.getvalue()
 
 
 def test_test_package_marker_imports():

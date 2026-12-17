@@ -21,6 +21,8 @@ from npu_golden import vectors
 MANIFEST_KEYS = {"op", "function", "file", "sha256", "count", "max_error", "bound", "metric"}
 #: Optional keys of a case with a row-sum check (a row of probabilities sums to one).
 SUM_KEYS = {"sum_error", "sum_tolerance"}
+#: Optional key of a case that states its longest dot product (template version 4).
+REDUCTION_KEYS = {"reduction"}
 
 
 def _quiet(func, *args, **kwargs):
@@ -131,9 +133,13 @@ class WriteTest(unittest.TestCase):
             self.assertEqual(len(rows), len(vectors.CASES))
             self.assertEqual(len(entries), len(vectors.CASES))
             summed = {c.function for c in vectors.CASES if c.row_sum is not None}
+            reduced = {c.function for c in vectors.CASES if c.reduction is not None}
             for row in rows:
                 expected = MANIFEST_KEYS | (SUM_KEYS if row["function"] in summed else set())
+                expected |= REDUCTION_KEYS if row["function"] in reduced else set()
                 self.assertEqual(set(row), expected)
+                # A stated reduction is a dot-product length: an integer of at least 1.
+                self.assertGreaterEqual(row.get("reduction", 1), 1)
                 if row["function"] in summed:
                     self.assertLessEqual(row["sum_error"], row["sum_tolerance"])
                 self.assertTrue(row["file"].startswith("model/vectors/"))
