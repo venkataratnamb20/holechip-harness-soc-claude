@@ -78,6 +78,35 @@ sim_dirs = [1]
     assert rtlfiles.targets("target = 1\n")[1] == ("eda/config.toml has no [[target]] table",)
 
 
+@given(
+    st.sampled_from(
+        (
+            "pilot/tt/test/sim_build/x.v",
+            "sim_build/a.v",
+            "pilot/tt/test/results.xml",
+            "results.xml",
+            "formal/host_if_prove/src/host_if.sv",
+            "formal/a_b/model/design.il",
+        )
+    )
+)
+def test_work_files_are_never_design_inputs(path):
+    assert rtlfiles.is_work_file(path)
+    wide = rtlfiles.targets('[[target]]\nname = "w"\nsources = ["**"]\n')[0]["w"]
+    assert rtlfiles.target_files(wide, [path, "rtl/a.sv"]) == ("rtl/a.sv",)
+
+
+def test_design_files_are_not_work_files():
+    for path in (
+        "formal/host_if.sby",
+        "formal/hostif/props.sv",
+        "formal/a_b.sby",
+        "rtl/sim_build.sv",
+        "tb/results.xml.md",
+    ):
+        assert not rtlfiles.is_work_file(path), path
+
+
 def test_target_files_match_the_globs_in_order():
     target = rtlfiles.targets(CONFIG)[0]["pilot"]
     paths = ["rtl/common/sync.sv", "pilot/tt/src/project.v", "pilot/tt/src/a.v", "docs/x.md"]
@@ -171,6 +200,8 @@ def test_design_paths_lists_what_the_g5_checks_read(tmp_path: Path):
         "rtl/common/sync.sv": "module sync; endmodule\n",
         "rtl/mac/mac.sv": "module mac; endmodule\n",
         "rtl/regs/gen/host_if_regs.sv": "// x\n",
+        "rtl/common/sim_build/junk.sv": "",
+        "pilot/tt/src/sim_build/junk.v": "",
         "constraints/sdc/pilot.sdc": "",
         "constraints/sdc/extra.sdc": "",
         "eda/config.toml": CONFIG,
@@ -178,6 +209,7 @@ def test_design_paths_lists_what_the_g5_checks_read(tmp_path: Path):
             "| Module | File | Block | Target | Status | Note |\n"
             "| --- | --- | --- | --- | --- | --- |\n"
             "| mac | rtl/mac/mac.sv | BLK-a | production | Implemented | — |\n"
+            "| res | tb/results.xml | BLK-a | production | Implemented | — |\n"
             "| gone | ../escape.sv | BLK-a | production | Implemented | — |\n"
         ),
     }

@@ -288,14 +288,20 @@ def test_ip_valid(snap):
     unknown = edit(snap, RTL, "| MIT | BLK-host-if |", "| MIT | BLK-dsp |")
     fails(unknown, "ip_valid", "IP of undefined blocks: BLK-dsp")
     gpl = edit(snap, RTL, "| MIT | BLK-host-if |", "| GPL-3.0-only | BLK-host-if |")
-    fails(
-        gpl,
-        "ip_valid",
-        "IP-001 (GPL-3.0-only) needs an Approved ip waiver "
-        "(Tool ip, Rule GPL-3.0-only, Location IP-001)",
+    needs = (
+        "IP-001 (GPL-3.0-only) needs an Approved ip waiver (Tool ip, Rule IP-001) named in its Note"
     )
-    row = waiver("WAIV-009", "ip", "GPL-3.0-only", "IP-001", "Only the testbench links it")
-    waived = edit(gpl, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |")
+    fails(gpl, "ip_valid", needs)
+    row = waiver("WAIV-009", "ip", "IP-001", "pilot/tt/src/async_fifo.v", "Only the testbench")
+    unnamed = edit(gpl, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |")
+    fails(unnamed, "ip_valid", needs)
+    waived = edit(unnamed, RTL, "gray pointers | — |", "gray pointers | WAIV-009 |")
+    other_rule = edit(waived, WAIVERS, "| ip | IP-001 |", "| ip | GPL-3.0-only |")
+    fails(other_rule, "ip_valid", needs)
+    other_tool = edit(waived, RTL, "gray pointers | WAIV-009 |", "gray pointers | WAIV-001 |")
+    fails(other_tool, "ip_valid", needs)
+    gone = edit(waived, RTL, "gray pointers | WAIV-009 |", "gray pointers | WAIV-077 |")
+    fails(gone, "ip_valid", needs)
     assert run(waived, "ip_valid") == (True, "1 IP rows; 1 non-permissive licences waived")
 
 
@@ -610,7 +616,30 @@ def test_registers_implemented(snap):
     regs = UARCH + "register-map.md"
     fails(checks.with_files(snap, {regs: None}), "registers_implemented", f"{regs} is missing")
     gone = checks.with_files(snap, dict.fromkeys(phase3kit.REGS))
-    fails(gone, "registers_implemented", "rtl/regs/gen/*.sv is missing; run regmap.py --emit-sv")
+    fails(
+        gone,
+        "registers_implemented",
+        "no generated register RTL (rtl/regs/gen/*.sv or a judged target's source with the "
+        "regmap.py header); run regmap.py --emit-sv",
+    )
+    moved = checks.with_files(
+        gone,
+        {
+            f"pilot/tt/src/{module}.v": phase3kit.regs_file(module, names)
+            for module, names in phase3kit.REGS.values()
+        },
+    )
+    assert run(moved, "registers_implemented") == (
+        True,
+        "3 registers of the judged blocks in 2 generated files (register map 0.1)",
+    )
+    mac = "pilot/tt/src/mac_array_regs.v"
+    stale = checks.with_files(moved, {mac: phase3kit.regs_file("mac_array_regs", ("CFG",), "0.0")})
+    fails(stale, "registers_implemented", f"{mac} is stale")
+    unheaded = checks.with_files(moved, {mac: "module mac_array_regs; endmodule\n"})
+    fails(
+        unheaded, "registers_implemented", "BLK-mac-array CFG is not in the generated register RTL"
+    )
     budget = UARCH + "block-budget.md"
     none = gone
     for block in ("BLK-host-if", "BLK-mac-array"):
@@ -655,6 +684,15 @@ def test_an_unversioned_register_map(snap):
 
 
 # ---------------------------------------------------------------- tile_valid
+
+
+def test_tile_top_file_may_be_named_after_its_module(snap):
+    old, new = "pilot/tt/src/project.v", f"pilot/tt/src/{TOP}.v"
+    renamed = checks.with_files(snap, {old: None, new: snap.files[old]})
+    renamed = edit(renamed, RTL, f"| {old} |", f"| {new} |")
+    for name in ("rtl_plan_valid", "tile_valid", "registers_implemented"):
+        passed, detail = run(renamed, name)
+        assert passed, (name, detail)
 
 
 def test_tile_valid(snap):
@@ -714,7 +752,9 @@ def test_tile_pins_and_ttcheck(snap):
 
 
 def test_synth_fits(snap):
-    assert run(snap, "synth_fits")[1].endswith("is 49.9 % of the 18036 um2 tile (limit 60 %)")
+    assert run(snap, "synth_fits")[1].endswith(
+        "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0"
+    )
     fails(phase3kit.remove_run(snap, "synth"), "synth_fits", "npu-eda synth --target pilot")
     big = results(snap, "synth", lambda d: d["results"].update(area_um2=12000.0))
     fails(
@@ -745,7 +785,9 @@ def test_synth_latches(snap):
     )
     waived = edit(latched, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |")
     waived = results(waived, "dftcheck", lambda d: d["results"].update(findings=[latch]))
-    assert run(waived, "synth_fits")[0]
+    dftcheck = phase3kit.run_id(snap, "dftcheck")
+    passed, detail = run(waived, "synth_fits")
+    assert passed and detail.endswith(f"; 1 latches waived in {dftcheck}"), detail
     half = results(
         waived,
         "dftcheck",
@@ -783,7 +825,7 @@ def test_synth_of_a_production_target(snap):
         target="production",
     )
     passed, detail = run(add_run(prod, record), "synth_fits")
-    assert passed and detail == f"{record.id}: 90000 cells (liberty)"
+    assert passed and detail == f"{record.id}: 90000 cells (liberty); latches 0"
 
 
 # ---------------------------------------------------------------- tests_pass
@@ -999,6 +1041,43 @@ def test_eda_runs_intact(snap):
     history = edit(cited, STATUS, "RUN-ffffffffff and the S6", "The S6")
     history = edit(history, STATUS, "| First draft |", "| First draft, RUN-ffffffffff |")
     assert run(history, "eda_runs_intact")[0]
+
+
+def test_work_file_inputs_of_eda_runs_are_ignored(snap):
+    work = {
+        "pilot/tt/test/sim_build/sim.vvp": "0" * 64,
+        "pilot/tt/test/results.xml": "1" * 64,
+        "formal/host_if_prove/status": "2" * 64,
+    }
+    source = "pilot/tt/src/project.v"
+    record = eda_record(
+        "lint",
+        {source: snap.inputs[source], **work},
+        {"findings": []},
+        created="2026-12-17T23:00:00Z",
+    )
+    added = add_run(snap, record)
+    assert designchecks.stale_inputs(record, added) == ()
+    assert designchecks.latest_run(added, "lint", "pilot") == record
+    changed = phase3kit.changed_input(added, source)
+    assert designchecks.stale_inputs(record, changed) == (source,)
+
+
+def test_snapshot_never_reads_work_files(tmp_path):
+    root = phase3kit.build(tmp_path / "project")
+    work = (
+        "pilot/tt/src/sim_build/junk.v",
+        "pilot/tt/test/results.xml",
+        "formal/host_if_prove/src/host_if.v",
+    )
+    for rel in work:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("module junk; endmodule\n", encoding="utf-8")
+    record = eda_record("sim", dict.fromkeys(work, "0" * 64), {"tests": []})
+    runs.write_record(root, record, runs.EDA_RUN_DIR)
+    snap = phase3kit.snapshot(root)
+    assert not set(work) & (set(snap.files) | set(snap.inputs) | set(snap.unreadable))
+    assert runs.run_path(record.id, runs.EDA_RUN_DIR) in snap.files
 
 
 def test_eda_runs_intact_engine_and_parse_problems(snap):

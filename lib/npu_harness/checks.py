@@ -292,9 +292,22 @@ def _read_into(
 
 
 def _input_paths(files: Mapping[str, str], lay: layout.Layout) -> tuple[str, ...]:
-    """Return the files run records and the vector manifest name (for their digests)."""
-    stored = (runs.parse_records(files, store)[0].values() for store in runs.RUN_DIRS)
-    named = [path for records in stored for record in records for path in record.inputs]
+    """Return the files run records and the vector manifest name (for their digests).
+
+    EDA run inputs that are work output (:func:`rtlfiles.is_work_file`) are
+    left out: no check judges them.
+    """
+    stored = (
+        (store, record)
+        for store in runs.RUN_DIRS
+        for record in runs.parse_records(files, store)[0].values()
+    )
+    named = [
+        path
+        for store, record in stored
+        for path in record.inputs
+        if store != runs.EDA_RUN_DIR or not rtlfiles.is_work_file(path)
+    ]
     try:
         manifest = tomllib.loads(files.get(lay.path("golden_manifest"), ""))
     except tomllib.TOMLDecodeError:

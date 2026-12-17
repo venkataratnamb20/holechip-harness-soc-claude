@@ -38,6 +38,7 @@ def test_g5_human_items_cover_what_checks_cannot_see():
         "Tile pinout sense",
         "Waiver justification",
         "Change control configured",
+        "Formal results recorded",
     ):
         assert topic in required, topic
     assert "tile_area_headroom_pct" in body and "security-architect" in body
@@ -55,5 +56,6 @@ def test_gate_review_skill_and_reviewer_cover_g5():
     assert "phase3-contract.md" in skill
     reviewer = (PLUGIN_ROOT / "agents/gate-reviewer.md").read_text("utf-8")
     assert "| G5 items |" in reviewer and "npu-eda show RUN-ID" in reviewer
+    assert "DONE (PASS, rc=0)" in reviewer and "(G5-H13)" in reviewer
     assert "never `npu-eda lint`, `sim`, `synth`, `dftcheck`" in reviewer
     assert len(skill.splitlines()) < 500

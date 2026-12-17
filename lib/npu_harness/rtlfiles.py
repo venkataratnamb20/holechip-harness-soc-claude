@@ -208,11 +208,29 @@ def target_files(target: Target, paths: Iterable[str]) -> tuple[str, ...]:
 
     Returns:
         The matches of each glob in turn (sorted within a glob), without
-        duplicates.
+        duplicates or work files (:func:`is_work_file`).
     """
-    known = sorted(paths)
+    known = sorted(path for path in paths if not is_work_file(path))
     found = (path for glob in target.sources for path in known if guard.glob_match(glob, path))
     return tuple(dict.fromkeys(found))
+
+
+def is_work_file(path: str) -> bool:
+    """Tell whether a path lies in a simulator's or SymbiYosys's work output.
+
+    Such files (``sim_build/`` folders, cocotb's ``results.xml``, and the
+    ``formal/<name>_<task>/`` folders SymbiYosys writes) are never design
+    inputs: no check and no snapshot reads them.
+
+    Args:
+        path: A project-relative path.
+
+    Returns:
+        Whether it is work output.
+    """
+    parts = path.split("/")
+    formal_work = len(parts) > 2 and parts[0] == "formal" and "_" in parts[1]
+    return "sim_build" in parts[:-1] or parts[-1] == "results.xml" or formal_work
 
 
 def in_sim_dirs(target: Target, path: str) -> bool:
@@ -376,8 +394,9 @@ def design_paths(project_dir: Path, files: Mapping[str, str]) -> tuple[str, ...]
         Project-relative paths without duplicates: each target's source files
         (its globs expanded on disk) and SDC file, the Module table's files,
         ``constraints/sdc/*.sdc``, ``rtl/regs/gen/*.sv``, the Tiny Tapeout
-        ``info.yaml`` and ``docs/info.md``, and the EDA run records. Paths
-        that do not exist are listed too (reading skips them).
+        ``info.yaml`` and ``docs/info.md``, and the EDA run records, never a
+        work file (:func:`is_work_file`). Paths that do not exist are listed
+        too (reading skips them).
     """
     found: list[str] = []
     for target in targets(files.get(EDA_CONFIG, ""))[0].values():
@@ -392,4 +411,4 @@ def design_paths(project_dir: Path, files: Mapping[str, str]) -> tuple[str, ...]
     found += integrity.matching_files(project_dir, (REGS_GLOB,))
     found += [layout.TT_INFO, layout.TT_DOCS]
     found += runs.record_paths(project_dir, runs.EDA_RUN_DIR)
-    return tuple(dict.fromkeys(found))
+    return tuple(dict.fromkeys(path for path in found if not is_work_file(path)))

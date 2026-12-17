@@ -36,6 +36,7 @@ import fnmatch
 import re
 import tomllib
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from typing import Any
 
 from npu_harness import (
@@ -182,9 +183,24 @@ def _of(snap: Snapshot, kind: str, target: str) -> list[runs.RunRecord]:
     ]
 
 
+def stale_inputs(record: runs.RunRecord, snap: Snapshot) -> tuple[str, ...]:
+    """Return an EDA run's changed inputs, work files aside.
+
+    Args:
+        record: The run.
+        snap: Project snapshot (its input digests).
+
+    Returns:
+        The recorded inputs whose digest differs now, leaving out work output
+        (:func:`rtlfiles.is_work_file`), which no check reads.
+    """
+    inputs = {p: d for p, d in record.inputs.items() if not rtlfiles.is_work_file(p)}
+    return runs.stale_inputs(replace(record, inputs=inputs), snap.inputs)
+
+
 def _usable(snap: Snapshot, record: runs.RunRecord) -> bool:
     """Tell whether a record is evidence: current engine and fresh inputs."""
-    return current_engine(record) and not runs.stale_inputs(record, snap.inputs)
+    return current_engine(record) and not stale_inputs(record, snap)
 
 
 def latest_run(snap: Snapshot, kind: str, target: str) -> runs.RunRecord | None:
@@ -435,8 +451,8 @@ def ip_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the IP table: blocks defined, other licences waived.
 
     A licence that is not permissive (:func:`is_permissive`) needs an
-    ``Approved`` waiver with Tool ``ip``, Rule the IP row's License and
-    Location the IP's ID.
+    ``Approved`` waiver with Tool ``ip`` and Rule the IP row's ID, and the
+    row's Note must name that waiver's ``WAIV-NNN``.
     """
     texts, missing = _require(snap, "rtl_design")
     if missing:
@@ -450,15 +466,20 @@ def ip_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     unknown = sorted(checks._ids_in(rows, "Blocks", "BLK") - checks._defined_blocks(snap))
     problems = [f"IP of undefined blocks: {', '.join(unknown)}"] if unknown else []
     waivers = approved_waivers(snap)
-    covered = {(w["Rule"], w["Location"]) for w in waivers.values() if w["Tool"] == "ip"}
     others = [row for row in rows if not is_permissive(row["License"])]
     problems += [
         f"{row['ID']} ({row['License']}) needs an Approved ip waiver "
-        f"(Tool ip, Rule {row['License']}, Location {row['ID']})"
+        f"(Tool ip, Rule {row['ID']}) named in its Note"
         for row in others
-        if (row["License"], row["ID"]) not in covered
+        if not _ip_waived(row, waivers)
     ]
     return _verdict(problems, f"{len(rows)} IP rows; {len(others)} non-permissive licences waived")
+
+
+def _ip_waived(row: Mapping[str, str], waivers: Mapping[str, Mapping[str, str]]) -> bool:
+    """Tell whether the IP row's Note names an Approved ip waiver of its ID."""
+    named = (waivers.get(ref) for ref in ids.find_ids(row["Note"], ("WAIV",)))
+    return any(w is not None and w["Tool"] == "ip" and w["Rule"] == row["ID"] for w in named)
 
 
 # --------------------------------------------------------------------------
@@ -762,13 +783,26 @@ def sdc_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
 # --------------------------------------------------------------------------
 
 
+def _generated_registers(snap: Snapshot) -> list[str]:
+    """Return the generated register files: ``rtl/regs/gen/*.sv`` and headed target sources."""
+    folder = (p for p in snap.files if guard.glob_match(rtlfiles.REGS_GLOB, p))
+    headed = (
+        path
+        for path, text in _sources(snap, _judged(snap)[0]).items()
+        if rtlfiles.regs_header(text) is not None
+    )
+    return sorted({*folder, *headed})
+
+
 def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the generated register RTL: every judged register present, none stale.
 
-    The files are ``rtl/regs/gen/*.sv``; each starts with the ``regmap.py``
-    header naming register-map.md and its version (the control table's, or
-    ``unversioned``), which must be the register map's current version. Every
-    register of a judged block appears as an identifier (case aside) in them.
+    The generated files are ``rtl/regs/gen/*.sv`` and every source file of a
+    judged target (``eda/config.toml``; for the pilot, ``pilot/tt/src/``)
+    whose first line is the ``regmap.py`` header. That header names
+    register-map.md and its version (the control table's, or ``unversioned``),
+    which must be the register map's current version. Every register of a
+    judged block appears as an identifier (case aside) in them.
     """
     texts, missing = _require(snap, "register_map")
     if missing:
@@ -777,10 +811,12 @@ def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
     registers = [r for r in _rows_of(texts["register_map"], "register") if r["Block"] in judged]
     if not registers:
         return True, "no registers on the judged blocks"
-    pattern = rtlfiles.REGS_GLOB
-    generated = sorted(p for p in snap.files if guard.glob_match(pattern, p))
+    generated = _generated_registers(snap)
     if not generated:
-        return False, f"{pattern} is missing; run regmap.py --emit-sv"
+        return False, (
+            f"no generated register RTL ({rtlfiles.REGS_GLOB} or a judged target's source "
+            "with the regmap.py header); run regmap.py --emit-sv"
+        )
     source = snap.layout.path("register_map")
     version = versioning.version_of(texts["register_map"]) or "unversioned"
     problems = []
@@ -868,27 +904,33 @@ def tile_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
 # --------------------------------------------------------------------------
 
 
-def _latch_problem(snap: Snapshot, record: runs.RunRecord, target: str) -> str | None:
-    """Explain unwaived latches of a synthesis run, or return None.
+def _latches(snap: Snapshot, record: runs.RunRecord, target: str) -> tuple[str | None, str]:
+    """Judge the latches of a synthesis run.
 
-    Latches are waived when the target's latest fresh dftcheck run lists at
-    least as many ``latch`` findings as synthesis counted, every one waived.
+    Latches pass when ``results.latches`` is 0, or when the target's latest
+    fresh dftcheck run lists at least as many ``latch`` findings as synthesis
+    counted, every one waived.
+
+    Returns:
+        ``(problem or None, note for the detail)``: the note is ``latches 0``
+        or ``N latches waived in RUN-…``.
     """
     latches = _number(record.results.get("latches"))
     if latches is None:
-        return f"{record.id}: results.latches is not a number"
+        return f"{record.id}: results.latches is not a number", ""
     if latches == 0:
-        return None
+        return None, "latches 0"
     check = latest_run(snap, "dftcheck", target)
     found = [f for f in (_findings(check) or []) if f.get("rule") == "latch"] if check else []
     approved = approved_waivers(snap)
     count = sum(waived(f, approved, "dft") for f in found)
-    if count >= latches and count == len(found):
-        return None
-    return (
+    if check is not None and count >= latches and count == len(found):
+        return None, f"{latches:g} latches waived in {check.id}"
+    problem = (
         f"{record.id}: {latches:g} latches; the latest dftcheck run waives {count} "
         "latch findings (waive each latch, or remove it)"
     )
+    return problem, ""
 
 
 def _declared_macros(snap: Snapshot) -> set[str]:
@@ -939,10 +981,11 @@ def _fit(record: runs.RunRecord, headroom: float) -> tuple[str | None, str]:
 def synth_fits(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the latest fresh synthesis run of each judged target.
 
-    No latch unless each is waived (:func:`_latch_problem`), no blackbox but
+    No latch unless each is waived (:func:`_latches`), no blackbox but
     the macros the IP table declares, and for an open-shuttle pilot ``fits``
     true and ``area_um2`` at most ``tile_area_um2 × (1 − tile_area_headroom_pct
-    / 100)``. The detail names the area method.
+    / 100)``. The detail names the area method and says how the latches
+    pass (``latches 0`` or ``N latches waived in RUN-…``).
     """
     targets, problems = _judged(snap)
     headroom = snap.params.get("tile_area_headroom_pct", DEFAULT_HEADROOM_PCT)
@@ -952,14 +995,15 @@ def synth_fits(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
         if record is None:
             problems.append(_no_run(snap, "synth", target.name))
             continue
-        found = [_latch_problem(snap, record, target.name), _blackbox_problem(snap, record)]
+        latch, note = _latches(snap, record, target.name)
+        found = [latch, _blackbox_problem(snap, record)]
         results = record.results
         summary = f"{record.id}: {results.get('total_cells')} cells ({results.get('area_method')})"
         if target.name == PILOT_TARGET and checks.open_shuttle(snap.files):
             fit, summary = _fit(record, headroom)
             found.append(fit)
         problems += [p for p in found if p]
-        done.append(summary)
+        done.append(f"{summary}; {note}")
     return _verdict(problems, "; ".join(done))
 
 
@@ -1211,7 +1255,7 @@ def run_problem(snap: Snapshot, rid: str) -> str | None:
             f"{rid} was recorded by {record.engine} version {record.engine_version}; re-run with "
             f"{EDA_ENGINE} engine version {EDA_ENGINE_VERSION}"
         )
-    stale = runs.stale_inputs(record, snap.inputs)
+    stale = stale_inputs(record, snap)
     if stale:
         return f"{rid} is stale: {', '.join(stale)} changed since the run; run npu-eda again"
     return None
