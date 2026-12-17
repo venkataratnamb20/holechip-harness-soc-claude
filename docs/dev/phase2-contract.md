@@ -191,9 +191,19 @@ architecture-spec.md must also name the selected design point (`DP-NN`) in prose
 - Direction: `in`, `out` or `inout`. Width: integer ≥ 1. Clock: a Clock-table name or `async`. Port names unique per block. Every `BLK-` has at least one port.
 - Peer (required): the counterpart of the port in **another** block, `BLK-<block>.<port>`, or several comma-separated (an output broadcast to several inputs, or a port that concatenates several narrower ones); `external` for a port that leaves the design (a chip pin, or for an IP the integrator's SoC). G4 (`microarch_valid`): every counterpart is a row of the Port table and names the port back; directions are compatible (`out` with `in`, `inout` with `inout`); the two ports are as wide as each other, or one of them has several counterparts whose widths sum to its own.
 
-**Sign-off table** (microarch-spec.md, register-map.md)
+**Sign-off table** (any S4 or S5 document; required in microarch-spec.md and register-map.md)
 `| Role | Scope | Date | Note |`
-- Role: a subagent name (§8). Scope: one or more of `micro-architecture`, `ports`, `registers`, comma-separated. Date: `YYYY-MM-DD`. Note: optional (what was reviewed). Validated wherever it appears, required only by the G4 checks: microarch-spec.md needs `rtl-designer` and `chief-architect` rows covering `micro-architecture` and `ports` (`microarch_valid`); register-map.md a `compiler-engineer` row covering `registers` (`regmap_valid`).
+- Role: a subagent name (§8). Scope: one or more of the document scopes below, comma-separated. Date: `YYYY-MM-DD`. Note: optional (what was reviewed). Validated wherever it appears, so an architecture or ISA review record uses this table too; required only by the G4 checks: microarch-spec.md needs `rtl-designer` and `chief-architect` rows covering `micro-architecture` and `ports` (`microarch_valid`); register-map.md a `compiler-engineer` row covering `registers` (`regmap_valid`). The other scopes record reviews and are required by no check.
+
+  | Stage | Document | Scope |
+  | --- | --- | --- |
+  | S4 | sota-survey.md, architecture-selection.md, workload-analysis.md, roofline.md, design-space.md | `survey`, `selection`, `workloads`, `roofline`, `design-space` |
+  | S4 | performance-model.md, numerics.md, golden-model.md, isa.md, architecture-spec.md | `performance-model`, `numerics`, `golden-model`, `isa`, `architecture` |
+  | S5 | microarch-spec.md (its Port table) | `micro-architecture`, `ports` |
+  | S5 | register-map.md, clock-reset.md, power-intent.md, block-budget.md | `registers`, `clocks`, `power-intent`, `budget` |
+  | S5 | verification-plan.md, dft-plan.md, pd-plan.md | `verification`, `dft`, `pd` |
+
+  For example `| chief-architect | architecture | 2026-12-17 | Blocks, partition and safety mechanisms reviewed |` in architecture-spec.md, or `| compiler-engineer | isa, numerics | 2026-12-17 | Every operator maps to a command |` in isa.md.
 
 **Register table** (register-map.md)
 `| Block | Register | Offset | Width | Access | Reset | Fields | Description |`

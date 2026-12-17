@@ -49,7 +49,8 @@ Plus a Mermaid block diagram (draw.io for detailed figures), an overview, the in
 6. **Write the partition.** Every function the workloads need appears once: in hardware (which block), firmware, software or on the host, with the reason. A function moved to the host needs its cost in `isa.md`. Fill **States** with every frozen `power-states.md` state in which the function must run (a keyword front end runs in `Run` and `Listening`, a wake decision in every low-power state it wakes from). G3 checks the names against the power-state table; at G4, `power_intent_valid` checks that the block's power domain is on in each of them (G3-H19). A firmware or software fallback on a core that a state turns off is a contradiction: change the partition or name the block that stays on, and say which.
 7. **Draw the block diagram** in Mermaid, using the `BLK-` IDs as node labels.
 8. **Record decisions.** The selection ADR already exists; add an ADR (`decision-record`) for any further architectural choice made here (for example the control core or the interconnect topology), and cite it.
-9. **Generate the allocation report:** `npu-trace allocation --write` (with `/npu:arch`).
+9. **Record the review.** Add a Sign-off table (`| Role | Scope | Date | Note |`) with the dated `chief-architect` review, Scope `architecture` (other reviewers add rows with their scope, such as `performance-model`); G3 does not require it, the reviewer reads it for G3-H13.
+10. **Generate the allocation report:** `npu-trace allocation --write` (with `/npu:arch`).
 
 ## Quality checks
 

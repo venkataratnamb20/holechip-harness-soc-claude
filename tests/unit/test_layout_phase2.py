@@ -169,7 +169,29 @@ def test_phase2_vocabularies():
     assert layout.REF_KINDS == ("ASIC", "IP", "open-source", "research", "FPGA")
     assert layout.TECH_CATEGORIES[0] == "dataflow" and "non-gemm" in layout.TECH_CATEGORIES
     assert layout.CANDIDATE_DECISIONS == ("Selected", "Fallback", "Rejected")
-    assert layout.SIGNOFF_SCOPES == ("micro-architecture", "ports", "registers")
+    assert layout.SIGNOFF_SCOPES == (
+        # S4 documents
+        "survey",
+        "selection",
+        "workloads",
+        "roofline",
+        "design-space",
+        "performance-model",
+        "numerics",
+        "golden-model",
+        "isa",
+        "architecture",
+        # S5 documents (micro-architecture and ports: microarch-spec.md)
+        "micro-architecture",
+        "ports",
+        "registers",
+        "clocks",
+        "power-intent",
+        "budget",
+        "verification",
+        "dft",
+        "pd",
+    )
     assert layout.PEER_EXTERNAL == "external"
 
 

@@ -57,7 +57,7 @@ Sign-off table (exact header, in `## 6. Sign-off`):
 | `Port` | Unique within its block; the RTL port name |
 | `Peer` | The counterpart port in another block, `BLK-<block>.<port>`; several comma-separated for a broadcast (each as wide as this port) or a concatenation (their widths sum to this one); `external` for a chip pin, or for an IP block the integrator's SoC |
 | `Role` | The signing subagent (`rtl-designer`, `chief-architect`) |
-| `Scope` | `micro-architecture`, `ports` or both, comma-separated |
+| `Scope` | `micro-architecture`, `ports` or both, comma-separated (the table also accepts the other document scopes of the contract, such as `clocks` or `power-intent`, for a joint review) |
 | `Date` | `YYYY-MM-DD` |
 | `Req` | One or more `REQ-` IDs |
 

@@ -1425,6 +1425,25 @@ def test_the_micro_architecture_and_register_map_are_signed_off(snap):
     )
 
 
+def test_s4_and_s5_review_scopes_do_not_replace_the_g4_sign_offs(snap):
+    review = "| chief-architect | architecture, isa, clocks, pd | 2026-12-17 | Reviewed |"
+    signoff = phase2kit.table("signoff", []).splitlines()
+    record = "\n".join([*signoff, review]) + "\n"
+    # A review record in an S4 document validates and changes no G3 check.
+    reviewed = edit(
+        snap, "arch_spec", "The selected design point", record + "\nThe selected design point"
+    )
+    assert check("arch_spec_valid", reviewed)[0]
+    # The G4 requirements stay micro-architecture, ports and registers.
+    other = edit(
+        snap,
+        "microarch_spec",
+        "| chief-architect | micro-architecture, ports |",
+        "| chief-architect | architecture, clocks |",
+    )
+    failing("microarch_valid", other, "sign-off by chief-architect (micro-architecture)")
+
+
 def test_connected_ports_on_different_clocks_need_a_cdc_row(snap):
     slow = edit(snap, "microarch_spec", CMD_OUT, CMD_OUT.replace("core_clk", "pcie_clk"))
     ok, detail = check("clocks_valid", slow)

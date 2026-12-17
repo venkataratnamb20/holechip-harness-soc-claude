@@ -413,6 +413,23 @@ def test_bad_cells_are_reported(kind, column, value, rule):
     assert rule in rules(found), [i.render() for i in found]
 
 
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "architecture",
+        "isa, numerics",
+        "survey, selection, workloads, roofline, design-space",
+        "performance-model, golden-model",
+        "clocks, power-intent, budget",
+        "verification, dft, pd",
+        "micro-architecture, ports, registers",
+    ],
+)
+def test_sign_off_scopes_cover_every_s4_and_s5_document(scope):
+    rows = mutate("signoff", "Scope", scope)
+    assert not validators.errors(issues_for("signoff", rows))
+
+
 def test_register_overlap_and_duplicates():
     rows = (*GOOD["register"], ("BLK-dma", "CTRL", "0x08", "16", "RW", "0", "X[0]", "Dup"))
     assert {"duplicate-row", "overlap"} <= rules(issues_for("register", rows))

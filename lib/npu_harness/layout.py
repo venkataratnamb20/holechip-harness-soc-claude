@@ -835,9 +835,35 @@ VP_METHODS: tuple[str, ...] = (
     "inspection",
 )
 VP_STAGES: tuple[str, ...] = ("S6", "S7", "S9", "S11", "S13", "S14")
-#: What a Sign-off row covers (contract §4.2): the micro-architecture spec, its
-#: Port table, and the register map.
-SIGNOFF_SCOPES: tuple[str, ...] = ("micro-architecture", "ports", "registers")
+#: What a Sign-off row covers (contract §4.2): one value per S4 and S5 document
+#: (``micro-architecture`` and ``ports`` both for microarch-spec.md, the second
+#: for its Port table). G4 requires only ``micro-architecture``, ``ports`` and
+#: ``registers``; the others record reviews of the documents they name.
+SIGNOFF_SCOPES: tuple[str, ...] = (
+    # S4: sota-survey, architecture-selection, workload-analysis, roofline,
+    # design-space, performance-model, numerics, golden-model, isa, architecture-spec
+    "survey",
+    "selection",
+    "workloads",
+    "roofline",
+    "design-space",
+    "performance-model",
+    "numerics",
+    "golden-model",
+    "isa",
+    "architecture",
+    # S5: microarch-spec (and its ports), register-map, clock-reset, power-intent,
+    # block-budget, verification-plan, dft-plan, pd-plan
+    "micro-architecture",
+    "ports",
+    "registers",
+    "clocks",
+    "power-intent",
+    "budget",
+    "verification",
+    "dft",
+    "pd",
+)
 #: The Peer cell of a port that leaves the design (a chip pin, or for an IP the
 #: integrator's SoC) instead of naming a counterpart port.
 PEER_EXTERNAL = "external"
