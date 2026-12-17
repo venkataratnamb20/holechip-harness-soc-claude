@@ -81,8 +81,31 @@ def test_skill_covers_retention_none_and_the_pilot_die():
         "production die",
         "constraints/upf/pilot.upf",
         "linted, not gated",
-        "--out constraints/upf/pilot.upf",
+        "upf_draft.py --pilot",
         "## 4. Pilot die",
+        "`Pilot domain`",
     ):
         assert needle in text, needle
     assert "## 4. Pilot die" in SPEC.template_text
+
+
+def test_skill_names_every_isolation_exception_kind_and_the_path_table():
+    text = SPEC.skill_text
+    for needle in ("clamp0", "clamp1", "latch", "io-retention", "no-isolation", "@<SUPPLY>"):
+        assert needle in text, needle
+    assert "| Path | Blocks | States |" in text
+    reference = (SPEC.folder / "references" / "isolation-and-paths.md").read_text(encoding="utf-8")
+    for needle in ("RESET_n", "-no_isolation", "path-off", "Pilot domain", "--pilot"):
+        assert needle in reference, needle
+
+
+def test_filled_template_has_an_exception_a_clean_path_and_a_pilot_table():
+    filled = chk.s3.fill(SPEC.template_text)
+    report = up.analyse(filled)
+    assert report.findings == ()
+    assert any(d.exceptions for d in report.domains)
+    assert up.find_rows(filled, up.PATH_HEADER)
+    pilot = up.analyse(filled, pilot=True)
+    assert pilot.findings == ()
+    upf = up.render_upf(pilot, OUT, pilot=True)
+    assert up.declared_domains(upf) == tuple(d.name for d in pilot.domains)

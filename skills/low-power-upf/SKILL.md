@@ -11,25 +11,27 @@ paths:
 
 ## Purpose
 
-Turn the S3 power states into power domains the RTL and the flow can implement: which blocks share a supply, which domains switch off, how their outputs are isolated and what they retain, and in which device states each domain is powered. The Power-domain table is the source and describes the production die; `upf_draft.py` writes an IEEE 1801 (UPF 2.1) draft to `constraints/upf/top.upf` with `create_power_domain` per domain, the supplies, a `create_power_switch` per switchable domain, `set_isolation` with `-domain`, and `set_retention` with `-domain` for every switchable domain that retains state. G4's `power_intent_valid` checks the table, that every state exists in `power-states.md`, and that the UPF declares every domain and names isolation for every switchable one and retention for every switchable one that retains something: a domain with Retention `none` needs no `set_retention` (the draft writes a `# Retention:` comment instead of an empty strategy that UPF tools reject).
+Turn the S3 power states into power domains the RTL and the flow can implement: which blocks share a supply, which domains switch off, how their outputs are isolated and what they retain, and in which device states each domain is powered. The Power-domain table is the source and describes the production die; `upf_draft.py` writes an IEEE 1801 (UPF 2.1) draft to `constraints/upf/top.upf` with `create_power_domain` per domain, the supplies, a `create_power_switch` per switchable domain, `set_isolation` with `-domain` (plus one `-elements` strategy per isolation exception), and `set_retention` with `-domain` for every switchable domain that retains state. G4's `power_intent_valid` checks the table, that every state exists in `power-states.md`, and that the UPF declares every domain and names isolation for every switchable one and retention for every switchable one that retains something: a domain with Retention `none` needs no `set_retention` (the draft writes a `# Retention:` comment instead of an empty strategy that UPF tools reject).
 
 The `rtl-designer` writes both files; the `chief-architect` checks them against the power budget.
 
 **Other SoCs:** a microcontroller usually has an always-on domain (RTC, wake logic, retention SRAM), a switchable core domain and an IO domain at the pad voltage; an IP block without power gating has one always-on domain.
 
-**Pilot die.** `power-intent.md` and `constraints/upf/top.upf` describe the production die. A shuttle pilot is a second die: describe its supplies in prose under `## 4. Pilot die` (no second Power-domain table there: every row of that table must be declared in `top.upf`), and, optionally, write `constraints/upf/pilot.upf` (linted, not gated). A pilot without power switches is one always-on domain; draft it by putting its one-row Power-domain table in a working file such as `constraints/upf/pilot-domains.md` and running `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py constraints/upf/pilot-domains.md --out constraints/upf/pilot.upf`.
+**Isolation exceptions.** A blanket clamp is rarely right for every port: an active-low reset or chip select must clamp high, DRAM `RESET_n` and `CKE` must stay driven while the DRAM self-refreshes, and a wake or doorbell line may need to cross unisolated. State them in the Isolation cell after the prose, separated by `;`, as `<kind>[@<SUPPLY>]: BLK-<id>/<port>, ...` with kind `clamp0`, `clamp1`, `latch`, `io-retention` or `no-isolation`, for example `clamp 0 on outputs into PD_AON; clamp1: BLK-ddr/ddr_reset_n`. The full syntax, the UPF each kind becomes and worked examples are in `${CLAUDE_SKILL_DIR}/references/isolation-and-paths.md`.
+
+**Pilot die.** `power-intent.md`'s Power-domain table and `constraints/upf/top.upf` describe the production die only: `upf_draft.py` rejects a pilot-die domain there (a `PD_PILOT` name, or pilot-only states). A shuttle pilot is a second die: describe it under `## 4. Pilot die` in a table whose first header cell is `Pilot domain` (no gate reads it), and draft `constraints/upf/pilot.upf` (linted, not gated) with `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --pilot`. A pilot without power switches is one always-on domain; a pilot block may keep its production `BLK-` ID.
 
 ## Inputs
 
 - `.npu/state.json` through `npu-state show --json`: `pilot`, `pdk` (core voltage of the pilot).
 - `docs/product-research/requirements/power-states.md` (frozen at G2): the device states, what each keeps and its latency.
 - `docs/product-research/requirements/ppa-budget.md` (frozen at G2): idle and retention power trees.
-- `docs/architecture-and-plan/micro-architecture/microarch-spec.md`: blocks and their power-domain names.
-- `${CLAUDE_SKILL_DIR}/templates/power-intent.md`: template. `${CLAUDE_SKILL_DIR}/scripts/upf_draft.py`: checker and UPF generator.
+- `docs/architecture-and-plan/micro-architecture/microarch-spec.md`: blocks, their power-domain names and their ports (the names the isolation exceptions use).
+- `${CLAUDE_SKILL_DIR}/templates/power-intent.md`: template. `${CLAUDE_SKILL_DIR}/scripts/upf_draft.py`: checker and UPF generator. `${CLAUDE_SKILL_DIR}/references/isolation-and-paths.md`: isolation exceptions, the Path table and the pilot table.
 
 ## Outputs
 
-`docs/architecture-and-plan/micro-architecture/power-intent.md` (Document `{{DOC_PREFIX}}-AP-POWER-INTENT`, Owner `rtl-designer`) with `## 1. Power domains`, `## 2. Sequences`, `## 3. UPF draft`, `## 4. Pilot die` (when there is one), `## Sources`, `## Assumptions` and `## Revision history`; `constraints/upf/top.upf` (generated draft of the production die, refined in S6); optionally `constraints/upf/pilot.upf` for the pilot die.
+`docs/architecture-and-plan/micro-architecture/power-intent.md` (Document `{{DOC_PREFIX}}-AP-POWER-INTENT`, Owner `rtl-designer`) with `## 1. Power domains`, `## 2. Sequences` (with the Path table), `## 3. UPF draft`, `## 4. Pilot die` (when there is one, with the Pilot power-domain table), `## Sources`, `## Assumptions` and `## Revision history`; `constraints/upf/top.upf` (generated draft of the production die, refined in S6); optionally `constraints/upf/pilot.upf` for the pilot die.
 
 Power-domain table (exact header, phase2-contract §4.2):
 
@@ -39,23 +41,25 @@ Power-domain table (exact header, phase2-contract §4.2):
 
 | Column | Rule |
 | --- | --- |
-| `Domain` | Unique identifier (`PD_AON`); the first always-on row is the UPF top domain |
+| `Domain` | Unique identifier (`PD_AON`); the first always-on row is the UPF top domain; no pilot-die domain |
 | `Supply` | Supply net name (`VDD_CORE`); a switchable domain's net is switched from the top supply |
 | `Voltage (V)` | Plain number > 0; cite its `[S#]` or `[A#]` tag in the prose above the table |
 | `States` | Names from the Power-state table of `power-states.md` in which the domain is powered, comma-separated |
 | `Switchable` | `Yes` or `No` |
-| `Isolation`, `Retention` | Strategy text; required for a switchable domain (`clamp 0 on outputs`, `state flops in retention cells`, or Retention `none` with the reason and how state is restored) |
+| `Isolation`, `Retention` | Strategy text; required for a switchable domain (`clamp 0 on outputs`, `state flops in retention cells`, or Retention `none` with the reason and how state is restored). Isolation may add `;`-separated exceptions (`clamp1: BLK-ddr/ddr_reset_n`) |
 | `Blocks` | `BLK-` IDs; each block in one domain only |
 | `Req` | `REQ-` IDs or `—` |
+
+Path table (optional, `| Path | Blocks | States |`): a path that must work in a low-power state, the blocks it passes through and the states; every block must be in a domain that is on in each state. Pilot power-domain table: the Power-domain columns with `Pilot domain` as the first header cell.
 
 ## Procedure
 
 1. **Read the state and the power states.** Copy `${CLAUDE_SKILL_DIR}/templates/power-intent.md` and fill the control table (Document `{{DOC_PREFIX}}-AP-POWER-INTENT`, Version `0.1`, Status `Draft`, Owner `rtl-designer`).
-2. **Group blocks into domains** by the states in which they must be powered: wake logic and the host interface stay on in every non-off state; compute is on only when active or idle. Do not split more finely than the power states need.
+2. **Group blocks into domains** by the states in which they must be powered: wake logic and the host interface stay on in every non-off state; compute is on only when active or idle. Do not split more finely than the power states need. A block whose parts need different domains is two blocks: split its `BLK-` ID in the micro-architecture first.
 3. **Fill States** for each domain from the S3 state names; a state where every domain is off (D3cold-off) appears in no row.
-4. **For each switchable domain**, write the isolation (clamp value on outputs into always-on logic) and the retention (what must survive: control state, SRAM contents, or `none` with the reason and how it is restored); retained memory sizes come from `power-states.md`. Retention `none` gets no `set_retention` in the UPF.
-5. **Write the sequences**: power-down (drain, isolate, save, switch off) and power-up (switch on, settle, restore, release isolation) per switchable domain.
-6. **Generate the UPF**: `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --check`, fix every error, then `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py` to write `constraints/upf/top.upf`. Instance names `u_<block slug>` and control signals `<domain>_en`, `_iso`, `_save` and `_restore` are placeholders that S6 confirms against the RTL. For a pilot die, draft `constraints/upf/pilot.upf` as described under Pilot die and run `npu-lint constraints/upf/pilot.upf`.
+4. **For each switchable domain**, write the isolation (clamp value on outputs into always-on logic) and the retention (what must survive: control state, SRAM contents, or `none` with the reason and how it is restored); retained memory sizes come from `power-states.md`. Retention `none` gets no `set_retention` in the UPF. Then go through the domain's output ports in the Port table and state every port the default clamp would break as an exception: active-low resets, chip selects and error lines `clamp1:`, pads that stay driven (DRAM `RESET_n`, `CKE`) `io-retention:`, held levels `latch:`, ports that need no isolation `no-isolation:`.
+5. **Write the sequences**: power-down (drain, isolate, save, switch off) and power-up (switch on, settle, restore, release isolation) per switchable domain, and the release of IO retention. Add a Path table row for every path that must work in a low-power state (wake, doorbell, watchdog, safety reporting).
+6. **Generate the UPF**: `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --check`, fix every error and resolve every warning, then `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py` to write `constraints/upf/top.upf`. Instance names `u_<block slug>` and control signals `<domain>_en`, `_iso`, `_ioret`, `_save` and `_restore` are placeholders that S6 confirms against the RTL. For a pilot die, fill the Pilot power-domain table, run `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --pilot` to write `constraints/upf/pilot.upf`, and run `npu-lint constraints/upf/pilot.upf`.
 7. **Run the Quality checks.**
 
 ## Quality checks
@@ -64,26 +68,31 @@ Power-domain table (exact header, phase2-contract §4.2):
 npu-trace validate docs/architecture-and-plan/micro-architecture/power-intent.md
 python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --check
 python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py
+python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --pilot --check   # only with a pilot die
 npu-gate check G4
 ```
 
-- `upf_draft.py --check` reports 0 errors; `constraints/upf/top.upf` was regenerated after the last table change.
+- `upf_draft.py --check` reports 0 errors and no unexplained warning; `constraints/upf/top.upf` was regenerated after the last table change.
 - Every state in States exists in `power-states.md`; every block of the micro-architecture is in exactly one domain (G4 `power_intent_valid`).
-- Each switchable domain has isolation and retention in the table, a `set_isolation` line with `-domain` in the UPF, and a `set_retention` line unless its Retention is `none`.
+- Each switchable domain has isolation and retention in the table, a `set_isolation` line with `-domain` in the UPF, and a `set_retention` line unless its Retention is `none`; every port the prose says is held, retained or not isolated is an exception.
+- Every Path row is clean: no path crosses a domain that is off in a state the path must work in.
 - The voltages' tags are in the prose; G4's `docs_versioned` passes.
 
 ## Pitfalls
 
 - **Isolation on the wrong side**: clamps belong on the outputs of the switched domain, powered by the always-on supply.
+- **A blanket clamp 0**: it pulls active-low resets and chip selects into reset and lets a self-refreshing DRAM lose its `RESET_n`; state `clamp1:` or `io-retention:` exceptions (`isolation-prose` warns when the prose names one and the cell states none).
+- **Wake paths through an off domain**: a doorbell decoder, bus segment or interconnect in a switched domain cannot carry a wake or watchdog signal in a state where that domain is off; list the path in the Path table and move the logic to an always-on domain or add an always-on route.
 - **Retention without a size**: the retained bytes must match the retention state in `power-states.md` and its budget.
 - **A domain per block**: every extra switch adds area, sequencing and verification; follow the power states, not the block list.
 - **Hand-edited UPF drifting from the table**: regenerate instead, or record the hand edits in the table.
 - **Open-PDK limits**: the shuttle flows offer no power switches by default; keep the pilot to always-on domains unless the PDK and flow provide switch and isolation cells.
-- **Pilot domains in the production UPF**: a `PD_PILOT` row in the Power-domain table lands in `top.upf`; the pilot die belongs in `## 4. Pilot die` and `pilot.upf`.
+- **Pilot domains in the production UPF**: a `PD_PILOT` row in the Power-domain table is an error; the pilot die belongs in the Pilot power-domain table under `## 4. Pilot die` and `pilot.upf`.
 
 ## References
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md` §2, §4.2 (Power-domain table and UPF), §6 (G4 `power_intent_valid`).
+- Isolation exceptions, the Path table and the pilot table: `${CLAUDE_SKILL_DIR}/references/isolation-and-paths.md`.
 - IEEE 1801 Unified Power Format: https://standards.ieee.org/ieee/1801/7347/
 - Accellera, UPF overview and tutorials: https://www.accellera.org/activities/working-groups/upf
 - OpenROAD documentation (power intent in the open flow): https://openroad.readthedocs.io/en/latest/main/README.html

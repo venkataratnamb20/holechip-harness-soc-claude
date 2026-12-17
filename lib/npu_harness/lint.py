@@ -9,11 +9,13 @@
   ``model/tests/test_<stem>.py``, with ``PYTHONPATH=model``, no bytecode, no
   pytest cache and a temporary working directory, so nothing is written under
   ``model/`` (a frozen path after G3).
-* **UPF** (``*.upf``, hook 10): no domain created twice and no ``-domain``
-  naming a domain the file does not create; then every ``create_power_domain``
+* **UPF** (``*.upf``, hook 10): no domain created twice, no ``-domain``
+  naming a domain the file does not create, and no ``set_isolation
+  -no_isolation`` without ``-elements``; then every ``create_power_domain``
   against the Power-domain table of ``power-intent.md`` (the production die),
-  isolation for every switchable domain and retention for every switchable
-  domain that retains something (Retention not ``none``). The optional
+  isolation for every switchable domain (a ``-no_isolation`` exception does
+  not count) and retention for every switchable domain that retains
+  something (Retention not ``none``). The optional
   ``constraints/upf/pilot.upf`` is checked on its own, not against the table.
 * **SystemRDL** (``*.rdl``, hook 10): balanced braces and at least one
   ``addrmap``.
@@ -80,6 +82,7 @@ _NONE = re.compile(r"^\s*none(?![\w-])", re.IGNORECASE)
 _SKIP_DIRS = frozenset({"node_modules", "__pycache__"})
 _CREATE = re.compile(r"^\s*create_power_domain\s+(\S+)")
 _DOMAIN_OPT = re.compile(r"-domain\s+(\S+)")
+_NO_ISOLATION = re.compile(r"(?<!\S)-no_isolation(?!\S)")
 _RDL_NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.DOTALL)
 _ADDRMAP = re.compile(r"\baddrmap\b")
 _WL_ID = re.compile(r"^WL-\d{2,}$")
@@ -220,11 +223,32 @@ def upf_domains(text: str) -> tuple[str, ...]:
 
 
 def _names_domain(text: str, command: str, domain: str) -> bool:
-    """Return True when a ``command ... -domain <domain>`` line exists."""
+    """Return True when a ``command ... -domain <domain>`` line exists.
+
+    A ``set_isolation ... -no_isolation`` line (an exception for named ports)
+    does not count: it isolates nothing.
+    """
     return any(
-        line.split()[0] == command and domain in _DOMAIN_OPT.findall(line)
+        line.split()[0] == command
+        and domain in _DOMAIN_OPT.findall(line)
+        and not _NO_ISOLATION.search(line)
         for line in _upf_commands(text)
     )
+
+
+def _unscoped_no_isolation(rel: str, text: str) -> list[Problem]:
+    """Flag ``set_isolation ... -no_isolation`` lines without ``-elements``."""
+    found = []
+    for line in _upf_commands(text):
+        words = line.split()
+        if words[0] == "set_isolation" and _NO_ISOLATION.search(line) and "-elements" not in words:
+            domains = ", ".join(_DOMAIN_OPT.findall(line)) or "its domain"
+            message = (
+                f"set_isolation {words[1]} -no_isolation has no -elements: it leaves every "
+                f"port of {domains} unisolated"
+            )
+            found.append(Problem(rel, UPF, message))
+    return found
 
 
 def upf_problems(rel: str, text: str, intent: str | None) -> tuple[Problem, ...]:
@@ -236,11 +260,13 @@ def upf_problems(rel: str, text: str, intent: str | None) -> tuple[Problem, ...]
         intent: Text of ``power-intent.md``, or None when it does not exist.
 
     Returns:
-        Duplicated domains and ``-domain`` options naming a domain the file
-        does not create; and, when the power intent has a Power-domain table:
+        Duplicated domains, ``-domain`` options naming a domain the file
+        does not create and ``-no_isolation`` strategies without
+        ``-elements``; and, when the power intent has a Power-domain table:
         domains missing from the UPF, domains the table does not define,
-        switchable domains without ``set_isolation``, and switchable domains
-        that retain state (Retention not ``none``) without ``set_retention``.
+        switchable domains without an isolating ``set_isolation``, and
+        switchable domains that retain state (Retention not ``none``) without
+        ``set_retention``.
     """
     created = _created(text)
     repeated = [name for name in dict.fromkeys(created) if created.count(name) > 1]
@@ -257,6 +283,7 @@ def upf_problems(rel: str, text: str, intent: str | None) -> tuple[Problem, ...]
         for name in _DOMAIN_OPT.findall(line)
         if name not in created
     ]
+    found += _unscoped_no_isolation(rel, text)
     rows = all_rows(find_tables(intent or "", DOMAIN_HEADER))
     if not rows:
         return tuple(found)
