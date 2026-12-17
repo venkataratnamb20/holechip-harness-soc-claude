@@ -185,6 +185,7 @@ def _save(
     final_url: str,
     content_type: str,
     stem: str,
+    local: str = "",
 ) -> int:
     """Store a source, update the manifest and report it with its citation."""
     folder = _folder(args, io)
@@ -201,6 +202,7 @@ def _save(
         retrieved=args.date or io.now()[:10],
         title=args.title,
         content_type=content_type,
+        local=local,
     )
     # The access date is today's; the document's own date survives a re-fetch.
     previous = next((item for item in entries if item.name == name), None)
@@ -272,7 +274,15 @@ def cmd_add(args: argparse.Namespace, io: Io) -> int:
     data = path.read_bytes()
     extracted = so.extract_text(data, so.kind_of(data, "", path.name), args.engine)
     return _save(
-        args, io, data, extracted, url=args.url, final_url=args.url, content_type="", stem=path.stem
+        args,
+        io,
+        data,
+        extracted,
+        url=args.url,
+        final_url=args.url,
+        content_type="",
+        stem=path.stem,
+        local=path.name,
     )
 
 

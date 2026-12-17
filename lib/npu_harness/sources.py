@@ -4,11 +4,13 @@ Competitor and requirement numbers are only as good as the documents behind
 them, and most of those documents are vendor PDFs. This module gives every
 project one place for them, ``docs/research/sources/``:
 
-* ``<name>.pdf`` (or ``.html``): the file as downloaded, kept with its URL,
-  SHA-256 and access date (``retrieved``) in ``sources.toml``, plus, when
-  known, the document's own date (``published``) and the project stage it was
-  recorded in (``stage``), so :func:`date_notes` can tell a late access from a
-  late publication against that stage's as-of date;
+* ``<name>.pdf`` (or ``.html``, or another extension that matches the
+  content: when the URL's extension disagrees with the bytes, the name follows
+  the bytes, see :func:`content_suffixes`): the file as downloaded, kept with
+  its URL, SHA-256 and access date (``retrieved``) in ``sources.toml``, plus,
+  when known, the document's own date (``published``) and the project stage
+  it was recorded in (``stage``), so :func:`date_notes` can tell a late
+  access from a late publication against that stage's as-of date;
 * ``<name>.txt``: its text, one ``--- page N ---`` block per page, from the
   built-in reader (:mod:`npu_harness.pdftext`) or poppler's ``pdftotext``,
   so any tool can search it and cite the page.
@@ -58,6 +60,22 @@ _HEADER = (
 _TEXT_SUFFIXES = (".txt", ".md", ".csv", ".tsv")
 #: Manifest keys written only when they hold a value (older manifests lack them).
 _OPTIONAL = frozenset({"published", "stage"})
+#: Binary formats by their leading bytes: (offset, magic, extensions, usual one first).
+_MAGIC: tuple[tuple[int, bytes, tuple[str, ...]], ...] = (
+    (0, b"\x1f\x8b", (".gz", ".tgz")),
+    (0, b"PK\x03\x04", (".zip", ".jar", ".whl", ".docx", ".xlsx", ".pptx", ".epub")),
+    (0, b"BZh", (".bz2", ".tbz2")),
+    (0, b"\xfd7zXZ\x00", (".xz", ".txz")),
+    (0, b"7z\xbc\xaf\x27\x1c", (".7z",)),
+    (0, b"\x89PNG\r\n\x1a\n", (".png",)),
+    (0, b"\xff\xd8\xff", (".jpg", ".jpeg")),
+    (0, b"GIF8", (".gif",)),
+    (257, b"ustar", (".tar",)),
+)
+#: Extensions of binary formats: text stored under one of them would be misnamed.
+BINARY_SUFFIXES = frozenset(
+    {".pdf", ".tar", ".bin", ".exe", *(suffix for *_, names in _MAGIC for suffix in names)}
+)
 
 
 class SourceError(Exception):
@@ -316,12 +334,15 @@ def kind_of(data: bytes, content_type: str, url: str) -> str:
     Returns:
         ``pdf``, ``html``, ``text`` or ``other``. Content that is valid UTF-8
         without NUL bytes is ``text`` whatever its suffix (``Configs.scala``,
-        ``nv_small.spec``, ``vta_config.json``).
+        ``nv_small.spec``, ``vta_config.json``); an archive or image (see
+        :func:`content_suffixes`) is ``other`` whatever its type or URL says.
     """
     path = urllib.parse.urlsplit(url).path.lower()
     start = data[:1024].lstrip().lower()
     if b"%PDF" in data[:1024]:
         return "pdf"
+    if content_suffixes(data):
+        return "other"
     if "html" in content_type or start.startswith((b"<!doctype html", b"<html")):
         return "html"
     if path.endswith((".htm", ".html")):
@@ -340,6 +361,26 @@ def _is_utf8_text(data: bytes) -> bool:
     except UnicodeDecodeError:
         return False
     return True
+
+
+def content_suffixes(data: bytes) -> tuple[str, ...]:
+    """Name the binary format that a file's own bytes show.
+
+    Args:
+        data: The file.
+
+    Returns:
+        The extensions of the format (the usual one first) for a gzip, zip,
+        bzip2, xz, 7-Zip, PNG, JPEG, GIF or tar file; ``()`` for text (UTF-8
+        without NUL bytes, even when it starts like one of them) and for bytes
+        of no known format.
+    """
+    if _is_utf8_text(data):
+        return ()
+    return next(
+        (names for offset, magic, names in _MAGIC if data[offset : offset + len(magic)] == magic),
+        (),
+    )
 
 
 # ------------------------------------------------------------------ text
@@ -506,16 +547,35 @@ def read_pages(text: str) -> list[str]:
 # ------------------------------------------------------------------ storing and using sources
 
 
-def _suffix(kind: str, url: str) -> str:
-    """The file extension for stored content."""
+def _extension(path: str) -> str:
+    """The lower-case extension of a path when it is plain (``.`` and 1-8 letters or digits)."""
+    suffix = posixpath.splitext(path)[1].lower()
+    return suffix if re.fullmatch(r"\.[a-z0-9]{1,8}", suffix) else ""
+
+
+def _suffix(kind: str, url: str, data: bytes = b"", local: str = "") -> str:
+    """The file extension for stored content.
+
+    The URL's extension is kept while it agrees with the content. A binary
+    format the bytes show (:func:`content_suffixes`) takes the URL's or the
+    saved file's extension when it is one of the format's, else the format's
+    usual one. Text under an archive or binary extension takes the saved
+    file's own extension (``add``), else ``.source.txt`` (``<name>.txt`` is the
+    extracted text).
+    """
     if kind == "pdf":
         return ".pdf"
     if kind == "html":
         return ".html"
-    suffix = posixpath.splitext(urllib.parse.urlsplit(url).path)[1].lower()
-    if kind == "text" and suffix in ("", ".txt"):
-        return ".source.txt"
-    return suffix if re.fullmatch(r"\.[a-z0-9]{1,8}", suffix) else ".bin"
+    given, own = _extension(urllib.parse.urlsplit(url).path), _extension(local)
+    family = content_suffixes(data)
+    if family:
+        return next((suffix for suffix in (given, own) if suffix in family), family[0])
+    if kind == "text":
+        if given in BINARY_SUFFIXES:
+            given = own if own not in BINARY_SUFFIXES else ""
+        return given if given not in ("", ".txt") else ".source.txt"
+    return given or ".bin"
 
 
 def store(
@@ -529,6 +589,7 @@ def store(
     final_url: str = "",
     title: str = "",
     content_type: str = "",
+    local: str = "",
 ) -> Entry:
     """Write a source and its text into ``folder`` and describe it.
 
@@ -542,13 +603,15 @@ def store(
         final_url: The URL after redirects.
         title: A human title.
         content_type: The HTTP Content-Type.
+        local: The name of the file the user saved (``add``); its extension
+            is used when the URL's extension disagrees with the content.
 
     Returns:
         The manifest entry.
     """
     folder.mkdir(parents=True, exist_ok=True)
     kinds = {"builtin": "pdf", "pdftotext": "pdf", "html": "html", "text": "text"}
-    file = name + _suffix(kinds.get(extracted.engine, "other"), url)
+    file = name + _suffix(kinds.get(extracted.engine, "other"), url, data, local)
     (folder / file).write_bytes(data)
     text = ""
     if extracted.pages:
