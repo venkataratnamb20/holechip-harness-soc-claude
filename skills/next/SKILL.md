@@ -49,7 +49,11 @@ A short answer in chat: the recommended command, why, and what it will produce. 
    | G3 checks green, G3 open | `/npu:gate G3` (default `auto`: you answer the human items, including the survey, candidate and selection items; the pass freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**`) or `--mode review` |
    | G3 passed, `npu-gate check G4` red | `/npu:uarch` (S5: `microarch-spec.md`, `register-map.md` with `rtl/regs/*.rdl` from `skills/register-map/scripts/regmap.py`, `clock-reset.md`, `power-intent.md` with `constraints/upf/top.upf` from `skills/low-power-upf/scripts/upf_draft.py`, `block-budget.md`, `verification-plan.md`, `dft-plan.md`, `pd-plan.md` under `docs/architecture-and-plan/micro-architecture/`); if only the register map or the UPF is red, name the script's `--check` output and the rtl-designer |
    | G4 checks green, G4 open | `/npu:gate G4` (the pass freezes `docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/**`) or `--mode review` |
-   | G4 passed | Main stage 2 is complete; main stage 3 (`/npu:rtl`) is not built yet (Phase 3+). Meanwhile: `/npu:status --write`, `/npu:risk review`, `/npu:review <file>`, `/npu:arch-research <topic>` for a research note |
+   | G4 passed, S6 not begun, or S6 begun and a G5 check of S6 red (`rtl_plan_valid`, `ip_valid`, `lint_clean`, `waivers_valid`, `cdc_reviewed`, `sdc_valid`, `registers_implemented`, `tile_valid`, `synth_fits`) | `/npu:rtl` (S6: `npu-eda doctor`, the Tiny Tapeout tile for an open-shuttle pilot, register RTL from `regmap.py --emit-sv`, the RTL of every judged block, IP, crossings and `cdc-review.md`, the SDC, lint to zero unwaived findings, the S6 tests, quick synthesis and the tile fit, sign-offs); name the failing checks and their owners |
+   | S6 begun, `tests_pass` or `golden_compared` red | `/npu:verify` (S7 starts with the RTL: cocotb benches, bit-exact comparison with the golden vectors, the Test table; `--formal` for the plan's formal rows) |
+   | S6 begun, `dft_rules_clean` or `dft_implemented` red | `/npu:dft` (S8: scan-ready RTL with `npu-eda dftcheck`, test mode and access, `dft-implementation.md`) |
+   | `npu-gate check G5` green, G5 open | `/npu:gate G5` (the pass freezes `rtl/**`, `pilot/tt/src/**`, `pilot/tt/info.yaml`, `pilot/tt/docs/**`, `constraints/sdc/**`, `eda/config.toml` and `docs/design/**` except `waivers.md`) or `--mode review` |
+   | G5 passed | Main stage 3 RTL is frozen; S7 continues: `/npu:verify` for the remaining verification-plan rows, which close at G6 (main stage 5, not built yet); main stage 4 (`/npu:synth` and the back end) is not built yet. Meanwhile: `/npu:status --write`, `/npu:risk review`, `/npu:review <file>` |
 
    Run `npu-gate check` for the gate in question if the context block does not already show its result.
 
@@ -63,15 +67,18 @@ npu-state context
 npu-gate check G1 --partial S1
 npu-gate check G3
 npu-gate check G4
+npu-gate check G5
 ```
 
 ## Pitfalls
 
 - Recommend exactly one next command; list alternatives only if the user asked.
 - Do not send the user to `/npu:uarch` before G3 passes: S5 builds on the architecture G3 freezes.
+- Do not send the user to `/npu:rtl` before G4 passes, or to `/npu:verify` or `/npu:dft` before S6 has begun; `/npu:verify` and `/npu:dft` may run while `/npu:rtl` is still active (S6, S7 and S8 overlap).
 - Never suggest editing frozen files directly; suggest asking for an ECO (`npu-state eco open --paths ... --reason ...`, run only with the user's approval).
 
 ## References
 
 - Phase 1 interface contract (§6 gates, §10 commands): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase1-contract.md`
 - Phase 2 interface contract (S4 and S5, G3 and G4): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md`
+- Phase 3 interface contract (S6 to S8, G5): `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md`

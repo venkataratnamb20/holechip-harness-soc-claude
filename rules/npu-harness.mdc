@@ -19,7 +19,7 @@ The skills were written for Claude Code. Read their notation like this:
 
 ## CLIs
 
-`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf` and `npu-lint` must be on PATH. If they are not, install them with `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`, or run them as `python3 <plugin root>/scripts/cli/<name>`.
+`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf` and `npu-lint` must be on PATH, and `npu-eda` for main stage 3 (it also needs the open EDA tools: run `npu-eda doctor`). If they are not, install them with `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`, or run them as `python3 <plugin root>/scripts/cli/<name>`.
 
 ## Never
 
@@ -27,11 +27,13 @@ The skills were written for Claude Code. Read their notation like this:
 - Never edit a frozen path (listed by `npu-state show`) unless an open ECO covers it. An ECO needs the user's approval: `npu-state eco open --paths … --reason …`.
 - Never record a gate decision (`npu-gate record`), open or close an ECO, run `npu-state set` or `npu-state init --force`, or record or clear a stage's as-of date (`npu-state as-of STAGE DATE`, `--clear`, `begin --as-of`) without the user's explicit approval in this conversation.
 - Never weaken a check or a gate configuration to make a gate pass; fix the documents.
+- Never silence a lint, synthesis or DFT finding inside the RTL (`verilator lint_off` comments); propose a waiver in `docs/design/waivers.md` instead. Only `Approved` waivers count, and the approver is never the owner.
 
 ## Always
 
 - Every number in a product-research or architecture-and-plan document carries an `[S#]` source or `[A#]` assumption tag, or cites the trace row or the `RUN-` record that does. Check with `npu-trace evidence`, and with `npu-perf check` that every cited run is still fresh.
 - Run `npu-trace validate` after editing a product-research or architecture-and-plan document, `npu-lint <file>` after writing UPF, SystemRDL, HDL, golden-model Python or `perf/*.toml` (Codex and Cursor run it as a hook), and `npu-gate check G<n>` before asking for a gate decision.
 - Main stage 2 is research-led: `/npu:arch` (S4) surveys the state of the art into `sota-survey.md`, scores at least three candidate architectures against the frozen `REQ-` IDs in `architecture-selection.md`, then proves the selected design point (Selected `Yes`; a shuttle or FPGA pilot's point is `Pilot`) with `npu-perf` runs, the golden model and the architecture spec; a `Must` `REQ-PERF-` verified by Analysis or Simulation needs a KPI, Numerics or ISA row, and every testable `Must` requirement (verified by Test, Simulation, Demonstration or Inspection) needs a VP row at G4; `/npu:uarch` (S5) writes the micro-architecture. Numbers from `npu-perf` cite their `RUN-` ID; edit `perf/*.toml` or `model/` and the runs go stale until you re-run them. G3 freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**`; G4 freezes `docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/**`.
+- Main stage 3 is design on open tools: `/npu:rtl` (S6, needs G4) writes the RTL from the frozen micro-architecture, with the Tiny Tapeout tile in `pilot/tt/` for an open-shuttle pilot (`npu-eda tt init`); `/npu:verify` (S7, starts beside S6) tests it with cocotb bit-exactly against the golden vectors named by their literal `model/vectors/` paths, and with SymbiYosys where the plan asks for formal; `/npu:dft` (S8) makes it scan-ready. Run `npu-eda lint` after every RTL change; every `npu-eda` run writes `eda/runs/RUN-*.json`, and numbers from it cite that run (`npu-eda check` shows stale ones). Documents under `docs/design/` and `docs/verification/` have IDs `<PREFIX>-DE-<FILE>` and `<PREFIX>-VE-<FILE>`. G5 freezes `rtl/**`, `pilot/tt/src/**`, `pilot/tt/info.yaml`, `pilot/tt/docs/**`, `constraints/sdc/**`, `eda/config.toml` and `docs/design/**` except `waivers.md`; tests, formal jobs and `docs/verification/**` stay open to G6.
 - Download datasheets and references with the plugin's `sources` MCP tools (`fetch`, `add`, `read`, `find`, `list`, `check`; pass `project_dir`, the project root) or with `npu-source fetch` (they go to `docs/research/sources/`), read PDFs with the `read` and `find` tools or `npu-source text` and `npu-source find`, and cite the page. Never install software to read a PDF.
 - Version documents as the gate skill says: `npu-gate approve-docs G<n>`, a path-limited `git commit`, then `npu-gate record`.
