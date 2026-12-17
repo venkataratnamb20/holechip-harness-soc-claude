@@ -189,18 +189,49 @@ Common rules of Phase 1 §7 apply (`--project-dir`, `--json`, exit 0 ok / 1 find
 
 | Name | Model | Preloaded skills | Role |
 | --- | --- | --- | --- |
-| `rtl-designer` (extended) | sonnet | sv-rtl-coding-standards, rtl-lint, cdc-implementation, sdc-constraints, ip-integration, tiny-tapeout-tile, waiver-management | S6 lead: RTL, tile, lint, CDC, SDC |
-| `dv-engineer` (extended) | sonnet | cocotb-testbench, bit-exact-compare, regression-triage, verification-plan | S7: cocotb tests, golden compare, regressions |
-| `formal-engineer` (new) | sonnet | formal-sva | S7 formal: SVA properties, SymbiYosys runs |
-| `dft-engineer` (extended) | sonnet | dft-implementation, dft-architecture | S8: scan-ready RTL, test access, DFT rules |
-| `security-architect` (new) | opus | security review of debug lock, key storage, test-mode lockout | Reviews S6 RTL and the DFT access against the security requirements; advisory at G5 |
-| `physical-design-engineer` (extended) | sonnet | synthesis-check | Quick synthesis and tile fit in S6 |
-| `compiler-engineer` (extended) | sonnet | register-map | Register RTL and C headers from the register map |
+| `rtl-designer` (extended) | sonnet | sv-rtl-coding-standards, rtl-lint, cdc-implementation, sdc-constraints, ip-integration, tiny-tapeout-tile, waiver-management | S6 lead: RTL, tile, lint, CDC, SDC; owns rtl-design.md, cdc-review.md, tile-integration.md and waivers.md |
+| `dv-engineer` (extended) | sonnet | cocotb-testbench, bit-exact-compare, regression-triage, verification-plan | S7: cocotb tests, golden compare, regressions; owns verification-status.md |
+| `formal-engineer` (new) | sonnet | formal-sva | S7 formal: SVA properties, SymbiYosys runs; adds `formal` Test rows; never changes RTL |
+| `dft-engineer` (extended) | sonnet | dft-implementation, dft-architecture | S8: scan-ready RTL, test access, DFT rules; owns dft-implementation.md |
+| `security-architect` (new) | opus | dft-implementation, register-map, risk-register, decision-record | Reviews S6 RTL and the S8 test access against the `REQ-SEC-` and `REQ-DBG-` requirements (debug lock, key storage, test-mode lockout); advisory at G5: a Sign-off row whose Note starts `advisory:` in rtl-design.md (Scope `rtl`) and dft-implementation.md (Scope `dft-implementation`) |
+| `physical-design-engineer` (extended) | sonnet | synthesis-check | Quick synthesis and tile fit in S6 (and the test logic's area in S8) |
+| `compiler-engineer` (extended) | sonnet | register-map | Register RTL from the register map (`regmap.py --emit-sv`); C headers from the same SystemRDL |
+| `chief-architect` (extended) | opus | waiver-management | Accountable for S6: Sign-off of rtl-design.md covering `rtl` (with `ip`, `waivers`), approver of design waivers, decides `Deferred` modules and whether a security finding blocks G5 |
 | `gate-reviewer` (extended) | sonnet | gate-review | G5 checklist |
+
+Extended agents keep the preloaded skills of the earlier phases and add the ones listed (the rtl-designer, for example, keeps its five S5 skills). `npu_harness.layout.AGENTS` gains `formal-engineer` and `security-architect`, so they may own documents and sign Sign-off rows.
 
 ## 9. Skills
 
 Command skills: `rtl` (`/npu:rtl [block|top]`), `verify` (`/npu:verify [block|top] [--formal]`), `dft` (`/npu:dft`). Capability skills: `tiny-tapeout-tile`, `sv-rtl-coding-standards`, `rtl-lint`, `waiver-management`, `ip-integration`, `cdc-implementation`, `sdc-constraints`, `cocotb-testbench`, `bit-exact-compare`, `formal-sva`, `synthesis-check`, `dft-implementation`, `regression-triage`, `fpga-prototyping`. Updated: `eda-env-doctor` (OSS CAD Suite, `npu-eda doctor`), `register-map` (`--emit-sv`), `gate-review` (G5 checklist), `next`, `stage`, `status`, `harness-setup` (stage-3 instructions in the project CLAUDE.md and AGENTS.md templates).
+
+Capability skills follow Phase 1 §9 like the Phase 2 ones; a document template has the control table with the `DE` or `VE` document ID, the exact §4 headers, `EXAMPLE` markers on sample rows and a revision history. The HDL, cocotb and SymbiYosys templates are tested with the real tools (lint with `verilator -Wall`, compile with Icarus, synthesize with Yosys, simulate with cocotb, prove with SymbiYosys).
+
+| Skill | Stage | Writes | Template |
+| --- | --- | --- | --- |
+| `sv-rtl-coding-standards` | S6 | RTL under `rtl/` and `pilot/tt/src/`, rtl-design.md (Module, IP, Sign-off) | yes (rtl-design.md, `mac_lane.v`; tested language subset in references) |
+| `rtl-lint` | S6 | `lint` runs; fixes, or Proposed waivers | — (Verilator warning reference) |
+| `waiver-management` | S6–S12 | waivers.md | yes |
+| `ip-integration` | S6 | IP table of rtl-design.md | — (AXI4-Lite, APB, SPI, Wishbone checklists; open IP sources) |
+| `cdc-implementation` | S6 | synchronizer RTL, cdc-review.md | yes (cdc-review.md; 2-flop, reset, pulse, handshake and async-FIFO synchronizers) |
+| `sdc-constraints` | S6–S11 | `constraints/sdc/<target>.sdc` | yes (`pilot.sdc`) |
+| `cocotb-testbench` | S6–S7 | `tb/<block>/`, `pilot/tt/test/`, verification-status.md (Test, Sign-off) | yes (verification-status.md, `Makefile`, `test_mac_lane.py`) |
+| `bit-exact-compare` | S6–S7, S9, S14 | golden comparisons in the benches, the first-divergence report | — (report format) |
+| `formal-sva` | S7 | `formal/<name>.sby`, `formal/<name>_formal.sv`, `formal` Test rows | yes (`mac_lane.sby`, `mac_lane_formal.sv`) |
+| `synthesis-check` | S6, S8 | `synth` runs and the tile fit in rtl-design.md | — (reading Yosys results) |
+| `dft-implementation` | S8 | test-access RTL, dft-implementation.md | yes |
+| `regression-triage` | S6–S7 | bug notes in verification-status.md | — (waveforms) |
+| `fpga-prototyping` | S6–S7 (optional), S13 | FPGA builds outside the repository, board constraints | — (iCE40 and ECP5 flows) |
+
+Conventions the skills teach, which the checks and CLIs of the other components must accept:
+
+- **Sign-off scopes by document.** rtl-design.md: `rtl-designer` and `chief-architect` rows covering `rtl` (required by `rtl_plan_valid`); `ip`, `sdc` and `waivers` record those reviews in the same table; tile-integration.md: `tile`; cdc-review.md: `cdc`; dft-implementation.md: `dft-implementation`; verification-status.md: `tests`. waivers.md has no Sign-off table (each row has its approver).
+- **Vector files by literal path.** A cocotb test names each golden vector file as one string literal holding the project-relative path (`"model/vectors/gemm_i8.jsonl"`) and finds it upward from the test file, so the same test runs in the project and in a CI copy of `pilot/tt/` at the workspace root; `npu-eda sim` records the literals it finds in the tests it ran as `results.vectors` and as run inputs.
+- **IP licence waivers.** An `ip` waiver has Rule the IP's `IP-NNN` and Location the IP's files; the IP row's Note names the `WAIV-NNN`.
+- **SDC comments.** An exception ends its Tcl command with `;` before the comment (`set_false_path -from [get_ports rst_n] ;# reason: ...`), because Tcl reads `#` as a comment only where a command may start; `sdc_valid` and hook 14 read the comment on the same line, after the `;`.
+- **The tile's top file.** Verilator `-Wall` reports `DECLFILENAME` for the template's `src/project.v` holding `tt_um_<name>`; the skills rename it to `src/tt_um_<name>.v` (with `info.yaml` `source_files` and `test/Makefile` `PROJECT_SOURCES`).
+- **Register RTL of a tile.** For an open-shuttle pilot, `regmap.py --emit-sv --out pilot/tt/src` puts the register blocks where the tile builds them; `registers_implemented` and `--check --emit-sv` look for them in the target's sources.
+- **Formal evidence.** No run kind records SymbiYosys results; a `formal` Test row is `Pass` when every task of its job ended `DONE (PASS, rc=0)` on the current RTL, and the `DONE` lines with their date are written in verification-status.md.
 
 ## 10. MCP server `eda`
 
