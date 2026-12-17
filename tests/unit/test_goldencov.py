@@ -1,0 +1,151 @@
+"""Tests for golden-model coverage at production sizes (npu_harness.goldencov, contract §5.5)."""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from npu_harness import goldencov as gc
+from npu_harness import perfinputs as pi
+from tests.unit.test_perfmodel import ENCODER, OPS, TINY
+
+
+@pytest.mark.parametrize(
+    ("op", "function", "expected"),
+    [
+        ("softmax", "npu_golden.softmax.softmax_i8", "softmax"),
+        ("softmax (long rows)", "npu_golden.softmax.softmax_i8_u16", "softmax"),
+        ("attention scores", "", "softmax"),
+        ("x", "pkg.attn.attn_row_u16", "softmax"),
+        ("GEMM", "npu_golden.gemm.gemm_i8", "gemm"),
+        ("GEMM (W4A8, group 32)", "npu_golden.gemm.gemm_w4a8_grouped", "gemm"),
+        ("MatMul", "", "gemm"),
+        ("Linear", "", "gemm"),
+        ("FFN", "npu_golden.ffn.ffn_i8", "gemm"),
+        ("RMSNorm", "npu_golden.norm.rmsnorm_i8", "norm"),
+        ("LayerNorm", "npu_golden.norm.layernorm_i8", "norm"),
+        ("layer norm", "", "norm"),
+        ("RoPE", "npu_golden.rope.rope_i8", "rope"),
+        ("rotary embedding", "", "rope"),
+        ("GELU", "npu_golden.activation.gelu_i8", None),
+        ("requantize", "npu_golden.gemm.requantize", None),
+        ("AES-128 encrypt", "npu_golden.aes.aes_encrypt", None),
+        ("conv2d", "npu_golden.conv.conv2d_i8", None),
+    ],
+)
+def test_op_class(op, function, expected):
+    assert gc.op_class(op, function) == expected
+
+
+@pytest.mark.parametrize(
+    ("op", "function", "expected"),
+    [
+        ("softmax", "npu_golden.softmax.softmax_i8", True),
+        ("softmax (long rows)", "npu_golden.softmax.softmax_i8_u16", True),
+        ("sparsemax", "", True),
+        ("log-softmax", "npu_golden.softmax.log_softmax_i8", False),
+        ("attention", "npu_golden.attention.attention_i8", False),
+        ("GEMM", "npu_golden.gemm.gemm_i8", False),
+    ],
+)
+def test_is_probability(op, function, expected):
+    assert gc.is_probability(op, function) is expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (3, 0),
+        ("3243f6a8885a308d", 0),
+        ([], 0),
+        ([1, 2, 3], 3),
+        ({"a": [[1] * 13], "b": [[1, 2, 3, 4]] * 13}, 13),
+        ({"logits": [0] * 4096, "frac_bits": 3}, 4096),
+        ({"x": {"y": [[0] * 5, [0] * 70]}}, 70),
+        (None, 0),
+    ],
+)
+def test_max_dim(value, expected):
+    assert gc.max_dim(value) == expected
+
+
+_json = st.recursive(
+    st.none() | st.booleans() | st.integers() | st.text(max_size=4),
+    lambda inner: st.lists(inner, max_size=6) | st.dictionaries(st.text(max_size=3), inner),
+    max_leaves=20,
+)
+
+
+@given(value=_json, extra=_json)
+def test_max_dim_is_monotonic(value, extra):
+    """Wrapping or growing a list never lowers the largest dimension."""
+    assert gc.max_dim([value]) >= max(1, gc.max_dim(value))
+    if isinstance(value, list):
+        assert gc.max_dim([*value, extra]) >= gc.max_dim(value)
+        assert gc.max_dim(value) >= len(value)
+    assert gc.max_dim({"in": value, "more": extra}) == max(gc.max_dim(value), gc.max_dim(extra))
+
+
+def test_production_dims_from_the_workloads():
+    # TINY: decoder, hidden 4, ffn 8, head_dim 2, context 3 + 2; ENCODER: seq_in 3.
+    assert gc.production_dims(pi.Model((TINY, ENCODER))) == {
+        "softmax": 5,
+        "gemm": 8,
+        "norm": 4,
+        "rope": 2,
+    }
+    wide = dataclasses.replace(ENCODER, hidden=16, heads=2, head_dim=8, seq_in=40)
+    assert gc.production_dims(pi.Model((TINY, wide))) == {
+        "softmax": 40,
+        "gemm": 16,
+        "norm": 16,
+        "rope": 8,
+    }
+    assert gc.production_dims(pi.Model((OPS,))) == {}
+
+
+FUNCTIONS = [
+    {"op": "softmax", "function": "npu_golden.softmax.softmax_i8", "max_dim": 32},
+    {
+        "op": "softmax (long rows)",
+        "function": "npu_golden.softmax.softmax_i8_u16",
+        "max_dim": 4096,
+        "sum_error": 0.0,
+        "sum_tolerance": 0.1,
+    },
+    {"op": "GEMM", "function": "npu_golden.gemm.gemm_i8", "max_dim": 16},
+    {"op": "GEMM", "function": "npu_golden.gemm.gemm_w4a8"},
+    {"op": "RMSNorm", "function": "npu_golden.norm.rmsnorm_i8", "max_dim": 4096},
+    {"op": "GELU", "function": "npu_golden.activation.gelu_i8", "max_dim": 256},
+]
+
+
+def test_size_gaps_are_per_op_class():
+    dims = {"softmax": 4096, "gemm": 8192, "norm": 3072, "rope": 128}
+    assert gc.size_gaps(FUNCTIONS, dims) == (
+        gc.SizeGap("gemm", 8192, 16, ("npu_golden.gemm.gemm_i8", "npu_golden.gemm.gemm_w4a8")),
+    )
+    # No RoPE function: no size gap (whether one is needed is the ISA's question).
+    assert gc.size_gaps(FUNCTIONS, {"softmax": 8192}) == (
+        gc.SizeGap(
+            "softmax",
+            8192,
+            4096,
+            ("npu_golden.softmax.softmax_i8", "npu_golden.softmax.softmax_i8_u16"),
+        ),
+    )
+    assert gc.size_gaps(FUNCTIONS, {}) == ()
+    assert gc.size_gaps([], {"gemm": 8}) == ()
+
+
+def test_missing_row_sums():
+    assert gc.missing_row_sums(FUNCTIONS) == ("npu_golden.softmax.softmax_i8",)
+    with_sums = [{**f, "sum_error": 0.0, "sum_tolerance": 1.0} for f in FUNCTIONS]
+    assert gc.missing_row_sums(with_sums) == ()
+
+
+def test_class_labels_cover_every_class():
+    assert set(gc.DIMENSIONS) == set(gc.CLASSES) == {"softmax", "gemm", "norm", "rope"}

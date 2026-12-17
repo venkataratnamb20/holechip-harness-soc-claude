@@ -10,17 +10,27 @@ vectors are the ones it promises. :func:`run_golden`:
    when pytest is importable, else ``unittest discover``;
 2. reads ``model/vectors/manifest.toml``, checks every vector file's SHA-256
    and that each measured ``max_error`` is within its ``bound`` (and, for a
-   row-wise probability output, ``sum_error`` within ``sum_tolerance``);
-3. lists the inputs (every ``model/**/*.py`` outside cache folders, the
-   manifest and the vector files) for the run record.
+   row-wise probability output, ``sum_error`` within ``sum_tolerance``), and
+   records each function's ``max_dim``: the largest list length at any depth
+   of its vectors' ``in`` values;
+3. warns (never fails) when a probability output has no row-sum check, when
+   an operator class's vectors stop short of the production size
+   ``perf/model.toml`` implies (:mod:`npu_harness.goldencov`), and when the
+   project's golden package is older than the plugin's template
+   (:data:`TEMPLATE_VERSION`, ``__template_version__`` in the package);
+4. lists the inputs (every ``model/**/*.py`` outside cache folders, the
+   manifest, the vector files and ``perf/model.toml`` when it was read) for
+   the run record.
 
 Only :func:`subprocess_runner`, :func:`model_files`, :func:`check_vectors`,
-:func:`run_tests` and :func:`run_golden` touch the system.
+:func:`template_version`, :func:`run_tests` and :func:`run_golden` touch the
+system.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -32,12 +42,20 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from npu_harness import integrity
+from npu_harness import goldencov, integrity
 from npu_harness import perfinputs as pi
 
 #: Folders whose files are never inputs (and never frozen evidence).
 CACHE_DIRS = frozenset({"__pycache__", ".pytest_cache", ".hypothesis", ".ruff_cache"})
 METRICS: tuple[str, ...] = ("abs", "rel", "lsb", "ulp")
+#: Version of the plugin's golden-model template
+#: (``skills/python-golden-model/templates/model/npu_golden/__init__.py``,
+#: ``__template_version__``); the skill's "Template versions" section says what
+#: each version changed and how a project migrates.
+TEMPLATE_VERSION = 3
+_TEMPLATE_LINE = re.compile(
+    r"^__template_version__\s*(?::\s*int\s*)?=\s*(\d+)\s*(?:#.*)?$", re.MULTILINE
+)
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _DOTTED = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+$")
@@ -395,10 +413,37 @@ def model_files(model_dir: Path) -> tuple[Path, ...]:
     return tuple(sorted(found))
 
 
+def vector_dims(text: str, rel: str) -> tuple[int, tuple[str, ...]]:
+    """Measure the largest input dimension of a JSON-lines vector file.
+
+    Args:
+        text: The file's text: one ``{"in": …, "out": …}`` object per line.
+        rel: Its project-relative path, for messages.
+
+    Returns:
+        ``(max_dim, problems)``: the largest :func:`npu_harness.goldencov.max_dim`
+        of any line's ``in`` value, and one problem per non-blank line that is
+        not a JSON object with an ``in`` value.
+    """
+    best, problems = 0, []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            record = None
+        if not isinstance(record, dict) or "in" not in record:
+            problems.append(f"{rel} line {number} is not a JSON object with an 'in' value")
+            continue
+        best = max(best, goldencov.max_dim(record["in"]))
+    return best, tuple(problems)
+
+
 def check_vectors(
     project_dir: Path, vectors: Sequence[Vector]
 ) -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
-    """Check each vector file's hash and error bound.
+    """Check each vector file's hash and error bound, and measure its dimension.
 
     Args:
         project_dir: Project root.
@@ -406,16 +451,22 @@ def check_vectors(
 
     Returns:
         ``(functions, problems)``: one JSON entry per vector for the run
-        record, and every missing file, changed file, bound exceeded or
-        row-sum tolerance exceeded.
+        record (with its ``max_dim``, 0 for a missing or changed file), and
+        every missing file, changed file, malformed vector line, bound
+        exceeded or row-sum tolerance exceeded.
     """
     problems: list[str] = []
+    dims: dict[str, int] = {}
     for vector in vectors:
         digest = integrity.file_digest(project_dir / vector.file)
         if digest is None:
             problems.append(f"{vector.file} is missing")
         elif digest != vector.sha256:
             problems.append(f"{vector.file} does not match its manifest sha256")
+        else:
+            text = (project_dir / vector.file).read_text(encoding="utf-8", errors="replace")
+            dims[vector.file], found = vector_dims(text, vector.file)
+            problems += found
         if vector.max_error > vector.bound:
             problems.append(
                 f"{vector.function}: max_error {pi.format_number(vector.max_error)} exceeds "
@@ -439,6 +490,7 @@ def check_vectors(
             "bound": v.bound,
             "metric": v.metric,
             "file": v.file,
+            "max_dim": dims.get(v.file, 0),
             **(
                 {"sum_error": v.sum_error, "sum_tolerance": v.sum_tolerance}
                 if v.sum_error is not None
@@ -448,6 +500,108 @@ def check_vectors(
         for v in vectors
     )
     return functions, tuple(problems)
+
+
+def parse_template_version(text: str) -> int | None:
+    """Read ``__template_version__ = N`` from a package's ``__init__.py`` text.
+
+    Args:
+        text: The file's text.
+
+    Returns:
+        The integer version, or None when the line is absent (a copy made
+        before the marker existed: template version 1 or 2).
+    """
+    match = _TEMPLATE_LINE.search(text)
+    return int(match.group(1)) if match else None
+
+
+def template_version(model_root: Path) -> int | None:
+    """Return the golden-model template version a project's packages declare.
+
+    Args:
+        model_root: The model folder (``model/``).
+
+    Returns:
+        The first ``__template_version__`` found in ``model/*/__init__.py``
+        (sorted; unreadable files skipped), or None.
+    """
+    for init in sorted(model_root.glob("*/__init__.py")):
+        try:
+            found = parse_template_version(init.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if found is not None:
+            return found
+    return None
+
+
+def _template_warning(version: int | None, model_dir: str) -> list[str]:
+    """Warn when the project's golden package is older than the plugin's template."""
+    advice = (
+        "follow the python-golden-model skill's migration notes (Template versions) and "
+        "re-run npu-perf golden"
+    )
+    if version is None:
+        return [
+            f"{model_dir}/ has no __template_version__: it predates golden-model template "
+            f"version {TEMPLATE_VERSION}; {advice}"
+        ]
+    if version < TEMPLATE_VERSION:
+        return [
+            f"{model_dir}/ is golden-model template version {version}, the plugin's is "
+            f"{TEMPLATE_VERSION}: {advice}"
+        ]
+    return []
+
+
+def coverage_warnings(
+    functions: Sequence[Mapping[str, Any]],
+    dims: Mapping[str, int],
+    version: int | None,
+    model_dir: str,
+) -> tuple[str, ...]:
+    """Warn about golden-model coverage that the gate checks cannot see yet.
+
+    Args:
+        functions: The golden run's ``functions`` (with ``max_dim``).
+        dims: Production dimension per operator class
+            (:func:`npu_harness.goldencov.production_dims`; empty: no check).
+        version: The project's ``__template_version__``, or None.
+        model_dir: The model folder, for messages.
+
+    Returns:
+        A warning for an older (or unmarked) template copy, for each
+        probability output without a row-sum check, and for each operator
+        class whose vectors stop short of its production dimension.
+    """
+    by_name = {str(f.get("function")): f for f in functions}
+    sums = [
+        f"{name} ({by_name[name].get('op')}): a probability output without sum_error and "
+        "sum_tolerance in the manifest; add a row-sum check (template version 2)"
+        for name in goldencov.missing_row_sums(functions)
+    ]
+    gaps = [
+        f"{gap.op_class}: no golden vector reaches the production "
+        f"{goldencov.DIMENSIONS[gap.op_class]} {gap.required} that perf/model.toml implies "
+        f"(longest: {gap.reached}; {', '.join(gap.functions)})"
+        for gap in goldencov.size_gaps(functions, dims)
+    ]
+    return tuple(_template_warning(version, model_dir) + sums + gaps)
+
+
+def _production(project_dir: Path, workloads: str | None) -> tuple[dict[str, int], list[str]]:
+    """Production dimensions from the workload file, and why they are missing."""
+    if workloads is None:
+        return {}, []
+    unchecked = "golden vector sizes were not checked against production sizes"
+    if not (project_dir / workloads).is_file():
+        return {}, [f"{workloads} is missing: {unchecked}"]
+    try:
+        model = pi.parse_model(pi.read_toml(project_dir / workloads))
+    except pi.InputError as exc:
+        return {}, [f"{workloads} is invalid ({exc.problems[0]}): {unchecked}"]
+    return goldencov.production_dims(model), []
 
 
 @dataclass(frozen=True)
@@ -460,6 +614,9 @@ class GoldenResult:
         functions: One entry per manifest vector.
         problems: Manifest and vector problems.
         inputs: Project-relative paths the run read.
+        warnings: Coverage warnings (:func:`coverage_warnings`) and why the
+            production sizes could not be checked; never fail the run.
+        template_version: The project's ``__template_version__``, or None.
     """
 
     ok: bool
@@ -467,6 +624,8 @@ class GoldenResult:
     functions: tuple[dict[str, Any], ...]
     problems: tuple[str, ...]
     inputs: tuple[str, ...]
+    warnings: tuple[str, ...] = ()
+    template_version: int | None = None
 
 
 def run_golden(
@@ -476,6 +635,7 @@ def run_golden(
     env: Mapping[str, str] | None = None,
     runner: Runner = subprocess_runner,
     has_pytest: bool | None = None,
+    workloads: str | None = "perf/model.toml",
 ) -> GoldenResult:
     """Run the golden model's tests and check its vectors.
 
@@ -486,6 +646,9 @@ def run_golden(
         env: Environment for the tests (default: none besides the model path).
         runner: Runs the test command (injectable for tests).
         has_pytest: Use pytest; None checks whether it is importable.
+        workloads: The workload file whose transformer sizes the vectors
+            must reach (read, and an input of the run, when it exists); None
+            skips the size check.
 
     Returns:
         The result.
@@ -512,8 +675,18 @@ def run_golden(
     files = [path.relative_to(project_dir).as_posix() for path in model_files(root)]
     files += [manifest] if (project_dir / manifest).is_file() else []
     files += [v.file for v in vectors if (project_dir / v.file).is_file()]
+    dims, notes = _production(project_dir, workloads)
+    files += [workloads] if workloads and (project_dir / workloads).is_file() else []
+    version = template_version(root)
+    warnings = (*notes, *coverage_warnings(functions, dims, version, model_dir))
     return GoldenResult(
-        tests.ok and not problems, tests, functions, problems, tuple(dict.fromkeys(files))
+        tests.ok and not problems,
+        tests,
+        functions,
+        problems,
+        tuple(dict.fromkeys(files)),
+        warnings,
+        version,
     )
 
 
@@ -524,10 +697,13 @@ def results(result: GoldenResult) -> dict[str, Any]:
         result: The golden run.
 
     Returns:
-        ``tests``, ``functions`` and ``problems``.
+        ``tests``, ``functions``, ``problems``, ``warnings`` and the project's
+        ``template_version``.
     """
     return {
         "tests": result.tests.to_dict(),
         "functions": list(result.functions),
         "problems": list(result.problems),
+        "warnings": list(result.warnings),
+        "template_version": result.template_version,
     }
