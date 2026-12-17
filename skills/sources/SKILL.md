@@ -19,13 +19,13 @@ Keep every document the project's numbers rest on in one place, downloaded once 
 - Arguments: `$ARGUMENTS`
   - empty or `plan`: plan and download the key documents for the current stage;
   - `fetch <url> [title]`, `add <file> --url <url> [title]`, `find <regex> [names]`, `read <name or path> [pages]`, `list`, `check`: one operation.
-- `.npu/state.json` (stage, profile, `as_of`), if the project exists.
+- `.npu/state.json` (stage, profile, `as_of` and any per-stage `stage_as_of` date), if the project exists.
 - `docs/product-research/competition/competitors.md`, `docs/product-research/concept/mrd.md`, `docs/product-research/requirements/*.md` and `docs/research/*.md`: the products, standards and documents already cited.
 - `docs/research/sources/sources.toml`, if it exists: what is already in the pack.
 
 ## Outputs
 
-- `docs/research/sources/`: each document as downloaded, its text (`<name>.txt`, a `--- page N ---` line before each page) and `sources.toml` (URL, retrieval date, SHA-256, pages, warnings).
+- `docs/research/sources/`: each document as downloaded, its text (`<name>.txt`, a `--- page N ---` line before each page) and `sources.toml` (URL, access date `retrieved`, the document's own date `published` when given, the project `stage` it was recorded in, SHA-256, pages, warnings).
 - A chat report: downloaded, already present, refused (with each URL), warnings, and the `[S#]` lines to paste into the documents that cite them.
 
 ## Procedure
@@ -44,9 +44,9 @@ Keep every document the project's numbers rest on in one place, downloaded once 
    - S3: the standards the requirements cite (interfaces, power states, safety).
 
    Prefer the vendor's own PDF; find its URL with a web search when the table has only a product page. Show the plan before downloading more than ten documents.
-5. **Download.** `fetch` each with a title such as `"<Vendor> <Part> datasheet"`. When a site refuses (HTTP 403, a login or cookie page, a time-out), try in order: the direct PDF link on the vendor's product page, a distributor copy of the same document (Mouser, Digi-Key, Farnell; record that URL), a browser tool if the session has one. Otherwise put it on the refused list.
+5. **Download.** `fetch` each with a title such as `"<Vendor> <Part> datasheet"`, and with `--published <date>` (MCP: `published`; `YYYY`, `YYYY-MM` or `YYYY-MM-DD`) when the document states its own date (a datasheet revision date, a paper's publication date): the access date alone cannot show that a document existed by the as-of date. When a site refuses (HTTP 403, a login or cookie page, a time-out), try in order: the direct PDF link on the vendor's product page, a distributor copy of the same document (Mouser, Digi-Key, Farnell; record that URL), a browser tool if the session has one. Otherwise put it on the refused list.
 6. **Read the warnings.** A page with no text layer or with unmapped glyphs (`�`) needs the rendered page before any value from it is quoted (`pdf-reading` skill).
-7. **Check.** Run `check` (or `npu-source check`).
+7. **Check.** Run `check` (or `npu-source check`). Its `note:` lines (never a failure) name sources published after the as-of date of the stage they serve (the stage's `stage_as_of` date, else the project's `as_of`) and sources accessed after it with no publication date. Resolve each: record the document's date with `--published`, or cite a later source only to confirm an earlier fact (Low, with an `[A#]`). When a live project's stage really works as of a later date than the concept date, tell the user that `npu-state as-of <stage> <date>` records it; do not run it for them, and never in an as-of project whose concept date is deliberately in the past.
 8. **Report**: a table of downloaded documents (name, pages, warnings), the refused list with each URL and the line to run after saving it from a browser (`/npu:sources add <file> --url <url>`, or `npu-source add <file> --url <url> --title "<title>"`), and the `[S#]` lines. Remind the user that `sources.toml` is committed and the downloaded files are not.
 
 ## Quality checks
@@ -62,6 +62,7 @@ git check-ignore -q docs/research/sources/x.pdf && echo "downloaded files are ig
 - **A copy whose origin you cannot name.** Every source needs the URL it came from; a distributor copy records the distributor's URL and should match the vendor's revision.
 - **Guessing when a download fails.** A refused document goes on the refused list; values that depend on it stay `n/a` or Low until the user saves it.
 - **Installing PDF tools.** Never install software to read a PDF; `npu-source` and the MCP tools read PDFs with the Python standard library.
+- **Access date taken for a publication date.** `retrieved` is the day the file was fetched; the as-of rule is about the document's own date. Record `--published`, or the note in `check` stays.
 - **Committing vendor files.** Projects made before plugin 0.4.0 need two lines in `.gitignore`: `docs/research/sources/*` and `!docs/research/sources/sources.toml`.
 
 ## References
