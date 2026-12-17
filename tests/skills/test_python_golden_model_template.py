@@ -314,3 +314,30 @@ def test_copied_model_generates_a_contract_manifest(tmp_path):
         assert hashlib.sha256(data).hexdigest() == row["sha256"]
         assert row["max_error"] <= row["bound"]
     assert _caches(root) == []
+
+
+# ---------------------------------------------------------------- no byte code in the plugin tree
+
+
+def test_running_the_template_writes_no_bytecode_into_the_plugin_tree(tmp_path):
+    """Round 2 defect R2-5: the suite leaves no ``__pycache__`` under the template.
+
+    ``/npu:init`` and the golden-model skill copy ``templates/model/`` into a
+    project's ``model/``, which G3 freezes, so a cache written there by the
+    plugin's own tests could travel with it. The suite runs the template both
+    ways: in-process (every file imported again here, as the template, skill
+    and numerics tests do) and in subprocesses that inherit the environment.
+    """
+    templates = MODEL.parent
+    for index, path in enumerate(sorted(MODEL.rglob("*.py"))):
+        _load(f"npu_golden_template_bytecode_{index}", path)
+    done = subprocess.run(
+        [sys.executable, "-c", "import npu_golden.vectors, tests.test_vectors"],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(MODEL)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    assert sorted(str(p.relative_to(templates)) for p in templates.rglob("__pycache__")) == []

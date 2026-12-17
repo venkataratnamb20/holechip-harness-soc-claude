@@ -97,6 +97,16 @@ def test_version_4_note_says_how_to_fix_a_write_test_that_rejects_reduction():
     assert "template version stays 4" in four
 
 
+def test_every_copy_instruction_leaves_caches_behind():
+    """Round 2 defect R2-5: the first copy and the migration copies exclude cache folders."""
+    text = SPEC.skill_text
+    assert "shutil.ignore_patterns('__pycache__', '*.pyc', '.pytest_cache', '.hypothesis'" in text
+    notes = text.split("## Template versions", 1)[1]
+    intro = next(line for line in notes.splitlines() if line.strip())
+    assert "copy single `.py` files" in intro and "step-2 command" in intro
+    assert "never `cp -r`" in intro and "`__pycache__`" in intro
+
+
 def test_agent_preloads_the_numerics_skills():
     text = (REPO / "agents" / "ml-numerics-engineer.md").read_text(encoding="utf-8")
     data = chk.s3.frontmatter(text)
