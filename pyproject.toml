@@ -36,7 +36,7 @@ packages = ["npu_harness"]
 line-length = 100
 target-version = "py311"
 src = ["lib", "."]
-extend-exclude = ["evals/runs"]
+extend-exclude = ["evals/runs", "skills/tiny-tapeout-tile/templates"]
 
 [tool.ruff.lint]
 select = [
