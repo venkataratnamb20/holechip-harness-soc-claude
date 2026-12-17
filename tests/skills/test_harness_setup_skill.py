@@ -56,6 +56,37 @@ IGNORED = (
     "pdk/sky130A/libs.ref/x.lib",
     "foundry.nda.pdf",
 )
+#: Stage-3 files a project commits: sources, benches, formal sources and the G5 run records.
+STAGE3_KEPT = (
+    "eda/config.toml",
+    "eda/runs/RUN-0123456789.json",
+    "rtl/gemm/gemm_core.sv",
+    "rtl/regs/gen/ctrl_regs.sv",
+    "pilot/tt/info.yaml",
+    "pilot/tt/src/tt_um_acme_npu.v",
+    "pilot/tt/test/Makefile",
+    "pilot/tt/test/test_gemm.py",
+    "pilot/tt/test/tb.v",
+    "tb/gemm/Makefile",
+    "tb/gemm/test_gemm_core.py",
+    "constraints/sdc/pilot.sdc",
+    "formal/mac_lane.sby",
+    "formal/mac_lane_formal.sv",
+    "formal/props/mac_lane_props.sv",
+    "docs/verification/verification-status.md",
+)
+#: Stage-3 work output (phase 3 contract §6, Snapshot): no gate check reads it.
+STAGE3_IGNORED = (
+    "pilot/tt/test/sim_build/sim.vvp",
+    "tb/gemm/sim_build/Vtop.cpp",
+    "pilot/tt/test/results.xml",
+    "tb/gemm/results.xml",
+    "pilot/tt/test/tb.fst",
+    "tb/gemm/dump.vcd",
+    "formal/mac_lane_prove/logfile.txt",
+    "formal/mac_lane_prove/engine_0/trace.vcd",
+    "formal/mac_lane_cover/src/mac_lane_formal.sv",
+)
 
 
 def _ignored(root: Path, ignore_text: str, paths: tuple[str, ...]) -> set[str]:
@@ -90,6 +121,26 @@ def test_gitignore_appended_after_an_old_unanchored_runs_line_keeps_run_records(
     """A project .gitignore that already ignores ``runs/`` gets the run records back."""
     ignored = _ignored(tmp_path, "runs/\n*.log\n" + GITIGNORE, KEPT)
     assert ignored == set()
+
+
+@needs_git
+def test_gitignore_keeps_stage3_sources_and_ignores_their_work_output(tmp_path):
+    """Simulation and formal output stays out; RTL, benches, formal sources and runs stay in."""
+    paths = STAGE3_KEPT + STAGE3_IGNORED
+    assert _ignored(tmp_path, GITIGNORE, paths) == set(STAGE3_IGNORED)
+
+
+def test_gitignore_names_the_simulation_and_formal_work_output():
+    lines = GITIGNORE.splitlines()
+    block = ("sim_build/", "results.xml", "*.fst", "*.vcd", "formal/*_*/")
+    start = lines.index(block[0])
+    assert tuple(lines[start : start + len(block)]) == block
+    assert all(lines.count(line) == 1 for line in block)
+    index, comments = start, []
+    while index > 0 and lines[index - 1].startswith("#"):
+        index -= 1
+        comments.append(lines[index].lower())
+    assert "simulation and formal work output" in "\n".join(comments)
 
 
 def test_gitignore_anchors_runs_and_says_why():
