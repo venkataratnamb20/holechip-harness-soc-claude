@@ -120,7 +120,7 @@ After the hardening rounds, every example was tested again and reviewed independ
 
 **Tests:** every recorded run reproduces from its inputs, and every check and tool passes on all five projects. The one exception is a run that no document cites any more.
 
-**Reviews:** every reviewed project fails G3 and G4 on judgement items, at a mean of 22.75 of 40. The weakest criteria are golden-model coverage and model fidelity. Every reference, KPI and selection matrix the reviewers re-checked was confirmed.
+**Reviews:** all five projects fail G3 and G4 on judgement items, at a mean of 22.4 of 40. The weakest criteria are golden-model coverage and model fidelity. Every reference, KPI and selection matrix the reviewers re-checked was confirmed.
 
 ## Reproduce
 

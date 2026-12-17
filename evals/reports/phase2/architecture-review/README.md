@@ -12,7 +12,7 @@ The reviewers judged the evidence only, on one rubric (8 criteria, 0–5 each, 4
 
 | Example | G3 checks | G4 checks | Runs reproduce | Rubric (of 40) | G3 review | G4 review |
 | --- | --- | --- | --- | --- | --- | --- |
-| [adas-vision-soc](adas-vision-soc.md) | 17/17 | 14/14 | 10/10 | pending | pending | pending |
+| [adas-vision-soc](adas-vision-soc.md) | 17/17 | 14/14 | 10/10 | 21 | fail | fail |
 | [client-npu-ip](client-npu-ip.md) | 17/17 | 14/14 | 8/8 cited (1 uncited stale) | 20 | fail | fail |
 | [edge-llm-m2](edge-llm-m2.md) | 17/17 | 14/14 | 5/5 | 25 | fail | fail |
 | [secure-iot-mcu](secure-iot-mcu.md) | 17/17 | 14/14 | 4/4 | 23 | fail | fail |
@@ -41,48 +41,56 @@ Run on the committed examples. Every line below passed on all five projects:
 
 ## Rubric
 
-Scores are 0–5 per criterion; the mean covers the four reviews received.
+Scores are 0–5 per criterion.
 
 | Criterion | adas | client | edge | secure | smart | Mean |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 State-of-the-art coverage | — | 3 | 2 | 3 | 3 | 2.75 |
-| 2 Candidate diversity, selection rigour | — | 3 | 3 | 3 | 3 | 3.00 |
-| 3 Specification compliance | — | 3 | 4 | 3 | 3 | 3.25 |
-| 4 Model fidelity | — | 2 | 3 | 2 | 2 | 2.25 |
-| 5 Numerics and golden-model coverage | — | 1 | 2 | 3 | 2 | 2.00 |
-| 6 ISA, programming model, HW/SW partition | — | 3 | 4 | 2 | 3 | 3.00 |
-| 7 Micro-architecture completeness | — | 2 | 3 | 3 | 3 | 2.75 |
-| 8 Verification, DFT and PD plans | — | 3 | 4 | 4 | 4 | 3.75 |
-| **Total (of 40)** | — | **20** | **25** | **23** | **23** | **22.75** |
+| 1 State-of-the-art coverage | 3 | 3 | 2 | 3 | 3 | 2.8 |
+| 2 Candidate diversity, selection rigour | 3 | 3 | 3 | 3 | 3 | 3.0 |
+| 3 Specification compliance | 3 | 3 | 4 | 3 | 3 | 3.2 |
+| 4 Model fidelity | 2 | 2 | 3 | 2 | 2 | 2.2 |
+| 5 Numerics and golden-model coverage | 2 | 1 | 2 | 3 | 2 | 2.0 |
+| 6 ISA, programming model, HW/SW partition | 3 | 3 | 4 | 2 | 3 | 3.0 |
+| 7 Micro-architecture completeness | 2 | 2 | 3 | 3 | 3 | 2.6 |
+| 8 Verification, DFT and PD plans | 3 | 3 | 4 | 4 | 4 | 3.6 |
+| **Total (of 40)** | **21** | **20** | **25** | **23** | **23** | **22.4** |
 
 ## What held up in every review
 
-- **References:** all 23 checked were confirmed against their sources: pinned files, or web pages fetched by the reviewer. The only problems were two confidence ratings that should have been lower and one quoted ratio missing its clock context.
-- **KPIs:** every one re-derived by hand matched its run exactly. That covers decode tokens/s and time to first token for edge-llm-m2, frame rates for smart-camera-soc, latency, energy and crypto timings for secure-iot-mcu, and four KPIs at the production and pilot points for client-npu-ip.
+- **References:** all 28 checked were confirmed against their sources: pinned files, or web pages fetched by the reviewer. The only problems were two confidence ratings that should have been lower, one quoted ratio missing its clock context, one dataflow label (Gemmini supports both stationarities) and one Peak TOPS left as `n/a` although it is published.
+- **KPIs:** every one re-derived by hand matched its run exactly. That covers decode tokens/s and time to first token for edge-llm-m2, frame rates for smart-camera-soc, latency, energy and crypto timings for secure-iot-mcu, four KPIs at the production and pilot points for client-npu-ip, and three KPIs for adas-vision-soc.
 - **Selection matrices:** they recompute. Re-weighting them as the reviewers judged right never changed a decision.
 - **Crypto golden model:** extra standard vectors that the project's own tests do not use all match: FIPS 197 C.3, SP 800-38C Example 2 and a NIST P-256 ECDH vector.
-- **Verification, DFT and PD plans:** the strongest criterion (3.75 of 5).
+- **Verification, DFT and PD plans:** the strongest criterion (3.6 of 5).
 
 ## Why every project fails its gates
 
 The same failures appear in every project.
 
 1. **Golden-model coverage (mean 2.0).**
-   - The four projects copied the golden-model template before the softmax fix. Their UINT8 softmax has no row-length guard and no row-sum check: rows of production length sum to 0 (edge, client) or to as much as 1.56 (smart-camera).
-   - Vectors stop at toy sizes: GEMM K ≤ 16 and softmax rows ≤ 32, against production sizes of 640 to 4,096.
-   - Operators the hardware implements have no golden function: element-wise, pooling, causal mask, SwiGLU gate, first-layer convolution, and the AES CBC/CTR/GCM modes.
-2. **Model fidelity (2.25).**
+   - The four transformer projects copied the golden-model template before the softmax fix. Their UINT8 softmax has no row-length guard and no row-sum check: rows of production length sum to 0 (edge, client) or to as much as 1.56 (smart-camera).
+   - Vectors stop at toy sizes: GEMM K ≤ 16, softmax rows ≤ 32 and 72 convolution terms, against production sizes of 640 to 4,608.
+   - Operators the hardware implements have no golden function: element-wise ADD, CONCAT, ARGMAX, pooling (including padded max pooling), causal mask, SwiGLU gate, first-layer convolution, and the AES CBC/CTR/GCM modes.
+2. **Model fidelity (2.2).**
    - Technology constants are back-derived from the S3 budget, so the area KPI cannot fail, or are borrowed from another node (22FFL FinFET for 22 nm planar).
-   - Utilisation is still the S3 placeholder.
-   - Energy is computed at the core rail while the targets are at the supply.
+   - Utilisation is still the S3 placeholder, or an unvalidated 0.40.
+   - Synthesis area stands in for die area.
+   - Energy is computed at the core rail while the targets are at the supply, and at the typical corner for a worst-case target.
+   - Each phase is costed from its total intensity, which hides memory-bound operators: costed per operator, one adas KPI misses its target (11.83 ms against 11 ms).
    - Power is not evaluated at the worst-case rate.
    - Margins come from design knobs set above the frozen specification: a 1.4 GHz design clock against a frozen 1.25 GHz, or extra MACs on a pure peak-TOPS requirement.
-3. **Survey depth (2.75).** Each survey names every S2 competitor, as G3 now requires. But each also calls disclosed architectures "gaps": Axelera Metis, Qualcomm Hexagon, the TI AM62A NPU and the Silicon Labs EFR32MG24 accelerator.
-4. **Micro-architecture completeness (2.75).**
+3. **Survey depth (2.8).** Each survey names every S2 competitor, as G3 now requires. But each also calls disclosed architectures "gaps": Axelera Metis, Qualcomm Hexagon, the TI AM62A NPU, the Silicon Labs EFR32MG24 accelerator and the Renesas CNN accelerator (presented at ISSCC 2021).
+4. **Micro-architecture completeness (2.6).**
    - Ports lack counterparts and memory control pins.
    - Firmware registers are missing.
    - No sign-off lines are recorded.
-   - Power intent conflicts with the frozen power states: the "Listening" state powers off the core that runs the keyword-spotting front end, a doorbell can't wake the core, and DRAM RESET_n is clamped low in self-refresh.
+   - A weight-stationary array has no accumulator storage for reductions longer than its 64 rows.
+   - Power intent conflicts with the frozen power states:
+     - the "Listening" state powers off the core that runs the keyword-spotting front end;
+     - a doorbell can't wake the core;
+     - DRAM RESET_n is clamped low in self-refresh;
+     - in standby, the safety island's only path to the PMIC watchdog, CAN and the power controller is switched off.
+   - The ASIL B image pipeline, CPUs and interconnect have no safety mechanism.
 5. **KPI honesty.**
    - Some KPI rows are contrived.
    - One pilot KPI below the margin was left out of the table.
@@ -106,10 +114,14 @@ These are defects in the plugin, separate from the projects:
 | 10 | `verification_planned` skips Must requirements verified by Analysis; broad KPI Req cells inflate allocation | Require an analysis-method VP row for them; limit allocation credit to the KPI's own metric |
 | 11 | The engine added result fields without bumping `engine_version` | Bump the engine version whenever results change shape |
 | 12 | `as_of` set at init is ambiguous once later stages fetch sources | Record the access date per source and the stage's as-of date separately |
+| 13 | The engine costs each phase from its total intensity, which hides memory-bound operators | Sum per-operator times, each at its own roof |
+| 14 | Area KPIs compare cell area with die-area requirements; the production die fit is never checked | Say which area a KPI means; check the production die fit against the frozen die area |
+| 15 | The CDC check cannot see crossings between blocks | With port counterparts (item 7), require a CDC row when connected ports in different blocks run on different clocks |
+| 16 | The generated `allocation.md` summary line trips the harness's own evidence checker | Tag the generated line, or skip it in `npu-trace evidence` |
 
 ## Bottom line
 
-The harness reliably forces sourced, reproducible, traceable architecture evidence: every number, reference and selection the reviewers checked was confirmed. But the examples' architectures are MVP-grade, not sign-off-grade (mean 22.75 of 40), and every gate fails on judgement.
+The harness reliably forces sourced, reproducible, traceable architecture evidence: every number, reference and selection the reviewers checked was confirmed. But the examples' architectures are MVP-grade, not sign-off-grade (mean 22.4 of 40), and every gate fails on judgement.
 
 Two changes would lift the scores most:
 - golden-model coverage enforced at production sizes (backlog items 1 and 2);
