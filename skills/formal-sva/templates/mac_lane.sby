@@ -1,0 +1,31 @@
+# formal/mac_lane.sby: SymbiYosys job for mac_lane (template of the npu plugin's formal-sva skill).
+# Run from formal/:  sby -f mac_lane.sby          (all tasks)
+#                    sby -f mac_lane.sby prove    (one task)
+# Each task writes formal/mac_lane_<task>/ with a status file and, on failure, a trace (VCD).
+# Test-table row: | TEST-NNN | formal/mac_lane.sby | VP-NNN | BLK-mac-array | formal | Pass |
+
+[tasks]
+bmc
+prove
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 8
+prove: mode prove
+cover: mode cover
+cover: depth 8
+
+[engines]
+bmc: smtbmc
+prove: abc pdr
+cover: smtbmc
+
+[script]
+read -formal mac_lane.v
+read -formal mac_lane_formal.sv
+prep -top mac_lane_formal
+
+[files]
+../rtl/mac/mac_lane.v
+mac_lane_formal.sv
