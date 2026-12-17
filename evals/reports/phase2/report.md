@@ -120,7 +120,9 @@ After the hardening rounds, every example was tested again and reviewed independ
 
 **Tests:** every recorded run reproduces from its inputs, and every check and tool passes on all five projects. The one exception is a run that no document cites any more.
 
-**Reviews:** all five projects fail G3 and G4 on judgement items, at a mean of 22.4 of 40. The weakest criteria are golden-model coverage and model fidelity. Every reference, KPI and selection matrix the reviewers re-checked was confirmed.
+**Reviews (round 1):** all five projects fail G3 and G4 on judgement items, at a mean of 22.4 of 40.
+
+**Round 2.** Plugin 0.6.0 fixed the round-1 harness defects, and every example was reworked. Five fresh reviewers then raised the mean to 26.8. smart-camera-soc passes G3 with conditions, and edge-llm-m2's G4 pre-review passes with conditions. The remaining common blocker is accuracy evidence for the chosen quantisation, which the harness does not yet ask for. Details are in [architecture-review/round2/README.md](architecture-review/round2/README.md). The weakest criteria are golden-model coverage and model fidelity. Every reference, KPI and selection matrix the reviewers re-checked was confirmed.
 
 ## Reproduce
 

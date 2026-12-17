@@ -2,6 +2,8 @@
 
 16 December 2026 · plugin 0.5.0 · after the hardening rounds of [../report.md](../report.md)
 
+**Round 1.** Round 2, after plugin 0.6.0 and a rework of every example, is in [round2/README.md](round2/README.md): the mean rose from 22.4 to 26.8 of 40.
+
 This evaluation tests and reviews the architecture work of every example: main stage 2, that is S4 architecture and S5 micro-architecture. It has two parts:
 - deterministic tests, which anyone can re-run;
 - an independent review of each project by a fresh agent acting as `gate-reviewer`.

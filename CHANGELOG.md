@@ -55,6 +55,35 @@ Stricter architecture gates. Five independent architecture reviews of the exampl
 - `npu-lint` no longer counts a `-no_isolation` strategy as isolating a switchable domain.
 - The Phase 2 scorer counts Analysis Musts as verified only by their `analysis` VP rows.
 
+### Fixed during the example rework (round 2)
+
+Reworking the five examples on 0.6.0 surfaced more defects, all fixed before release. None of these changes alters a run-result shape or the engine version:
+- **Run citations and IDs:**
+  - Revision-history and control-table rows are history, not citations. This applies to `perf_runs_intact`, `npu-trace validate`, `npu-perf check` and the scorer.
+  - IDs retired in prose (`retired` or `withdrawn` on the same line) are not reported as dangling.
+- **Evidence scope:** `npu-trace evidence --strict` skips frozen files by default and covers `docs/decisions/`.
+- **Gate checks:**
+  - PD-plan items are matched exactly.
+  - A Numerics cell may name ops that contain commas.
+  - Sign-off scopes cover every stage-2 document.
+  - The operating-point rule binds the engine clock, not interface clocks.
+- **Tables:**
+  - Budget leaves may be `off-chip`.
+  - A `configurable` dataflow is accepted.
+  - CDC rows may come from `async` inputs.
+- **Freeze:** `rtl/regs/**` is frozen at G4.
+- **Performance engine:**
+  - Engines may have zero area, and selectors may name a phase (`WL-01:prefill`).
+  - The golden template's test accepts `reduction`, and the tests leave no bytecode in the template.
+  - `pointwise` counts as a convolution.
+  - The engine's known limits are documented (contract §5.3).
+- **`upf_draft.py`:**
+  - PMIC-switched rails (`VDD_CORE (PMIC-switched)`, `VDD_NPU (from VDD_CORE)`) and `--ground`.
+  - `analog:` exceptions and `sram:` retention, which `power_intent_valid` accepts without `set_retention`.
+- **Source pack:**
+  - `npu-source` names stored files by their content.
+  - `--published undated` records a page without a date.
+
 ### Migrating a 0.5.0 project
 
 1. Copy the golden-model template version 4 changes (see the python-golden-model skill).

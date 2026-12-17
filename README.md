@@ -163,7 +163,13 @@ Phase 1 was tested on six open-source designs, four NPUs and two SoCs: NVDLA (nv
 
 Update 1 added five [example projects](examples/README.md), each a minimum viable version of a product class on the market: an edge LLM M.2 module, a client PC NPU IP, an automotive ADAS vision SoC, a secure IoT MCU and a smart-camera SoC. Each was built blind to a market quality bar drawn from real datasheets, then scored by an independent reviewer. All five pass G0–G2 and score 87–94 out of 100. The [example quality report](evals/reports/phase1/examples-quality.md) gives the results and the remaining weaknesses; the defects the examples found fed a second fix round.
 
-Phase 2 (0.5.0) was tested on the five example projects. Fresh agents took each one through S4 and S5 from the skill files alone, and all five pass every G3 and G4 check. Two independent gate reviews then sampled edge-llm-m2 and secure-iot-mcu. They confirmed the references and KPIs they re-checked, but failed both gates on required judgement items: survey depth, golden-model coverage, and incomplete ports and registers. The harness was hardened from those findings, and the examples' gates stay unrecorded until the projects are reworked. The [Phase 2 report](evals/reports/phase2/report.md) has the details.
+Phase 2 was tested on the five example projects. Fresh agents took each one through S4 and S5 from the skill files alone.
+
+Independent architecture reviews of all five (round 1, plugin 0.5.0) then failed every project on judgement items that the automated checks had passed, at a mean of 22.4 of 40. Their 16 harness defects shaped 0.6.0: stricter G3 and G4 checks, a per-operator performance engine, and golden-model coverage at production sizes.
+
+Every example was then reworked, and it passes the 19 G3 and 14 G4 checks. Fresh reviewers (round 2) raised the mean to 26.8 of 40. No project is ready to record G3 yet; the common remaining blocker is accuracy evidence for the chosen quantisation. The examples' gates stay unrecorded.
+
+Details are in the [Phase 2 report](evals/reports/phase2/report.md) and the [round-2 summary](evals/reports/phase2/architecture-review/round2/README.md).
 
 Update 2 (0.4.0) made datasheets readable and citable without installing anything. The built-in PDF reader matches poppler's pdftotext on 18 real datasheets (714 pages) with mean token recall 0.989 and number recall 0.978. The `sources` MCP server passes a session driven by the official MCP Python SDK, including a live download from GitHub. `evals/plugin/` holds a `claude plugin eval` suite for the command and skills. The [PDF and source-pack report](evals/reports/pdf-extraction/report.md) has the details.
 
