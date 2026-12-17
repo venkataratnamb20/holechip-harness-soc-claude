@@ -174,6 +174,9 @@ class State:
             without one uses ``as_of`` (:func:`as_of_for`).
         begun: ``(stage, ISO-8601 time)`` pairs in stage order: when each
             design sub-stage (:data:`DESIGN_STAGES`) was first begun.
+        running: The design-stage commands running together, in the order
+            they were (re)begun; ``active`` is the last of them while it is a
+            design stage. Empty outside main stage 3.
     """
 
     schema_version: int
@@ -198,6 +201,7 @@ class State:
     layout_version: int = 1
     stage_as_of: tuple[tuple[str, str], ...] = ()
     begun: tuple[tuple[str, str], ...] = ()
+    running: tuple[Active, ...] = ()
 
 
 # --------------------------------------------------------------------------
@@ -392,6 +396,8 @@ def state_to_dict(state: State) -> dict[str, Any]:
     """
     stage_dates = {"stage_as_of": dict(state.stage_as_of)} if state.stage_as_of else {}
     begun = {"begun": dict(state.begun)} if state.begun else {}
+    if state.running:
+        begun["running"] = [dataclasses.asdict(run) for run in state.running]
     return {
         "schema_version": state.schema_version,
         "project": state.project,
@@ -457,6 +463,7 @@ def state_from_dict(data: Mapping[str, Any]) -> State:
         data.get("layout_version", 1),
         _in_stage_order(data.get("stage_as_of", {}).items()),
         _in_stage_order(data.get("begun", {}).items()),
+        tuple(Active(**run) for run in data.get("running", [])),
     )
 
 
@@ -712,8 +719,9 @@ def begin(
         forward (never back). Re-running the command that is already active
         resumes it and keeps its start time. Design sub-stages may run
         together (:func:`concurrent`): beginning one while another is active
-        makes it the active (latest begun) command, and ``begun`` keeps the
-        first start of each.
+        adds it to ``running`` and makes it the active (latest begun)
+        command; a design stage already running resumes with its start time;
+        ``begun`` keeps the first start of each.
 
     Raises:
         StateError: For an unknown or unbuilt stage, a closed stage, a
@@ -750,26 +758,53 @@ def begin(
             f"{stage} cannot start before {after} has begun; begin {after} with its command first"
         )
     started = active.started_at if active is not None and not switching else now
+    known = next((r for r in state.running if r.command == command), None)
+    started = known.started_at if known is not None else started
+    running = state.running
     if stage in DESIGN_STAGES:
         begun.setdefault(stage, now)
+        others = tuple(r for r in running if r.stage != stage)
+        running = (*others, Active(stage, command, started))
     return dataclasses.replace(
         state,
         active=Active(stage, command, started),
         stage=later_stage(state.stage, stage),
         begun=_in_stage_order(begun.items()),
+        running=running,
     )
 
 
-def end(state: State) -> State:
-    """Clear the running stage command.
+def end(state: State, stage: str | None = None) -> State:
+    """End a running stage command.
 
     Args:
         state: The state.
+        stage: The sub-stage to end; None ends the one running command.
 
     Returns:
-        The state with ``active`` set to None.
+        Without ``stage``: the state with nothing running. With ``stage``: the
+        state without that command; when it was the active one, the design
+        command (re)begun most recently among those left becomes active.
+
+    Raises:
+        StateError: Without ``stage`` while several design stages run
+            together (the message lists them), or for a ``stage`` that is not
+            running.
     """
-    return dataclasses.replace(state, active=None)
+    if stage is None:
+        if len(state.running) > 1:
+            listed = ", ".join(f"{r.stage} ({r.command})" for r in state.running)
+            raise StateError(
+                f"several design stages are running: {listed}; end one with "
+                f"`npu-state end {state.running[-1].stage}`"
+            )
+        return dataclasses.replace(state, active=None, running=())
+    current = state.active is not None and state.active.stage == stage
+    if not current and all(r.stage != stage for r in state.running):
+        raise StateError(f"{stage} is not running")
+    left = tuple(r for r in state.running if r.stage != stage)
+    active = (left[-1] if left else None) if current else state.active
+    return dataclasses.replace(state, active=active, running=left)
 
 
 def set_stage(state: State, stage: str) -> State:

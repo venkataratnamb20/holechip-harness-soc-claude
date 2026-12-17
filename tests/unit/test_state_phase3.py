@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from npu_harness import gates, schema
@@ -53,11 +55,12 @@ def test_design_commands_may_run_together():
     assert verify.stage == "S7"
     dft = begin(verify, "S8", "/npu:dft", LATER)
     back = begin(dft, "S6", "/npu:rtl", "2026-12-17T12:00:00Z")
-    assert back.active == st.Active("S6", "/npu:rtl", "2026-12-17T12:00:00Z")
-    # The first start of each design stage is kept; the stage never moves back.
+    # A running design stage resumes with its start; the stage never moves back.
+    assert back.active == st.Active("S6", "/npu:rtl", NOW)
     assert back.begun == (("S6", NOW), ("S7", LATER), ("S8", LATER)) and back.stage == "S8"
-    resumed = begin(back, "S6", "/npu:rtl", "2026-12-18T00:00:00Z")
-    assert resumed.active.started_at == "2026-12-17T12:00:00Z"
+    ended = st.end(back, "S6")
+    again = begin(ended, "S6", "/npu:rtl", "2026-12-18T00:00:00Z")
+    assert again.active.started_at == "2026-12-18T00:00:00Z"
 
 
 def test_other_stages_still_refuse_a_second_command():
@@ -101,3 +104,39 @@ def test_feeding_gate_and_stage_built(plugin_root, tmp_path):
     assert gates.judging_gate("S7", defs).id == "G5"
     assert gates.judging_gate("S6", defs).id == "G5"
     assert gates.judging_gate("S9", defs) is None
+
+
+def test_running_design_stages_and_end_by_stage(plugin_root):
+    state = begin(at_stage_three(), "S6", "/npu:rtl")
+    state = begin(state, "S7", "/npu:verify", LATER)
+    assert [r.stage for r in state.running] == ["S6", "S7"]
+    with pytest.raises(StateError, match="several design stages are running: S6 \\(/npu:rtl\\)"):
+        st.end(state)
+    with pytest.raises(StateError, match="S8 is not running"):
+        st.end(state, "S8")
+    left = st.end(state, "S7")
+    assert left.active == st.Active("S6", "/npu:rtl", NOW) and [r.stage for r in left.running] == [
+        "S6"
+    ]
+    other = st.end(state, "S6")
+    assert other.active.stage == "S7" and [r.stage for r in other.running] == ["S7"]
+    assert st.end(left) == dataclasses.replace(left, active=None, running=())
+    data = st.state_to_dict(state)
+    assert [r["stage"] for r in data["running"]] == ["S6", "S7"]
+    assert st.validate_state_data(data, plugin_root) == ()
+    assert st.state_from_dict(data) == state
+    assert "running" not in st.state_to_dict(left.__class__(**{**left.__dict__, "running": ()}))
+
+
+def test_resuming_a_running_design_stage_keeps_its_start():
+    state = begin(at_stage_three(), "S6", "/npu:rtl")
+    state = begin(state, "S8", "/npu:dft", LATER)
+    back = begin(state, "S6", "/npu:rtl", "2026-12-18T00:00:00Z")
+    assert back.active == st.Active("S6", "/npu:rtl", NOW)
+    assert [r.stage for r in back.running] == ["S8", "S6"]
+
+
+def test_end_of_a_non_design_stage():
+    state = st.begin(st.set_stage(at_stage_three(), "S5"), "S5", "/npu:uarch", NOW, ("G3",))
+    assert st.end(state, "S5").active is None and st.end(state).active is None
+    assert st.end(at_stage_three()).active is None

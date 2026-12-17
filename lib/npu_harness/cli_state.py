@@ -11,8 +11,9 @@ Subcommands (contract section 7):
   waived); each change is appended to ``.npu/logs/state-changes.jsonl``
 * ``begin S1 --command /npu:concept [--as-of DATE|today]`` (refused while a
   decided gate's record is missing, invalid or disagrees with the state) and
-  ``end``; the design sub-stages S6 (``/npu:rtl``), S7 (``/npu:verify``) and
-  S8 (``/npu:dft``) may run together, and S7 and S8 need S6 begun
+  ``end [STAGE]``; the design sub-stages S6 (``/npu:rtl``), S7
+  (``/npu:verify``) and S8 (``/npu:dft``) may run together, and S7 and S8
+  need S6 begun; ``end`` without a stage refuses while several run
 * ``as-of [STAGE [DATE|today]] [--clear] [--json]``: show the project's and
   the stages' as-of dates, print the date a stage uses, or record or clear a
   stage's own date (between the project's ``as_of`` and today, refused once
@@ -279,7 +280,10 @@ def build_parser() -> argparse.ArgumentParser:
     as_of.add_argument("--clear", action="store_true", help="drop the stage's own date")
     as_of.add_argument("--json", action="store_true")
 
-    sub.add_parser("end", help="clear the running stage command")
+    end = sub.add_parser("end", help="end the running stage command (or one design stage)")
+    end.add_argument(
+        "stage", nargs="?", type=stage_id, help="the design stage to end when several run"
+    )
 
     amend = sub.add_parser("set", help="amend the concept's decisions while G1 is open")
     _add_decisions(amend, defaults=False)
@@ -366,6 +370,7 @@ def render_show(state: st.State, names: dict[str, str]) -> str:
         if active
         else "Active: none",
         *([f"Design stages begun: {_begun(state)}"] if state.begun else []),
+        *([f"Running together: {_running(state)}"] if len(state.running) > 1 else []),
         "Gates:",
     ]
     for gid, gate in state.gates:
@@ -383,6 +388,11 @@ def render_show(state: st.State, names: dict[str, str]) -> str:
 def _begun(state: st.State) -> str:
     """List the design sub-stages begun and when (``S6 since …, S7 since …``)."""
     return ", ".join(f"{stage} since {when}" for stage, when in state.begun)
+
+
+def _running(state: st.State) -> str:
+    """List the design commands running together (``/npu:rtl (S6), …``)."""
+    return ", ".join(f"{run.command} ({run.stage})" for run in state.running)
 
 
 def _short(text: str) -> str:
@@ -676,14 +686,21 @@ def cmd_as_of(args: argparse.Namespace, io: Io) -> int:
 
 
 def cmd_end(args: argparse.Namespace, io: Io) -> int:
-    """Clear the running stage command and say which one ended."""
+    """End the running stage command (or one design stage) and say what still runs."""
     root, state = _load(args, io)
-    st.write_state(root, st.end(state))
-    active = state.active
-    if active is None:
+    new = st.end(state, args.stage)
+    st.write_state(root, new)
+    ended = next((r for r in state.running if r.stage == args.stage), state.active)
+    if ended is None:
         emit(io, "No stage command was running.")
+    elif new.active is None:
+        emit(io, f"Ended {ended.command} ({ended.stage}). No stage command is running now.")
     else:
-        emit(io, f"Ended {active.command} ({active.stage}). No stage command is running now.")
+        emit(
+            io,
+            f"Ended {ended.command} ({ended.stage}). Still running: {_running(new)}; "
+            f"the Stop hook follows {new.active.stage}.",
+        )
     return 0
 
 

@@ -209,3 +209,21 @@ def test_ci_checks_the_stage3_documents(run_cli, kit):
     assert broken.code == 1
     issues = broken.json()["validation"]["issues"]
     assert any(i["path"] == RTL and i["severity"] == "error" for i in issues)
+
+
+def test_end_one_design_stage_or_all(run_cli, kit):
+    state(run_cli, kit, "begin", "S6", "--command", "/npu:rtl")
+    state(run_cli, kit, "begin", "S8", "--command", "/npu:dft")
+    assert "Running together: /npu:rtl (S6), /npu:dft (S8)" in state(run_cli, kit, "show").out
+    refused = state(run_cli, kit, "end")
+    assert refused.code == 1 and "several design stages are running: S6 (/npu:rtl), S8" in (
+        refused.err
+    )
+    one = state(run_cli, kit, "end", "S8")
+    assert one.code == 0 and one.out == (
+        "Ended /npu:dft (S8). Still running: /npu:rtl (S6); the Stop hook follows S6.\n"
+    )
+    assert state(run_cli, kit, "end", "S7").code == 1
+    last = state(run_cli, kit, "end")
+    assert last.out == "Ended /npu:rtl (S6). No stage command is running now.\n"
+    assert state(run_cli, kit, "end").out == "No stage command was running.\n"
