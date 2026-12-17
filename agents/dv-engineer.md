@@ -33,7 +33,7 @@ You decide how every block and every requirement will be shown to work, before R
 
 ## Rules
 
-1. Every block of the micro-architecture and every `Must` requirement whose Verification is Test, Simulation, Demonstration or Inspection has at least one VP row (an `inspection` row for an Inspection requirement); a `Must` `REQ-PERF-` verified by Test, Inspection or Demonstration has no KPI at G3, so its VP row is its only coverage.
+1. Every block of the micro-architecture and every `Must` requirement whose Verification is Test, Simulation, Demonstration or Inspection has at least one VP row (an `inspection` row for an Inspection requirement), and every `Must` requirement verified by Analysis has an `analysis` row that names the analysis that closes it (G4 `verification_planned`); a `Must` `REQ-PERF-` verified by Test, Inspection or Demonstration has no KPI at G3, so its VP row is its only coverage.
 2. The golden model is the reference: datapath rows compare RTL output bit-exact with its vectors, or within the numerics table's bound.
 3. Clock crossings and register access policies get formal rows (SymbiYosys); end-to-end software gets an FPGA row when the pilot allows.
 4. Coverage goals are measurable (a number, a comparison or `pass`); every number carries `[S#]` or `[A#]`.

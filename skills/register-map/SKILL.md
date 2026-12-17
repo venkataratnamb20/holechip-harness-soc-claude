@@ -27,12 +27,18 @@ The `rtl-designer` writes the file; the `compiler-engineer` reviews it against t
 
 ## Outputs
 
-`docs/architecture-and-plan/micro-architecture/register-map.md` (Document `{{DOC_PREFIX}}-AP-REGISTER-MAP`, Owner `rtl-designer`) with `## 1. Conventions`, `## 2. Registers`, `## 3. Generated files`, `## Sources`, `## Assumptions` and `## Revision history`; and `rtl/regs/<block>.rdl` per block (`BLK-mac-array` becomes `rtl/regs/mac-array.rdl`), generated, never edited by hand.
+`docs/architecture-and-plan/micro-architecture/register-map.md` (Document `{{DOC_PREFIX}}-AP-REGISTER-MAP`, Owner `rtl-designer`) with `## 1. Conventions`, `## 2. Registers`, `## 3. Generated files`, `## 4. Sign-off`, `## Sources`, `## Assumptions` and `## Revision history`; and `rtl/regs/<block>.rdl` per block (`BLK-mac-array` becomes `rtl/regs/mac-array.rdl`), generated, never edited by hand.
 
 Register table (exact header, phase2-contract §4.2):
 
 ```text
 | Block | Register | Offset | Width | Access | Reset | Fields | Description |
+```
+
+Sign-off table (exact header, in `## 4. Sign-off`; Role a subagent, Scope `registers`, Date `YYYY-MM-DD`):
+
+```text
+| Role | Scope | Date | Note |
 ```
 
 | Column | Rule |
@@ -54,7 +60,7 @@ Register table (exact header, phase2-contract §4.2):
 4. **Assign offsets** from `0x00` in each block, aligned to the width, leaving gaps for growth if the block is likely to gain registers.
 5. **Write fields** with their bit ranges; give each field's reset through the register's Reset value. Leave unused bits out (reserved, read as zero).
 6. **Check and generate**: `python3 ${CLAUDE_SKILL_DIR}/scripts/regmap.py --check`, fix every error, then `python3 ${CLAUDE_SKILL_DIR}/scripts/regmap.py` to write `rtl/regs/`. If PeakRDL is installed, `peakrdl regblock rtl/regs/<block>.rdl -o rtl/regs/` and `peakrdl c-header` give the RTL and the header; otherwise S6 runs them.
-7. **Review with the compiler engineer** that every command of `isa.md` can be issued through these registers (every mode, key or table location, ring index and pin or test mode firmware needs), and record the review as a dated sign-off line under `## 2. Registers` (for example "Reviewed for firmware by compiler-engineer, 2026-12-16: no register missing"). G4-H3 fails without it.
+7. **Review with the compiler engineer** that every command of `isa.md` can be issued through these registers (every mode, key or table location, ring index and pin or test mode firmware needs), and record the review as a row of the Sign-off table in `## 4. Sign-off`: Role `compiler-engineer`, Scope `registers`, the date, and a Note of what was checked (for example "every ISA command, mode and ring index has its register"). G4 `regmap_valid` fails without it, and G4-H3 judges the review itself.
 
 ## Quality checks
 
@@ -66,6 +72,7 @@ npu-gate check G4
 ```
 
 - `regmap.py --check` reports 0 errors: blocks, names, alignment, overlaps, widths, access policies, reset widths and fields (G4 `regmap_valid` applies the same rules).
+- The Sign-off table has a dated `compiler-engineer` row with Scope `registers` (G4 `regmap_valid`).
 - Every block that `isa.md` says software programs has registers.
 - The generated `rtl/regs/*.rdl` files are current: rerun the script after every change of the table. `--check` compares the existing `rtl/regs/*.rdl` with what the table would generate and reports `rdl-drift` (a changed, missing or orphaned generated file) as an error.
 - G4's `docs_versioned` passes.

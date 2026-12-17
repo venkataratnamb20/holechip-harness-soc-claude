@@ -44,7 +44,7 @@ The candidates come from `architecture-selection` (built on `sota-survey.md`); `
 | ID | KPI | Req | Workload | Phase | Target | Model | Unit | Margin (%) | Verdict | Run |
 ```
 
-   Each row cites a `kpi` run at the `Yes` point or at the `Pilot` point; every Verdict `Pass`, with Margin at or above the G3 `kpi_margin_pct` (exact `= X` targets excepted); a `prefill` and a `decode` row for a language model. Every `Must` `REQ-PERF-` whose SRS Verification is `Analysis` or `Simulation` is covered by a KPI row here, a Numerics row (`numerics.md`) or an ISA row (`isa.md`); `Test`, `Inspection` and `Demonstration` ones are covered by VP rows at G4.
+   Each row cites a `kpi` run at the `Yes` point or at the `Pilot` point; every Verdict `Pass`, with Margin at or above the G3 `kpi_margin_pct` (exact `= X` targets excepted); a `prefill` and a `decode` row for a language model. Every `Must` `REQ-PERF-` whose SRS Verification is `Analysis` or `Simulation` is covered by a KPI row here, a Numerics row (`numerics.md`) or an ISA row (`isa.md`); `Test`, `Inspection` and `Demonstration` ones are covered by VP rows at G4. The table shows **every** row of each `kpi` run it cites (a row below the margin may not be dropped). A KPI covers or allocates only requirements of the area its unit measures (`tokens/s`, `ms`, `TOPS`: `PERF`; `W`, `mJ/...`, `TOPS/W`: `PWR`; `mm2`: `AREA`; `KB`: `MEM`; `MHz`: `CLK`). An area KPI that cites the requirement of the S3 `Area (production)` root states die area: its unit says `mm2 die`, and the point's area constants include placement (say so in `design-space.md`); the engine's plain `area_mm2` is cell area.
 
 Both documents end with `## Sources`, `## Assumptions` and `## Revision history`.
 
@@ -94,7 +94,7 @@ npu-gate check G3
 
 - `npu-trace evidence` walks the directory's Markdown files; `npu-lint` also takes `perf/arch-pilot.toml` and `perf/kpis-pilot.toml`.
 - G3 `design_space_valid`: at least three points, one `Yes` and at most one `Pilot`, each feasible in its run, numbers equal to the cited run within 1 %.
-- G3 `kpis_met`: each KPI run is at the `Yes` or the `Pilot` point, every row `Pass` with Margin ≥ `kpi_margin_pct` (exact targets within 0.5 %), every `Must` `REQ-PERF-` verified by `Analysis` or `Simulation` covered by a KPI, Numerics or ISA row, prefill and decode rows present for a language model.
+- G3 `kpis_met`: each KPI run is at the `Yes` or the `Pilot` point, every row `Pass` with Margin ≥ `kpi_margin_pct` (exact targets within 0.5 %), every `Must` `REQ-PERF-` verified by `Analysis` or `Simulation` covered by a KPI, Numerics or ISA row, prefill and decode rows present for a language model; every row of each cited `kpi` run shown; the `Yes` point clocked at no more than, and with no more MACs than, the frozen spec-sheet rows (frequency or MAC-count units) whose requirements the ISA's blocks carry (`Pilot` point: the pilot rows): raise the clock or the array only through an ECO on the spec, never to buy margin.
 - `perf_runs_intact`: no cited run is stale; editing `perf/*.toml` after a run needs a rerun and new rows.
 
 ## Pitfalls

@@ -17,7 +17,7 @@ The `rtl-designer` writes both files; the `chief-architect` checks them against 
 
 **Other SoCs:** a microcontroller usually has an always-on domain (RTC, wake logic, retention SRAM), a switchable core domain and an IO domain at the pad voltage; an IP block without power gating has one always-on domain.
 
-**Pilot die.** `power-intent.md` and `constraints/upf/top.upf` describe the production die. A shuttle pilot is a second die: describe its supplies in prose under `## 4. Pilot die` (no second Power-domain table there: every row of that table must be declared in `top.upf`), and, optionally, write `constraints/upf/pilot.upf` (linted, not gated). A pilot without power switches is one always-on domain; draft it by putting its one-row Power-domain table in a working file such as `constraints/upf/pilot-domains.md` and running `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py constraints/upf/pilot-domains.md --out constraints/upf/pilot.upf`.
+**Pilot die.** `power-intent.md` and `constraints/upf/top.upf` describe the production die. A shuttle pilot is a second die: give its domains in a pilot-die table under `## 4. Pilot die`, exact header `| Pilot domain | Supply | Voltage (V) | States | Switchable | Isolation | Retention | Blocks | Req |` (the Power-domain rules; G4 checks its states and blocks but not against `top.upf`), and, optionally, write `constraints/upf/pilot.upf` (linted, not gated). A block may sit in one domain of each table. A pilot without power switches is one always-on domain; draft it by putting its one-row Power-domain table in a working file such as `constraints/upf/pilot-domains.md` and running `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py constraints/upf/pilot-domains.md --out constraints/upf/pilot.upf`.
 
 ## Inputs
 
@@ -45,7 +45,7 @@ Power-domain table (exact header, phase2-contract §4.2):
 | `States` | Names from the Power-state table of `power-states.md` in which the domain is powered, comma-separated |
 | `Switchable` | `Yes` or `No` |
 | `Isolation`, `Retention` | Strategy text; required for a switchable domain (`clamp 0 on outputs`, `state flops in retention cells`, or Retention `none` with the reason and how state is restored) |
-| `Blocks` | `BLK-` IDs; each block in one domain only |
+| `Blocks` | `BLK-` IDs; each block in one domain of the table only, and every sub-block of the block (`microarch-spec.md`) in that same domain: a block whose parts need different domains is split into two blocks |
 | `Req` | `REQ-` IDs or `—` |
 
 ## Procedure
@@ -68,7 +68,9 @@ npu-gate check G4
 ```
 
 - `upf_draft.py --check` reports 0 errors; `constraints/upf/top.upf` was regenerated after the last table change.
-- Every state in States exists in `power-states.md`; every block of the micro-architecture is in exactly one domain (G4 `power_intent_valid`).
+- Every state in States exists in `power-states.md`; every block of the micro-architecture is in exactly one domain per die, and its sub-blocks are in that domain (G4 `power_intent_valid`).
+- Every Partition function of `architecture-spec.md` runs on a block whose domain is powered in each state of its States cell (G4 `power_intent_valid`, G3-H19): a keyword front end, a doorbell decoder or a wake decision must sit in a domain that is on in the low-power state it serves.
+- A `set_isolation ... -no_isolation` exception does not isolate a domain: every switchable domain also needs its default `set_isolation` strategy.
 - Each switchable domain has isolation and retention in the table, a `set_isolation` line with `-domain` in the UPF, and a `set_retention` line unless its Retention is `none`.
 - The voltages' tags are in the prose; G4's `docs_versioned` passes.
 

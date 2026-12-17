@@ -31,6 +31,14 @@
 
 EXAMPLE: `regmap.py` wrote `rtl/regs/ctrl.rdl` and `rtl/regs/mac-array.rdl`; PeakRDL turns them into the register RTL, the C header for the firmware and the register chapter of the reference manual.
 
+## 4. Sign-off
+
+The compiler engineer reviews the map against the ISA and the firmware (G4 `regmap_valid` needs the row).
+
+| Role | Scope | Date | Note |
+| --- | --- | --- | --- |
+| compiler-engineer | registers | 2026-12-16 | EXAMPLE: Every ISA command, mode and ring index has its register |
+
 ## Sources
 
 - [S1] Accellera SystemRDL 2.0 standard, https://www.accellera.org/downloads/standards/systemrdl
