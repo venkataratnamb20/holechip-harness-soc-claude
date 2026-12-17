@@ -140,6 +140,19 @@ def test_cli_out_option_and_errors_write_nothing(tmp_path, capsys):
     assert "Wrote rtl/regs/ctrl.rdl" in capsys.readouterr().out
 
 
+def test_emit_sv_into_the_tile_source_folder_leaves_hand_written_files(tmp_path, capsys):
+    write(tmp_path, "rm.md", ALL)
+    write(tmp_path, "pilot/tt/src/tt_um_acme.v", "module tt_um_acme; endmodule\n")
+    write(tmp_path, "pilot/tt/src/glue.sv", "module glue; endmodule\n")
+    base = ["rm.md", "--project-dir", str(tmp_path), "--emit-sv", "--out", "pilot/tt/src"]
+    assert rm.main(base) == 0
+    assert (tmp_path / "pilot/tt/src/ctrl_regs.sv").is_file()
+    capsys.readouterr()
+    assert rm.main([*base, "--check", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert "pilot/tt/src/glue.sv" in data["compared"] and data["ok"]
+
+
 _ACCESS = st.sampled_from(rm.ACCESS)
 
 

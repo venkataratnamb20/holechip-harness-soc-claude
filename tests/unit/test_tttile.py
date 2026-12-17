@@ -252,6 +252,12 @@ def test_a_pinout_naming_the_port_agrees(port, prefix):
     assert not any("ui[0]" in p for p in tt.pin_problems(pinout, doc))
 
 
+def test_pinout_words_match_ports_with_underscores():
+    doc = PIN_DOC.replace("| step |", "| spi_sclk |")
+    pinout = {**ty.load(INFO)["pinout"], "ui[0]": "SPI SCLK"}
+    assert not any("ui[0]" in p for p in tt.pin_problems(pinout, doc))
+
+
 def test_pinout_table_for_review():
     table = tt.pinout_table({**ty.load(INFO)["pinout"], "uio[3]": "SDA (I2C)"})
     assert table.splitlines()[0] == "| Pin | Port | Block | Direction | Description |"
@@ -317,8 +323,13 @@ def test_init_copies_the_template_never_overwrites_and_adds_the_target(tmp_path)
     assert (root / "pilot/tt/docs/info.md").read_text() == "# mine\n"
     info = ty.load((root / tt.INFO_YAML).read_text())
     assert info["project"]["top_module"] == "tt_um_acme_npu"
-    assert "module tt_um_acme_npu (" in (root / "pilot/tt/src/project.v").read_text()
+    assert info["project"]["source_files"] == ["tt_um_acme_npu.v"]
+    assert not (root / "pilot/tt/src/project.v").exists()
+    assert "module tt_um_acme_npu (" in (root / "pilot/tt/src/tt_um_acme_npu.v").read_text()
     assert "tt_um_acme_npu user_project" in (root / "pilot/tt/test/tb.v").read_text()
+    makefile = (root / "pilot/tt/test/Makefile").read_text()
+    assert "PROJECT_SOURCES = tt_um_acme_npu.v" in makefile and "project.v" not in makefile
+    assert "pilot/tt/src/tt_um_acme_npu.v" in result.written
     target = ec.read_config(root).targets[0]
     assert target == tt.pilot_target("tt_um_acme_npu", "gf180mcuD")
     again = tt.init_tile(root, PLUGIN_ROOT, "gf180", "acme_npu")

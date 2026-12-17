@@ -114,6 +114,8 @@ def test_sim_files_skip_build_output(tmp_path):
         "tb/__pycache__/a.py",
         "tb/.hidden/b.py",
         "tb/sub/helper.py",
+        "tb/results.xml",
+        "tb/tb.fst",
     ):
         write(tmp_path, rel, "")
     assert es.sim_files(tmp_path, "tb") == (

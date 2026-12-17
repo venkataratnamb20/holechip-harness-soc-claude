@@ -13,7 +13,7 @@ unless ``--no-record`` is given, then prints the run ID and its findings
 * ``synth [--target T] [--liberty PATH] [--headroom PCT]``: quick synthesis;
   exit 1 on latches, undeclared blackboxes or a tile that does not fit.
 * ``dftcheck [--target T]``: the DFT rules; exit 1 on unwaived errors.
-* ``tt init --pdk P --name N``, ``tt check [--pdk P]``, ``tt workflows [--pdk P]
+* ``tt init --pdk P --name N|--top tt_um_N``, ``tt check [--pdk P]``, ``tt workflows [--pdk P]
   [--write]``, ``tt pinout``: the Tiny Tapeout tile (§5.5).
 * ``import --tool NAME --file PATH …``: record a CI result (the Tiny Tapeout
   GDS action's metrics, for example) in the EDA store.
@@ -164,7 +164,9 @@ def build_parser() -> argparse.ArgumentParser:
     tt_sub = tile.add_subparsers(dest="tt_command", required=True)
     init = tt_sub.add_parser("init", help="copy the template into pilot/tt/")
     init.add_argument("--pdk", required=True, help="sky130, ihp or gf180 (or the action name)")
-    init.add_argument("--name", required=True, help="project name: the top is tt_um_<name>")
+    naming = init.add_mutually_exclusive_group(required=True)
+    naming.add_argument("--name", help="project name: the top is tt_um_<name>")
+    naming.add_argument("--top", dest="name", help="top module, tt_um_<name>")
     init.add_argument("--json", action="store_true")
     add_project_dir(init)
     check = tt_sub.add_parser("check", help="Tiny Tapeout checks of pilot/tt/")

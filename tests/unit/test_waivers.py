@@ -127,3 +127,14 @@ def test_a_folder_glob_waives_files_below_it(parts, rule):
     row = _row(1, "verilator", rule, f"{folder}/*", "Approved")
     assert wv.waiver_for((row,), "verilator", rule, "/".join(parts) + ".sv", 3) == "WAIV-001"
     assert wv.waiver_for((row,), "verilator", rule, f"x{folder}/a.sv", 3) is None
+
+
+def test_ip_licence_waivers_parse_but_never_match_a_tool_finding():
+    doc = table(
+        "| WAIV-009 | ip | IP-003 | rtl/ip/uart | GPL core kept off silicon | rtl-designer | "
+        "chief-architect | G7 | Approved |"
+    )
+    (row,) = wv.parse_waivers(doc)
+    assert (row.tool, row.rule, row.approved) == ("ip", "IP-003", True)
+    for tool in ("verilator", "verible", "dft"):
+        assert wv.waiver_for((row,), tool, "IP-003", "rtl/ip/uart", 1, "rtl/ip/uart") is None

@@ -185,6 +185,13 @@ def test_tt_pdk_comes_from_option_target_or_state(run_cli, tmp_path):
     assert eda(run_cli, root, "tt", "workflows").code == 2
 
 
+def test_tt_init_takes_the_top_module_name(run_cli, tmp_path):
+    root = tmp_path / "chip"
+    done = eda(run_cli, root, "tt", "init", "--pdk", "ihp", "--top", "tt_um_acme")
+    assert done.code == 0 and "wrote pilot/tt/src/tt_um_acme.v" in done.out
+    assert eda(run_cli, root, "tt", "init", "--pdk", "ihp", "--top", "a", "--name", "b").code == 2
+
+
 def test_tt_init_errors(run_cli, tmp_path):
     root = tmp_path / "chip"
     done = eda(run_cli, root, "tt", "init", "--pdk", "tsmc16", "--name", "demo")

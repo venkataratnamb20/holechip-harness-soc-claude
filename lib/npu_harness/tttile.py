@@ -564,12 +564,22 @@ def port_problems(
     return problems
 
 
+def _words(text: str) -> str:
+    """Lower case, ``_`` and ``-`` as spaces, spaces collapsed."""
+    return " ".join(re.sub(r"[_-]", " ", text.lower()).split())
+
+
 def _same(pinout: str, port: str, description: str) -> bool:
-    """Whether a pinout text and a Pin table row mean the same signal."""
-    text = " ".join(pinout.lower().split())
-    if text in (port.lower(), " ".join(description.lower().split())):
+    """Whether a pinout text and a Pin table row mean the same signal.
+
+    Compared in lower case with ``_`` and ``-`` read as spaces: the pinout
+    text equals the Port or the Description, or names the Port as words
+    (``SPI SCLK`` and ``spi_sclk``; ``RX data`` and ``rx``).
+    """
+    text, name = _words(pinout), _words(port)
+    if text in (name, _words(description)):
         return True
-    return bool(port) and re.search(rf"(?<!\w){re.escape(port.lower())}(?!\w)", text) is not None
+    return bool(name) and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
 
 
 def pin_problems(pinout: Mapping[str, Any], doc: str | None) -> list[str]:
@@ -582,8 +592,7 @@ def pin_problems(pinout: Mapping[str, Any], doc: str | None) -> list[str]:
     Returns:
         Problems: the document or table missing, unknown or repeated pins,
         directions a pin cannot have, non-blank pinout entries without a row of
-        the same meaning (the pinout text equals the row's Port or Description,
-        or names the Port as a word), and rows whose pinout entry is blank.
+        the same meaning (:func:`_same`), and rows whose pinout entry is blank.
     """
     if doc is None:
         return [f"{TILE_INTEGRATION} is missing (the Pin table)"]
@@ -817,11 +826,33 @@ def _template_files(folder: Path) -> list[str]:
     return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
 
 
+#: The template's top source file; ``tt init`` names it after the top module instead.
+EXAMPLE_SOURCE = "project.v"
+#: Template files that name the top module or its source file.
+_ADAPTED = ("info.yaml", f"src/{EXAMPLE_SOURCE}", "test/tb.v", "test/Makefile")
+
+
+def _destination(rel: str, top: str) -> str:
+    """Where a template file goes: ``src/project.v`` becomes ``src/<top>.v``."""
+    return f"src/{top}.v" if rel == f"src/{EXAMPLE_SOURCE}" else rel
+
+
 def _adapt(rel: str, text: str, top: str) -> str:
-    """Give a template file the project's top module name."""
+    """Give a template file the project's top module and top file names.
+
+    The top source is written as ``src/<top>.v`` (Verilator's DECLFILENAME
+    rule wants the file named after its module), so ``info.yaml``
+    (``top_module`` and ``source_files``), ``test/Makefile``
+    (``PROJECT_SOURCES``), ``test/tb.v`` (the instance) and the source itself
+    change with it.
+    """
+    source = f"{top}.v"
     if rel == "info.yaml":
-        return ty.set_value(text, ("project", "top_module"), top)
-    return text.replace(EXAMPLE_TOP, top) if rel in ("src/project.v", "test/tb.v") else text
+        text = ty.set_value(text, ("project", "top_module"), top)
+        return text.replace(f'- "{EXAMPLE_SOURCE}"', f'- "{source}"')
+    if rel == "test/Makefile":
+        return text.replace(f"PROJECT_SOURCES = {EXAMPLE_SOURCE}", f"PROJECT_SOURCES = {source}")
+    return text.replace(EXAMPLE_TOP, top)
 
 
 def pilot_target(top: str, pdk: str) -> ec.Target:
@@ -848,9 +879,10 @@ def pilot_target(top: str, pdk: str) -> ec.Target:
 def init_tile(root: Path, plugin_root: Path, pdk: str, name: str) -> InitResult:
     """Copy the vendored template into ``pilot/tt/`` and add the ``pilot`` target.
 
-    Existing files are never overwritten. ``info.yaml``, ``src/project.v``
-    and ``test/tb.v`` get the project's top module instead of
-    ``tt_um_example``.
+    Existing files are never overwritten. The top source is written as
+    ``src/<top>.v`` instead of ``src/project.v``, and ``info.yaml``,
+    ``test/Makefile`` and ``test/tb.v`` name the project's top module and
+    file instead of ``tt_um_example`` and ``project.v``.
 
     Args:
         root: Project root.
@@ -876,14 +908,14 @@ def init_tile(root: Path, plugin_root: Path, pdk: str, name: str) -> InitResult:
     written: list[str] = []
     skipped: list[str] = []
     for rel in _template_files(folder):
-        dest = root / TILE_DIR / rel
-        out = f"{TILE_DIR}/{rel}"
+        out = f"{TILE_DIR}/{_destination(rel, top)}"
+        dest = root / out
         if dest.exists():
             skipped.append(out)
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         data = (folder / rel).read_bytes()
-        if rel in ("info.yaml", "src/project.v", "test/tb.v"):
+        if rel in _ADAPTED:
             data = _adapt(rel, data.decode("utf-8"), top).encode("utf-8")
         dest.write_bytes(data)
         written.append(out)
