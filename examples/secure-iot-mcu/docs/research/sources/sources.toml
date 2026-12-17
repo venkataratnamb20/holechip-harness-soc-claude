@@ -136,3 +136,164 @@ content_type = "text/plain; charset=utf-8"
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+
+[[source]]
+name = "mlperf-tiny-kws-readme"
+title = "MLPerf Tiny keyword spotting training README"
+url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/keyword_spotting/README.md"
+final_url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/keyword_spotting/README.md"
+file = "mlperf-tiny-kws-readme.md"
+text = "mlperf-tiny-kws-readme.txt"
+sha256 = "28ea0da09f72194618a873db9aa873f485b00decf729e0b0ea7f54f86a956892"
+bytes = 4701
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "mlperf-tiny-kws-get-dataset"
+title = "MLPerf Tiny keyword spotting feature extraction (get_dataset.py)"
+url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/keyword_spotting/get_dataset.py"
+final_url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/keyword_spotting/get_dataset.py"
+file = "mlperf-tiny-kws-get-dataset.py"
+text = "mlperf-tiny-kws-get-dataset.txt"
+sha256 = "ddfe37b074cf778d3d6cc8e657fcadd0ce031844b97cbbebc3a424af9041dc7c"
+bytes = 15447
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "mlperf-tiny-kws-util"
+title = "MLPerf Tiny keyword spotting defaults (kws_util.py)"
+url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/keyword_spotting/kws_util.py"
+final_url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/keyword_spotting/kws_util.py"
+file = "mlperf-tiny-kws-util.py"
+text = "mlperf-tiny-kws-util.txt"
+sha256 = "4565d66aaf4a0f65fda9361156428e3ca37d6e8c20f8bc6c19dd703df5d7050f"
+bytes = 6374
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "mlperf-tiny-ad-readme"
+title = "MLPerf Tiny anomaly detection training README"
+url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/anomaly_detection/README.md"
+final_url = "https://raw.githubusercontent.com/mlcommons/tiny/master/benchmark/training/anomaly_detection/README.md"
+file = "mlperf-tiny-ad-readme.md"
+text = "mlperf-tiny-ad-readme.txt"
+sha256 = "ef6e1ce27920e801bed8a74625baeffc74d11f95505bf3ba4ae0804811b7efd4"
+bytes = 9303
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "tflite-common-cc"
+title = "TensorFlow Lite kernels internal common.cc (MultiplyByQuantizedMultiplier)"
+url = "https://raw.githubusercontent.com/tensorflow/tensorflow/master/tensorflow/lite/kernels/internal/common.cc"
+final_url = "https://raw.githubusercontent.com/tensorflow/tensorflow/master/tensorflow/lite/kernels/internal/common.cc"
+file = "tflite-common-cc.cc"
+text = "tflite-common-cc.txt"
+sha256 = "30bf4ec89cc0564dd2f6537ecb67a181ccc972103be65266d6a24a26ad21a1da"
+bytes = 4985
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2023"
+stage = "S4"
+
+[[source]]
+name = "gemmlowp-fixedpoint"
+title = "gemmlowp fixedpoint.h (SaturatingRoundingDoublingHighMul, RoundingDivideByPOT)"
+url = "https://raw.githubusercontent.com/google/gemmlowp/master/fixedpoint/fixedpoint.h"
+final_url = "https://raw.githubusercontent.com/google/gemmlowp/master/fixedpoint/fixedpoint.h"
+file = "gemmlowp-fixedpoint.h"
+text = "gemmlowp-fixedpoint.txt"
+sha256 = "f1b11e756ba138b42abd2f39095fd4d740a26b10ff1a8c682c2eb4d273658cf6"
+bytes = 35769
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "cmsis-nn-support-functions"
+title = "CMSIS-NN arm_nnsupportfunctions.h (arm_nn_requantize)"
+url = "https://raw.githubusercontent.com/ARM-software/CMSIS-NN/main/Include/arm_nnsupportfunctions.h"
+final_url = "https://raw.githubusercontent.com/ARM-software/CMSIS-NN/main/Include/arm_nnsupportfunctions.h"
+file = "cmsis-nn-support-functions.h"
+text = "cmsis-nn-support-functions.txt"
+sha256 = "225dc8d3b62e1bb1abfd813aad2f10e1f07c3733b63a704f7812bb104755a4e4"
+bytes = 117806
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "cmsis-dsp-mfcc-q15"
+title = "CMSIS-DSP arm_mfcc_q15.c (fixed-point MFCC)"
+url = "https://raw.githubusercontent.com/ARM-software/CMSIS-DSP/main/Source/TransformFunctions/arm_mfcc_q15.c"
+final_url = "https://raw.githubusercontent.com/ARM-software/CMSIS-DSP/main/Source/TransformFunctions/arm_mfcc_q15.c"
+file = "cmsis-dsp-mfcc-q15.c"
+text = "cmsis-dsp-mfcc-q15.txt"
+sha256 = "2c49d8703458bf28091e31ec2001ae4ae25c0d4bfd98db11b66fb6aa7ca9a10d"
+bytes = 5871
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "ai8x-synthesis-readme"
+title = "Analog Devices ai8x-synthesis README (MAX78000/MAX78002 CNN accelerator)"
+url = "https://raw.githubusercontent.com/analogdevicesinc/ai8x-synthesis/develop/README.md"
+final_url = "https://raw.githubusercontent.com/analogdevicesinc/ai8x-synthesis/develop/README.md"
+file = "ai8x-synthesis-readme.md"
+text = "ai8x-synthesis-readme.txt"
+sha256 = "c5b224eae4eb8b8e533459a6c7fd3e46a24ed5a38715f6a569e62a66369d17bb"
+bytes = 210024
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "maximai-documentation-readme"
+title = "Analog Devices MaximAI documentation README"
+url = "https://raw.githubusercontent.com/analogdevicesinc/MaximAI_Documentation/main/README.md"
+final_url = "https://raw.githubusercontent.com/analogdevicesinc/MaximAI_Documentation/main/README.md"
+file = "maximai-documentation-readme.md"
+text = "maximai-documentation-readme.txt"
+sha256 = "c5fd9b80ea1fe4765f293edab2f979d3a83b70abca8385a35e17e5988c866401"
+bytes = 13520
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"

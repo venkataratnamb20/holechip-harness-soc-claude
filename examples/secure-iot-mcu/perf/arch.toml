@@ -1,28 +1,36 @@
 # perf/arch.toml — SIM-1 design points and technology for the S4 sweep (Phase 2 contract §5.3).
 #
-# A design point is the ML compute path of one candidate SoC organisation
-# (architecture-selection.md): the 16-MAC INT8 engine fixed by REQ-PERF-003 at
-# 64 MHz (REQ-PERF-009), its local buffer (sram_kb) and the bandwidth of its
-# weight path from the embedded NVM (dram_gbps, REQ-MEM-003). The rest of the
-# die is area_fixed_mm2. Tags are defined in design-space.md.
+# A design point is one candidate SoC organisation (architecture-selection.md):
+# its ML engine (the point's own array, the `main` engine: MAC count fixed by
+# REQ-PERF-003, clock by REQ-PERF-009), the engine's local buffer (sram_kb), the
+# bandwidth of its weight path from the embedded NVM (dram_gbps, REQ-MEM-003),
+# and its secure subsystem as further engines: the AES, hash and public-key
+# engines and the secure core, each with its own clock and one operation per
+# engine cycle (macs = 1, ops_per_mac = 1, utilisation 1: the workloads give
+# published cycle counts). Engine areas are their `extra_area_mm2`
+# (area_per_mac_um2 = 1 is a placeholder of 1e-6 mm2 per lane: they are not MAC
+# arrays). Every other block is area_fixed_mm2. Tags are defined in
+# design-space.md. Areas are cell and macro areas (block-budget.md leaves), not
+# die area: the die adds placement and routing (pd-plan.md).
 
 [tech]
 node = "40nm-ULP production die (estimate, no foundry data)"
-source = "[S1] [S2] [A1] [A2] [A3] [A4] [A5] [A6] [A7]"
+source = "[S1] [S2] [A1] [A2] [A3] [A4] [A5] [A6] [A7] [A8] [A9] [A10]"
 area_per_mac_um2 = 420.0        # 600 GE per INT8 MAC lane x 0.7 um2 per GE
-area_per_kb_sram_um2 = 5000.0   # small NPU buffer macro or latch array, periphery included
-area_fixed_mm2 = 4.194          # every other block of the die (S3 leaves) plus NPU control
-energy_per_op_pj = 1.5          # INT8 operation with operand delivery, control and clock
+area_per_kb_sram_um2 = 5000.0   # small NPU buffer macro, periphery included
+area_fixed_mm2 = 4.056          # every block but the NPU, AES, hash and PKE engines and the secure core
+energy_per_op_pj = 1.6          # INT8 op with buffer delivery (1.5) plus SRAM activation traffic (0.11)
 energy_per_byte_dram_pj = 25.0  # embedded-NVM read energy per byte
 static_power_mw = 1.5           # leakage, clock tree, bus and the core in WFI during an inference
-utilization = 0.5               # planning utilisation of the MAC engine on DS-CNN layers
+utilization = 0.9               # derived from the NPU's cycle schedule (design-space.md, A7)
+regulator_efficiency = 0.85     # integrated buck DC-DC, 3.0 V supply to the 1.1 V core rail
 
 [objective]
 metric = "latency_ms"
 workload = "WL-04"
 goal = "min"
 
-[[objective.constraint]]        # REQ-AREA-002 root after its 10 % margin
+[[objective.constraint]]        # REQ-AREA-002 root after its 10 % margin (cell area)
 metric = "area_mm2"
 op = "<="
 value = 4.5
@@ -39,7 +47,20 @@ workload = "WL-04"
 op = "<="
 value = 5.0
 
-[[point]]                       # CAND-03: NPU on the shared system bus, no dedicated NVM port
+[[objective.constraint]]        # REQ-PWR-001, supply plane
+metric = "energy_mj_per_inference"
+workload = "WL-01"
+op = "<="
+value = 0.06
+
+[[objective.constraint]]        # REQ-PERF-006
+metric = "latency_ms"
+workload = "WL-10"
+op = "<="
+value = 20.0
+
+# ---------------------------------------------------------------- CAND-04
+[[point]]                       # CAND-04: NPU on the shared system bus; 8-bit serial AES; P-256 in software
 id = "DP-01"
 dataflow = "weight-stationary"
 macs = 16
@@ -47,7 +68,54 @@ clock_mhz = 64
 sram_kb = 2
 dram_gbps = 0.064
 precision = "INT8"
+extra_area_mm2 = 0.018          # NPU sequencer, requantisation, pooling, detection, DMA
+area_fixed_mm2 = 4.036          # no second NVM read port (A3)
 
+[[point.engine]]
+name = "aes"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 0.2478            # 8-bit serial AES: 226 cycles per block against 56 (A8)
+utilization = 1.0
+energy_per_op_pj = 4.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.002
+runs = ["WL-09:AES-128 blocks"]
+
+[[point.engine]]
+name = "hash"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 8.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.021
+runs = ["WL-08:SHA-256 of the 512 KB image"]
+
+[[point.engine]]
+name = "pke"                    # P-256 in software on the secure core, ten times the engine's cycles (A9)
+macs = 1
+clock_mhz = 32
+ops_per_mac = 0.1
+utilization = 1.0
+energy_per_op_pj = 15.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.0
+runs = ["WL-08:ECDSA P-256 verify", "WL-10:P-256 scalar multiplication"]
+
+[[point.engine]]
+name = "seccore"
+macs = 1
+clock_mhz = 32
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 15.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-08:boot ROM and lifecycle checks", "WL-09:CCM sequencing and data transfers", "WL-10:point checks and transfers"]
+
+# ---------------------------------------------------------------- CAND-01
 [[point]]                       # CAND-01: command-driven NPU with a dedicated 32-bit NVM weight port
 id = "DP-02"
 dataflow = "weight-stationary"
@@ -56,8 +124,54 @@ clock_mhz = 64
 sram_kb = 4
 dram_gbps = 0.128
 precision = "INT8"
+extra_area_mm2 = 0.018
 
-[[point]]                       # CAND-02: vector unit in the application core with a 32 KB TCM
+[[point.engine]]
+name = "aes"                    # first-order masked AES with GHASH, 56 cycles per AES-128 block
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-09:AES-128 blocks"]
+
+[[point.engine]]
+name = "hash"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 8.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.021
+runs = ["WL-08:SHA-256 of the 512 KB image"]
+
+[[point.engine]]
+name = "pke"                    # programmable 256-bit big-number engine (OTBN class)
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.124
+runs = ["WL-08:ECDSA P-256 verify", "WL-10:P-256 scalar multiplication"]
+
+[[point.engine]]
+name = "seccore"
+macs = 1
+clock_mhz = 32
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 15.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-08:boot ROM and lifecycle checks", "WL-09:CCM sequencing and data transfers", "WL-10:point checks and transfers"]
+
+# ---------------------------------------------------------------- CAND-02
+[[point]]                       # CAND-02: 16-lane INT8 vector unit in the application core, 32 KB TCM
 id = "DP-03"
 dataflow = "vector"
 macs = 16
@@ -65,8 +179,60 @@ clock_mhz = 64
 sram_kb = 32
 dram_gbps = 0.128
 precision = "INT8"
+utilization = 0.6               # SIMD issue, loads and loop overhead in the core (A7)
+area_per_mac_um2 = 600.0        # lanes with register-file operand ports (A1)
+area_per_kb_sram_um2 = 3516.0   # a 32 KB macro at the S3 SRAM density (A2)
+area_fixed_mm2 = 3.9435         # the TCM is 32 KB of the 128 KB application SRAM (A3)
+energy_per_op_pj = 2.5          # instruction fetch and register-file traffic per SIMD op (A4)
+static_power_mw = 2.5           # the application core stays awake for the whole inference (A6)
+extra_area_mm2 = 0.025          # vector decode, load-store unit
 
-[[point]]                       # CAND-01 variant: 64-bit NVM weight port
+[[point.engine]]
+name = "aes"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-09:AES-128 blocks"]
+
+[[point.engine]]
+name = "hash"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 8.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.021
+runs = ["WL-08:SHA-256 of the 512 KB image"]
+
+[[point.engine]]
+name = "pke"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.124
+runs = ["WL-08:ECDSA P-256 verify", "WL-10:P-256 scalar multiplication"]
+
+[[point.engine]]
+name = "seccore"
+macs = 1
+clock_mhz = 32
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 15.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-08:boot ROM and lifecycle checks", "WL-09:CCM sequencing and data transfers", "WL-10:point checks and transfers"]
+
+# ---------------------------------------------------------------- CAND-03
+[[point]]                       # CAND-03: fixed-function crypto engines and a 64-bit NVM weight port
 id = "DP-04"
 dataflow = "weight-stationary"
 macs = 16
@@ -74,3 +240,49 @@ clock_mhz = 64
 sram_kb = 4
 dram_gbps = 0.256
 precision = "INT8"
+extra_area_mm2 = 0.018
+area_fixed_mm2 = 4.086          # a second 64-bit NVM read port (A3)
+
+[[point.engine]]
+name = "aes"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-09:AES-128 blocks"]
+
+[[point.engine]]
+name = "hash"                   # fixed SHA-256 engine, 1,163 cycles per KiB against 1,280 (A8)
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1.1006
+utilization = 1.0
+energy_per_op_pj = 8.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.021
+runs = ["WL-08:SHA-256 of the 512 KB image"]
+
+[[point.engine]]
+name = "pke"                    # fixed-function ECC engine; P-256 assumed at the OTBN cycle count (A9)
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.09
+runs = ["WL-08:ECDSA P-256 verify", "WL-10:P-256 scalar multiplication"]
+
+[[point.engine]]
+name = "seccore"
+macs = 1
+clock_mhz = 32
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 15.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-08:boot ROM and lifecycle checks", "WL-09:CCM sequencing and data transfers", "WL-10:point checks and transfers"]

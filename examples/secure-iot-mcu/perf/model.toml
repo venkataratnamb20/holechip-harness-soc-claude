@@ -1,21 +1,23 @@
 # perf/model.toml — SIM-1 workloads for the S4 performance model (Phase 2 contract §5.2).
 #
 # SIM-1 is a secure wireless MCU, so every workload is kind = "ops" with explicit
-# operator counts (skill rule for other SoCs). Tags in `source` are defined in
+# operator counts. Tags in `source` are defined in
 # docs/architecture-and-plan/architecture/workload-analysis.md.
 #
 # ML workloads (WL-01, WL-04, WL-15): `gop` counts real operations (one INT8 MAC
-# is two operations) and `mb` the bytes streamed from the embedded NVM, which is
-# the external memory of this SoC (weights; activations stay in on-chip SRAM).
+# is two operations; a pooling add or a compare is one) and `mb` the bytes
+# streamed from the embedded NVM, the external memory of this SoC: each layer's
+# INT8 weights plus 9 bytes per output channel (INT32 bias, 31-bit multiplier,
+# shift) after batch-norm folding. Activations stay in on-chip SRAM. `dims`
+# states the production reduction of each layer for the golden-model size
+# check: Cin x kh x kw for a convolution (kh x kw for a depthwise one), K for a
+# dense layer.
 #
-# Crypto workloads (WL-08, WL-09, WL-10) run on the secure subsystem's engines,
-# not on the NPU. The builtin engine has a single compute roof per design point,
-# so their `gop` is a cycle-equivalent: gop = T x 2.048 GOPS x 0.5, where T is
-# the engine time (published cycles / engine clock, plus firmware time) and
-# 2.048 GOPS x 0.5 is the NPU compute roof of every design point (16 MACs x 2 x
-# 64 MHz, utilisation 0.5). The model then returns latency = T exactly. These
-# gop values are not operations; see workload-analysis.md section 1 and the
-# phase-2 findings (quality/phase2-findings.md).
+# Crypto workloads (WL-08, WL-09, WL-10) run on the secure subsystem's engines
+# (`[[point.engine]]` in perf/arch.toml): there `gop` is engine cycles / 1e9
+# and each crypto engine executes one "operation" per cycle, so an operator's
+# time is its published cycle count at the engine's own clock. They do not touch
+# the NPU's roof.
 
 # --- WL-01: always-on keyword spotting, DS-CNN (MLPerf Tiny) ---------------
 [[workload]]
@@ -27,27 +29,31 @@ source = "[S1] [S2] [A1] [A2]"
 [[workload.op]]
 name = "first convolution 10x4, 64 ch"
 gop = 0.00064            # 25 x 5 x 64 x 40 = 320,000 MACs
-mb = 0.0
+mb = 0.003136            # 2,560 weights + 64 x 9 bytes
+dims = { conv = 40 }     # Cin x kh x kw = 1 x 10 x 4
 
 [[workload.op]]
 name = "depthwise convolutions, 4 layers"
 gop = 0.000576           # 4 x 25 x 5 x 64 x 9 = 288,000 MACs
-mb = 0.0
+mb = 0.004608            # 4 x (576 weights + 64 x 9 bytes)
+dims = { conv = 9 }      # kh x kw = 3 x 3
 
 [[workload.op]]
 name = "pointwise convolutions, 4 layers"
 gop = 0.004096           # 4 x 25 x 5 x 64 x 64 = 2,048,000 MACs
+mb = 0.018688            # 4 x (4,096 weights + 64 x 9 bytes)
+dims = { conv = 64 }     # Cin x 1 x 1
+
+[[workload.op]]
+name = "average pool 25x5"
+gop = 0.000008           # 125 x 64 = 8,000 adds
 mb = 0.0
 
 [[workload.op]]
-name = "fully connected"
-gop = 0.000001536        # 64 x 12 = 768 MACs
-mb = 0.0
-
-[[workload.op]]
-name = "weight stream from NVM"
-gop = 0.0
-mb = 0.0386              # 38.6K INT8 parameters read once per inference
+name = "fully connected and keyword decision"
+gop = 0.000001536        # 64 x 12 = 768 MACs (12 compares are negligible)
+mb = 0.000876            # 768 weights + 12 x 9 bytes
+dims = { gemm = 64 }
 
 # --- WL-04: sensor anomaly detection, dense autoencoder (MLPerf Tiny) ------
 [[workload]]
@@ -59,14 +65,16 @@ source = "[S1] [S2] [A1] [A3]"
 [[workload.op]]
 name = "encoder dense layers"
 gop = 0.000264192        # 640x128 + 3x128x128 + 128x8 = 132,096 MACs
-mb = 0.132096            # the same number of INT8 weights from NVM
+mb = 0.136776            # 132,096 weights + 520 x 9 bytes
+dims = { gemm = 640 }
 
 [[workload.op]]
 name = "decoder dense layers"
 gop = 0.000264192        # 8x128 + 3x128x128 + 128x640 = 132,096 MACs
-mb = 0.132096
+mb = 0.142464            # 132,096 weights + 1,152 x 9 bytes
+dims = { gemm = 128 }
 
-# --- WL-15: pilot pointwise layer, run on the production NPU ---------------
+# --- WL-15: the pilot's pointwise layer, run on the production NPU ---------
 [[workload]]
 id = "WL-15"
 kind = "ops"
@@ -76,9 +84,10 @@ source = "[S1] [A4]"
 [[workload.op]]
 name = "pointwise layer 64x64 over 125 positions"
 gop = 0.001024           # 125 x 64 x 64 = 512,000 MACs
-mb = 0.004096            # 4,096 INT8 weights from NVM
+mb = 0.004672            # 4,096 weights + 64 x 9 bytes
+dims = { conv = 64 }
 
-# --- WL-08: secure boot of a 512 KB image (cycle-equivalent, see header) ---
+# --- WL-08: secure boot of a 512 KB image (engine cycles / 1e9) -----------
 [[workload]]
 id = "WL-08"
 kind = "ops"
@@ -87,20 +96,20 @@ source = "[S3] [S4] [S5] [A5] [A6] [A7]"
 
 [[workload.op]]
 name = "SHA-256 of the 512 KB image"
-gop = 0.01048576         # 8,192 blocks x 80 cycles at 64 MHz = 10.24 ms
+gop = 0.00065536         # 8,192 blocks x 80 hash-engine cycles
 mb = 0.524288            # image read from NVM
 
 [[workload.op]]
 name = "ECDSA P-256 verify"
-gop = 0.0067235200       # 420,220 cycles at 64 MHz = 6.566 ms
+gop = 0.00042022         # 420,220 big-number-engine cycles
 mb = 0.0
 
 [[workload.op]]
 name = "boot ROM and lifecycle checks"
-gop = 0.004096           # 4 ms of secure-core firmware
+gop = 0.000128           # 4 ms of secure-core firmware = 128,000 cycles at 32 MHz
 mb = 0.0
 
-# --- WL-09: AES-128-CCM on one 251-byte packet (cycle-equivalent) ----------
+# --- WL-09: AES-128-CCM on one 251-byte packet (engine cycles / 1e9) -------
 [[workload]]
 id = "WL-09"
 kind = "ops"
@@ -108,16 +117,16 @@ phase = "single"
 source = "[S3] [A5] [A8]"
 
 [[workload.op]]
-name = "masked AES-128 blocks, 35 per packet"
-gop = 0.00003136         # 35 x 56 cycles at 64 MHz = 30.625 us
+name = "AES-128 blocks"
+gop = 0.00000196         # 35 masked blocks x 56 AES-engine cycles
 mb = 0.0
 
 [[workload.op]]
-name = "CCM sequencing and driver"
-gop = 0.0000128          # 400 secure-core cycles at 32 MHz = 12.5 us
+name = "CCM sequencing and data transfers"
+gop = 0.000002           # 2,000 secure-core cycles
 mb = 0.0
 
-# --- WL-10: ECDH P-256 key agreement (cycle-equivalent) --------------------
+# --- WL-10: ECDH P-256 key agreement (engine cycles / 1e9) -----------------
 [[workload]]
 id = "WL-10"
 kind = "ops"
@@ -126,10 +135,10 @@ source = "[S5] [A5] [A9]"
 
 [[workload.op]]
 name = "P-256 scalar multiplication"
-gop = 0.01072142         # 670,089 cycles at 64 MHz = 10.47 ms
+gop = 0.000670089        # 670,089 big-number-engine cycles
 mb = 0.0
 
 [[workload.op]]
 name = "point checks and transfers"
-gop = 0.000512           # 0.5 ms of secure-core firmware
+gop = 0.000016           # 0.5 ms of secure-core firmware = 16,000 cycles at 32 MHz
 mb = 0.0

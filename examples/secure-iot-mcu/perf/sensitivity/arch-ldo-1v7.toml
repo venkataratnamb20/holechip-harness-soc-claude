@@ -1,0 +1,117 @@
+# perf/sensitivity/arch-ldo-1v7.toml — core rail from a linear regulator at the 1.7 V supply end (design-space.md section 4).
+# Copy of perf/arch.toml with the selected point DP-02 only and the [tech] values below changed.
+#
+# A design point is one candidate SoC organisation (architecture-selection.md):
+# its ML engine (the point's own array, the `main` engine: MAC count fixed by
+# REQ-PERF-003, clock by REQ-PERF-009), the engine's local buffer (sram_kb), the
+# bandwidth of its weight path from the embedded NVM (dram_gbps, REQ-MEM-003),
+# and its secure subsystem as further engines: the AES, hash and public-key
+# engines and the secure core, each with its own clock and one operation per
+# engine cycle (macs = 1, ops_per_mac = 1, utilisation 1: the workloads give
+# published cycle counts). Engine areas are their `extra_area_mm2`
+# (area_per_mac_um2 = 1 is a placeholder of 1e-6 mm2 per lane: they are not MAC
+# arrays). Every other block is area_fixed_mm2. Tags are defined in
+# design-space.md. Areas are cell and macro areas (block-budget.md leaves), not
+# die area: the die adds placement and routing (pd-plan.md).
+
+[tech]
+node = "40nm-ULP production die (estimate, no foundry data)"
+source = "[S1] [S2] [A1] [A2] [A3] [A4] [A5] [A6] [A7] [A8] [A9] [A10]"
+area_per_mac_um2 = 420.0        # 600 GE per INT8 MAC lane x 0.7 um2 per GE
+area_per_kb_sram_um2 = 5000.0   # small NPU buffer macro, periphery included
+area_fixed_mm2 = 4.056          # every block but the NPU, AES, hash and PKE engines and the secure core
+energy_per_op_pj = 1.6          # INT8 op with buffer delivery (1.5) plus SRAM activation traffic (0.11)
+energy_per_byte_dram_pj = 25.0  # embedded-NVM read energy per byte
+static_power_mw = 1.5           # leakage, clock tree, bus and the core in WFI during an inference
+utilization = 0.9               # derived from the NPU's cycle schedule (design-space.md, A7)
+regulator_efficiency = 0.6471   # sensitivity value (design-space.md section 4)
+
+[objective]
+metric = "latency_ms"
+workload = "WL-04"
+goal = "min"
+
+[[objective.constraint]]        # REQ-AREA-002 root after its 10 % margin (cell area)
+metric = "area_mm2"
+op = "<="
+value = 4.5
+
+[[objective.constraint]]        # REQ-PERF-001
+metric = "latency_ms"
+workload = "WL-01"
+op = "<="
+value = 10.0
+
+[[objective.constraint]]        # REQ-PERF-002
+metric = "latency_ms"
+workload = "WL-04"
+op = "<="
+value = 5.0
+
+[[objective.constraint]]        # REQ-PWR-001, supply plane
+metric = "energy_mj_per_inference"
+workload = "WL-01"
+op = "<="
+value = 0.06
+
+[[objective.constraint]]        # REQ-PERF-006
+metric = "latency_ms"
+workload = "WL-10"
+op = "<="
+value = 20.0
+
+# ---------------------------------------------------------------- CAND-01
+[[point]]                       # CAND-01: command-driven NPU with a dedicated 32-bit NVM weight port
+id = "DP-02"
+dataflow = "weight-stationary"
+macs = 16
+clock_mhz = 64
+sram_kb = 4
+dram_gbps = 0.128
+precision = "INT8"
+extra_area_mm2 = 0.018
+
+[[point.engine]]
+name = "aes"                    # first-order masked AES with GHASH, 56 cycles per AES-128 block
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-09:AES-128 blocks"]
+
+[[point.engine]]
+name = "hash"
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 8.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.021
+runs = ["WL-08:SHA-256 of the 512 KB image"]
+
+[[point.engine]]
+name = "pke"                    # programmable 256-bit big-number engine (OTBN class)
+macs = 1
+clock_mhz = 64
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 30.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.124
+runs = ["WL-08:ECDSA P-256 verify", "WL-10:P-256 scalar multiplication"]
+
+[[point.engine]]
+name = "seccore"
+macs = 1
+clock_mhz = 32
+ops_per_mac = 1
+utilization = 1.0
+energy_per_op_pj = 15.0
+area_per_mac_um2 = 1.0
+extra_area_mm2 = 0.10
+runs = ["WL-08:boot ROM and lifecycle checks", "WL-09:CCM sequencing and data transfers", "WL-10:point checks and transfers"]
+

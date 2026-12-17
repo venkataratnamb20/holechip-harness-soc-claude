@@ -35,7 +35,7 @@ addrmap sys_bus {
 
     reg {
         name = "DMA0_CTRL";
-        desc = "Channel 0 control";
+        desc = "Channel 0 control; REQ_SEL picks one of the 11 peripheral requests";
         regwidth = 32;
         field {
             sw = rw;
@@ -53,6 +53,10 @@ addrmap sys_bus {
             sw = rw;
             hw = r;
         } REQ_SEL[6:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[7:7] = 0x0;
     } DMA0_CTRL @ 0xc;
 
     reg {
@@ -87,7 +91,7 @@ addrmap sys_bus {
 
     reg {
         name = "DMA1_CTRL";
-        desc = "Channel 1 control";
+        desc = "Channel 1 control; REQ_SEL picks one of the 11 peripheral requests";
         regwidth = 32;
         field {
             sw = rw;
@@ -105,6 +109,10 @@ addrmap sys_bus {
             sw = rw;
             hw = r;
         } REQ_SEL[6:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[7:7] = 0x0;
     } DMA1_CTRL @ 0x1c;
 
     reg {
@@ -139,7 +147,7 @@ addrmap sys_bus {
 
     reg {
         name = "DMA2_CTRL";
-        desc = "Channel 2 control";
+        desc = "Channel 2 control; REQ_SEL picks one of the 11 peripheral requests";
         regwidth = 32;
         field {
             sw = rw;
@@ -157,6 +165,10 @@ addrmap sys_bus {
             sw = rw;
             hw = r;
         } REQ_SEL[6:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[7:7] = 0x0;
     } DMA2_CTRL @ 0x2c;
 
     reg {
@@ -191,7 +203,7 @@ addrmap sys_bus {
 
     reg {
         name = "DMA3_CTRL";
-        desc = "Channel 3 control";
+        desc = "Channel 3 control; REQ_SEL picks one of the 11 peripheral requests";
         regwidth = 32;
         field {
             sw = rw;
@@ -209,6 +221,10 @@ addrmap sys_bus {
             sw = rw;
             hw = r;
         } REQ_SEL[6:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[7:7] = 0x0;
     } DMA3_CTRL @ 0x3c;
 
     reg {
@@ -231,4 +247,30 @@ addrmap sys_bus {
             hw = w;
         } DONE[3:0] = 0x0;
     } DMA_IRQ @ 0x44;
+
+    reg {
+        name = "FILTER_ERR";
+        desc = "Secure-range filter: an access was refused, and by which master";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } HIT[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } MASTER[3:1] = 0x0;
+    } FILTER_ERR @ 0x48;
+
+    reg {
+        name = "FILTER_ADDR";
+        desc = "Address of the last refused access";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } FILTER_ADDR @ 0x4c;
 };
