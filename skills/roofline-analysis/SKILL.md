@@ -34,7 +34,7 @@ Place every workload phase of `workload-analysis.md` against every design point 
 | --- | --- |
 | `Point` | A `DP-` ID of the Design-point table |
 | `Workload`, `Phase` | As in the Operator table |
-| `Peak GOPS`, `DRAM GB/s` | The design point's peak and bandwidth, from the run |
+| `Peak GOPS`, `DRAM GB/s` | The design point's peak (its own array, the `main` engine, at its base rate) and bandwidth, from the run |
 | `Intensity` | The phase's operations per byte, from the run |
 | `Attainable GOPS` | min(peak × utilisation, intensity × bandwidth), from the run |
 | `Bound` | `memory` when intensity × bandwidth is below peak × utilisation, else `compute` |
@@ -49,9 +49,10 @@ Also a chart (Mermaid `xychart-beta`, or a draw.io figure for detail), `## Sourc
 3. **Write `roofline.md`.** Start from `${CLAUDE_SKILL_DIR}/templates/roofline.md`; fill the control table (Document `{{DOC_PREFIX}}-AP-ROOFLINE`, Version `0.1`, Status `Draft`, today, Owner `performance-modeler`) and the first revision row. Paste the Roofline rows unchanged: G3 checks every number against the run (1 %) and the Bound against the arithmetic.
 4. **Compute the ridge points.** For each design point, the ridge is peak × utilisation ÷ bandwidth, in operations per byte. Say where each phase sits relative to it, citing the run.
 5. **Draw the chart.** One bar chart of attainable GOPS per design point for the phase that sets the main KPI (decode for a language model), or a log-log roofline in draw.io when the review needs it.
-6. **State the findings.** For each phase: which roof binds, and what would move it (more MACs or clock for compute-bound phases; more bandwidth, fewer bytes per token, weight compression, lower weight precision or on-chip residency for memory-bound ones). These findings are inputs to `architecture-selection.md`: a candidate that adds MACs to a memory-bound phase buys nothing for it.
-7. **Sanity-check against the survey.** Where a reference architecture publishes a peak and a memory bandwidth, compare its ridge with ours; a large difference needs a sentence (different precision, batch or memory technology).
-8. **Hand off** to `design-space-exploration` for the KPI evaluation of the selected point.
+6. **Read the operators.** The row is the phase-level roofline; the run's times come from every operator at its own roof and engine (engine version 2), so a memory-bound operator (an LM head, a lane head reading its weights) can dominate a phase whose row says `compute`. `npu-perf show RUN-<id> --format json` lists each roofline entry's `operators` (engine, precision, time, bound) and its `effective_gops` (phase operations over the summed time, never above Attainable). Name in the findings every operator whose bound differs from its phase's and the share of the phase time it takes, citing the run; a phase run on another engine (a crypto or vector engine of `[[point.engine]]`) is read from its operators, not from the main-engine row.
+7. **State the findings.** For each phase: which roof binds, and what would move it (more MACs or clock for compute-bound phases; more bandwidth, fewer bytes per token, weight compression, lower weight precision or on-chip residency for memory-bound ones). These findings are inputs to `architecture-selection.md`: a candidate that adds MACs to a memory-bound phase buys nothing for it.
+8. **Sanity-check against the survey.** Where a reference architecture publishes a peak and a memory bandwidth, compare its ridge with ours; a large difference needs a sentence (different precision, batch or memory technology).
+9. **Hand off** to `design-space-exploration` for the KPI evaluation of the selected point.
 
 ## Quality checks
 
