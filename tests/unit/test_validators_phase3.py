@@ -187,7 +187,12 @@ def test_signoff_takes_the_stage3_scopes_and_agents():
     assert rules(RTL, text) == []
 
 
-@given(st.from_regex(r"[A-Za-z_][A-Za-z0-9_$]{0,20}", fullmatch=True))
+@given(
+    st.from_regex(r"[A-Za-z_][A-Za-z0-9_$]{0,20}", fullmatch=True).filter(
+        # TBD, TODO, XXX and EXAMPLE are placeholders in any machine-table cell.
+        lambda name: not validators.is_placeholder(name) and not validators.is_example(name)
+    )
+)
 def test_any_verilog_identifier_is_a_module_name(name):
     row = (name, *MODULE[1:])
     assert rules(RTL, table("module", [row])) == []
