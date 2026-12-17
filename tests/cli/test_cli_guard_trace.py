@@ -606,18 +606,21 @@ def test_validate_resolves_paths_from_the_current_directory_first(run_cli, good_
 
 
 def test_evidence_warns_by_default_and_fails_with_strict(run_cli, good_project_v2):
-    case = good_project_v2 / "docs" / "product-research" / "concept" / "business-case.md"
+    case = good_project_v2 / "docs" / "program" / "risk-register.md"
     case.write_text(case.read_text() + "\nThe pilot costs 12 k USD.\nISO 26262 applies.\n")
     lines = len(case.read_text().splitlines())
-    rel = "docs/product-research/concept/business-case.md"
+    rel = "docs/program/risk-register.md"
     plain = run_cli(cli_trace.main, ["evidence", "--project-dir", str(good_project_v2)])
     assert plain.code == 0
     assert (
         f"{rel}:{lines - 1}: warning: [evidence] 1 untagged number: The pilot costs 12 k USD."
     ) in plain.out
     assert "ISO 26262" not in plain.out
-    assert plain.out.splitlines()[-1].startswith("17 files checked, ")
-    assert plain.out.splitlines()[-1].endswith("1 without an evidence tag or a trace ID.")
+    # G2 froze docs/product-research/**: its 16 documents are skipped, not linted.
+    assert plain.out.splitlines()[-1].startswith("1 files checked, ")
+    assert plain.out.splitlines()[-1].endswith(
+        "1 without an evidence tag or a trace ID; 16 frozen files skipped."
+    )
     strict = run_cli(
         cli_trace.main, ["evidence", rel, "--strict", "--project-dir", str(good_project_v2)]
     )
@@ -627,7 +630,7 @@ def test_evidence_warns_by_default_and_fails_with_strict(run_cli, good_project_v
         ["evidence", rel, "--strict", "--json", "--project-dir", str(good_project_v2)],
     ).json()
     assert data["ok"] is False and data["strict"] is True and data["files"] == [rel]
-    assert data["untagged_lines"] == 1 and data["numeric_lines"] > 1
+    assert data["untagged_lines"] == 1 and data["numeric_lines"] >= 1
     assert data["issues"][0] == {
         "path": rel,
         "line": lines - 1,

@@ -20,7 +20,12 @@
   or the written matrix.
 * ``evidence [PATH ...] [--strict] [--json]``: lint prose for numbers without
   an ``[S#]``/``[A#]`` tag or a trace ID (see :mod:`npu_harness.evidence`); a
-  directory PATH stands for every ``*.md`` file under it.
+  directory PATH stands for every ``*.md`` file under it. Without a PATH the
+  scope is what the current stage can still change: every document of the
+  layout and every decision record (``docs/decisions/*.md``), except files a
+  passed gate froze and no open ECO reopens, which are listed as skipped (in
+  a stage-2 project: the stage-2 documents, the risk register and the ADRs).
+  An explicit PATH is linted whether frozen or not.
   Warnings by default; ``--strict`` exits 1 when any line is untagged.
 * ``allocation [--write] [--json]``: build the stage-2 allocation report
   (requirements to blocks, KPIs, numerics and verification items, see
@@ -35,10 +40,11 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
-from npu_harness import allocation, citations, evidence, hookio, layout, trace, validators
+from npu_harness import allocation, citations, evidence, guard, hookio, layout, trace, validators
 from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
@@ -112,6 +118,68 @@ def _targets(
         return tuple((rel, root / rel) for rel in documents if (root / rel).is_file())
     files = (pair for raw in paths for pair in _expand(raw, _resolve(raw, root, cwd)))
     return tuple((relative_path(str(file), root) or raw, file) for raw, file in files)
+
+
+def freeze_data(root: Path) -> dict[str, Any]:
+    """Read the frozen globs and the ECOs of a project's state, tolerating a bad state.
+
+    Args:
+        root: Project root.
+
+    Returns:
+        ``{"frozen": [globs], "eco": [ECO objects]}``; empty lists when the
+        state is missing, unreadable or malformed (nothing is then frozen).
+    """
+    try:
+        data = json.loads(st.state_path(root).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    frozen, ecos = data.get("frozen"), data.get("eco")
+    return {
+        "frozen": [g for g in frozen if isinstance(g, str)] if isinstance(frozen, list) else [],
+        "eco": [e for e in ecos if isinstance(e, dict)] if isinstance(ecos, list) else [],
+    }
+
+
+def frozen_by(rel: str, freeze: Mapping[str, Any]) -> str | None:
+    """Return the frozen glob that keeps a document from changing.
+
+    Args:
+        rel: Project-relative path.
+        freeze: From :func:`freeze_data`.
+
+    Returns:
+        The first frozen glob matching the path, or None when none matches or
+        an open ECO covers the path (as the freeze guard decides).
+    """
+    glob = guard.frozen_match(rel, freeze["frozen"])
+    return None if glob is None or guard.eco_cover(rel, freeze["eco"]) else glob
+
+
+def evidence_scope(root: Path) -> tuple[tuple[tuple[str, Path], ...], tuple[tuple[str, str], ...]]:
+    """Choose the default files of ``npu-trace evidence``: what the stage can still change.
+
+    Args:
+        root: Project root.
+
+    Returns:
+        ``(targets, skipped)``: the layout's documents and the decision records
+        (``docs/decisions/*.md``) that exist, as ``(rel, path)`` pairs, without
+        the frozen ones; and each frozen one as ``(rel, frozen glob)``.
+    """
+    decisions = root / citations.DECISIONS_DIR
+    adrs = sorted(p for p in decisions.glob("*.md") if p.is_file()) if decisions.is_dir() else []
+    found = (
+        *((rel, root / rel) for rel in layout.for_project(root).documents()),
+        *((p.relative_to(root).as_posix(), p) for p in adrs),
+    )
+    freeze = freeze_data(root)
+    present = [(rel, path) for rel, path in found if path.is_file()]
+    marks = {rel: frozen_by(rel, freeze) for rel, _ in present}
+    targets = tuple((rel, path) for rel, path in present if marks[rel] is None)
+    skipped = tuple((rel, glob) for rel, glob in marks.items() if glob is not None)
+    return targets, skipped
 
 
 def _read(path: Path) -> str | None:
@@ -354,12 +422,20 @@ def _cited_dangling(
 
 
 def cmd_evidence(args: argparse.Namespace, io: Io) -> int:
-    """Lint prose for numbers without an evidence tag or a trace ID."""
+    """Lint prose for numbers without an evidence tag or a trace ID.
+
+    Without paths the scope is :func:`evidence_scope`: frozen documents are
+    reported as skipped, never as failures.
+    """
     root = project_dir(args.project_dir, io)
     checked: list[str] = []
     issues: list[validators.Issue] = []
     numeric = 0
-    for rel, file in _targets(args.paths, root, Path(io.cwd)):
+    if args.paths:
+        targets, skipped = _targets(args.paths, root, Path(io.cwd)), ()
+    else:
+        targets, skipped = evidence_scope(root)
+    for rel, file in targets:
         checked.append(rel)
         text = _read(file)
         if text is None:
@@ -388,15 +464,19 @@ def cmd_evidence(args: argparse.Namespace, io: Io) -> int:
                 }
                 for i in issues
             ],
+            "skipped": [{"path": rel, "frozen_by": glob} for rel, glob in skipped],
         }
         emit(io, json.dumps(data, indent=2))
     else:
         for issue in issues:
             emit(io, issue.render())
+        for rel, glob in skipped:
+            emit(io, f"{rel}: skipped: frozen by '{glob}' (name the path to lint it anyway)")
+        frozen = f"; {len(skipped)} frozen files skipped" if skipped else ""
         emit(
             io,
             f"{len(checked)} files checked, {numeric} numeric prose lines, {untagged} without "
-            "an evidence tag or a trace ID.",
+            f"an evidence tag or a trace ID{frozen}.",
         )
     return 0 if ok else 1
 

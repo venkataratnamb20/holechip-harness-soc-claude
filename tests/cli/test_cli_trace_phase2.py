@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 
 import pytest
@@ -144,6 +145,78 @@ def test_retired_ids_and_runs_in_the_history_do_not_dangle(run_cli, kit):
     messages = [i["message"] for i in ci["validation"]["issues"]]
     assert not any("KPI-09" in m or "RUN-eeeeeeeeee" in m for m in messages)
     assert any(m.startswith("KPI-08 is cited") for m in messages)
+
+
+CASE = "docs/product-research/concept/business-case.md"
+RISKS = "docs/program/risk-register.md"
+ADR = "docs/decisions/ADR-0009-array.md"
+
+
+def evidence(run_cli, root, *args):
+    return trace(run_cli, root, "evidence", "--json", *args).json()
+
+
+def test_evidence_by_default_lints_what_the_stage_can_change(run_cli, kit):
+    (kit / CASE).write_text((kit / CASE).read_text() + "\nThe pilot costs 12 k USD.\n")
+    (kit / "docs/decisions").mkdir()
+    (kit / ADR).write_text("# ADR-0009 Array\n\nThe array has 4608 MACs (RUN-ffffffffff).\n")
+    data = evidence(run_cli, kit, "--strict")
+    lay = layout.LAYOUTS[2]
+    stage2 = [p for p in lay.documents() if p.startswith(layout.STAGE2_ROOT)]
+    assert data["files"] == [RISKS, *stage2, ADR]
+    frozen = [p for p in lay.documents() if p.startswith("docs/product-research/")]
+    assert [s["path"] for s in data["skipped"]] == frozen
+    assert data["skipped"][0] == {"path": frozen[0], "frozen_by": "docs/product-research/**"}
+    mrd = next(s for s in data["skipped"] if s["path"].endswith("concept/mrd.md"))
+    assert mrd["frozen_by"] == "docs/product-research/concept/mrd.md"
+    # The untagged line sits in a frozen file: skipped, not a failure.
+    assert data["ok"] is True and data["untagged_lines"] == 0
+    # An explicit path is linted whatever its freeze, as before.
+    explicit = trace(run_cli, kit, "evidence", CASE, "--strict")
+    assert explicit.code == 1 and "1 untagged number: The pilot costs 12 k USD." in explicit.out
+    assert "skipped" not in explicit.out
+    # An ADR is in the default scope.
+    (kit / ADR).write_text("# ADR-0009 Array\n\nThe array has 4608 MACs.\n")
+    failed = trace(run_cli, kit, "evidence", "--strict")
+    assert failed.code == 1 and f"{ADR}:3: warning: [evidence]" in failed.out
+    assert f"{CASE}: skipped: frozen by 'docs/product-research/**'" in failed.out
+    summary = failed.out.splitlines()[-1]
+    assert summary.startswith("20 files checked, ")
+    assert summary.endswith("1 without an evidence tag or a trace ID; 16 frozen files skipped.")
+
+
+def test_an_open_eco_brings_a_frozen_file_back_into_the_evidence_scope(run_cli, kit):
+    state_file = kit / ".npu/state.json"
+    data = json.loads(state_file.read_text())
+    data["eco"] = [
+        {"id": "ECO-001", "paths": [CASE], "status": "open", "reason": "fix"},
+        {"id": "ECO-002", "paths": ["docs/product-research/**"], "status": "closed", "reason": "x"},
+    ]
+    state_file.write_text(json.dumps(data))
+    found = evidence(run_cli, kit)
+    assert CASE in found["files"] and CASE not in [s["path"] for s in found["skipped"]]
+    assert len(found["skipped"]) == 15
+
+
+@pytest.mark.parametrize(
+    "freeze", ['"frozen": "docs/**", "eco": "none"', '"frozen": [1], "eco": [3]']
+)
+def test_a_malformed_freeze_list_freezes_nothing(run_cli, kit, freeze):
+    (kit / ".npu/state.json").write_text('{"layout_version": 2, ' + freeze + "}")
+    found = evidence(run_cli, kit)
+    assert found["skipped"] == [] and CASE in found["files"]
+
+
+@pytest.mark.parametrize("state", ["not json", "[]", None])
+def test_without_a_readable_state_nothing_is_skipped(run_cli, kit, state):
+    path = kit / ".npu/state.json"
+    if state is None:
+        path.unlink()
+    else:
+        path.write_text(state)
+    found = evidence(run_cli, kit)
+    # Without a state the layout is layout 1; the stage-2 paths are the same in both.
+    assert found["skipped"] == [] and RISKS in found["files"] and GOLDEN in found["files"]
 
 
 def test_run_ids_are_not_checked_before_any_run(run_cli, good_project_v2):
