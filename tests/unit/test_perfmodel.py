@@ -163,14 +163,15 @@ def test_decode_at_a_memory_bound_point_by_hand():
     result = pm.evaluate_phase(POINT, TECH, decode)
     assert result.bound == "memory"
     assert result.attainable_gops == pytest.approx(602 / 204)
-    time = 204e-9
+    # Engine version 2: each operator at its own roof (4 ops/ns, 1 byte/ns), summed.
+    time = 246.5e-9
     assert result.metrics["decode_tokens_per_s"] == pytest.approx(1 / time)
     assert result.metrics["tpot_ms"] == pytest.approx(time * 1e3)
     energy = (602 * 1.0 + 204 * 10.0) * 1e-12
     assert result.metrics["power_w"] == pytest.approx(energy / time)
     assert result.metrics["energy_mj_per_token"] == pytest.approx(energy * 1e3)
-    assert result.metrics["utilization"] == pytest.approx((602 / 204) / 8.0)
-    assert result.metrics["tops_per_w"] == pytest.approx((602 / 204 / 1000) / (energy / time))
+    assert result.metrics["utilization"] == pytest.approx((602e-9 / time) / 8.0)
+    assert result.metrics["tops_per_w"] == pytest.approx((602e-9 / time / 1000) / (energy / time))
     assert "ttft_ms" not in result.metrics
 
 
@@ -179,7 +180,8 @@ def test_prefill_at_a_compute_bound_point_by_hand():
     result = pm.evaluate_phase(POINT, TECH, prefill)
     assert result.bound == "compute"
     assert result.attainable_gops == pytest.approx(4.0)
-    time = 1490e-9 / 4.0
+    # The memory-bound LM head (80 ops, 40 bytes) costs 40 ns, not 20.
+    time = (1490 / 4.0 + 20) * 1e-9
     assert result.metrics["ttft_ms"] == pytest.approx(time * 1e3)
     assert result.metrics["prefill_tokens_per_s"] == pytest.approx(3 / time)
     assert result.metrics["latency_ms"] == pytest.approx(time * 1e3)
@@ -356,6 +358,7 @@ workload = "WL-01"
 phase = "prefill"
 metric = "power_w"
 target = "<= 0.001"
+plane = "core"
 
 [[kpi]]
 id = "KPI-03"
@@ -380,7 +383,7 @@ def test_sweep_picks_the_best_feasible_point():
     assert [p.feasible for p in result.points] == [True, True, False]
     assert result.best == "DP-02"
     first = result.points[0]
-    assert first.objective == pytest.approx(1 / 204e-9)
+    assert first.objective == pytest.approx(1 / 246.5e-9)
     assert first.power_w == max(phase.metrics["power_w"] for phase in first.phases)
     assert first.peak_tops == pytest.approx(0.008)
 

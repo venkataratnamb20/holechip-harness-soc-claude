@@ -21,8 +21,9 @@
   the TOML parses and has the tables of contract §5.2 to §5.4, chosen by the
   file's content (``workload``, ``kpi`` or ``tech``/``objective``/``point``/
   ``sweep``) for files other than ``model.toml``, ``arch.toml`` and
-  ``kpis.toml``; ``npu_harness.perfinputs.lint_text`` decides instead when
-  that function exists.
+  ``kpis.toml``, and every power, energy or TOPS/W KPI names its ``plane``
+  (``core`` or ``supply``); ``npu_harness.perfinputs.lint_text`` decides
+  instead when that function exists.
 
 Hook 12 (``SubagentStop``) checks the final report of an ``npu:`` subagent:
 every prose line that states a number needs an ``[S#]``/``[A#]`` tag, a URL, a
@@ -398,7 +399,24 @@ def _kpi_rules(data: Mapping[str, Any]) -> list[str]:
             found.append(
                 f"kpi[{index}].target '{target}' must be a comparator and a number, such as '>= 20'"
             )
+        found += _plane_rule(kpi, index)
     return found
+
+
+#: Metrics whose KPIs state their power plane (contract §5.4).
+_PLANE_METRICS = frozenset(
+    {"power_w", "avg_power_w", "energy_mj_per_token", "energy_mj_per_inference", "tops_per_w"}
+)
+
+
+def _plane_rule(kpi: Mapping[str, Any], index: int) -> list[str]:
+    """A power, energy or TOPS/W KPI names its plane: ``core`` or ``supply``."""
+    plane = kpi.get("plane")
+    if plane is not None and plane not in ("core", "supply"):
+        return [f"kpi[{index}].plane '{plane}' must be core or supply"]
+    if plane is None and kpi.get("metric") in _PLANE_METRICS:
+        return [f"kpi[{index}].plane is required for metric {kpi['metric']} (core or supply)"]
+    return []
 
 
 _BASIC_RULES: Mapping[str, Callable[[Mapping[str, Any]], list[str]]] = {

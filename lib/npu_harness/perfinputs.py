@@ -95,6 +95,8 @@ _METRIC_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("energy_mj_per_inference", "mJ/inference", ("single",)),
     ("tops_per_w", "TOPS/W", PHASES),
     ("utilization", "fraction", PHASES),
+    ("avg_power_w", "W", PHASES),
+    ("duty_cycle", "fraction", PHASES),
     ("peak_tops", "TOPS", ()),
     ("area_mm2", "mm2", ()),
     ("sram_kb", "KB", ()),
@@ -108,6 +110,30 @@ METRICS: Mapping[str, Metric] = MappingProxyType(
 )
 #: Metrics of a design point rather than of a workload phase.
 POINT_METRICS: tuple[str, ...] = tuple(name for name, m in METRICS.items() if not m.phases)
+#: Power planes a power, energy or TOPS/W KPI is stated at (contract §5.4).
+PLANES: tuple[str, ...] = ("core", "supply")
+#: Metrics that depend on the power plane: every KPI of these needs a ``plane``.
+PLANE_METRICS: tuple[str, ...] = (
+    "power_w",
+    "avg_power_w",
+    "energy_mj_per_token",
+    "energy_mj_per_inference",
+    "tops_per_w",
+)
+#: Metrics that exist only for a workload phase with a required ``rate``.
+RATE_METRICS: tuple[str, ...] = ("avg_power_w", "duty_cycle")
+#: Operator names of a transformer phase (contract §5.2), for engine selectors.
+TRANSFORMER_OPERATORS: tuple[str, ...] = (
+    "QKV projection",
+    "attention",
+    "softmax",
+    "output projection",
+    "FFN",
+    "norm",
+    "activation",
+    "RoPE",
+    "LM head",
+)
 
 
 def format_number(value: float, digits: int = 4) -> str:
@@ -361,11 +387,14 @@ class OpSpec:
         name: Operator name.
         gop: Giga-operations.
         mb: Megabytes moved to and from external memory.
+        precision: Precision it runs at (an engine ``rates`` key), or None
+            for the workload's.
     """
 
     name: str
     gop: float
     mb: float
+    precision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -393,6 +422,10 @@ class Workload:
         act_bits: Activation width.
         kv_bits: KV-cache width in bits per value (may be fractional).
         ops: Operators of an ``ops`` workload.
+        precision: Precision the workload runs at (an engine ``rates`` key,
+            for example ``INT4`` or ``W4A8``), or None for each engine's own.
+        rate: Required rate for duty-cycle power, or None: decode tokens per
+            second for a decoder, inferences (frames) per second otherwise.
     """
 
     id: str
@@ -414,6 +447,8 @@ class Workload:
     act_bits: int = 8
     kv_bits: float = 8.0
     ops: tuple[OpSpec, ...] = ()
+    precision: str | None = None
+    rate: float | None = None
 
     @property
     def phases(self) -> tuple[str, ...]:
@@ -423,6 +458,13 @@ class Workload:
         if self.kind == "encoder":
             return ("single",)
         return (self.phase,)
+
+    @property
+    def rate_phases(self) -> tuple[str, ...]:
+        """The phases the required rate applies to: a decoder's decode, else every phase."""
+        if self.rate is None:
+            return ()
+        return ("decode",) if self.kind == "decoder" else self.phases
 
 
 @dataclass(frozen=True)
@@ -460,8 +502,16 @@ _TRANSFORMER = (
     Field("act_bits", "int", **_BITS),
     Field("kv_bits", "number", **_STORED_BITS),
 )
+_PRECISION = Field("precision", "text", required=False)
+#: Optional keys of every workload kind (engine version 2).
+_RUNNING = (_PRECISION, Field("rate", "number", required=False, above=0))
 _OPS_WORKLOAD = (Field("phase", "choice", required=False, default="single", choices=PHASES),)
-_OP = (Field("name", "text"), Field("gop", "number", low=0), Field("mb", "number", low=0))
+_OP = (
+    Field("name", "text"),
+    Field("gop", "number", low=0),
+    Field("mb", "number", low=0),
+    _PRECISION,
+)
 
 
 def _parse_ops(table: Mapping[str, Any], where: str) -> tuple[tuple[OpSpec, ...], list[str]]:
@@ -481,7 +531,7 @@ def _parse_ops(table: Mapping[str, Any], where: str) -> tuple[tuple[OpSpec, ...]
             seen.add(name)
             continue
         seen.add(name)
-        ops.append(OpSpec(name, values["gop"], values["mb"]))
+        ops.append(OpSpec(name, values["gop"], values["mb"], values["precision"]))
     if entries and not problems and not any(op.gop > 0 for op in ops):
         problems.append(f"{where}.op needs at least one operator with gop > 0")
     return tuple(ops), problems
@@ -511,9 +561,10 @@ def _parse_workload(table: Mapping[str, Any], where: str) -> tuple[Workload | No
     kind = table.get("kind")
     extra_fields = _TRANSFORMER if kind in ("decoder", "encoder") else ()
     extra_fields = _OPS_WORKLOAD if kind == "ops" else extra_fields
+    running = _RUNNING if kind in KINDS else ()
     values, problems = read_fields(
         table,
-        (*_COMMON, *extra_fields),
+        (*_COMMON, *extra_fields, *running),
         where,
         extra=("op",) if kind == "ops" else (),
         check_unknown=kind in KINDS,
@@ -590,6 +641,8 @@ class Tech:
             requirements name (battery, module rail) to the core rail, ``0 < η
             <= 1``; power and energy are divided by it (supply-referred). 1
             (the default) leaves them at the core rail.
+        regulator_stated: ``regulator_efficiency`` was written in ``[tech]``
+            (a ``supply``-plane KPI needs a stated efficiency, contract §5.4).
     """
 
     node: str
@@ -602,6 +655,7 @@ class Tech:
     static_power_mw: float
     utilization: float
     regulator_efficiency: float = 1.0
+    regulator_stated: bool = False
 
 
 @dataclass(frozen=True)
@@ -642,6 +696,61 @@ class Objective:
     constraints: tuple[Constraint, ...]
 
 
+#: Name of a point's own array: the engine its point-level fields describe.
+MAIN_ENGINE = "main"
+
+
+@dataclass(frozen=True)
+class Engine:
+    """A compute engine of a design point (contract §5.3, engine version 2).
+
+    The point's own fields describe its ``main`` engine (the MAC array);
+    ``[[point.engine]]`` tables add others (a vector unit, a crypto engine, a
+    DSP), each with its own roof. Every operator runs on exactly one engine:
+    the one whose ``runs`` selects it most specifically, else ``main``.
+
+    Attributes:
+        name: Engine name, unique in the point (``main`` is the point's array).
+        macs: MAC units (or ALU lanes) of the engine.
+        clock_mhz: Engine clock.
+        ops_per_mac: Operations per MAC per cycle at the engine's precision.
+        precision: The engine's own precision.
+        rates: ``(precision, ops per MAC per cycle)`` pairs for other
+            precisions (for example ``("INT4", 4.0)`` on an INT8 array).
+        utilization: Achievable fraction of the engine's peak (None: the
+            point's).
+        energy_per_op_pj: Energy per operation (None: the point's).
+        area_per_mac_um2: Area per MAC (None: the point's).
+        extra_area_mm2: Fixed area of the engine, added to the point's.
+        runs: Operator selectors: an operator name (``softmax``), a workload
+            (``WL-10``: every operator of it) or both (``WL-03:MFCC``).
+    """
+
+    name: str
+    macs: int
+    clock_mhz: float
+    ops_per_mac: float
+    precision: str
+    rates: tuple[tuple[str, float], ...] = ()
+    utilization: float | None = None
+    energy_per_op_pj: float | None = None
+    area_per_mac_um2: float | None = None
+    extra_area_mm2: float = 0.0
+    runs: tuple[str, ...] = ()
+
+    def rate(self, precision: str | None) -> float:
+        """Return the operations per MAC per cycle at a precision.
+
+        Args:
+            precision: A precision name, or None for the engine's own.
+
+        Returns:
+            The ``rates`` entry for the precision, else ``ops_per_mac`` (an
+            engine without a rate for a precision runs it at its base rate).
+        """
+        return dict(self.rates).get(precision or self.precision, self.ops_per_mac)
+
+
 @dataclass(frozen=True)
 class Point:
     """One design point.
@@ -668,6 +777,8 @@ class Point:
         weight_bits: Weight width of every workload at this point (None:
             each workload's own).
         kv_bits: KV-cache width of every workload at this point.
+        rates: Per-precision rates of the main engine (see :class:`Engine`).
+        engines: The point's other engines, in file order.
     """
 
     id: str
@@ -689,6 +800,8 @@ class Point:
     extra_area_mm2: float = 0.0
     weight_bits: float | None = None
     kv_bits: float | None = None
+    rates: tuple[tuple[str, float], ...] = ()
+    engines: tuple[Engine, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -782,6 +895,95 @@ def point_tech(point: Point, tech: Tech) -> Tech:
     return replace(tech, **changes) if changes else tech
 
 
+def regulator_stated(point: Point, tech: Tech) -> bool:
+    """Return True when a point's regulator efficiency is written, not the default.
+
+    Args:
+        point: The design point.
+        tech: The ``[tech]`` constants.
+
+    Returns:
+        Whether the point overrides ``regulator_efficiency`` or ``[tech]`` states it.
+    """
+    return point.regulator_efficiency is not None or tech.regulator_stated
+
+
+def main_engine(point: Point) -> Engine:
+    """Return the engine the point's own fields describe.
+
+    Args:
+        point: The design point.
+
+    Returns:
+        The ``main`` engine: the point's MACs, clock, ops per MAC, precision
+        and rates; its technology constants are the point's.
+    """
+    return Engine(
+        MAIN_ENGINE, point.macs, point.clock_mhz, point.ops_per_mac, point.precision, point.rates
+    )
+
+
+def point_engines(point: Point) -> tuple[Engine, ...]:
+    """Return every engine of a point, ``main`` first.
+
+    Args:
+        point: The design point.
+
+    Returns:
+        The main engine, then the ``[[point.engine]]`` engines in file order.
+    """
+    return (main_engine(point), *point.engines)
+
+
+def split_selector(selector: str) -> tuple[str | None, str | None]:
+    """Split an engine ``runs`` selector into its workload and operator.
+
+    Args:
+        selector: ``softmax``, ``WL-10`` or ``WL-03:MFCC``.
+
+    Returns:
+        ``(workload, operator)``, either of them None when not given.
+    """
+    head, sep, tail = selector.partition(":")
+    if sep and ids.is_id("WL", head.strip()):
+        return head.strip(), tail.strip()
+    if ids.is_id("WL", selector.strip()):
+        return selector.strip(), None
+    return None, selector.strip()
+
+
+def _specificity(selector: str, workload: str, operator: str) -> int:
+    """How specifically a selector picks an operator: 3, 2, 1, or 0 for no match."""
+    wid, op = split_selector(selector)
+    if wid is not None and wid != workload:
+        return 0
+    if op is not None and op != operator:
+        return 0
+    return 3 if wid and op else 2 if op else 1
+
+
+def engine_for(point: Point, workload: str, operator: str) -> Engine:
+    """Return the engine that runs one operator of one workload at a point.
+
+    Args:
+        point: The design point.
+        workload: The operator's ``WL-`` ID.
+        operator: The operator name.
+
+    Returns:
+        The engine whose ``runs`` selects the operator most specifically
+        (workload and operator, then operator, then workload); ``main`` when
+        none does. Parsing refuses two engines with the same selector, so the
+        choice is unique.
+    """
+    best, chosen = 0, main_engine(point)
+    for engine in point.engines:
+        found = max((_specificity(s, workload, operator) for s in engine.runs), default=0)
+        if found > best:
+            best, chosen = found, engine
+    return chosen
+
+
 def scope_problems(values: Mapping[str, Any], where: str, needs_workload: bool) -> list[str]:
     """Check the workload and phase keys against the metric's scope.
 
@@ -859,6 +1061,105 @@ def _parse_sweep(table: Any) -> tuple[list[dict[str, Any]], list[str]]:
     return [dict(zip(keys, combo, strict=True)) for combo in itertools.product(*axes)], []
 
 
+_ENGINE_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+_ENGINE = (
+    Field("name", "text"),
+    Field("macs", "int", low=1),
+    Field("clock_mhz", "number", required=False, above=0),
+    Field("ops_per_mac", "number", required=False, default=2.0, above=0),
+    Field("precision", "text", required=False),
+    Field("utilization", "number", required=False, above=0, high=1),
+    Field("energy_per_op_pj", "number", required=False, above=0),
+    Field("area_per_mac_um2", "number", required=False, above=0),
+    Field("extra_area_mm2", "number", required=False, default=0.0, low=0),
+)
+
+
+def _parse_rates(value: Any, where: str) -> tuple[tuple[tuple[str, float], ...], list[str]]:
+    """Read a ``rates`` table: precision name to ops per MAC per cycle (> 0)."""
+    if value is None:
+        return (), []
+    if not isinstance(value, dict):
+        return (), [f"{where}.rates must be a table of precision = ops per MAC per cycle"]
+    rule = Field("rate", "number", above=0)
+    problems = [
+        f"{where}.rates.{key} must be {describe(rule)}"
+        for key, rate in value.items()
+        if not fits(rule, rate)
+    ]
+    return tuple((key, float(rate)) for key, rate in value.items()), problems
+
+
+def _parse_runs(value: Any, where: str) -> tuple[tuple[str, ...], list[str]]:
+    """Read an engine's ``runs``: a non-empty array of non-empty selectors."""
+    good = isinstance(value, list) and bool(value)
+    good = good and all(isinstance(item, str) and item.strip() for item in value)
+    if not good:
+        return (), [f"{where}.runs must be a non-empty array of operator names or WL- IDs"]
+    return tuple(item.strip() for item in value), []
+
+
+def _parse_engine(
+    table: Mapping[str, Any], where: str, point: Mapping[str, Any]
+) -> tuple[Engine | None, list[str]]:
+    """Read one ``[[point.engine]]`` table; clock and precision default to the point's."""
+    values, problems = read_fields(table, _ENGINE, where, extra=("rates", "runs"))
+    name = values.get("name")
+    if name == MAIN_ENGINE:
+        problems.append(f"{where}.name '{name}' is reserved for the point's own array")
+    elif name is not None and not _ENGINE_NAME.match(name):
+        problems.append(
+            f"{where}.name '{name}' must be lower-case letters, digits, - or _, "
+            "starting with a letter"
+        )
+    rates, found = _parse_rates(table.get("rates"), where)
+    runs, more = _parse_runs(table.get("runs"), where)
+    problems += found + more
+    if problems:
+        return None, problems
+    values["clock_mhz"] = values["clock_mhz"] or point["clock_mhz"]
+    values["precision"] = values["precision"] or point["precision"]
+    return Engine(**values, rates=rates, runs=runs), []
+
+
+def _parse_engines(
+    value: Any, where: str, point: Mapping[str, Any]
+) -> tuple[tuple[Engine, ...], list[str]]:
+    """Read a point's engines; names and selectors are unique within the point."""
+    if value is None:
+        return (), []
+    entries, problems = _tables(value, f"{where}.engine")
+    engines: list[Engine] = []
+    owners: dict[tuple[str | None, str | None], str] = {}
+    for index, entry in enumerate(entries):
+        at = f"{where}.engine[{index}]"
+        engine, found = _parse_engine(entry, at, point)
+        problems += found
+        if engine is None:
+            continue
+        if any(other.name == engine.name for other in engines):
+            problems.append(f"{at}.name '{engine.name}' is used more than once")
+        for selector in engine.runs:
+            owner = owners.setdefault(split_selector(selector), engine.name)
+            if owner != engine.name:
+                problems.append(f"{at}.runs '{selector}' is also run by engine '{owner}'")
+        engines.append(engine)
+    return tuple(engines), problems
+
+
+def _parse_point(entry: Mapping[str, Any], where: str) -> tuple[dict[str, Any], list[str]]:
+    """Read one explicit ``[[point]]`` with its rates and engines."""
+    values, problems = read_fields(entry, _POINT, where, extra=("rates", "engine"))
+    given = values.get("id")
+    if given is not None and not _DP_ID.match(given):
+        problems.append(f"{where}.id '{given}' must be a DP- ID such as DP-01")
+    values["rates"], found = _parse_rates(entry.get("rates"), where)
+    problems += found
+    if not problems:
+        values["engines"], problems = _parse_engines(entry.get("engine"), where, values)
+    return values, problems
+
+
 def _parse_points(data: Mapping[str, Any]) -> tuple[tuple[Point, ...], list[str]]:
     """Read explicit points and the sweep grid; number them DP-01, DP-02, …."""
     problems: list[str] = []
@@ -866,10 +1167,7 @@ def _parse_points(data: Mapping[str, Any]) -> tuple[tuple[Point, ...], list[str]
     if "point" in data:
         entries, problems = _tables(data["point"], "point")
         for index, entry in enumerate(entries):
-            values, found = read_fields(entry, _POINT, f"point[{index}]")
-            given = values.get("id")
-            if given is not None and not _DP_ID.match(given):
-                found.append(f"point[{index}].id '{given}' must be a DP- ID such as DP-01")
+            values, found = _parse_point(entry, f"point[{index}]")
             problems += found
             sets.append(values)
     if "sweep" in data:
@@ -919,7 +1217,8 @@ def parse_arch(data: Mapping[str, Any]) -> Arch:
     problems += found
     if problems or objective is None:
         raise InputError(problems)
-    return Arch(Tech(**tech_values), objective, points)
+    stated = "regulator_efficiency" in tech_table
+    return Arch(Tech(**tech_values, regulator_stated=stated), objective, points)
 
 
 # --------------------------------------------------------------------------
@@ -940,6 +1239,8 @@ class KpiSpec:
         metric: Metric name.
         target: Target.
         unit: Unit shown in the KPI table.
+        plane: ``core`` or ``supply`` for a power, energy or TOPS/W metric
+            (:data:`PLANE_METRICS`); None when not given (such a KPI fails).
     """
 
     id: str
@@ -950,6 +1251,7 @@ class KpiSpec:
     metric: str
     target: Target
     unit: str
+    plane: str | None = None
 
 
 @dataclass(frozen=True)
@@ -973,6 +1275,7 @@ _KPI = (
     _METRIC,
     Field("target", "text"),
     Field("unit", "text", required=False),
+    Field("plane", "choice", required=False, choices=PLANES),
 )
 
 
@@ -980,6 +1283,11 @@ def _parse_kpi(table: Mapping[str, Any], where: str) -> tuple[KpiSpec | None, li
     """Read one KPI table."""
     values, problems = read_fields(table, _KPI, where)
     problems += scope_problems(values, where, needs_workload=True)
+    if values.get("plane") is not None and values.get("metric") not in PLANE_METRICS:
+        problems.append(
+            f"{where}.plane is only for power, energy and TOPS/W metrics "
+            f"({', '.join(PLANE_METRICS)})"
+        )
     kid = values.get("id")
     if kid is not None and not _KPI_ID.match(kid):
         problems.append(f"{where}.id '{kid}' must be a KPI- ID such as KPI-01")
@@ -1004,6 +1312,7 @@ def _parse_kpi(table: Mapping[str, Any], where: str) -> tuple[KpiSpec | None, li
         values["metric"],
         target,
         unit,
+        values["plane"],
     ), []
 
 
@@ -1040,6 +1349,26 @@ def parse_kpis(data: Mapping[str, Any]) -> Kpis:
     if problems:
         raise InputError(problems)
     return Kpis(point, tuple(kpis))
+
+
+def plane_problems(kpis: Kpis) -> tuple[str, ...]:
+    """List the power, energy and TOPS/W KPIs that do not state their plane.
+
+    The KPI file still parses without a plane (``npu-perf kpi`` then gives
+    such a KPI the verdict ``Fail``); ``npu-lint`` reports these so the file
+    is fixed when it is written.
+
+    Args:
+        kpis: Parsed ``perf/kpis.toml``.
+
+    Returns:
+        One problem per KPI of :data:`PLANE_METRICS` without a ``plane``.
+    """
+    return tuple(
+        f"kpi[{index}].plane is required for metric {kpi.metric}: core or supply"
+        for index, kpi in enumerate(kpis.kpis)
+        if kpi.metric in PLANE_METRICS and kpi.plane is None
+    )
 
 
 # --------------------------------------------------------------------------
@@ -1088,8 +1417,39 @@ def _reference_problem(
     found = model.workload(workload)
     if found is None:
         return f"{where}.workload {workload} is not in perf/model.toml"
-    _, problem = resolve_phase(metric, found, phase)
-    return f"{where}: {problem}" if problem else None
+    resolved, problem = resolve_phase(metric, found, phase)
+    if problem:
+        return f"{where}: {problem}"
+    if metric in RATE_METRICS and resolved not in found.rate_phases:
+        return (
+            f"{where}: metric {metric} needs a required rate on {found.id} for its {resolved} "
+            "phase: set rate in perf/model.toml (a decoder's rate is its decode tokens/s)"
+        )
+    return None
+
+
+def _selects(model: Model, selector: str) -> bool:
+    """Return True when an engine selector picks at least one operator of the model."""
+    wid, op = split_selector(selector)
+    for workload in model.workloads:
+        names = (
+            tuple(o.name for o in workload.ops) if workload.kind == "ops" else TRANSFORMER_OPERATORS
+        )
+        if (wid is None or wid == workload.id) and (op is None or op in names):
+            return True
+    return False
+
+
+def _engine_problems(model: Model, arch: Arch) -> list[str]:
+    """Report engine selectors that pick no operator (a typo or a missing workload)."""
+    return [
+        f"point {point.id} engine {engine.name}: runs '{selector}' matches no operator "
+        "in perf/model.toml"
+        for point in arch.points
+        for engine in point.engines
+        for selector in engine.runs
+        if not _selects(model, selector)
+    ]
 
 
 def cross_check(
@@ -1123,6 +1483,7 @@ def cross_check(
         )
         for index, constraint in enumerate(objective.constraints)
     ]
+    found += _engine_problems(model, arch)
     if kpis is not None:
         chosen = point or kpis.point
         if chosen is None:
@@ -1182,7 +1543,8 @@ def lint_text(rel: str, text: str) -> tuple[str, ...]:
     Returns:
         The problems (each naming its key path), or ``("not valid TOML: …",)``
         for a standard input file; empty when the file is fine, cannot be
-        classified or is not an input file.
+        classified or is not an input file. A KPI file also reports every
+        power, energy or TOPS/W KPI without a ``plane`` (:func:`plane_problems`).
     """
     if not _PERF_PATH.match(rel):
         return ()
@@ -1195,10 +1557,10 @@ def lint_text(rel: str, text: str) -> tuple[str, ...]:
     if kind is None:
         return ()
     try:
-        PARSERS[kind](data)
+        parsed = PARSERS[kind](data)
     except InputError as exc:
         return exc.problems
-    return ()
+    return plane_problems(parsed) if kind == "kpis" else ()
 
 
 def read_toml(path: Path) -> dict[str, Any]:

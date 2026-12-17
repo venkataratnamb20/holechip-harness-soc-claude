@@ -64,7 +64,8 @@ def test_workload_records_a_run_and_prints_the_operator_table(run_cli, project):
     (table,) = find_tables(done.out, pm.OP_HEADER)
     assert len(table.rows) == 20 and {row[-1] for row in table.rows} == {rid}
     saved = record(project, rid)
-    assert (saved.kind, saved.engine, saved.engine_version) == ("workload", "builtin", "1")
+    assert (saved.kind, saved.engine) == ("workload", "builtin")
+    assert saved.engine_version == pm.ENGINE_VERSION
     assert list(saved.inputs) == ["perf/model.toml"]
     assert saved.created == "2026-12-14T10:00:00Z"
     assert saved.results["totals"][0]["phase"] == "prefill"
@@ -249,7 +250,8 @@ def test_golden_records_an_ok_run(run_cli, project):
     assert "Golden model: ok" in done.out
     assert "| npu_golden.ops.double |" in done.out
     saved = record(project, rid)
-    assert (saved.kind, saved.ok, saved.params) == ("golden", True, {"model_dir": "model"})
+    assert (saved.kind, saved.ok) == ("golden", True)
+    assert saved.params == {"model_dir": "model", "model": "perf/model.toml"}
     assert "model/npu_golden/ops.py" in saved.inputs
     as_json = json.loads(perf(run_cli, project, "golden", "--format", "json").out)
     assert as_json["id"] == rid

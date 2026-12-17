@@ -1,0 +1,326 @@
+"""Tests for the engine-version-2 input fields (Phase 2 contract §5.2 to §5.4).
+
+Engines and per-precision rates on a design point, a workload's precision and
+required rate, and the plane of a power, energy or TOPS/W KPI.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import tomllib
+
+import pytest
+
+from npu_harness import perfinputs as pi
+from tests.unit.test_perfinputs import ARCH, KPIS, MODEL
+
+ENGINE_ARCH = ARCH.replace(
+    "[sweep]",
+    """rates = { INT4 = 4 }
+[[point.engine]]
+name = "vector"
+macs = 32
+clock_mhz = 100
+precision = "INT16"
+rates = { INT8 = 4.0 }
+utilization = 0.5
+energy_per_op_pj = 0.8
+area_per_mac_um2 = 900
+extra_area_mm2 = 0.05
+runs = ["softmax", "norm", "WL-03:conv stack"]
+[[point.engine]]
+name = "crypto"
+macs = 1
+runs = ["WL-02"]
+
+[sweep]""",
+)
+
+
+def data(text: str) -> dict:
+    return tomllib.loads(text)
+
+
+def problems_of(parse, value) -> tuple[str, ...]:
+    with pytest.raises(pi.InputError) as caught:
+        parse(value)
+    return caught.value.problems
+
+
+# --------------------------------------------------------------------------
+# model.toml: precision and required rate
+# --------------------------------------------------------------------------
+
+
+def test_workloads_and_operators_may_state_a_precision_and_a_rate():
+    text = MODEL.replace("weight_bits = 4\n", 'weight_bits = 4\nprecision = "W4A8"\nrate = 10\n')
+    text = text.replace("mb = 25.0", 'mb = 25.0\nprecision = "INT4"').replace(
+        'source = "[A2]"', 'source = "[A2]"\nrate = 30\nprecision = "INT8"'
+    )
+    decoder, encoder, ops = pi.parse_model(data(text)).workloads
+    assert (decoder.precision, decoder.rate) == ("W4A8", 10.0)
+    assert (encoder.precision, encoder.rate) == (None, None)
+    assert (ops.precision, ops.rate, ops.ops[0].precision) == ("INT8", 30.0, "INT4")
+    assert decoder.rate_phases == ("decode",)
+    assert encoder.rate_phases == ()
+    assert ops.rate_phases == ("single",)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        (
+            "weight_bits = 4\n",
+            "weight_bits = 4\nrate = 0\n",
+            "workload[0].rate must be a number > 0",
+        ),
+        ("weight_bits = 4\n", 'weight_bits = 4\nprecision = ""\n', "workload[0].precision must be"),
+        ("mb = 25.0", "mb = 25.0\nprecision = 4", "workload[2].op[0].precision must be"),
+    ],
+)
+def test_precision_and_rate_problems(old, new, message):
+    found = problems_of(pi.parse_model, data(MODEL.replace(old, new, 1)))
+    assert any(problem.startswith(message) for problem in found), found
+
+
+# --------------------------------------------------------------------------
+# arch.toml: engines and rates
+# --------------------------------------------------------------------------
+
+
+def test_points_may_declare_engines_and_rates():
+    arch = pi.parse_arch(data(ENGINE_ARCH))
+    point = arch.points[0]
+    assert point.rates == (("INT4", 4.0),)
+    vector, crypto = point.engines
+    assert vector == pi.Engine(
+        "vector",
+        32,
+        100.0,
+        2.0,
+        "INT16",
+        (("INT8", 4.0),),
+        0.5,
+        0.8,
+        900.0,
+        0.05,
+        ("softmax", "norm", "WL-03:conv stack"),
+    )
+    # Unstated clock and precision are the point's own.
+    assert (crypto.clock_mhz, crypto.precision, crypto.ops_per_mac) == (50.0, "INT8", 2.0)
+    assert (crypto.utilization, crypto.energy_per_op_pj, crypto.area_per_mac_um2) == (
+        None,
+        None,
+        None,
+    )
+    assert crypto.extra_area_mm2 == 0.0 and crypto.runs == ("WL-02",)
+    # Grid points have no engines and no rates.
+    assert all(p.engines == () and p.rates == () for p in arch.points[1:])
+
+
+def test_the_main_engine_is_the_point_itself():
+    point = pi.parse_arch(data(ENGINE_ARCH)).points[0]
+    main = pi.main_engine(point)
+    assert main == pi.Engine(
+        pi.MAIN_ENGINE, 256, 50.0, 2.0, "INT8", (("INT4", 4.0),), None, None, None, 0.0, ()
+    )
+    assert [e.name for e in pi.point_engines(point)] == ["main", "vector", "crypto"]
+
+
+def test_engine_rates_fall_back_to_the_base_rate():
+    point = pi.parse_arch(data(ENGINE_ARCH)).points[0]
+    main, vector, _ = pi.point_engines(point)
+    assert (main.rate("INT4"), main.rate("INT8"), main.rate(None), main.rate("FP16")) == (
+        4.0,
+        2.0,
+        2.0,
+        2.0,
+    )
+    assert vector.rate("INT8") == 4.0 and vector.rate("INT16") == 2.0
+
+
+def test_operators_map_to_the_most_specific_engine():
+    point = pi.parse_arch(data(ENGINE_ARCH)).points[0]
+    point = dataclasses.replace(
+        point,
+        engines=(
+            *point.engines,
+            pi.Engine("dsp", 4, 50.0, 2.0, "INT8", runs=("WL-02:softmax",)),
+        ),
+    )
+
+    def name(workload: str, operator: str) -> str:
+        return pi.engine_for(point, workload, operator).name
+
+    assert name("WL-01", "softmax") == "vector"  # operator name
+    assert name("WL-01", "FFN") == "main"  # unmapped
+    assert name("WL-03", "conv stack") == "vector"  # workload and operator
+    assert name("WL-02", "FFN") == "crypto"  # whole workload
+    assert name("WL-02", "norm") == "vector"  # an operator beats a workload
+    assert name("WL-02", "softmax") == "dsp"  # workload and operator beat both
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ('name = "crypto"', 'name = "main"', "point[0].engine[1].name 'main' is reserved"),
+        ('name = "crypto"', 'name = "vector"', "point[0].engine[1].name 'vector' is used more"),
+        ('name = "crypto"', 'name = "Crypto Engine"', "point[0].engine[1].name 'Crypto Engine'"),
+        ("macs = 32", "macs = 0", "point[0].engine[0].macs must be an integer >= 1"),
+        ("clock_mhz = 100", "clock_mhz = 0", "point[0].engine[0].clock_mhz must be a number > 0"),
+        ("utilization = 0.5", "utilization = 2", "point[0].engine[0].utilization must be"),
+        ('runs = ["WL-02"]', "runs = []", "point[0].engine[1].runs must be a non-empty array"),
+        ('runs = ["WL-02"]', 'runs = ["", 3]', "point[0].engine[1].runs must be a non-empty array"),
+        ('runs = ["WL-02"]', 'runs = ["norm"]', "point[0].engine[1].runs 'norm' is also run by"),
+        ("rates = { INT8 = 4.0 }", "rates = 4", "point[0].engine[0].rates must be a table"),
+        ("rates = { INT8 = 4.0 }", "rates = { INT8 = 0 }", "point[0].engine[0].rates.INT8 must"),
+        ("rates = { INT4 = 4 }", "rates = { INT4 = true }", "point[0].rates.INT4 must be"),
+        ('[[point.engine]]\nname = "crypto"', '[point.x]\nname = "crypto"', "point[0].x is not"),
+        (
+            'macs = 1\nruns = ["WL-02"]',
+            'macs = 1\nruns = ["WL-02"]\nspeed = 3',
+            "point[0].engine[1].speed",
+        ),
+    ],
+)
+def test_engine_problems_name_the_key(old, new, message):
+    found = problems_of(pi.parse_arch, data(ENGINE_ARCH.replace(old, new, 1)))
+    assert any(problem.startswith(message) for problem in found), found
+
+
+def test_engines_must_be_tables():
+    bad = data(ENGINE_ARCH)
+    bad["point"][0]["engine"] = {"name": "x"}
+    assert "point[0].engine must be a non-empty array of tables" in problems_of(pi.parse_arch, bad)
+    bad["point"][0]["engine"] = [3]
+    assert "point[0].engine[0] must be a table" in problems_of(pi.parse_arch, bad)
+
+
+def test_engines_and_rates_are_not_sweep_axes():
+    text = ENGINE_ARCH.replace('precision = ["INT8"]', 'precision = ["INT8"]\nrates = [1]')
+    assert "sweep.rates is not a known key" in problems_of(pi.parse_arch, data(text))
+
+
+def test_cross_check_finds_engine_selectors_that_match_nothing():
+    model = pi.parse_model(data(MODEL))
+    assert pi.cross_check(model, pi.parse_arch(data(ENGINE_ARCH))) == ()
+    text = ENGINE_ARCH.replace('"WL-03:conv stack"', '"WL-03:pool", "softmx", "WL-09"')
+    assert pi.cross_check(model, pi.parse_arch(data(text))) == (
+        "point DP-01 engine vector: runs 'WL-03:pool' matches no operator in perf/model.toml",
+        "point DP-01 engine vector: runs 'softmx' matches no operator in perf/model.toml",
+        "point DP-01 engine vector: runs 'WL-09' matches no operator in perf/model.toml",
+    )
+    text = ENGINE_ARCH.replace('"WL-03:conv stack"', '"WL-01:FFN", "WL-03"')
+    assert pi.cross_check(model, pi.parse_arch(data(text))) == ()
+
+
+# --------------------------------------------------------------------------
+# Supply plane: stated regulator efficiency
+# --------------------------------------------------------------------------
+
+
+def test_the_regulator_efficiency_is_stated_or_defaulted():
+    arch = pi.parse_arch(data(ARCH))
+    point = arch.points[0]
+    assert arch.tech.regulator_stated is False
+    assert pi.regulator_stated(point, arch.tech) is False
+    stated = pi.parse_arch(
+        data(ARCH.replace("utilization = 0.7", "utilization = 0.7\nregulator_efficiency = 1.0"))
+    )
+    assert stated.tech.regulator_stated is True
+    assert pi.regulator_stated(stated.points[0], stated.tech) is True
+    overridden = dataclasses.replace(point, regulator_efficiency=0.85)
+    assert pi.regulator_stated(overridden, arch.tech) is True
+
+
+# --------------------------------------------------------------------------
+# kpis.toml: plane
+# --------------------------------------------------------------------------
+
+POWER_KPIS = (
+    KPIS
+    + """
+[[kpi]]
+id = "KPI-03"
+name = "Decode power"
+req = "REQ-PWR-001"
+workload = "WL-01"
+phase = "decode"
+metric = "power_w"
+target = "<= 1.5"
+plane = "supply"
+"""
+)
+
+
+def test_power_kpis_carry_a_plane():
+    kpis = pi.parse_kpis(data(POWER_KPIS))
+    assert [k.plane for k in kpis.kpis] == [None, None, "supply"]
+    assert pi.plane_problems(kpis) == ()
+
+
+def test_a_missing_plane_parses_but_is_a_lint_problem():
+    kpis = pi.parse_kpis(data(POWER_KPIS.replace('plane = "supply"\n', "")))
+    assert kpis.kpis[2].plane is None
+    assert pi.plane_problems(kpis) == (
+        "kpi[2].plane is required for metric power_w: core or supply",
+    )
+    assert pi.lint_text("perf/kpis.toml", POWER_KPIS.replace('plane = "supply"\n', "")) == (
+        "kpi[2].plane is required for metric power_w: core or supply",
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ('plane = "supply"', 'plane = "board"', "kpi[2].plane must be one of: core, supply"),
+        (
+            'target = ">= 2"',
+            'target = ">= 2"\nplane = "core"',
+            "kpi[0].plane is only for power, energy and TOPS/W metrics",
+        ),
+    ],
+)
+def test_plane_problems_name_the_key(old, new, message):
+    found = problems_of(pi.parse_kpis, data(POWER_KPIS.replace(old, new, 1)))
+    assert any(problem.startswith(message) for problem in found), found
+
+
+def test_plane_and_rate_metrics_are_listed():
+    assert set(pi.PLANE_METRICS) == {
+        "power_w",
+        "avg_power_w",
+        "energy_mj_per_token",
+        "energy_mj_per_inference",
+        "tops_per_w",
+    }
+    assert pi.RATE_METRICS == ("avg_power_w", "duty_cycle")
+    assert pi.METRICS["avg_power_w"].unit == "W"
+    assert pi.METRICS["duty_cycle"].unit == "fraction"
+
+
+def test_rate_metrics_need_a_rate_on_their_phase():
+    model = pi.parse_model(data(MODEL.replace("weight_bits = 4\n", "weight_bits = 4\nrate = 5\n")))
+    arch = pi.parse_arch(data(ARCH))
+    kpis = pi.parse_kpis(
+        data(
+            POWER_KPIS.replace('metric = "power_w"', 'metric = "avg_power_w"').replace(
+                'target = "<= 1.5"', 'target = "<= 1.5"', 1
+            )
+        )
+    )
+    assert pi.cross_check(model, arch, kpis) == ()
+    prefill = dataclasses.replace(kpis.kpis[2], phase="prefill")
+    found = pi.cross_check(model, arch, dataclasses.replace(kpis, kpis=(prefill,)))
+    assert found == (
+        "kpi[0]: metric avg_power_w needs a required rate on WL-01 for its prefill phase: "
+        "set rate in perf/model.toml (a decoder's rate is its decode tokens/s)",
+    )
+    on_encoder = dataclasses.replace(
+        kpis.kpis[2], workload="WL-02", phase=None, metric="duty_cycle"
+    )
+    found = pi.cross_check(model, arch, dataclasses.replace(kpis, kpis=(on_encoder,)))
+    assert found == (
+        "kpi[0]: metric duty_cycle needs a required rate on WL-02 for its single phase: "
+        "set rate in perf/model.toml (a decoder's rate is its decode tokens/s)",
+    )

@@ -38,9 +38,12 @@ INSTRUCTIONS = (
     "perf/kpis.toml) and golden model (model/). workload, sweep and kpi record a run in "
     "perf/runs/ and return the Operator, Design-point, Roofline and KPI tables of the "
     "architecture documents; paste them as they are, with the RUN- ID in the Run column, and "
-    "cite that RUN- ID for every number you take from them. golden runs the golden model's "
-    "tests and checks its vectors. check tells whether the runs the documents cite are still "
-    "valid: a run whose inputs changed is stale and must be re-run."
+    "cite that RUN- ID for every number you take from them. Every power, energy and TOPS/W KPI "
+    "states its plane (core or supply) in perf/kpis.toml; a supply KPI needs "
+    "regulator_efficiency written in perf/arch.toml. golden runs the golden model's tests, "
+    "checks its vectors and warns about vectors short of the production sizes of "
+    "perf/model.toml. check tells whether the runs the documents cite are still valid: a run "
+    "whose inputs changed is stale and must be re-run."
 )
 
 Runner = Callable[[Sequence[str], Io], int]
@@ -98,7 +101,10 @@ TOOLS: dict[str, Tool] = {
             "kpi",
             "Evaluate KPIs",
             "Evaluate the KPIs of perf/kpis.toml at the selected design point: modelled value, "
-            "margin against the target and verdict. Records a kpi run; returns the KPI table.",
+            "margin against the target and verdict. A power, energy or TOPS/W KPI without a "
+            "plane (core or supply), or on the supply plane with a defaulted "
+            "regulator_efficiency, fails with its reason. Records a kpi run; returns the KPI "
+            "table.",
             {
                 "model": _MODEL,
                 "arch": _ARCH,
@@ -117,9 +123,16 @@ TOOLS: dict[str, Tool] = {
             "Run the golden model",
             "Run the golden model's tests (model/tests) without writing caches and check every "
             "vector file of model/vectors/manifest.toml against its hash and error bound. "
-            "Records a golden run.",
+            "Records a golden run with each function's largest vector dimension, and warns "
+            "about probability outputs without a row-sum check, vectors shorter than the "
+            "production sizes of the workload file and an outdated golden-model template.",
             {
                 "model_dir": {"type": "string", "description": "model folder (default model)"},
+                "model": {
+                    "type": "string",
+                    "description": "workload file whose sizes the vectors reach "
+                    "(default perf/model.toml)",
+                },
                 "timeout": {"type": "integer", "minimum": 1, "description": "seconds (600)"},
                 "record": _RECORD,
                 "format": _FORMAT,

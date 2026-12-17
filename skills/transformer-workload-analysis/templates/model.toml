@@ -27,6 +27,10 @@ weight_bits = 4         # stored bits per weight, scales included; fractional al
                         # 4.5 = 4-bit weights + a 16-bit scale per group of 32
 act_bits = 8            # activation precision (integer bits)
 kv_bits = 8             # stored bits per KV-cache element; fractional allowed
+# precision = "W4A8"    # optional: the rate key the engines run it at (an arch.toml
+                        # `rates` entry such as W4A8 or INT4); default: each engine's own
+# rate = 10             # optional: required decode tokens/s, for duty-cycle power
+                        # (metric avg_power_w at that rate, plus duty_cycle)
 
 # --- Any non-transformer load: explicit operators, one phase ---------------
 [[workload]]
@@ -39,3 +43,6 @@ source = "EXAMPLE: [A2]"
 name = "conv stack"     # operator name as it appears in the Operator table
 gop = 3.9               # giga-operations (one MAC is two operations)
 mb = 25.0               # megabytes moved to and from external memory
+# precision = "INT8"    # optional, per operator: overrides the workload's precision
+# A real-time load names its required rate on the workload (after `source`):
+# rate = 30             # frames or inferences per second: avg_power_w and duty_cycle

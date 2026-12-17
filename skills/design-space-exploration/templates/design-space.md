@@ -17,7 +17,7 @@
 | ID | Dataflow | MACs | Clock (MHz) | SRAM (KB) | DRAM (GB/s) | Precision | Peak (TOPS) | Area (mm2) | Power (W) | Selected | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | DP-01 | weight-stationary | 8192 | 1200 | 4096 | 68 | EXAMPLE: W4A8 | 19.66 | 14.19 | 4.842 | No | RUN-2b3c4d5e6f |
-| DP-02 | weight-stationary | 16384 | 1200 | 8192 | 68 | EXAMPLE: W4A8 | 39.32 | 22.38 | 8.897 | No | RUN-2b3c4d5e6f |
+| DP-02 | weight-stationary | 16384 | 1200 | 8192 | 68 | EXAMPLE: W4A8 | 39.32 | 22.38 | 8.473 | No | RUN-2b3c4d5e6f |
 | DP-03 | weight-stationary | 16384 | 1200 | 8192 | 136 | EXAMPLE: W4A8 | 39.32 | 22.38 | 9.385 | Yes | RUN-2b3c4d5e6f |
 
 Power is the highest average power over the modelled workload phases; area is MACs and SRAM at the `[tech]` densities plus the fixed area. EXAMPLE: Power and energy are referred to the module's 3.3 V input: `regulator_efficiency = 0.85` for the buck converter at this load [A3], so they compare directly with the module-power requirement.
