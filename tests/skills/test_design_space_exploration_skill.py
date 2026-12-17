@@ -197,6 +197,13 @@ def test_skill_has_a_model_limitations_subsection():
         "npu-perf import --tool",
         "--input",
         "utilization",
+        # Round 2 known limits (contract §5.3): base-rate roofline and peak,
+        # no overlap with independent masters, one static power, byte staleness.
+        "`peak_tops`",
+        "cannot be a KPI",
+        "independent masters",
+        "One static power per point",
+        "comment or whitespace",
     ):
         assert needle in limits, needle
 

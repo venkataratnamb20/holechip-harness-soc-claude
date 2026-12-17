@@ -66,3 +66,11 @@ def test_every_point_is_a_design_point_of_the_design_space_template():
 def test_skill_explains_ridge_and_sweep():
     for needle in ("ridge", "npu-perf sweep", "mcp__plugin_npu_perfmodel__sweep", "utilisation"):
         assert needle in SPEC.skill_text, needle
+
+
+def test_skill_says_effective_may_exceed_attainable_with_rates_or_engines():
+    """edge-llm R2-3: the row stays at the main engine's base rate (contract §5.3 Known limits)."""
+    text = SPEC.skill_text
+    assert "never above Attainable" not in text
+    for needle in ("base rate", "above Attainable", "per-precision rate", "another engine"):
+        assert needle in text, needle
