@@ -90,6 +90,7 @@ npu-gate check G5
 - **Leaving the template text in `docs/info.md`.** The precheck refuses "Explain how your project works".
 - **Combinational paths from `ui_in` to `uo_out` through the whole tile.** They meet the shuttle mux's timing poorly; register outputs.
 - **Latches and gated clocks.** Quick synthesis fails on latches; `dftcheck` on gated clocks without a test bypass. Use flops and the template's single `clk`.
+- **Simulating the template on Verilator.** Its `test/tb.v` holds a `#1` delay, which Verilator 5 refuses without `--timing` (`NEEDTIMINGOPT`): add `ifeq ($(SIM),verilator)` / `COMPILE_ARGS += --timing` / `endif` to `test/Makefile` before `npu-eda sim --simulator verilator`. Icarus, the default and the CI simulator, needs nothing.
 - **Trusting the estimate too far.** The area estimate counts typical cells; the GDS action (LibreLane) is the real test of fit and timing. Keep the headroom.
 - **Copying the root LICENSE over.** `pilot/tt/LICENSE` and `NOTICE` keep the template's Apache-2.0 attribution; the CI copy step replaces the workspace's `LICENSE` only inside CI.
 
