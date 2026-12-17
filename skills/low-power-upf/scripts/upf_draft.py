@@ -23,8 +23,10 @@ draft to ``constraints/upf/top.upf``:
   switchable domain (clamp 0 unless the Isolation cell says clamp 1), then one
   ``set_isolation ... -elements`` strategy per exception the Isolation cell
   states, and ``set_retention``/``set_retention_control`` for every
-  switchable domain that retains state (a retention of ``none`` gets a
-  ``# Retention:`` comment and no retention strategy);
+  switchable domain that retains state in flops (a retention of ``none`` gets
+  a ``# Retention:`` comment and no retention strategy; a Retention cell that
+  starts with ``sram:``, an SRAM macro kept by its own retention mode, gets a
+  ``# Retention by SRAM macro`` comment for S6 and no retention strategy);
 * the device power states in which each domain is on, as comments.
 
 **Supply notes.** The Supply cell is a net name, optionally followed by one
@@ -171,6 +173,8 @@ _OFF_CHIP = frozenset(
         "switched-externally",
     }
 )
+#: A Retention cell kept by an SRAM macro's own retention mode, not by retention flops.
+_SRAM_RETENTION = re.compile(r"^\s*sram\s*:\s*(.*)$", re.IGNORECASE | re.DOTALL)
 #: A note naming the input supply of the domain's on-die switch.
 _FROM = re.compile(r"^(?:switched[\s_-]+)?from(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
 _NOTE_HELP = "write (PMIC-switched) for a rail switched off-chip, or (from <NET>)"
@@ -857,7 +861,15 @@ def _strategy_lines(domain: Domain, top: Domain, ground: str) -> list[str]:
     ]
     if domain.exceptions:
         lines += _exception_lines(domain, top, ground)
-    if retains(domain.retention):
+    sram = _SRAM_RETENTION.match(domain.retention)
+    if sram:
+        # A macro retention mode is not flop retention: no save/restore strategy.
+        lines.append(
+            "# Retention by SRAM macro (no set_retention: the macro's own retention mode keeps "
+            "its array; S6 connects its array supply and retention pins from the library): "
+            + sram.group(1).strip()
+        )
+    elif retains(domain.retention):
         lines += [
             f"set_retention ret_{name} -domain {name} -retention_power_net {top.supply} "
             f"-retention_ground_net {ground}",

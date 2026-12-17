@@ -400,8 +400,8 @@ def _old_syntax_row(draw, index: int, valid: bool) -> str:
             port = draw(st.sampled_from((f"{blocks[0]}/p0", f"{blocks[-1]}/p1", "BLK-x/p")))
         parts.append(f"{kind}{supply}: {port}")
     isolation = "; ".join(parts) or "—"
-    retentions = ("none (reload)", "state flops", "none", "—")
-    retention = draw(st.sampled_from(retentions[:3] if valid and switchable else retentions))
+    retentions = ("none (reload)", "state flops", "none", "SRAM array on the retention rail", "—")
+    retention = draw(st.sampled_from(retentions[:4] if valid and switchable else retentions))
     supply = draw(st.sampled_from(_SUPPLIES)) if index else "VDD"
     states = draw(st.sampled_from(("Active", "Active, Idle", "Active, Idle, Standby")))
     voltage = draw(st.sampled_from(("0.8", "1.8 [S1]", "1.35", *(() if valid else ("0",)))))

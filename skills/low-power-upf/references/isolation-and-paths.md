@@ -1,6 +1,6 @@
 # Isolation exceptions, paths, the pilot table and supplies
 
-How `upf_draft.py` reads the parts of `power-intent.md` beyond the plain Power-domain row: per-port isolation exceptions in the Isolation cell, the Path table, the Pilot power-domain table, and the notes of the Supply cell (with the ground net). The binding rules are in `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md` §4.2.
+How `upf_draft.py` reads the parts of `power-intent.md` beyond the plain Power-domain row: per-port isolation exceptions in the Isolation cell, the Path table, the Pilot power-domain table, the notes of the Supply cell (with the ground net) and retention by an SRAM macro. The binding rules are in `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase2-contract.md` §4.2.
 
 ## 1. Isolation cell
 
@@ -90,3 +90,18 @@ The Supply cell is a net name, optionally followed by one note in parentheses on
 `VDD_CORE` becomes a supply port of the die, PD_SOC gets no switch, and `sw_PD_MEDIA` and `sw_PD_NPU` take `{vin VDD_CORE}`: the draft needs no hand edits.
 
 **Ground net.** Every supply set uses the ground net `VSS` unless `upf_draft.py --ground <NET>` names another; the Tiny Tapeout harness calls its ground `VGND` (and its core supply `VPWR`), so a Tiny Tapeout pilot is drafted with `upf_draft.py --pilot --ground VGND`. A draft with another ground says so in its header (`# Ground net VGND (drafted with --ground VGND).`); write the command in `## 3. UPF draft` too, so the next regeneration uses the same ground.
+
+## 5. Retention by an SRAM macro
+
+`set_retention` describes retention flops (balloon latches with save and restore signals on an always-on supply). An SRAM macro that keeps its array through its own retention mode (array held on its retention supply, periphery off, a `ret` or sleep pin) is not that, so the Retention cell says so with the keyword `sram:`:
+
+| Retention cell | UPF written for the switchable domain |
+| --- | --- |
+| `none (state reloaded by firmware)` | `# Retention: none (...)`, no strategy |
+| `state flops in retention cells` (any other text) | `set_retention ret_<D> -domain <D> -retention_power_net <top supply> ...` and `set_retention_control ... -save_signal {<d>_save high} -restore_signal {<d>_restore low}` |
+| `sram: 64 KiB bank in its retention mode (ret_ctrl), periphery off` | `# Retention by SRAM macro (no set_retention: the macro's own retention mode keeps its array; S6 connects its array supply and retention pins from the library): 64 KiB bank ...`, no strategy |
+
+- The keyword is `sram` followed by a colon (any case, spaces allowed before the colon); prose that only mentions an SRAM (`SRAM array on the always-on retention supply`) is flop retention as before.
+- The domain keeps its switch and isolation. Whether the macro's array supply comes from the domain's own rail (the domain stays on in the retention state) or from an always-on rail (dual-rail macro, the domain off) is a library choice made in S6; say which in the cell.
+- npu-lint needs no `set_retention` for an `sram:` domain, and contract §4.2 gives G4 `power_intent_valid` the same rule.
+- A domain that keeps both flops and a macro writes its flop strategy; S6 narrows its elements to the flops.
