@@ -20,7 +20,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, NamedTuple
 
 from npu_harness import ids
 
@@ -755,7 +755,9 @@ class Engine:
             that reuses the main array or is costed in ``extra_area_mm2``).
         extra_area_mm2: Fixed area of the engine, added to the point's.
         runs: Operator selectors: an operator name (``softmax``), a workload
-            (``WL-10``: every operator of it) or both (``WL-03:MFCC``).
+            (``WL-10``: every operator of it) or both (``WL-03:MFCC``), and a
+            workload's phase (``WL-01:decode``) or one operator of it
+            (``WL-01:prefill:FFN``); see :func:`split_selector`.
     """
 
     name: str
@@ -967,50 +969,108 @@ def point_engines(point: Point) -> tuple[Engine, ...]:
     return (main_engine(point), *point.engines)
 
 
-def split_selector(selector: str) -> tuple[str | None, str | None]:
-    """Split an engine ``runs`` selector into its workload and operator.
+class Selector(NamedTuple):
+    """An engine ``runs`` selector split into its parts (contract §5.3).
+
+    Attributes:
+        workload: The ``WL-`` ID, or None (any workload).
+        phase: A phase of :data:`PHASES` right after the workload, or None
+            (every phase of the workload).
+        operator: The operator name, or None (every operator).
+    """
+
+    workload: str | None
+    phase: str | None
+    operator: str | None
+
+
+#: Rank of each selector form by which parts it gives (workload, phase,
+#: operator), most specific first: workload, phase and operator; workload and
+#: operator; operator; workload and phase; workload. Each phase form ranks just
+#: above the same form without a phase, so selectors without a phase keep the
+#: order they always had.
+_SELECTOR_RANKS: Mapping[tuple[bool, bool, bool], int] = MappingProxyType(
+    {
+        (True, True, True): 5,
+        (True, False, True): 4,
+        (False, False, True): 3,
+        (True, True, False): 2,
+        (True, False, False): 1,
+    }
+)
+
+
+def split_selector(selector: str) -> Selector:
+    """Split an engine ``runs`` selector into its workload, phase and operator.
 
     Args:
-        selector: ``softmax``, ``WL-10`` or ``WL-03:MFCC``.
+        selector: ``softmax``, ``WL-10`` or ``WL-03:MFCC``, or with a phase
+            after the workload: ``WL-01:prefill`` (every operator of that
+            phase) or ``WL-01:prefill:FFN`` (one operator of it).
 
     Returns:
-        ``(workload, operator)``, either of them None when not given.
+        The parts (stripped), each None when not given. The part right after a
+        ``WL-`` ID is a phase only when it is exactly one of :data:`PHASES`;
+        otherwise everything after the ID is the operator name (which may hold
+        a ``:``). A selector that does not start with a ``WL-`` ID is an
+        operator name, so ``prefill`` alone names an operator.
     """
     head, sep, tail = selector.partition(":")
-    if sep and ids.is_id("WL", head.strip()):
-        return head.strip(), tail.strip()
+    wid = head.strip()
+    if sep and ids.is_id("WL", wid):
+        first, more, rest = tail.partition(":")
+        if first.strip() in PHASES:
+            return Selector(wid, first.strip(), rest.strip() if more else None)
+        return Selector(wid, None, tail.strip())
     if ids.is_id("WL", selector.strip()):
-        return selector.strip(), None
-    return None, selector.strip()
+        return Selector(selector.strip(), None, None)
+    return Selector(None, None, selector.strip())
 
 
-def _specificity(selector: str, workload: str, operator: str) -> int:
-    """How specifically a selector picks an operator: 3, 2, 1, or 0 for no match."""
-    wid, op = split_selector(selector)
-    if wid is not None and wid != workload:
-        return 0
-    if op is not None and op != operator:
-        return 0
-    return 3 if wid and op else 2 if op else 1
+def selector_rank(parts: Selector) -> int:
+    """Return how specific a selector form is.
+
+    Args:
+        parts: A split selector (:func:`split_selector`).
+
+    Returns:
+        5 (workload, phase and operator), 4 (workload and operator), 3
+        (operator), 2 (workload and phase) or 1 (workload).
+    """
+    given = (parts.workload is not None, parts.phase is not None, parts.operator is not None)
+    return _SELECTOR_RANKS[given]
 
 
-def engine_for(point: Point, workload: str, operator: str) -> Engine:
-    """Return the engine that runs one operator of one workload at a point.
+def _specificity(selector: str, workload: str, operator: str, phase: str | None) -> int:
+    """How specifically a selector picks an operator: its rank, or 0 for no match."""
+    parts = split_selector(selector)
+    picks = (
+        parts.workload in (None, workload)
+        and parts.phase in (None, phase)
+        and parts.operator in (None, operator)
+    )
+    return selector_rank(parts) if picks else 0
+
+
+def engine_for(point: Point, workload: str, operator: str, phase: str | None = None) -> Engine:
+    """Return the engine that runs one operator of one workload phase at a point.
 
     Args:
         point: The design point.
         workload: The operator's ``WL-`` ID.
         operator: The operator name.
+        phase: The operator's phase; None matches no phase-qualified selector.
 
     Returns:
         The engine whose ``runs`` selects the operator most specifically
-        (workload and operator, then operator, then workload); ``main`` when
-        none does. Parsing refuses two engines with the same selector, so the
-        choice is unique.
+        (:func:`selector_rank`: workload, phase and operator, then workload
+        and operator, then operator, then workload and phase, then workload);
+        ``main`` when none does. Parsing refuses two engines with the same
+        selector, so the choice is unique.
     """
     best, chosen = 0, main_engine(point)
     for engine in point.engines:
-        found = max((_specificity(s, workload, operator) for s in engine.runs), default=0)
+        found = max((_specificity(s, workload, operator, phase) for s in engine.runs), default=0)
         if found > best:
             best, chosen = found, engine
     return chosen
@@ -1166,7 +1226,7 @@ def _parse_engines(
         return (), []
     entries, problems = _tables(value, f"{where}.engine")
     engines: list[Engine] = []
-    owners: dict[tuple[str | None, str | None], str] = {}
+    owners: dict[Selector, str] = {}
     for index, entry in enumerate(entries):
         at = f"{where}.engine[{index}]"
         engine, found = _parse_engine(entry, at, point)
@@ -1465,13 +1525,21 @@ def _reference_problem(
 
 
 def _selects(model: Model, selector: str) -> bool:
-    """Return True when an engine selector picks at least one operator of the model."""
-    wid, op = split_selector(selector)
+    """Return True when an engine selector picks at least one operator of the model.
+
+    A phase-qualified selector needs the phase to be one of its workload's
+    (``WL-03:prefill`` on an ``ops`` workload of phase ``single`` picks none).
+    """
+    parts = split_selector(selector)
     for workload in model.workloads:
         names = (
             tuple(o.name for o in workload.ops) if workload.kind == "ops" else TRANSFORMER_OPERATORS
         )
-        if (wid is None or wid == workload.id) and (op is None or op in names):
+        if (
+            parts.workload in (None, workload.id)
+            and (parts.phase is None or parts.phase in workload.phases)
+            and (parts.operator is None or parts.operator in names)
+        ):
             return True
     return False
 

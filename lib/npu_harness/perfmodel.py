@@ -447,13 +447,13 @@ def evaluate_operator(point: pi.Point, tech: pi.Tech, workload: str, row: OpRow)
         point: The design point.
         tech: The point's technology constants (:func:`npu_harness.perfinputs.point_tech`).
         workload: The operator's ``WL-`` ID (engines may select by workload).
-        row: The operator.
+        row: The operator (engines may also select by its phase).
 
     Returns:
         Its engine, precision, roof, time ``max(gop / (peak × utilisation),
         mb / bandwidth)`` and core-rail dynamic energy.
     """
-    engine = pi.engine_for(point, workload, row.operator)
+    engine = pi.engine_for(point, workload, row.operator, row.phase)
     precision = row.precision or engine.precision
     peak = engine_peak_gops(engine, precision)
     utilization = engine.utilization or tech.utilization

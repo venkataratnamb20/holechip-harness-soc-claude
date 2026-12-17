@@ -209,3 +209,42 @@ def test_sweep_accepts_an_engine_with_no_area_per_mac(run_cli, project):
     point = sweep_json(run_cli, project)["points"][0]
     assert point["engines"][1]["area_mm2"] == 0.25
     assert point["area_mm2"] == pytest.approx(plain["area_mm2"] + 0.25)
+
+
+# --------------------------------------------------------------------------
+# Selectors by phase (round 2 defect R2-3)
+# --------------------------------------------------------------------------
+
+
+def test_sweep_runs_a_decoder_phase_on_its_own_engine(run_cli, project):
+    with_engine(project, runs="WL-01:decode")
+    roofline = sweep_json(run_cli, project)["roofline"]
+    engines = {
+        row["phase"]: {op["engine"] for op in row["operators"]}
+        for row in roofline
+        if row["point"] == "DP-01"
+    }
+    assert engines == {"prefill": {"main"}, "decode": {"gemv"}}
+    shown = perf(run_cli, project, "sweep", "--no-record")
+    assert shown.code == 0, shown.err
+
+
+def test_sweep_refuses_a_phase_selector_that_matches_nothing(run_cli, project):
+    with_engine(project, runs="WL-01:single")
+    done = perf(run_cli, project, "sweep", "--no-record")
+    assert done.code == 1
+    assert (
+        "npu-perf sweep: point DP-01 engine gemv: runs 'WL-01:single' matches no operator "
+        "in perf/model.toml"
+    ) in done.err
+
+
+def test_sweep_refuses_a_phase_selector_on_two_engines(run_cli, project):
+    with_engine(project, runs="WL-01:decode")
+    path = project / "perf" / "arch.toml"
+    twin = '[[point.engine]]\nname = "twin"\nmacs = 2\nruns = ["WL-01: decode"]\n'
+    gemv = 'runs = ["WL-01:decode"]\n'
+    path.write_text(path.read_text().replace(gemv, gemv + twin, 1))
+    done = perf(run_cli, project, "sweep", "--no-record")
+    assert done.code == 1
+    assert "point[0].engine[1].runs 'WL-01: decode' is also run by engine 'gemv'" in done.err

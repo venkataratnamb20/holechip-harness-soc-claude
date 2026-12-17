@@ -171,6 +171,19 @@ def test_skill_describes_exact_targets_and_kpi_numerics_isa_coverage():
         assert needle in text, needle
 
 
+def test_skill_describes_phase_selectors_and_engines_without_area():
+    """Round 2 defects R2-2 and R2-3: mode engines state 0 area; selectors may name a phase."""
+    text = SPACE_SPEC.skill_text
+    for needle in (
+        "`WL-01:decode`",
+        "`WL-01:prefill:FFN`",
+        "prefill stays on the main array",
+        "`area_per_mac_um2 = 0`",
+        "token area",
+    ):
+        assert needle in text, needle
+
+
 def test_skill_has_a_model_limitations_subsection():
     text = SPACE_SPEC.skill_text
     limits = text.split("### Model limitations", 1)[1].split("\n## ", 1)[0]
