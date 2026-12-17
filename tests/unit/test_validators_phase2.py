@@ -389,6 +389,7 @@ BAD = [
     ("reset", "Kind", "soft", "enum"),
     ("reset", "Clock", "—", "reset-clock"),
     ("cdc", "To clock", "core_clk", "cdc"),
+    ("cdc", "To clock", "async", "cdc"),
     ("cdc", "Synchronizer", "hope", "enum"),
     ("power_domain", "Voltage (V)", "0", "positive"),
     ("power_domain", "Switchable", "Maybe", "enum"),
@@ -512,6 +513,13 @@ def test_a_configurable_array_has_its_own_dataflow_value():
     point = mutate("design_point", "Dataflow", "configurable")
     assert not validators.errors(issues_for("design_point", point))
     assert "enum" in rules(issues_for("design_point", mutate("design_point", "Dataflow", "both")))
+
+
+def test_an_asynchronous_input_is_a_cdc_from_clock():
+    pin = mutate("cdc", "From clock", "async")
+    assert not validators.errors(issues_for("cdc", pin))
+    both = mutate("cdc", "To clock", "async")
+    assert "cdc" in rules(issues_for("cdc", both))
 
 
 def test_candidates_need_exactly_one_selected():

@@ -2148,11 +2148,13 @@ def clocks_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str
         if row["Clock"] not in clocks and row["Kind"] != "por"
     ]
     crossings = _rows_of(text, "cdc")
+    # An asynchronous input (From clock async) is synchronised into a clock.
     problems += [
         f"CDC {row['Signal']}: {row[column]} is not in the Clock table"
         for row in crossings
         for column in ("From clock", "To clock")
         if row[column] not in clocks
+        and not (column == "From clock" and row[column] == layout.ASYNC_CLOCK)
     ]
     unknown = sorted(
         _ids_in((*_rows_of(text, "clock"), *resets), "Blocks", "BLK") - _defined_blocks(snap)

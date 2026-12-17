@@ -1604,6 +1604,24 @@ def test_clock_and_reset_references(snap):
     failing("clocks_valid", blocks, "undefined blocks: BLK-dma")
 
 
+def test_an_asynchronous_pin_input_is_listed_as_a_crossing(snap):
+    # The wake pin (Clock async) is synchronised into core_clk in BLK-host-if.
+    row = "| async | core_clk | wake | 2-flop | BLK-host-if |\n"
+    pinned = edit(
+        snap, "clock_reset", "| pcie_clk | core_clk | cmd |", row + "| pcie_clk | core_clk | cmd |"
+    )
+    ok, detail = check("clocks_valid", pinned)
+    assert ok and detail.endswith("2 crossings cover every port"), detail
+    # The To clock is still a clock of the Clock table.
+    into = edit(pinned, "clock_reset", "| async | core_clk | wake |", "| async | fast_clk | wake |")
+    failing("clocks_valid", into, "CDC wake: fast_clk is not in the Clock table")
+    failing(
+        "clocks_valid",
+        edit(pinned, "clock_reset", "| core_clk | wake |", "| async | wake |"),
+        "cdc",
+    )
+
+
 def test_ports_on_a_foreign_clock_need_a_cdc_row(snap):
     gap = drop_lines(snap, "clock_reset", "| pcie_clk | core_clk | cmd |")
     failing(

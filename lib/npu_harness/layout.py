@@ -868,6 +868,9 @@ SIGNOFF_SCOPES: tuple[str, ...] = (
     "dft",
     "pd",
 )
+#: The Clock of a port with no clock (a pin or an asynchronous input), also the
+#: CDC From clock of an asynchronous input synchronised into a clock.
+ASYNC_CLOCK = "async"
 #: The Peer cell of a port that leaves the design (a chip pin, or for an IP the
 #: integrator's SoC) instead of naming a counterpart port.
 PEER_EXTERNAL = "external"

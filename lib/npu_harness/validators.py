@@ -775,7 +775,13 @@ def _reset_clock_check(cell: str, row: Mapping[str, str]) -> str | None:
 
 
 def _cdc_check(cell: str, row: Mapping[str, str]) -> str | None:
-    """Check that a crossing joins two different clocks."""
+    """Check that a crossing runs into a clock from another clock or an asynchronous input.
+
+    ``async`` is a From clock only: an asynchronous input (a pin) synchronised
+    into the To clock.
+    """
+    if cell == layout.ASYNC_CLOCK:
+        return "To clock must be a clock (async is a From clock: an input synchronised into To)"
     return "From clock and To clock must differ" if cell == row["From clock"] else None
 
 
