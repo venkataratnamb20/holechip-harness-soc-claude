@@ -151,7 +151,8 @@ class Sdc:
         delays: The I/O delay commands.
         exceptions: The path exceptions.
         clock_groups: The ``set_clock_groups`` commands.
-        problems: ``line N: ...`` messages for what could not be read.
+        problems: ``line N: ...`` messages for what could not be read, in
+            line order.
     """
 
     commands: tuple[Command, ...]
@@ -425,8 +426,13 @@ def parse(text: str) -> Sdc:
         tuple(_delay(c) for c in commands if c.name in _DELAYS),
         tuple(_exception(c) for c in commands if c.name in EXCEPTIONS),
         tuple(_groups(c) for c in commands if c.name == "set_clock_groups"),
-        tuple(problems),
+        tuple(sorted(problems, key=_line_of)),
     )
+
+
+def _line_of(problem: str) -> int:
+    """Return the line number a ``line N: ...`` problem names."""
+    return int(problem.split(":", 1)[0].removeprefix("line "))
 
 
 # --------------------------------------------------------------------------
