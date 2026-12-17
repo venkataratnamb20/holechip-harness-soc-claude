@@ -1849,6 +1849,36 @@ def test_only_a_domain_that_retains_state_needs_a_retention_strategy(snap):
     failing("power_intent_valid", nonesuch, "set_retention -domain PD_CORE")
 
 
+@pytest.mark.parametrize(
+    "retention",
+    ["sram: 64 KiB bank in its retention mode", "SRAM: bank 0", "  sram : bank 0 and 1"],
+)
+def test_an_sram_retention_mode_needs_no_retention_strategy(snap, retention):
+    upf = path(snap, "upf")
+    text = snap.files[upf].replace("set_retention ret_core -domain PD_CORE\n", "")
+    no_strategy = checks.with_files(snap, {upf: text})
+    sram = edit(no_strategy, "power_intent", "| clamp 0 | none |", f"| clamp 0 | {retention} |")
+    ok, detail = check("power_intent_valid", sram)
+    assert ok, detail
+
+
+@pytest.mark.parametrize(
+    ("cell", "flops"),
+    [
+        ("none", False),
+        ("None (state reloaded by firmware)", False),
+        ("sram: bank 0 in retention", False),
+        ("SRAM : bank 0", False),
+        ("SRAM bank 0", True),
+        ("sramless flops: CSR file", True),
+        ("CSR file and DMA pointers", True),
+        ("nonessential", True),
+    ],
+)
+def test_which_retention_cells_need_a_retention_strategy(cell, flops):
+    assert checks.needs_retention_strategy(cell) is flops
+
+
 # ---------------------------------------------------------------- G4: block budget
 
 

@@ -694,6 +694,8 @@ _COVERAGE = "Competitor coverage"
 #: Words a coverage line needs besides IDs and tags (what is known, or why a gap).
 _MIN_NOTE_WORDS = 3
 _NONE = re.compile(r"^\s*none(?![\w-])", re.IGNORECASE)
+#: A Retention cell for an SRAM macro's own retention mode (no retention flops).
+_SRAM_RETENTION = re.compile(r"^\s*sram\s*:", re.IGNORECASE)
 _AREA_METRICS = ("area (pilot)", "area (production)")
 _ROOTS = ("—", "–", "-", "", "n/a")
 _AREA_UNITS = MappingProxyType(
@@ -2188,6 +2190,22 @@ def retains_nothing(cell: str) -> bool:
     return _NONE.match(cell) is not None
 
 
+def needs_retention_strategy(cell: str) -> bool:
+    """Tell whether a switchable domain's Retention cell needs a ``set_retention`` strategy.
+
+    Args:
+        cell: Retention text, such as ``CSR file``, ``none (reloaded)`` or
+            ``sram: 64 KiB bank in its retention mode``.
+
+    Returns:
+        False when nothing is retained (:func:`retains_nothing`) or when the
+        cell starts with ``sram:`` (any case, spaces allowed before the colon):
+        an SRAM macro keeps its contents in its own retention mode, so there
+        are no flops to save and restore; True otherwise.
+    """
+    return not (retains_nothing(cell) or _SRAM_RETENTION.match(cell))
+
+
 def _domain_of(command: tuple[str, ...]) -> str | None:
     """Return the value after ``-domain`` in a UPF command."""
     if "-domain" in command[:-1]:
@@ -2217,7 +2235,9 @@ def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
     ``constraints/upf/top.upf``; the optional pilot-die table is not (its UPF is
     ``pilot.upf``), but its states and blocks are checked like the production
     ones. A ``set_isolation ... -no_isolation`` strategy is a per-port
-    exception, not the isolation of a domain.
+    exception, not the isolation of a domain. A switchable domain needs a
+    ``set_retention`` strategy unless its Retention starts with ``none`` or
+    ``sram:`` (:func:`needs_retention_strategy`).
     """
     texts, missing = _require(snap, "power_intent", "upf", "power_states", "arch_spec")
     if missing:
@@ -2248,7 +2268,7 @@ def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
             problems.append(f"{name}: no create_power_domain {name} in {upf}")
         if row["Switchable"] == "Yes" and name not in isolated:
             problems.append(f"{name} is switchable but {upf} has no set_isolation -domain {name}")
-        keeps = not retains_nothing(row["Retention"])
+        keeps = needs_retention_strategy(row["Retention"])
         if row["Switchable"] == "Yes" and keeps and name not in retained:
             problems.append(f"{name} is switchable but {upf} has no set_retention -domain {name}")
     every = tuple(row for _, rows in tables for row in rows)
