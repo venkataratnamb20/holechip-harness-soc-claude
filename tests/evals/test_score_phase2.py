@@ -360,7 +360,7 @@ def test_kit_project_scores_full_marks(kit_result):
     assert comps["gates"]["failing"] == {}
     assert comps["kpi_margin"]["threshold_pct"] == 10.0
     assert comps["allocation"]["allocated"] == {"ratio": 1.0, "numerator": 8, "denominator": 8}
-    assert comps["allocation"]["verified"] == {"ratio": 1.0, "numerator": 6, "denominator": 6}
+    assert comps["allocation"]["verified"] == {"ratio": 1.0, "numerator": 9, "denominator": 9}
     assert comps["evidence"]["untagged_lines"] == 0
     assert runs.is_run_id(comps["numerics"]["golden_run"])
     assert kit_result["weights"] == dict(sp.WEIGHTS)
@@ -470,7 +470,7 @@ def test_s4_only_project_needs_no_s5_files_for_g3(s4_only):
 def test_s4_only_project_has_no_verified_share(s4_only):
     result = sp.score_project(s4_only, ROOT)
     allocation = result["components"]["allocation"]
-    assert allocation["verified"] == {"ratio": 0.0, "numerator": 0, "denominator": 6}
+    assert allocation["verified"] == {"ratio": 0.0, "numerator": 0, "denominator": 9}
     assert allocation["ratio"] == 0.5
     assert result["score"] < 100
 
@@ -535,16 +535,32 @@ def test_allocation_share(kit_docs):
     lay, files = kit_docs
     plan = UARCH + "verification-plan.md"
     no_plan = sp.allocation_share({k: v for k, v in files.items() if k != plan}, lay)
-    assert no_plan["verified"] == {"ratio": 0.0, "numerator": 0, "denominator": 6}
+    # Every Must needs a VP row: testable ones any row, Analysis ones an `analysis` row.
+    assert no_plan["verified"] == {"ratio": 0.0, "numerator": 0, "denominator": 9}
     assert no_plan["unverified"] == [
         "REQ-PERF-001",
+        "REQ-PERF-002",
+        "REQ-CLK-001",
         "REQ-NUM-001",
         "REQ-MEM-001",
+        "REQ-MEM-002",
         "REQ-PWR-001",
         "REQ-IF-001",
         "REQ-PROC-001",
     ]
     assert (no_plan["ratio"], no_plan["numerator"], no_plan["denominator"]) == (0.5, 1.0, 2)
+    assert sp.allocation_share(files, lay)["verified"] == {
+        "ratio": 1.0,
+        "numerator": 9,
+        "denominator": 9,
+    }
+    # A simulation row does not verify a requirement the SRS verifies by Analysis.
+    simulated = {**files, plan: files[plan].replace("| analysis |", "| simulation |")}
+    assert sp.allocation_share(simulated, lay)["unverified"] == [
+        "REQ-PERF-002",
+        "REQ-CLK-001",
+        "REQ-MEM-002",
+    ]
     bare = sp.allocation_share({k: v for k, v in files.items() if not k.startswith(ARCH)}, lay)
     assert bare["allocated"] == {"ratio": 0.0, "numerator": 0, "denominator": 8}
     assert len(bare["unallocated"]) == 8

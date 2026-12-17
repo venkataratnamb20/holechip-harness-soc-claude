@@ -627,9 +627,15 @@ def allocation_share(files: Mapping[str, str], lay: layout.Layout) -> dict[str, 
     report = allocation.build(files, lay)
     musts = [row for row in report.rows if row.priority == "Must"]
     hardware = [row for row in musts if row.hardware]
-    testable = [row for row in musts if row.verification in allocation.TESTABLE]
+    # The G4 rule (verification_planned): a testable Must needs any VP row, an
+    # Analysis Must a VP row whose Method is `analysis`.
+    planned = [
+        (row, bool(row.vps) if row.verification in allocation.TESTABLE else bool(row.analyses))
+        for row in musts
+        if row.verification in allocation.TESTABLE or row.verification == allocation.ANALYSIS
+    ]
     allocated = part(sum(row.allocated for row in hardware), len(hardware))
-    verified = part(sum(bool(row.vps) for row in testable), len(testable))
+    verified = part(sum(ok for _row, ok in planned), len(planned))
     numerator = allocated["ratio"] + verified["ratio"]
     return {
         "ratio": numerator / 2,
@@ -638,7 +644,7 @@ def allocation_share(files: Mapping[str, str], lay: layout.Layout) -> dict[str, 
         "allocated": allocated,
         "verified": verified,
         "unallocated": [row.req for row in hardware if not row.allocated],
-        "unverified": [row.req for row in testable if not row.vps],
+        "unverified": [row.req for row, ok in planned if not ok],
     }
 
 
@@ -947,7 +953,7 @@ def _detail_lines(comps: Mapping[str, Any]) -> list[str]:
         f"- Failing gate checks: {_listed(comps['gates']['failing'])}.",
         f"- KPI rows below the {kpi['threshold_pct']:g} % margin: {_listed(kpi['below'])}.",
         f"- Unallocated Must hardware requirements: {_listed(alloc['unallocated'])}; "
-        f"testable Must requirements without a VP row: {_listed(alloc['unverified'])}.",
+        f"Must requirements without the VP row they need: {_listed(alloc['unverified'])}.",
         f"- Cited runs that are missing, unreadable or stale: {_listed(stale)}.",
         _evidence_line(comps["evidence"]),
         _numerics_line(comps["numerics"]),
