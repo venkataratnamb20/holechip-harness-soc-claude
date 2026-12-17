@@ -233,6 +233,8 @@ def test_symbolic_identities_on_the_same_input():
     assert dft._mux(x, x, ("port", "s", False)) == x
     assert dft._not(("opaque",)) == ("opaque",)
     assert dft._xor(x, ("port", "y", False)) == ("opaque",)
+    assert dft._xor(x, ("const", 1)) == nx and dft._xor(x, ("const", 0)) == x
+    assert dft._xor(("const", 1), x) == nx
 
 
 def _waivers(root):
