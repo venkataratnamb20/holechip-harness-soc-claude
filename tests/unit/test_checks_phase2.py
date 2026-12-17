@@ -830,6 +830,100 @@ def test_only_spec_rows_the_engine_serves_bind_the_point(snap):
     assert check("kpis_met", with_pilot(unserved))[0]
 
 
+def at_point(snap, point, **cells):
+    """Change cells of a design-point row (Clock (MHz) as clock, MACs as macs)."""
+    rel = path(snap, "design_space")
+    line = next(x for x in snap.files[rel].splitlines() if x.startswith(f"| {point} |"))
+    cells_of = line.split(" | ")
+    for column, value in cells.items():
+        cells_of[{"macs": 2, "clock": 3}[column]] = value
+    return edit(snap, "design_space", line, " | ".join(cells_of))
+
+
+def operating_point(snap):
+    return checks._operating_point_problems(snap)
+
+
+def test_an_interface_clock_never_binds_the_point(snap):
+    # Smart-camera P1: a 10 MHz SPI host link on an ISA block bound the 50 MHz pilot point.
+    spi = spec_row(
+        "SPEC-510", "Slice host link", "—", "SPI mode 0 slave", "10", "MHz", "REQ-IF-001"
+    )
+    pilot_clock = spec_row("SPEC-506", "Pilot clock", "—", "1000", "—", "MHz", "REQ-CLK-001")
+    piloted = with_pilot(add_spec(snap, spi.replace("| Compute |", "| Interfaces |"), pilot_clock))
+    assert operating_point(piloted) == []
+    assert check("kpis_met", piloted)[0]
+    # Alone, or in the Clock category with only interface requirements, it never binds.
+    alone = with_pilot(add_spec(snap, spi.replace("| Compute |", "| Interfaces |")))
+    assert operating_point(alone) == []
+    clocked = with_pilot(add_spec(snap, spi.replace("| Compute |", "| Clock |")))
+    assert operating_point(clocked) == []
+    # The pilot clock itself still binds the pilot point.
+    slow = with_pilot(add_spec(snap, pilot_clock.replace("| 1000 |", "| 50 |")))
+    assert operating_point(slow) == [
+        "DP-03 is clocked at 1000 MHz, above the frozen SPEC-506 (Pilot clock, 50 MHz): judge "
+        "the KPIs at the specified operating point, or raise SPEC-506 by ECO"
+    ]
+
+
+def test_only_the_engine_clock_binds_among_the_clocks_of_its_blocks(snap):
+    # A reference clock on the engine's block is slower than the engine; it does not bind.
+    reference = spec_row("SPEC-017", "Reference clock", "—", "25", "—", "MHz", "REQ-CLK-001")
+    referenced = add_spec(snap, reference.replace("| Compute |", "| Clock |"))
+    assert operating_point(referenced) == []
+    # The engine clock (the fastest) still binds.
+    slower = edit(referenced, "spec", CORE_CLOCK, CORE_CLOCK.replace("| 1.0 |", "| 0.9 |"))
+    assert [p.split(" (")[0] for p in operating_point(slower)] == [
+        "DP-02 is clocked at 1000 MHz, above the frozen SPEC-009"
+    ]
+    # A faster clock of a block without a data-transforming command (DMA only) does not hide it.
+    pcie = spec_row("SPEC-018", "PCIe controller clock", "—", "2.5", "—", "GHz", "REQ-MEM-002")
+    hidden = add_spec(referenced, pcie.replace("| Compute |", "| Clock |"))
+    hidden = edit(hidden, "spec", CORE_CLOCK, CORE_CLOCK.replace("| 1.0 |", "| 0.9 |"))
+    assert [p.split(" (")[0] for p in operating_point(hidden)] == [
+        "DP-02 is clocked at 1000 MHz, above the frozen SPEC-009"
+    ]
+    # Without the engine's own clock row, the fastest clock of any ISA block binds.
+    no_core = drop_lines(add_spec(snap, pcie.replace("| 2.5 |", "| 0.5 |")), "spec", CORE_CLOCK)
+    assert [p.split(" (")[0] for p in operating_point(no_core)] == [
+        "DP-02 is clocked at 1000 MHz, above the frozen SPEC-018"
+    ]
+
+
+def test_the_true_operating_point_catches_of_0_6_0_still_fail(snap):
+    # client-npu-ip: DP-01 at 1400 MHz against SPEC-070 Core clock, Min 1.25 GHz, with a
+    # faster interface clock beside it.
+    link = spec_row("SPEC-016", "Host link clock", "—", "2", "—", "GHz", "REQ-IF-001")
+    client = add_spec(snap, link.replace("| Compute |", "| Interfaces |"))
+    client = edit(
+        client, "spec", CORE_CLOCK, "| SPEC-009 | Clock | Core clock | 1.25 | — | — | GHz |"
+    )
+    failing(
+        "kpis_met",
+        at_point(client, "DP-02", clock="1400"),
+        "DP-02 is clocked at 1400 MHz, above the frozen SPEC-009 (Core clock, 1250 MHz)",
+    )
+    # smart-camera-soc: DP-02 at 600 MHz against SPEC-101 NPU clock, Min 500 MHz, while the
+    # application core's 1 GHz clock sits on a block the ISA does not use.
+    core = spec_row("SPEC-100", "Application core clock", "1.0", "—", "—", "GHz", "REQ-DBG-001")
+    smart = add_spec(snap, core.replace("| Compute |", "| Clock |"))
+    smart = edit(smart, "spec", CORE_CLOCK, "| SPEC-009 | Clock | NPU clock | 500 | — | — | MHz |")
+    failing(
+        "kpis_met",
+        at_point(smart, "DP-02", clock="600"),
+        "DP-02 is clocked at 600 MHz, above the frozen SPEC-009 (NPU clock, 500 MHz)",
+    )
+    # edge-llm-m2: DP-02 with 6144 MACs against SPEC-003, 5120 MACs.
+    array = spec_row(
+        "SPEC-003", "MAC array size", "—", "5120", "—", "MACs", "REQ-PERF-001, REQ-CLK-001"
+    )
+    failing(
+        "kpis_met",
+        at_point(add_spec(snap, array), "DP-02", macs="6144"),
+        "DP-02 has 6144 MACs, above the frozen SPEC-003 (MAC array size, 5120)",
+    )
+
+
 DIE_ROOT = "| NPU die | Area (production) | 30 | mm2 | 10% | — | REQ-PROC-001 |"
 AREA_KPI = {
     "id": "KPI-05",

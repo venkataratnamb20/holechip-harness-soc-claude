@@ -704,6 +704,8 @@ _TO_MHZ = MappingProxyType({"hz": 1e-6, "khz": 1e-3, "mhz": 1.0, "ghz": 1e3})
 #: A spec unit that counts MACs (``MACs``, ``MACs/cycle``, ``MAC/clock``, ``INT8 MACs``).
 _MAC_UNIT = re.compile(r"\bMACs?\b", re.IGNORECASE)
 _SPEC_NUMBER = re.compile(r"^SPEC-(\d+)$")
+#: Spec Category of interface rows: their clocks never bind a design point.
+_INTERFACE_CATEGORY = "Interfaces"
 #: The S3 and block-budget metric of the production die's area.
 _PRODUCTION_AREA = "area (production)"
 #: An area KPI unit that states die (placed) area rather than cell area.
@@ -1293,6 +1295,12 @@ def _frozen_value(row: Mapping[str, str]) -> float | None:
     return next((value for value in values if value is not None), None)
 
 
+def _spec_mhz(row: Mapping[str, str]) -> float | None:
+    """Return the frequency a spec row freezes in MHz, or None (not a frequency or no value)."""
+    factor, frozen = _TO_MHZ.get(row["Unit"].strip().lower()), _frozen_value(row)
+    return None if factor is None or frozen is None else frozen * factor
+
+
 def _knob_problem(point: Mapping[str, str], row: Mapping[str, str]) -> list[str]:
     """Report a design point whose clock or MAC count exceeds a frozen spec row.
 
@@ -1301,10 +1309,13 @@ def _knob_problem(point: Mapping[str, str], row: Mapping[str, str]) -> list[str]
     A value within the four-significant-digit rounding of the tables passes.
     """
     unit, frozen = row["Unit"].strip(), _frozen_value(row)
-    factor = _TO_MHZ.get(unit.lower())
-    if factor is not None:
-        knob, column, shown = "is clocked at {:g} MHz", "Clock (MHz)", "{:g} MHz"
-        limit = None if frozen is None else frozen * factor
+    if unit.lower() in _TO_MHZ:
+        knob, column, shown, limit = (
+            "is clocked at {:g} MHz",
+            "Clock (MHz)",
+            "{:g} MHz",
+            _spec_mhz(row),
+        )
     elif _MAC_UNIT.search(unit):
         knob, column, shown, limit = "has {:g} MACs", "MACs", "{:g}", frozen
     else:
@@ -1319,31 +1330,81 @@ def _knob_problem(point: Mapping[str, str], row: Mapping[str, str]) -> list[str]
     ]
 
 
+def _is_interface_clock(row: Mapping[str, str]) -> bool:
+    """Tell whether a spec row describes an interface (its Category, or only IF requirements)."""
+    reqs = ids.find_ids(row["Req"], ("REQ",))
+    only_if = bool(reqs) and all(ref.startswith("REQ-IF-") for ref in reqs)
+    return row["Category"] == _INTERFACE_CATEGORY or only_if
+
+
+def _engine_blocks(snap: Snapshot) -> tuple[set[str], set[str]]:
+    """Return the ISA table's blocks and its compute blocks.
+
+    A compute block executes a data-transforming command: an ISA row whose
+    Numerics cell names an op (not ``—``).
+    """
+    rows = _rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa")
+    compute = [row for row in rows if numerics_ops(row["Numerics"], ())]
+    return _ids_in(rows, "Block", "BLK"), _ids_in(compute, "Block", "BLK")
+
+
+def _binding_rows(
+    rows: Iterable[Mapping[str, str]], served: set[str], computed: set[str]
+) -> list[Mapping[str, str]]:
+    """Choose the spec rows that bind one design point (contract §4.1 operating point).
+
+    Args:
+        rows: The spec rows of the point's range (production or pilot).
+        served: Requirements allocated to a block of the ISA table.
+        computed: Requirements allocated to a compute block.
+
+    Returns:
+        Every MAC-count row citing a served requirement, and the engine clock:
+        of the frequency rows citing a served requirement that are not
+        interface rows, the fastest one citing a computed requirement, else
+        the fastest one.
+    """
+    cited = [(row, set(ids.find_ids(row["Req"], ("REQ",)))) for row in rows]
+    macs = [row for row, reqs in cited if served & reqs and _MAC_UNIT.search(row["Unit"])]
+    clocks = [
+        (row, reqs)
+        for row, reqs in cited
+        if served & reqs and _spec_mhz(row) is not None and not _is_interface_clock(row)
+    ]
+    engine = [row for row, reqs in clocks if computed & reqs] or [row for row, _ in clocks]
+    fastest = max(engine, key=lambda row: _spec_mhz(row) or 0.0, default=None)
+    return [*macs, fastest] if fastest is not None else macs
+
+
 def _operating_point_problems(snap: Snapshot) -> list[str]:
     """Check the selected and pilot points against the clock and MAC count the spec freezes.
 
-    The design points model the engine whose commands the ISA table lists. A
-    target-spec-sheet row binds a point when it states a frequency or a MAC
-    count and its Req cell cites a requirement allocated to a block of the ISA
-    table (Block, Memory or ISA rows): production rows (SPEC-001 to SPEC-499)
-    bind the ``Yes`` point, pilot rows (SPEC-501 to SPEC-999) the ``Pilot`` point.
+    The design points model the engine whose commands the ISA table lists.
+    Production rows (SPEC-001 to SPEC-499) bind the ``Yes`` point, pilot rows
+    (SPEC-501 to SPEC-999) the ``Pilot`` point, when their Req cell cites a
+    requirement allocated to a block of the ISA table (Block, Memory or ISA
+    rows): every MAC-count row, and one frequency row, the engine clock
+    (:func:`_binding_rows`). Interface clocks (Category ``Interfaces``, or only
+    ``REQ-IF-`` requirements) never bind, and a slower clock of the engine's
+    blocks (a reference or always-on clock) is not the engine's.
     """
-    engine = _ids_in(_rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa"), "Block", "BLK")
+    blocks, compute = _engine_blocks(snap)
     report = allocation.build(snap.files, snap.layout)
-    served = {row.req for row in report.rows if engine & set(row.blocks)}
+    served = {row.req for row in report.rows if blocks & set(row.blocks)}
+    computed = {row.req for row in report.rows if compute & set(row.blocks)}
     spec = _rows_of(snap.files.get(snap.layout.path("spec"), ""), "spec")
     points = _rows_of(snap.files.get(snap.layout.path("design_space"), ""), "design_point")
     problems: list[str] = []
     for mark, low, high in (("Yes", 1, 499), ("Pilot", 501, 999)):
         point = next((p for p in points if p["Selected"] == mark), None)
-        bound = [
+        ranged = [
             row
             for row in spec
             if (number := _SPEC_NUMBER.match(row["ID"])) is not None
             and low <= int(number.group(1)) <= high
-            and served & set(ids.find_ids(row["Req"], ("REQ",)))
         ]
-        problems += [p for row in bound if point is not None for p in _knob_problem(point, row)]
+        bound = _binding_rows(ranged, served, computed) if point is not None else []
+        problems += [p for row in bound for p in _knob_problem(point, row)]
     return problems
 
 

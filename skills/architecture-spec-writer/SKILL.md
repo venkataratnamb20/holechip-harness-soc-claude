@@ -62,7 +62,7 @@ npu-gate check G3
 ```
 
 - G3 `arch_spec_valid`: the three tables, the selected `DP-` named in prose and equal to design-space.md's `Yes` row, every cited `BLK-` defined, every Partition state a state of `power-states.md`.
-- G3 `kpis_met`: the design points model the engine whose commands `isa.md` lists, so the requirements on those blocks tie the `Yes` point to the clock and MAC count the frozen spec sheet states for them; put the clock requirement (`REQ-CLK-`) on the block that runs at it.
+- G3 `kpis_met`: the design points model the engine whose commands `isa.md` lists, so the requirements on those blocks tie the `Yes` point to the clock and MAC count the frozen spec sheet states for them; put the clock requirement (`REQ-CLK-`) on the block that runs at it. Only the engine clock binds (the fastest non-interface frequency row on a block with a data-transforming command); an interface clock (`Interfaces` category or `REQ-IF-` only) never does.
 - G3 `allocation_complete`: every `Must` requirement of the listed areas is allocated and `allocation.md` is current (`npu-trace allocation --write`).
 
 ## Pitfalls
