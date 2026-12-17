@@ -36,7 +36,30 @@ PHASE2_CHECKS = frozenset(
         "pd_plan_valid",
     }
 )
-PHASE1_CHECKS = {cid: spec for cid, spec in checks.REGISTRY.items() if cid not in PHASE2_CHECKS}
+#: The G5 checks (Phase 3 contract §6); tests/unit/test_checks_phase3.py tests them.
+PHASE3_CHECKS = frozenset(
+    {
+        "rtl_plan_valid",
+        "ip_valid",
+        "lint_clean",
+        "waivers_valid",
+        "cdc_reviewed",
+        "sdc_valid",
+        "registers_implemented",
+        "tile_valid",
+        "synth_fits",
+        "tests_pass",
+        "golden_compared",
+        "dft_rules_clean",
+        "dft_implemented",
+        "eda_runs_intact",
+    }
+)
+PHASE1_CHECKS = {
+    cid: spec
+    for cid, spec in checks.REGISTRY.items()
+    if cid not in PHASE2_CHECKS and cid not in PHASE3_CHECKS
+}
 
 
 @pytest.fixture
@@ -69,6 +92,7 @@ def test_registry_has_every_contract_check():
             "automotive_requirements",
         }
         | PHASE2_CHECKS
+        | PHASE3_CHECKS
     )
     assert all(spec.id == cid for cid, spec in checks.REGISTRY.items())
     assert [cid for cid, spec in checks.REGISTRY.items() if spec.advisory] == [

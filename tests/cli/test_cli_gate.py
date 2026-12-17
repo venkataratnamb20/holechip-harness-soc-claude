@@ -186,9 +186,9 @@ def test_record_rejects_record_that_fails_schema(tmp_path, plugin_root):
 
 
 def test_unbuilt_gates_are_refused(run_cli, good_project):
-    checked = gate(run_cli, good_project, "check", "G5")
-    assert checked.code == 1 and "G5 is not built in this plugin version" in checked.err
-    recorded = gate(run_cli, good_project, "record", "G5", "--decision", "pass", "--reviewer", "a")
+    checked = gate(run_cli, good_project, "check", "G6")
+    assert checked.code == 1 and "G6 is not built in this plugin version" in checked.err
+    recorded = gate(run_cli, good_project, "record", "G6", "--decision", "pass", "--reviewer", "a")
     assert recorded.code == 1 and "not built" in recorded.err
 
 

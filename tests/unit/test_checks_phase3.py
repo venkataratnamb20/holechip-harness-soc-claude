@@ -1,0 +1,979 @@
+"""Unit tests for the G5 checks (npu_harness.designchecks, Phase 3 contract §6).
+
+Every check runs on a complete stage-3 project built by :mod:`tests.phase3kit`;
+each failure branch is one edit of that project's snapshot.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from npu_harness import checks, designchecks, gates, layout, runs
+from tests import phase3kit
+from tests.phase3kit import DESIGN, SDC, TOP, VERIFICATION, add_run, eda_record, edit, results
+from tests.phase3kit import state as with_state
+
+UARCH = phase3kit.UARCH
+RTL = DESIGN + "rtl-design.md"
+CDC = DESIGN + "cdc-review.md"
+WAIVERS = DESIGN + "waivers.md"
+TILE = DESIGN + "tile-integration.md"
+DFT = DESIGN + "dft-implementation.md"
+STATUS = VERIFICATION + "verification-status.md"
+CONFIG = "eda/config.toml"
+G5_CHECKS = (
+    "rtl_plan_valid",
+    "ip_valid",
+    "lint_clean",
+    "waivers_valid",
+    "cdc_reviewed",
+    "sdc_valid",
+    "registers_implemented",
+    "tile_valid",
+    "synth_fits",
+    "tests_pass",
+    "golden_compared",
+    "dft_rules_clean",
+    "dft_implemented",
+    "eda_runs_intact",
+)
+
+
+@pytest.fixture(scope="module")
+def kit(tmp_path_factory):
+    return phase3kit.build(tmp_path_factory.mktemp("phase3") / "project")
+
+
+@pytest.fixture(scope="module")
+def snap(kit):
+    return phase3kit.snapshot(kit)
+
+
+def run(snap, name):
+    return getattr(designchecks, name)(snap, ())
+
+
+def fails(snap, name, *parts):
+    """Assert that a check fails and its detail holds every part."""
+    passed, detail = run(snap, name)
+    assert not passed, detail
+    for part in parts:
+        assert part in detail, (part, detail)
+    return detail
+
+
+PRODUCTION = """
+[[target]]
+name = "production"
+top = "tt_um_hole_n1"
+sources = ["pilot/tt/src/*.v"]
+sdc = "constraints/sdc/pilot.sdc"
+sim_dirs = ["tb/top"]
+"""
+
+
+def waiver(wid: str, tool: str, rule: str, location: str, reason: str = "kept") -> str:
+    """Render an Approved waiver row (owner rtl-designer, approver chief-architect, expiry G7)."""
+    cells = (wid, tool, rule, location, reason, "rtl-designer", "chief-architect", "G7", "Approved")
+    return "| " + " | ".join(cells) + " |\n"
+
+
+def production(snap):
+    """A project without an open-shuttle pilot, with a production target."""
+    snap = with_state(snap, pilot="fpga")
+    return edit(snap, CONFIG, 'liberty = ""\n', 'liberty = ""\n' + PRODUCTION)
+
+
+# ---------------------------------------------------------------- the whole gate
+
+
+def test_every_g5_check_passes_on_the_kit(snap, kit):
+    defs = gates.read_gates(kit, phase3kit.PLUGIN_ROOT)
+    gate = gates.gate_by_id(defs, "G5")
+    assert gate.params == {"tile_area_headroom_pct": 40.0}
+    assert gate.checks[3:17] == G5_CHECKS
+    found = gates.run_gate(gate, snap)
+    assert [r.id for r in found if not r.passed] == []
+    assert all(checks.REGISTRY[name].func.__name__ == name for name in G5_CHECKS)
+
+
+def test_partial_s6_runs_the_checks_without_s7_or_s8_documents(kit, snap):
+    defs = gates.read_gates(kit, phase3kit.PLUGIN_ROOT)
+    ran = [r.id for r in gates.run_gate(gates.gate_by_id(defs, "G5"), snap, "S6")]
+    assert "lint_clean" in ran and "rtl_plan_valid" in ran and "sdc_valid" in ran
+    assert "tests_pass" not in ran and "dft_implemented" not in ran
+    assert "eda_runs_intact" not in ran
+
+
+def test_the_snapshot_reads_the_stage3_files(snap):
+    for rel in (*phase3kit.SOURCES, SDC, layout.TT_INFO, layout.TT_DOCS, *phase3kit.REGS):
+        assert rel in snap.files
+    assert any(p.startswith("eda/runs/RUN-") for p in snap.files)
+    assert snap.inputs["pilot/tt/src/project.v"]
+    assert snap.today == "2026-12-17"
+    assert len(dataclasses.replace(checks.Snapshot({}, {})).today) == 10
+
+
+# ---------------------------------------------------------------- what G5 judges
+
+
+def test_judged_targets_and_blocks(snap):
+    assert designchecks.judged_targets(snap) == ("pilot",)
+    blocks = ("BLK-mac-array", "BLK-softmax", "BLK-sram", "BLK-host-if")
+    assert designchecks.judged_blocks(snap) == blocks
+    fpga = with_state(snap, pilot="fpga")
+    assert designchecks.judged_targets(fpga) == ("production",)
+    assert designchecks.judged_blocks(fpga) == blocks
+    budget = UARCH + "block-budget.md"
+    fewer = edit(
+        snap, budget, "| BLK-host-if | Area (pilot) |", "| BLK-host-if | Area (production) |"
+    )
+    assert designchecks.judged_blocks(fewer) == blocks[:3]
+    domain = (
+        "\n## 4. Pilot die\n\n| Pilot domain | Supply | Voltage (V) | States | Switchable | "
+        "Isolation | Retention | Blocks | Req |\n| --- | --- | --- | --- | --- | --- | --- | --- "
+        "| --- |\n| PD_PILOT | VPWR | 1.8 | Active | No | — | — | BLK-host-if | — |\n"
+    )
+    intent = UARCH + "power-intent.md"
+    pilot_domain = checks.with_files(fewer, {intent: fewer.files[intent] + domain})
+    assert designchecks.judged_blocks(pilot_domain) == blocks
+
+
+def test_current_engine_and_latest_run(snap):
+    record = eda_record("lint", {}, {})
+    assert designchecks.current_engine(record)
+    assert designchecks.current_engine(eda_record("lint", {}, {}, version="2"))
+    assert not designchecks.current_engine(eda_record("lint", {}, {}, version="0"))
+    assert not designchecks.current_engine(eda_record("lint", {}, {}, version="v1"))
+    other = runs.new_record("lint", "other", "1", {}, {"target": "pilot"}, True, {}, "t")
+    assert not designchecks.current_engine(other)
+    newer = eda_record("lint", {}, {"findings": []}, created="2026-12-18T00:00:00Z")
+    later = add_run(snap, newer)
+    assert designchecks.latest_run(later, "lint", "pilot").id == newer.id
+    assert designchecks.latest_run(snap, "lint", "production") is None
+
+
+# ---------------------------------------------------------------- rtl_plan_valid
+
+
+def test_rtl_plan_needs_its_documents(snap):
+    fails(checks.with_files(snap, {RTL: None}), "rtl_plan_valid", f"{RTL} is missing")
+    broken = edit(snap, RTL, "| mac_array | pilot", "| 2mac | pilot")
+    fails(broken, "rtl_plan_valid", "[verilog-name]")
+
+
+def test_rtl_plan_file_and_block_rules(snap):
+    missing = edit(snap, RTL, "pilot/tt/src/sram_bank.v", "rtl/sram/sram_bank.v")
+    fails(missing, "rtl_plan_valid", "sram_bank: rtl/sram/sram_bank.v is missing")
+    wrong = edit(
+        snap,
+        RTL,
+        "| softmax_unit | pilot/tt/src/softmax_unit.v",
+        "| softmax | pilot/tt/src/softmax_unit.v",
+    )
+    fails(
+        wrong,
+        "rtl_plan_valid",
+        "softmax: pilot/tt/src/softmax_unit.v does not declare module softmax",
+    )
+    unknown = edit(
+        snap, RTL, "| BLK-sram | pilot | Implemented", "| BLK-dram | pilot | Implemented"
+    )
+    fails(
+        unknown,
+        "rtl_plan_valid",
+        "modules of undefined blocks: BLK-dram",
+        "BLK-sram has no Implemented",
+    )
+
+
+def test_a_judged_block_cannot_be_deferred_or_left_out(snap):
+    deferred = edit(
+        snap,
+        RTL,
+        "| BLK-sram | pilot | Implemented | — |",
+        "| BLK-sram | pilot | Deferred | production SRAM macro |",
+    )
+    detail = fails(
+        deferred, "rtl_plan_valid", "sram_bank: BLK-sram is judged at G5 and cannot be Deferred"
+    )
+    assert (
+        "BLK-sram has no Implemented module of target pilot in its sources (pilot/tt/src/*.v)"
+        in detail
+    )
+    production_only = edit(snap, RTL, "| BLK-softmax | pilot |", "| BLK-softmax | production |")
+    fails(
+        production_only, "rtl_plan_valid", "BLK-softmax has no Implemented module of target pilot"
+    )
+
+
+def test_a_block_outside_the_pilot_may_be_deferred(snap):
+    budget = UARCH + "block-budget.md"
+    outside = edit(snap, budget, "| BLK-sram | Area (pilot) |", "| BLK-sram | Area (production) |")
+    deferred = edit(
+        outside,
+        RTL,
+        "| BLK-sram | pilot | Implemented | — |",
+        "| BLK-sram | production | Deferred | production SRAM macro |",
+    )
+    assert run(deferred, "rtl_plan_valid")[0]
+
+
+def test_rtl_plan_sign_off_and_targets(snap):
+    unsigned = edit(snap, RTL, "| chief-architect | rtl |", "| chief-architect | ip |")
+    fails(unsigned, "rtl_plan_valid", "no dated sign-off by chief-architect (rtl)")
+    fails(checks.with_files(snap, {CONFIG: None}), "rtl_plan_valid", f"{CONFIG} is missing")
+    fails(
+        edit(snap, CONFIG, 'name = "pilot"', 'name = "tile"'),
+        "rtl_plan_valid",
+        "has no [[target]] named pilot",
+    )
+    fails(checks.with_files(snap, {CONFIG: "[[target\n"}), "rtl_plan_valid", "is not valid TOML")
+    covered = production(snap)
+    assert (
+        run(
+            edit(covered, RTL, "| BLK-softmax | pilot |", "| BLK-softmax | both |"),
+            "rtl_plan_valid",
+        )[0]
+        is False
+    )
+    both = covered
+    for module in (
+        "tt_um_hole_n1",
+        "host_if",
+        "mac_array",
+        "softmax_unit",
+        "sram_bank",
+        "scan_mux",
+    ):
+        both = edit(
+            both,
+            RTL,
+            f"| {module} | pilot/tt/src/{module if module != TOP else 'project'}.v | BLK",
+            f"| {module} | pilot/tt/src/{module if module != TOP else 'project'}.v | BLK",
+        )
+    both = edit(both, RTL, "| pilot | Implemented | — |", "| both | Implemented | — |", count=4)
+    passed, detail = run(both, "rtl_plan_valid")
+    assert passed, detail
+    assert "target production" in detail
+
+
+# ---------------------------------------------------------------- ip_valid
+
+
+@given(
+    st.sampled_from(layout.PERMISSIVE_LICENSES), st.sampled_from(("GPL-3.0-only", "Proprietary"))
+)
+def test_permissive_expressions(permissive, other):
+    assert designchecks.is_permissive(permissive)
+    assert designchecks.is_permissive(f"{other} OR {permissive}")
+    assert designchecks.is_permissive(f"{permissive} WITH LLVM-exception")
+    assert not designchecks.is_permissive(other)
+    assert not designchecks.is_permissive(f"{permissive} AND {other}")
+
+
+def test_ip_valid(snap):
+    assert run(snap, "ip_valid") == (True, "1 IP rows; 0 non-permissive licences waived")
+    fails(checks.with_files(snap, {RTL: None}), "ip_valid", f"{RTL} is missing")
+    fails(edit(snap, RTL, "| IP-001 | async", "| IP-1 | async"), "ip_valid", "[bad-id]")
+    none = edit(snap, RTL, "## Integrated IP", "## Integrated IP (none)")
+    none = checks.with_files(
+        none, {RTL: none.files[RTL].replace("| ID | IP | Source", "| Key | IP | Source")}
+    )
+    assert run(none, "ip_valid") == (True, "no integrated IP (rtl-design.md has no IP table)")
+    unknown = edit(snap, RTL, "| MIT | BLK-host-if |", "| MIT | BLK-dsp |")
+    fails(unknown, "ip_valid", "IP of undefined blocks: BLK-dsp")
+    gpl = edit(snap, RTL, "| MIT | BLK-host-if |", "| GPL-3.0-only | BLK-host-if |")
+    fails(
+        gpl,
+        "ip_valid",
+        "IP-001 (GPL-3.0-only) needs an Approved ip waiver "
+        "(Tool ip, Rule GPL-3.0-only, Location IP-001)",
+    )
+    row = waiver("WAIV-009", "ip", "GPL-3.0-only", "IP-001", "Only the testbench links it")
+    waived = edit(gpl, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |")
+    assert run(waived, "ip_valid") == (True, "1 IP rows; 1 non-permissive licences waived")
+
+
+# ---------------------------------------------------------------- lint_clean, dft_rules_clean
+
+
+def test_lint_clean(snap):
+    passed, detail = run(snap, "lint_clean")
+    assert passed and "1 findings, all waived or none" in detail
+    proposed = edit(snap, WAIVERS, "| G7 | Approved |", "| G7 | Proposed |")
+    fails(proposed, "lint_clean", "1 unwaived findings: UNUSEDSIGNAL at pilot/tt/src/project.v:29")
+    error = {
+        "tool": "verilator",
+        "rule": "WIDTH",
+        "severity": "error",
+        "object": "u_mac",
+        "waived_by": None,
+    }
+    more = results(snap, "lint", lambda d: d["results"]["findings"].append(error))
+    fails(more, "lint_clean", "WIDTH at u_mac")
+    broken = results(snap, "lint", lambda d: d["results"].update(findings="none"))
+    fails(broken, "lint_clean", "results.findings is not a list")
+
+
+def test_lint_needs_a_fresh_current_run(snap):
+    gone = phase3kit.remove_run(snap, "lint")
+    fails(
+        gone, "lint_clean", "no fresh lint run of target pilot; run `npu-eda lint --target pilot`"
+    )
+    stale = phase3kit.changed_input(snap, "pilot/tt/src/project.v")
+    fails(stale, "lint_clean", "no fresh lint run of target pilot (1 stale or of an older engine)")
+    old = add_run(gone, eda_record("lint", {}, {"findings": []}, version="0"))
+    fails(old, "lint_clean", "(1 stale or of an older engine)")
+
+
+def test_dft_rules_clean(snap):
+    assert run(snap, "dft_rules_clean")[0]
+    warning = {"rule": "clock-gating", "severity": "warning", "object": "u_cg", "waived_by": None}
+    error = {
+        "rule": "comb-loop",
+        "severity": "error",
+        "object": "u_mac/acc",
+        "waived_by": "WAIV-001",
+    }
+    noisy = results(snap, "dftcheck", lambda d: d["results"].update(findings=[warning]))
+    assert run(noisy, "dft_rules_clean")[0]
+    looped = results(snap, "dftcheck", lambda d: d["results"].update(findings=[error]))
+    assert run(looped, "dft_rules_clean")[0]
+    unwaived = results(
+        snap,
+        "dftcheck",
+        lambda d: d["results"].update(findings=[{**error, "waived_by": "WAIV-002"}]),
+    )
+    fails(unwaived, "dft_rules_clean", "1 unwaived errors: comb-loop at u_mac/acc")
+    fails(
+        phase3kit.remove_run(snap, "dftcheck"), "dft_rules_clean", "npu-eda dftcheck --target pilot"
+    )
+
+
+# ---------------------------------------------------------------- waivers_valid
+
+
+def test_waivers_valid(snap):
+    assert run(snap, "waivers_valid") == (True, "2 waivers (1 Approved); none expired or stale")
+    fails(checks.with_files(snap, {WAIVERS: None}), "waivers_valid", f"{WAIVERS} is missing")
+    fails(
+        edit(snap, WAIVERS, "| verilator | UNUSEDSIGNAL |", "| lint | UNUSEDSIGNAL |"),
+        "waivers_valid",
+        "[enum]",
+    )
+    fails(
+        checks.with_files(snap, {WAIVERS: "# Waivers\n\nNone.\n"}),
+        "waivers_valid",
+        "waivers.md has no Waiver table",
+    )
+
+
+def test_an_empty_waiver_table_is_allowed_without_runs_to_waive(snap):
+    header = "| ID | Tool | Rule | Location | Reason | Owner | Approver | Expiry | Status |"
+    empty = "# Waivers\n\n" + header + "\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+    assert run(checks.with_files(snap, {WAIVERS: empty}), "waivers_valid") == (
+        True,
+        "0 waivers (0 Approved); none expired or stale",
+    )
+
+
+def test_waivers_expire(snap):
+    g4 = edit(snap, WAIVERS, "| G7 | Approved |", "| G4 | Approved |")
+    fails(g4, "waivers_valid", "WAIV-001 expired when G4 was recorded (passed)")
+    dated = edit(snap, WAIVERS, "| G7 | Approved |", "| 2026-12-01 | Approved |")
+    fails(dated, "waivers_valid", "WAIV-001 expired on 2026-12-01 (today is 2026-12-17)")
+    future = edit(snap, WAIVERS, "| G7 | Approved |", "| 2027-01-01 | Approved |")
+    assert run(future, "waivers_valid")[0]
+    no_gates = with_state(g4, gates="broken")
+    assert run(no_gates, "waivers_valid")[0]
+
+
+def test_a_waiver_that_waives_nothing_is_stale(snap):
+    quiet = results(snap, "lint", lambda d: d["results"].update(findings=[]))
+    fails(quiet, "waivers_valid", "WAIV-001 (verilator UNUSEDSIGNAL) waives nothing in RUN-")
+    other_tool = results(snap, "lint", lambda d: d["results"]["findings"][0].update(tool="verible"))
+    fails(other_tool, "waivers_valid", "waives nothing")
+    dft = waiver("WAIV-003", "dft", "latch", "pilot/tt/src/sram_bank.v", "x")
+    with_dft = edit(snap, WAIVERS, "| WAIV-002 |", dft + "| WAIV-002 |")
+    fails(with_dft, "waivers_valid", "WAIV-003 (dft latch) waives nothing")
+    latch = {
+        "rule": "latch",
+        "severity": "error",
+        "object": "u_sram",
+        "waived_by": "WAIV-003",
+        "tool": "yosys",
+    }
+    used = results(with_dft, "dftcheck", lambda d: d["results"].update(findings=[latch]))
+    assert run(used, "waivers_valid")[0]
+    no_runs = phase3kit.remove_run(phase3kit.remove_run(with_dft, "dftcheck"), "lint")
+    assert run(no_runs, "waivers_valid")[0]
+
+
+# ---------------------------------------------------------------- cdc_reviewed
+
+
+def test_cdc_reviewed(snap):
+    assert run(snap, "cdc_reviewed") == (True, "1 judged crossings reviewed; signed off")
+    fails(checks.with_files(snap, {CDC: None}), "cdc_reviewed", f"{CDC} is missing")
+    fails(edit(snap, CDC, "| Reviewed |", "| OK |"), "cdc_reviewed", "[enum]")
+    unreviewed = edit(
+        snap, CDC, "| pcie_clk | core_clk | cmd |", "| pcie_clk | core_clk | cmd_valid |"
+    )
+    detail = fails(
+        unreviewed, "cdc_reviewed", "pcie_clk -> core_clk cmd (BLK-host-if) has no CDC review row"
+    )
+    assert "review row pcie_clk -> core_clk cmd_valid is not a row of the S5 CDC table" in detail
+
+
+def test_a_crossing_may_be_waived(snap):
+    waived = edit(snap, CDC, "| Reviewed |", "| WAIV-004 |")
+    fails(waived, "cdc_reviewed", "WAIV-004 is not an Approved cdc waiver")
+    row = waiver(
+        "WAIV-004", "cdc", "async-fifo", "pilot/tt/src/host_if.v", "same clock in the pilot"
+    )
+    approved = edit(waived, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |")
+    assert run(approved, "cdc_reviewed")[0]
+
+
+def test_cdc_instances_must_exist(snap):
+    fails(
+        edit(snap, CDC, "host_if.u_cmd_fifo", "host_if.u_fifo"),
+        "cdc_reviewed",
+        "host_if.u_fifo: module host_if has no instance u_fifo",
+    )
+    fails(
+        edit(snap, CDC, "host_if.u_cmd_fifo", "pcie.u_cmd_fifo"),
+        "cdc_reviewed",
+        "pcie.u_cmd_fifo: pcie is not a module of the Module table",
+    )
+    undeclared = checks.with_files(snap, {"pilot/tt/src/async_fifo.v": None})
+    fails(
+        edit(undeclared, CDC, "host_if.u_cmd_fifo", "async_fifo"),
+        "cdc_reviewed",
+        "async_fifo: no source of the judged target declares module async_fifo",
+    )
+    assert run(edit(snap, CDC, "host_if.u_cmd_fifo", "async_fifo"), "cdc_reviewed")[0]
+
+
+def test_cdc_crossings_outside_the_judged_blocks_need_no_review(snap):
+    budget = UARCH + "block-budget.md"
+    outside = edit(
+        snap, budget, "| BLK-host-if | Area (pilot) |", "| BLK-host-if | Area (production) |"
+    )
+    passed, detail = run(
+        edit(outside, CDC, "| pcie_clk | core_clk | cmd |", "| pcie_clk | core_clk | x |"),
+        "cdc_reviewed",
+    )
+    assert (
+        not passed
+        and "is not a row of the S5 CDC table" in detail
+        and "has no CDC review" not in detail
+    )
+    unsigned = edit(snap, CDC, "| rtl-designer | cdc |", "| rtl-designer | rtl |")
+    fails(unsigned, "cdc_reviewed", "no dated sign-off by rtl-designer (cdc)")
+
+
+# ---------------------------------------------------------------- sdc_valid
+
+
+def test_sdc_valid(snap):
+    passed, detail = run(snap, "sdc_valid")
+    assert passed and detail.startswith(f"{SDC} (2 clocks, 1 exceptions)")
+    clock_reset = UARCH + "clock-reset.md"
+    fails(checks.with_files(snap, {clock_reset: None}), "sdc_valid", f"{clock_reset} is missing")
+    fails(edit(snap, CONFIG, f'sdc = "{SDC}"\n', ""), "sdc_valid", "target pilot names no sdc file")
+    fails(checks.with_files(snap, {SDC: None}), "sdc_valid", f"{SDC} is missing")
+    fails(
+        edit(snap, SDC, "-period 1.000 [get_ports clk]", "-period 1.000 [get_ports {clk]"),
+        "sdc_valid",
+        "unbalanced brackets",
+    )
+
+
+def test_sdc_clocks_follow_the_clock_table(snap):
+    fails(
+        edit(snap, SDC, "-period 1.000", "-period 1.2"),
+        "sdc_valid",
+        "core_clk: -period 1.2 ns but the Clock table's 1000 MHz needs 1 ns",
+    )
+    fails(
+        edit(snap, SDC, "create_clock -name pcie_clk -period 4.000\n", ""),
+        "sdc_valid",
+        "pcie_clk (250 MHz) has no create_clock -name pcie_clk",
+    )
+    budget = UARCH + "block-budget.md"
+    outside = edit(
+        snap, budget, "| BLK-host-if | Area (pilot) |", "| BLK-host-if | Area (production) |"
+    )
+    assert run(edit(outside, SDC, "create_clock -name pcie_clk -period 4.000\n", ""), "sdc_valid")[
+        0
+    ]
+
+
+def test_sdc_exceptions_need_a_reason_or_an_approved_waiver(snap):
+    bare = edit(snap, SDC, " ;# reason: asynchronous reset, released by a synchroniser", "")
+    fails(
+        bare,
+        "sdc_valid",
+        f"{SDC}: line 7: set_false_path has no '# reason: ...' or '# WAIV-NNN' comment",
+    )
+    cited = edit(snap, SDC, "reason: asynchronous reset, released by a synchroniser", "WAIV-005")
+    fails(
+        cited,
+        "sdc_valid",
+        f"{SDC}:7: set_false_path cites WAIV-005, which is not an Approved sdc waiver",
+    )
+    row = waiver("WAIV-005", "sdc", "set_false_path", "constraints/sdc/pilot.sdc:7", "async reset")
+    assert run(edit(cited, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |"), "sdc_valid")[0]
+
+
+def test_sdc_io_delays_cover_the_top_ports(snap):
+    no_out = edit(
+        snap,
+        SDC,
+        "[get_ports {uo_out[*] uio_out[*] uio_oe[*]}]",
+        "[get_ports {uo_out[*] uio_out[*]}]",
+    )
+    fails(
+        no_out,
+        "sdc_valid",
+        f"{SDC}: output uio_oe has no set_output_delay "
+        "(or an Approved sdc waiver with Rule io-delay)",
+    )
+    row = waiver("WAIV-006", "sdc", "io-delay", "uio_o*", "static output enables")
+    assert run(edit(no_out, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |"), "sdc_valid")[0]
+    no_in = edit(snap, SDC, "{ui_in[*] uio_in[*] ena}", "{ui_in[*] uio_in[*]}")
+    fails(no_in, "sdc_valid", "input ena has no set_input_delay")
+    top = edit(snap, CONFIG, f'top = "{TOP}"', 'top = "tt_um_other"')
+    fails(top, "sdc_valid", "target pilot: no source declares the top module tt_um_other")
+    inout = edit(snap, "pilot/tt/src/project.v", "input  wire       ena,", "inout  wire       ena,")
+    inout = edit(inout, SDC, "{ui_in[*] uio_in[*] ena}", "{ui_in[*] uio_in[*]}")
+    detail = fails(inout, "sdc_valid", "inout ena has no set_input_delay")
+    assert "inout ena has no set_output_delay" in detail
+
+
+# ---------------------------------------------------------------- registers_implemented
+
+
+def test_registers_implemented(snap):
+    assert run(snap, "registers_implemented") == (
+        True,
+        "3 registers of the judged blocks in 2 generated files (register map 0.1)",
+    )
+    regs = UARCH + "register-map.md"
+    fails(checks.with_files(snap, {regs: None}), "registers_implemented", f"{regs} is missing")
+    gone = checks.with_files(snap, dict.fromkeys(phase3kit.REGS))
+    fails(gone, "registers_implemented", "rtl/regs/gen/*.sv is missing; run regmap.py --emit-sv")
+    budget = UARCH + "block-budget.md"
+    none = gone
+    for block in ("BLK-host-if", "BLK-mac-array"):
+        none = edit(none, budget, f"| {block} | Area (pilot) |", f"| {block} | Area (production) |")
+    assert run(none, "registers_implemented") == (True, "no registers on the judged blocks")
+
+
+def test_generated_registers_are_current(snap):
+    host = "rtl/regs/gen/host_if_regs.sv"
+    stale = checks.with_files(
+        snap, {host: phase3kit.regs_file("host_if_regs", ("CTRL", "STATUS"), "0.0")}
+    )
+    fails(
+        stale,
+        "registers_implemented",
+        f"{host} is stale: generated from version 0.0, register-map.md is 0.1",
+    )
+    other = edit(snap, host, "micro-architecture/register-map.md", "micro-architecture/regs.md")
+    fails(
+        other,
+        "registers_implemented",
+        f"{host} was generated from docs/architecture-and-plan/micro-architecture/regs.md",
+    )
+    hand = edit(snap, host, "// Generated by regmap.py", "// Written by hand")
+    fails(hand, "registers_implemented", f"{host}: the first line is not the regmap.py header")
+    lost = edit(snap, host, "localparam int STATUS", "localparam int STAT")
+    fails(lost, "registers_implemented", "BLK-host-if STATUS is not in the generated register RTL")
+    lower = edit(snap, host, "localparam int STATUS", "localparam int status")
+    assert run(lower, "registers_implemented")[0]
+
+
+def test_an_unversioned_register_map(snap):
+    regs = UARCH + "register-map.md"
+    text = snap.files[regs]
+    plain = text.replace(
+        "| HOLEN1-AP-REG | 0.1 | Draft | 2026-12-16 | chief-architect |\n", ""
+    ).replace(
+        "| Document | Version | Status | Date | Owner |\n| --- | --- | --- | --- | --- |\n", ""
+    )
+    unversioned = checks.with_files(snap, {regs: plain})
+    fails(unversioned, "registers_implemented", "register-map.md is unversioned")
+
+
+# ---------------------------------------------------------------- tile_valid
+
+
+def test_tile_valid(snap):
+    passed, detail = run(snap, "tile_valid")
+    assert passed and detail.endswith(
+        "(sky130, 1x1 tiles, top tt_um_hole_n1); 5 pins mapped; signed off"
+    )
+    assert run(with_state(snap, pilot="fpga"), "tile_valid") == (True, "no open-shuttle pilot")
+    fails(checks.with_files(snap, {TILE: None}), "tile_valid", f"{TILE} is missing")
+    fails(
+        checks.with_files(snap, {layout.TT_INFO: None}),
+        "tile_valid",
+        f"{layout.TT_INFO} is missing",
+    )
+    fails(
+        edit(
+            snap,
+            TILE,
+            "| ui_in[4] | wake | BLK-host-if | in |",
+            "| ui_in[4] | wake | BLK-host-if | out |",
+        ),
+        "tile_valid",
+        "[pin-direction]",
+    )
+
+
+def test_tile_pins_and_ttcheck(snap):
+    fails(
+        edit(snap, TILE, "| ui_in[4] | wake |", "| ui_in[4] | wakeup |"),
+        "tile_valid",
+        "ui_in[4]: BLK-host-if.wakeup is not an external port of the Port table",
+    )
+    fails(
+        phase3kit.remove_run(snap, "ttcheck"),
+        "tile_valid",
+        "no fresh ttcheck run of target pilot; run `npu-eda tt check --target pilot`",
+    )
+    errors = results(
+        snap,
+        "ttcheck",
+        lambda d: d["results"].update(errors=["info.yaml: tiles 9x9 is not offered"]),
+    )
+    fails(errors, "tile_valid", "1 Tiny Tapeout errors: info.yaml: tiles 9x9 is not offered")
+    fails(
+        results(snap, "ttcheck", lambda d: d["results"].update(errors="none")),
+        "tile_valid",
+        "results.errors is not a list",
+    )
+    fails(
+        edit(snap, TILE, "| rtl-designer | tile |", "| rtl-designer | rtl |"),
+        "tile_valid",
+        "rtl-designer (tile)",
+    )
+
+
+# ---------------------------------------------------------------- synth_fits
+
+
+def test_synth_fits(snap):
+    assert run(snap, "synth_fits")[1].endswith("is 49.9 % of the 18036 um2 tile (limit 60 %)")
+    fails(phase3kit.remove_run(snap, "synth"), "synth_fits", "npu-eda synth --target pilot")
+    big = results(snap, "synth", lambda d: d["results"].update(area_um2=12000.0))
+    fails(
+        big,
+        "synth_fits",
+        "12000 um2 (estimate) is 66.5 % of the 18036 um2 tile (limit 60 %): "
+        "does not fit with 40 % headroom",
+    )
+    raised = dataclasses.replace(snap, params={"tile_area_headroom_pct": 60.0})
+    fails(raised, "synth_fits", "limit 40 %")
+    unfit = results(snap, "synth", lambda d: d["results"].update(fits=False))
+    fails(unfit, "synth_fits", "does not fit")
+    blank = results(snap, "synth", lambda d: d["results"].update(tile_area_um2=None))
+    fails(blank, "synth_fits", "results.area_um2 and tile_area_um2 must be numbers (estimate)")
+
+
+def test_synth_latches(snap):
+    fails(
+        results(snap, "synth", lambda d: d["results"].update(latches="?")),
+        "synth_fits",
+        "results.latches is not a number",
+    )
+    latched = results(snap, "synth", lambda d: d["results"].update(latches=1))
+    fails(latched, "synth_fits", "1 latches; the latest dftcheck run waives 0 latch findings")
+    latch = {"rule": "latch", "severity": "error", "object": "u_sram/mem", "waived_by": "WAIV-007"}
+    row = waiver(
+        "WAIV-007", "dft", "latch", "pilot/tt/src/sram_bank.v", "latch-based register file"
+    )
+    waived = edit(latched, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |")
+    waived = results(waived, "dftcheck", lambda d: d["results"].update(findings=[latch]))
+    assert run(waived, "synth_fits")[0]
+    half = results(
+        waived,
+        "dftcheck",
+        lambda d: d["results"].update(findings=[latch, {**latch, "waived_by": None}]),
+    )
+    fails(half, "synth_fits", "waives 1 latch findings")
+    fails(phase3kit.remove_run(latched, "dftcheck"), "synth_fits", "waives 0 latch")
+
+
+def test_synth_blackboxes(snap):
+    named = results(snap, "synth", lambda d: d["results"].update(blackboxes=["sky130_sram_1kbyte"]))
+    fails(
+        named, "synth_fits", "blackboxes not declared as macros in the IP table: sky130_sram_1kbyte"
+    )
+    declared = edit(named, RTL, "| valid/ready, gray pointers |", "| sky130_sram_1kbyte macro |")
+    assert run(declared, "synth_fits")[0]
+    counted = results(snap, "synth", lambda d: d["results"].update(blackboxes=2))
+    fails(counted, "synth_fits", "2 unnamed blackboxes")
+    assert run(results(snap, "synth", lambda d: d["results"].update(blackboxes=0)), "synth_fits")[0]
+    fails(
+        results(snap, "synth", lambda d: d["results"].update(blackboxes="x")),
+        "synth_fits",
+        "results.blackboxes is not a list",
+    )
+    assert run(results(snap, "synth", lambda d: d["results"].pop("blackboxes")), "synth_fits")[0]
+
+
+def test_synth_of_a_production_target(snap):
+    prod = production(snap)
+    fails(prod, "synth_fits", "npu-eda synth --target production")
+    record = eda_record(
+        "synth",
+        {},
+        {"total_cells": 90000, "latches": 0, "area_method": "liberty"},
+        target="production",
+    )
+    passed, detail = run(add_run(prod, record), "synth_fits")
+    assert passed and detail == f"{record.id}: 90000 cells (liberty)"
+
+
+# ---------------------------------------------------------------- tests_pass
+
+
+def test_tests_pass(snap):
+    assert run(snap, "tests_pass") == (True, "3 tests agree with the sim runs; S6 rows covered")
+    fails(checks.with_files(snap, {STATUS: None}), "tests_pass", f"{STATUS} is missing")
+    fails(edit(snap, STATUS, "| cocotb | Pass |", "| cocotb | Passed |"), "tests_pass", "[enum]")
+    unknown = edit(snap, STATUS, "| VP-005 | BLK-host-if |", "| VP-099 | BLK-dsp |")
+    detail = fails(unknown, "tests_pass", "tests of undefined VP rows: VP-099")
+    assert "tests of undefined blocks: BLK-dsp" in detail
+
+
+def test_cocotb_rows_agree_with_the_sim_run(snap):
+    fails(
+        edit(
+            snap,
+            STATUS,
+            "| VP-002 | BLK-softmax | cocotb | Pass |",
+            "| VP-002 | BLK-softmax | cocotb | Planned |",
+        ),
+        "tests_pass",
+        "TEST-002 is Planned but RUN-",
+    )
+    fails(
+        edit(
+            snap,
+            STATUS,
+            "| VP-002 | BLK-softmax | cocotb | Pass |",
+            "| VP-002 | BLK-softmax | cocotb | Fail |",
+        ),
+        "tests_pass",
+        "TEST-002 is Fail but",
+        "reports it pass",
+    )
+    renamed = edit(snap, STATUS, "test_softmax_vectors", "test_softmax_rows")
+    fails(renamed, "tests_pass", "TEST-002 is Pass but", "did not run it")
+    elsewhere = edit(snap, STATUS, "pilot/tt/test/test_softmax.py", "tb/softmax/test_softmax.py")
+    fails(
+        elsewhere, "tests_pass", "TEST-002: tb/softmax/test_softmax.py is in no target's sim_dirs"
+    )
+    no_sim = phase3kit.remove_run(snap, "sim")
+    detail = fails(no_sim, "tests_pass", "TEST-001: no fresh sim run of target pilot")
+    assert "\n" not in detail
+
+
+def test_no_test_fails_and_s6_rows_pass(snap):
+    def fail_one(data):
+        data["results"]["tests"][1]["status"] = "fail"
+
+    failing = results(snap, "sim", fail_one)
+    failing = edit(
+        failing,
+        STATUS,
+        "| VP-002 | BLK-softmax | cocotb | Pass |",
+        "| VP-002 | BLK-softmax | cocotb | Fail |",
+    )
+    detail = fails(
+        failing,
+        "tests_pass",
+        "1 failing tests: pilot/tt/test/test_softmax.py::test_softmax_vectors",
+    )
+    assert "VP-002 (S6, BLK-softmax) has no Pass test" in detail
+    planned = edit(
+        snap,
+        STATUS,
+        "| VP-005 | BLK-host-if | formal | Planned |",
+        "| VP-005 | BLK-host-if | formal | Pass |",
+    )
+    assert run(planned, "tests_pass")[0]
+
+
+def test_tests_of_a_production_target(snap):
+    prod = production(snap)
+    detail = fails(prod, "tests_pass", "no fresh sim run of target production")
+    assert "TEST-001" not in detail
+
+
+# ---------------------------------------------------------------- golden_compared
+
+
+def test_golden_compared(snap):
+    passed, detail = run(snap, "golden_compared")
+    assert passed and detail.startswith("2 ops compared with their golden vectors in RUN-")
+    numerics = "docs/architecture-and-plan/architecture/numerics.md"
+    fails(checks.with_files(snap, {numerics: None}), "golden_compared", f"{numerics} is missing")
+    read_one = results(
+        snap, "sim", lambda d: d["results"].update(vectors=["model/vectors/gemm_w4a8.jsonl"])
+    )
+    fails(read_one, "golden_compared", "softmax: model/vectors/softmax_i8.jsonl not read by RUN-")
+    broken = results(snap, "sim", lambda d: d["results"].update(vectors="all"))
+    fails(broken, "golden_compared", "GEMM:", "softmax:")
+
+
+def test_golden_compared_needs_a_passing_run(snap):
+    failed = results(snap, "sim", lambda d: d.update(ok=False))
+    fails(failed, "golden_compared", "not read by no passing fresh sim run")
+    empty = results(snap, "sim", lambda d: d["results"].update(tests=[]))
+    fails(empty, "golden_compared", "no passing fresh sim run")
+    fails(phase3kit.remove_run(snap, "sim"), "golden_compared", "no passing fresh sim run")
+
+
+def test_golden_compared_reads_the_manifest(snap):
+    manifest = "model/vectors/manifest.toml"
+    fails(
+        checks.with_files(snap, {manifest: "[[vector\n"}),
+        "golden_compared",
+        "the vector manifest has no file for npu_golden.gemm.gemm_w4a8",
+    )
+    fails(checks.with_files(snap, {manifest: "vector = 1\n"}), "golden_compared", "has no file for")
+    fails(
+        checks.with_files(snap, {manifest: "[[vector]]\nop = 'x'\n"}),
+        "golden_compared",
+        "has no file for",
+    )
+
+
+def test_golden_compared_without_executed_ops(snap):
+    deferred = snap
+    for module in ("mac_array", "softmax_unit"):
+        deferred = edit(
+            deferred,
+            RTL,
+            f"| {module} | pilot/tt/src/{module}.v",
+            f"| {module}_x | pilot/tt/src/{module}.v",
+        )
+    deferred = edit(
+        deferred,
+        RTL,
+        "| BLK-mac-array | pilot | Implemented |",
+        "| BLK-mac-array | production | Implemented |",
+    )
+    deferred = edit(
+        deferred,
+        RTL,
+        "| BLK-softmax | pilot | Implemented |",
+        "| BLK-softmax | production | Implemented |",
+    )
+    assert run(deferred, "golden_compared") == (True, "no judged block executes a Numerics op")
+
+
+# ---------------------------------------------------------------- dft_implemented
+
+
+def test_dft_implemented(snap):
+    assert run(snap, "dft_implemented") == (
+        True,
+        "2 S5 DFT items covered (1 implemented); signed off",
+    )
+    fails(checks.with_files(snap, {DFT: None}), "dft_implemented", f"{DFT} is missing")
+    fails(
+        edit(snap, DFT, "Not in pilot: the tile has no spare pins for a TAP; production die", "—"),
+        "dft_implemented",
+        "[note]",
+    )
+    missing = edit(snap, DFT, "| JTAG | IEEE 1149.1 TAP |", "| TAP | IEEE 1149.1 TAP |")
+    detail = fails(missing, "dft_implemented", "S5 DFT item 'JTAG' has no implementation row")
+    assert "'TAP' is not an item of the S5 DFT plan" in detail
+    ghost = edit(snap, DFT, f"scan_mux, {TOP}.u_scan", f"scan_chain, {TOP}.u_scan2")
+    detail = fails(
+        ghost,
+        "dft_implemented",
+        "scan_chain: no source of the judged target declares module scan_chain",
+    )
+    assert f"{TOP}.u_scan2: module {TOP} has no instance u_scan2" in detail
+    fails(
+        edit(
+            snap,
+            DFT,
+            "| dft-engineer | dft-implementation |",
+            "| rtl-designer | dft-implementation |",
+        ),
+        "dft_implemented",
+        "dft-engineer (dft-implementation)",
+    )
+    fails(
+        edit(snap, CONFIG, 'name = "pilot"', 'name = "tile"'),
+        "dft_implemented",
+        "no [[target]] named pilot",
+    )
+
+
+def test_dft_rows_outside_the_judged_blocks(snap):
+    budget = UARCH + "block-budget.md"
+    outside = edit(
+        snap, budget, "| BLK-host-if | Area (pilot) |", "| BLK-host-if | Area (production) |"
+    )
+    dropped = edit(outside, DFT, "| JTAG | IEEE 1149.1 TAP |", "| Scan | IEEE 1149.1 TAP |")
+    assert run(dropped, "dft_implemented")[1].startswith("1 S5 DFT items covered")
+
+
+# ---------------------------------------------------------------- eda_runs_intact
+
+
+def test_eda_runs_intact(snap):
+    assert run(snap, "eda_runs_intact") == (True, "4 cited runs present and fresh")
+    assert designchecks.stage3_documents(snap)[0] == RTL
+    cited = edit(snap, STATUS, "The S6 tests pass", "RUN-ffffffffff and the S6 tests pass")
+    fails(
+        cited,
+        "eda_runs_intact",
+        "RUN-ffffffffff: neither perf/runs/RUN-ffffffffff.json "
+        "nor eda/runs/RUN-ffffffffff.json exists",
+    )
+    sim = phase3kit.run_id(snap, "sim")
+    stale = phase3kit.changed_input(snap, "pilot/tt/test/test_gemm.py")
+    fails(
+        stale,
+        "eda_runs_intact",
+        f"{sim} is stale: pilot/tt/test/test_gemm.py changed since the run",
+    )
+    history = edit(cited, STATUS, "RUN-ffffffffff and the S6", "The S6")
+    history = edit(history, STATUS, "| First draft |", "| First draft, RUN-ffffffffff |")
+    assert run(history, "eda_runs_intact")[0]
+
+
+def test_eda_runs_intact_engine_and_parse_problems(snap):
+    old = eda_record("lint", {}, {"findings": []}, version="0")
+    cites_old = edit(
+        add_run(snap, old), STATUS, "The S6 tests pass", f"{old.id}: the S6 tests pass"
+    )
+    fails(
+        cites_old,
+        "eda_runs_intact",
+        f"{old.id} was recorded by npu-eda version 0; re-run with npu-eda engine version 1",
+    )
+    sim = phase3kit.run_id(snap, "sim")
+    broken = checks.with_files(snap, {runs.run_path(sim, runs.EDA_RUN_DIR): "{"})
+    fails(broken, "eda_runs_intact", f"{sim}: not valid JSON")
+    perf = next(rid for rid in runs.parse_records(snap.files)[0])
+    cites_perf = edit(snap, STATUS, "The S6 tests pass", f"{perf}: the S6 tests pass")
+    assert run(cites_perf, "eda_runs_intact")[0]
+    gone = checks.with_files(cites_perf, {runs.run_path(perf): "{"})
+    fails(gone, "eda_runs_intact", f"{perf}: not valid JSON")
