@@ -526,12 +526,13 @@ def missing_artifacts(
         lay: The project's document layout (for the sub-stage's artifacts).
 
     Returns:
-        Missing project-relative paths, in gate order.
+        Missing project-relative paths, in gate order; the tile files of an
+        open-shuttle pilot (:data:`npu_harness.layout.PILOT_ONLY`) only when
+        the project's pilot is one.
     """
     stage_files = set(lay.stage_artifacts(partial)) if partial else None
-    return tuple(
-        a for a in gate.artifacts if a not in files and (stage_files is None or a in stage_files)
-    )
+    needed = checks.required_artifacts(gate.artifacts, files)
+    return tuple(a for a in needed if a not in files and (stage_files is None or a in stage_files))
 
 
 def failing(results: Sequence[CheckResult]) -> tuple[CheckResult, ...]:
