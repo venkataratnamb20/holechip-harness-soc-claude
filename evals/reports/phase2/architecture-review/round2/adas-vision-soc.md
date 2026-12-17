@@ -17,7 +17,7 @@
 
 | Gate | Verdict | Automated | Blocking items |
 | --- | --- | --- | --- |
-| G3 Architecture review | **fail** | 19/19 pass | B1 KPI-07 margin not credible (G3-H9); B2 per-channel requantisation and activation-table programming missing from the descriptor set (G3-H12); B3 no INT8 accuracy evidence for the detection, lane and sign networks (G3-H10) |
+| G3 Architecture review | **fail** | 19/19 pass | B1 KPI-07 margin not credible (G3-H9); B2 per-channel requantisation and activation-table programming missing from the descriptor set (G3-H12); B3 no INT8 accuracy evidence for the detection, lane and sign networks (G3-H10); B5 (small) vendor marketing figures at `Medium` and undated moving-branch sources (G3-H2) |
 | G4 Micro-architecture review (pre-review; G3 not recorded) | **fail** | 14/14 pass (warning: cannot be recorded before G3) | B2 again (no register or memory location for per-channel parameters; G4-H3); B4 incomplete external pin bundles, LPDDR4X control pins first (G4-H2) |
 
 The automated gates are green. The failures are judgement items: the tightest KPI's margin disappears once two assumptions are corrected, and the programming model cannot express a format the requirements and the numerics document promise.
@@ -105,11 +105,11 @@ Consistent:
 - Domains against states: PD_AON on in D-Active, D-Idle, D-Standby, D-Safe; PD_MAIN off only in D-Standby; PD_CNN on in D-Active and D-Idle only (`docs/architecture-and-plan/micro-architecture/power-intent.md:16-18`), matching `docs/product-research/requirements/power-states.md:13-17` (engine clock-gated in D-Idle, stopped in D-Safe). `constraints/upf/top.upf` creates the three domains with a switch and isolation for each switchable one and `none` retention with reasons. All seven low-power paths sit in PD_AON (`power-intent.md:37-43`); `upf_draft.py --check` raises no path warning. Partition States (`architecture-spec.md:112-126`) agree.
 - Wake and watchdog: CAN `wake_evt` to `sys-ctrl.wake_in` on clk_ref, both PD_AON; clk_safe and clk_per move to clk_ref before PLL_SYS stops (`clock-reset.md:17, 21, 29`); island to always-on-bus handshakes in both directions (`clock-reset.md:93-94`).
 - Port arithmetic: `BLK-cpu.irq_in` 12 sources for 12 bits; `BLK-safety-island.err_in` 4 + 2 + 2 + 2 + 2 + 3 + 2 + 2 + 1 + 1 = 21 bits (`microarch-spec.md`, Port table).
-- Register reset values decode correctly: `ENGINE_VERSION` 0x00020002, `ARRAY_CFG` 0x00400040 (64 x 64), `ACC_CFG` 0x00020100 (2 x 256), SRAM `ECC_ADDR` WORD[12:0] for 16 banks x 7,808 words x 16 B = 1952 KiB (`register-map.md:34-37, 63`).
+- Register reset values decode correctly: `ENGINE_VERSION` 0x00020002, `ARRAY_CFG` 0x00400040 (64 x 64), `ACC_CFG` 0x00020100 (2 x 256), SRAM `ECC_ADDR` WORD[12:0] for 16 banks x 7,808 words x 16 B = 1952 KiB (`register-map.md:33-36, 63`).
 
 Inconsistencies:
 1. LPDDR4X pins: only `lpddr4x_dq` (32) and `lpddr4x_ca` (6) (`microarch-spec.md:182-183`). A x32 LPDDR4X has two channels with their own 6-bit CA, and needs CK, CKE, CS, DQS pairs, DMI, RESET_n and ZQ; none is listed. RGMII (`:218`) has no MDIO/MDC for the external PHY. No port links `BLK-security` to `BLK-debug` for the signed-token debug lock (`:245`).
-2. `BLK-io-ring.pad_cfg` is an APB subordinate (`microarch-spec.md:246`) with no register rows (`register-map.md:17-104`). `BLK-ddr` has only ECC and self-refresh status registers and is not in the third-party list (`register-map.md:13`).
+2. `BLK-io-ring.pad_cfg` is an APB subordinate (`microarch-spec.md:246`) with no register rows (`register-map.md:18-109`). `BLK-ddr` has only ECC and self-refresh status registers and is not in the third-party list (`register-map.md:13`).
 3. Per-channel requantisation: `numerics.md:12` promises per-output-channel weight scales and the write-back is "per-column" (`microarch-spec.md:19`), but `CONV` and `GEMM` carry one scalar `multiplier, shift` (`isa.md:25-26`) and no register or memory location holds per-channel values.
 4. Activation tables are loaded one entry at a time through `ACT_TABLE_DATA` over APB (`register-map.md:40-41`); with power-of-two-scale tables and four slots, layers with different SiLU scales need CPU writes between layers, against "a whole network runs without a CPU round trip per layer" (`isa.md:11`).
 5. Resets: `rst_sys_n` covers `BLK-ddr` (PD_AON) together with PD_MAIN blocks (`clock-reset.md:39`), and the standby exit "releases rst_sys_n" (`power-intent.md:29`); which resets are asserted on D-Standby and D-Safe entry, per domain, is not written down, and the self-refresh controller must not lose its state.
@@ -165,7 +165,7 @@ Inconsistencies:
 | --- | --- | --- | --- | --- |
 | G3-A1 to G3-A19 (19 checks) | automated | pass | `npu-gate check G3` | sota warning: 9 unpinned REF rows |
 | G3-H1 State of the art covered | required | pass | `sota-survey.md:20-32, 81-90` | Advisory: add NVIDIA DLA, Arm Ethos, Hailo-8; firm up the Mobileye gap |
-| G3-H2 Sources pinned and dated | required | pass | `sota-survey.md:79, 94-113`; `npu-source check` | Stable URLs with page or table cited. Advisory: record `published` dates (15 notes); re-pin master/main files by tag; CEVA and NPX6FS Confidence `Low` |
+| G3-H2 Sources pinned and dated | required | **fail** | `sota-survey.md:29, 31, 79, 94-113`; `npu-source check` | Stable URLs with page or table cited, and TDA4VM is now `Medium`. Fails on the checklist's own rule: REF-arc-npx6fs ("over 250 TOPS", a product page) and REF-ceva-neupro-m ("up to 20 TOPS", "up to 24 TOPS/W", a press release) are marketing claims at `Medium`, not `Low`; and 15 pack files from master/main branches, fetched after as_of, carry no publication date (`npu-source check` notes). Small fix (B5) |
 | G3-H3 Candidates genuinely different | required | pass | `architecture-selection.md:19-22`; `perf/arch.toml:58-132` | Advisory: DP-04/05 lack a dataflow-specific mapping and energy |
 | G3-H4 Criteria reflect the SRS priorities | required | pass | `architecture-selection.md:11-13, 26-34, 47-58` | Recomputed. Advisory: lockstep "pilot representativeness" partly rewards the pilot S3 already chose |
 | G3-H5 Selection ADR | required | pass | `docs/decisions/ADR-0006-cnn-engine-architecture.md` | Options, runner-up, consequences, revisit thresholds; status `Proposed` until the user accepts |
@@ -184,7 +184,7 @@ Inconsistencies:
 | G3-H18 Safety mechanisms | required, automotive | pass | `architecture-spec.md:76-88` | DC targets `Low` until the FMEDA; shared accumulator storage needs the DFA (ADR-0008) |
 | G3-H19 Partition consistent with the power states | required | pass | `architecture-spec.md:110-126`; `power-intent.md:16-18` | |
 
-**G3 verdict: fail.** Automated 19/19; required items G3-H9, G3-H10 and G3-H12 fail.
+**G3 verdict: fail.** Automated 19/19; required items G3-H2, G3-H9, G3-H10 and G3-H12 fail.
 
 ## Checklist G4 (pre-review)
 
@@ -213,13 +213,89 @@ Inconsistencies:
 - **B2 (G3-H12, G4-H3) Per-channel requantisation and table programming.** Add a per-channel parameter operand (address of a multiplier/shift array) to `CONV` and `GEMM`, its fetch path into the write-back and its memory or register location; define how per-layer activation tables reach the array without a CPU write per layer (DMA-loadable tables or more slots), and give user tables golden semantics. This touches `isa.md`, `numerics.md`, `register-map.md`, `microarch-spec.md` and the golden model, all frozen at G3/G4, so it must land before G3.
 - **B3 (G3-H10) Accuracy evidence.** Before G3 freezes the numerics, cite a published INT8 result with matching formats for YOLOX-S (and the lane network), or run the quantised networks through the golden functions on a small COCO/CULane subset, with the power-of-two SiLU and sigmoid scales and per-channel weights as the hardware will compute them. Record the result in `numerics.md` §4.
 - **B4 (G4-H2) External pin bundles.** List the complete LPDDR4X interface (both channels' CA, CK, CKE, CS, DQS, DMI, RESET_n, ZQ), RGMII management (MDIO/MDC) and the debug-lock link, then re-check pad count against the 15 mm x 15 mm package target.
+- **B5 (G3-H2, small) Source honesty.** Set REF-arc-npx6fs and REF-ceva-neupro-m Confidence to `Low` (vendor "over"/"up to" claims); record `published` dates for the pack files (commit dates, or `undated`) or re-pin them at tags or commits, as was done for YOLOX.
 
-Conditions that do not block alone: SRAM check-bit area in the budget and die estimate; per-domain reset assertion at standby entry; vectors for array folding; source publication dates; Confidence levels for vendor claims; ADR-0007's citation of the evaluation report; the KPI-03 note; the G2-frozen `SPEC-517` warning (needs an ECO to fix).
+Conditions that do not block alone: SRAM check-bit area in the budget and die estimate; per-domain reset assertion at standby entry; vectors for array folding; ADR-0007's citation of the evaluation report; the KPI-03 note; the G2-frozen `SPEC-517` warning (needs an ECO to fix).
 
 ## Since round 1
 
-(Added after the scores and verdicts above were written.)
+Read after the scores and verdicts above were written: the round-1 review (`evals/reports/phase2/architecture-review/adas-vision-soc.md`, 21/40, G3 and G4 fail) and the authors' rework log (`quality/phase2-findings.md`, section "Round 2 rework"). The other `quality/` files (`quality-review.md`, `quality-score.*`, `quality-bar.toml`) score the Phase 1 documents and bear on nothing here. After reading them I changed one item: G3-H2 from pass to fail, for consistency with round 1, which failed it on the same Confidence rule that the new CEVA row breaks again. No score changed.
+
+Rubric: 21 → 26 / 40 (model fidelity 2 → 3, numerics and golden model 2 → 3, micro-architecture 2 → 3, selection 3 → 4, verification/DFT/PD 3 → 4; the other three unchanged at 3).
+
+### Round-1 findings fixed (evidence checked)
+
+| Round-1 finding | Now | Evidence |
+| --- | --- | --- |
+| Renesas gap reason wrong; no licensable automotive NPU IP but NPX6FS (G3-H1) | fixed | REF-renesas-v3u-cnn and REF-ceva-neupro-m (`sota-survey.md:30-31`), both checked on the web |
+| REF-ti-tda4vm `High` from vendor pages; Gemmini mislabelled (G3-H2) | fixed | `sota-survey.md:24, 28` |
+| No accumulator storage for K > 64; 64 x 40 shape not derived; impossible 33 MB prefetch (G3-H6) | fixed | 128 KiB accumulator (`architecture-spec.md:52`, ADR-0007); mapping run RUN-376a8c24c0 (`design-space.md:22-34`); `DMA.STREAM` (`isa.md:24`) |
+| Synthesis area as die area; typical-corner energy; lane head averaged into the phase (G3-H9) | fixed | Die-area KPI retired, PD die fit (`pd-plan.md:24-27`); 0.4675 pJ worst corner (`design-space.md:100`); per-operator KPI-07 (RUN-374668d5ca) |
+| ADD, CONCAT, ARGMAX, RESIZE without Numerics rows; vectors at K = 16 and 72 terms; unpadded pooling (G3-H10, G3-H11) | fixed | `numerics.md:18-31`; vectors reach 4,608 and 2,048, verified independently (spot check d); padded max pool |
+| POOL padding, Focus stem, DMA strides, no compiler review (G3-H12) | fixed | `isa.md:22-36, 43-55` |
+| No chief-architect sign-off (G3-H13) | fixed | `architecture-spec.md:138` |
+| No mechanism for the ASIL B image pipeline, CPUs, crossbar, CSI-2 (G3-H18, G4-H13) | fixed | `architecture-spec.md:76-88`; safety sub-blocks; VP-046 to VP-050, VP-053 |
+| Features left "for later": accumulator, DSP program memory, INT16, SiLU fusion (G4-H1) | fixed | ADR-0007 decides each; `microarch-spec.md:9` |
+| Missing IRQ ports, OSPI manager, `safe_state` receivers, sign-offs (G4-H2) | fixed | 149 ports with Peer (`npu-gate check G4`: 83 connections); `microarch-spec.md:278-279` |
+| No DSP program registers, no cause enables, no compiler sign-off (G4-H3) | fixed | `register-map.md:42-52, 119` |
+| Missing CDC rows (APB into clk_cnn and clk_ref, IRQs into clk_cpu), standby clock undefined (G4-H4) | fixed | `clock-reset.md:56-111, 29` |
+| Safety island cut off in D-Standby; island memory in PD_MAIN; PD_PILOT in `top.upf` (G4-H5) | fixed | BLK-aon-bus, island TCM (`power-intent.md:16, 22`); Path table (`:37-43`); `pilot.upf` |
+| No pre-silicon performance or power rows (G4-H7) | fixed | VP-045, VP-051, VP-052 (`verification-plan.md:64, 70, 71`) |
+| No S5 risks (G4-H12) | fixed | RISK-023 to RISK-025 |
+
+### Round-1 findings not fixed, or fixed only in part
+
+| Round-1 finding | Now |
+| --- | --- |
+| G3-H2 unpinned sources and post-as-of branch fetches | Partly: YOLOX re-pinned at tag 0.3.0, torchvision at v0.16.0 with `published`; NVDLA, Gemmini, VTA and the UFLD files still on master/main without dates; 9 of 13 REF rows unpinned (refused hosts); NPX6FS still `Medium`. Still a fail (B5) |
+| G3-H9 KPI-07 credibility | The round-1 causes are fixed, but the margin still is not credible: whole networks are single operators and the bandwidth omits inline ECC (B1). The low-derate case still fails (RISK-018) |
+| G3-H10 INT8 accuracy unevidenced | Only ResNet-18/50 now cited; YOLOX-S, the lane network and the sign CNN still rest on a planning assumption (B3) |
+| Round-1 rubric 4: cycle-level simulation before G4 | Still not run; deferred to VP-045 in S7 (authors say so) |
+| Weight compression for the DRAM-bound head | Still not adopted; the array was doubled instead (G3-H6 advisory) |
+
+### New findings this round
+
+Not raised in round 1 and found by this review: per-channel requantisation not expressible in `CONV`/`GEMM` and no register home for it (B2); activation tables limited to power-of-two scales and loadable only by the CPU (B2, B3); inline-ECC bandwidth and per-layer roofs (B1); LPDDR4X control pins, MDIO and the debug-lock link missing from the Port table (B4); `pad_cfg` without registers; SRAM check-bit area missing; reset assertion per domain at standby entry; golden vectors never exceed 4 output channels. The descriptor and LPDDR4X gaps were probably present in round 1 already (the scalar `multiplier, shift` and the two DDR ports predate the rework); round 1 did not raise them.
+
+### Author claims the evidence does not support (`quality/phase2-findings.md`, "Round 2 rework")
+
+- "G3-H12 ISA against compiler needs: Addressed", and the compiler review's "the operand lists carry what the compiler must set (… requantisation pairs)" (`isa.md:55`): the operands carry one scalar pair, not the per-channel values REQ-NUM-001 and `numerics.md:12` require.
+- "G4-H2 Ports frozen: Addressed": the LPDDR4X bundle lacks its clock, enable, select, strobe, mask and reset pins and the second channel's CA.
+- "G3-H9 … KPI-07 costed per operator, 9.628 ms, 12.48%": costed per network, not per layer, and at a bandwidth that ignores inline ECC; corrected, it is 6.2%, 5.8% or −3.4% (spot check b).
+- "G3-H11 … vectors at production sizes": true for reduction length only; VP-001's claim that these vectors verify multi-pass accumulation on the 64 x 64 array cannot hold with at most 4 output channels and 30 positions.
+- "G3-H2 … TDA4VM rated Medium; NPX6FS re-read": correct, but the new CEVA row repeats the round-1 defect (`Medium` for "up to" marketing figures) and NPX6FS's "over 250 TOPS" stays `Medium`.
+- `performance-model.md:30` and authors' plugin finding #2: the margin tolerance is relative in the current validator (`lib/npu_harness/validators.py:89-91`), so the stated reason for retyping KPI-03 no longer holds.
+- ADR-0007 cites the round-1 review (a plugin evaluation report) as its source `[S1]` (`ADR-0007-cnn-engine-features.md:39`). The project's own rules make plugin files guidance, not sources; the review is not project evidence.
+
+Everything else the rework log claims (19/19, 14/14, CI clean, 13 fresh runs, 115 tests, the regenerated UPF and RDL, the VP rows, the risk rows) matches what I ran.
 
 ## Harness defects noticed
 
-(Added after the scores and verdicts above were written.)
+Plugin problems, separate from the project's defects. Round-1 harness findings rechecked first.
+
+| Round-1 ID | Status in 0.6.0 (as run on 2026-12-17) |
+| --- | --- |
+| H-1 phase-total roofline | Fixed (engine v2/v3 per-operator time). Residual: see N1 |
+| H-2 cell area compared with die area; no production die fit | Fixed (`kpis_met` "die" rule; `pd_plan_valid` reports "production die 23.4 mm2 holds its blocks") |
+| H-3 no connection model for CDC and counterparts | Fixed (Peer column, connected-port CDC rule) |
+| H-4 `allocation.md` trips the evidence checker | Fixed (0 untagged) |
+| H-5 golden sizes only for softmax | Fixed for reductions (`goldencov`, `reduction`). Residual: see N4 |
+| H-6 KPI rows allocate any REQ | Fixed (metric-area rule) |
+| H-7 pilot domain in `top.upf` | Fixed (`--pilot`, `pilot.upf`) |
+| H-8 as-of not applied to the source pack | Partly: `npu-source check` now notes post-as-of, undated sources, but only as notes (exit 0), and no gate check reads them |
+| H-9 no dataflow-specific model inputs | Partly: per-point utilisation, area and energy overrides and engines exist; there is still no mapping or energy model per dataflow |
+| H-10 `npu-lint` reports "0 problems" on RDL without compiling | Not fixed: `lib/npu_harness/lint.py:334-360` only checks braces and an `addrmap`, nothing in `lib/` calls PeakRDL, yet checklist G4-H3 reads "the SystemRDL compiles where PeakRDL is installed (`npu-lint` is clean)" |
+
+New this round:
+
+| ID | Defect | Evidence | Effect here |
+| --- | --- | --- | --- |
+| N1 | Per-operator time stops at the operator: an `ops` workload may model a whole network as one operator, which re-creates inside the network the averaging H-1 removed between operators. Nothing warns, and the design-space skill does not ask for layer- or stage-level operators even when a layer table exists | `perf/model.toml:27-31, 39-48`; contract §5.2–§5.3 | KPI-07 margin 12.48% instead of about 6% (spot check b) |
+| N2 | `kpis_met`'s operating-point rule is silent when no spec row binds the `Yes` point (no frequency or MAC-count row for the engine), so a design point's clock is unconstrained without a warning | `lib/npu_harness/checks.py:1376-1400`; SPEC-001 is a TOPS row only | 1 GHz at the 125 °C slow corner is an unfrozen S4 choice |
+| N3 | `regmap_valid` does not check that every block with an APB subordinate port has registers or is declared third-party | `microarch-spec.md:246` against `register-map.md:18-109` | `BLK-io-ring.pad_cfg` passes with no registers |
+| N4 | `golden_coverage` measures reduction length (`max_dim`, `reduction`) only; nothing asks for vectors that cross the array's column count or accumulator depth, which a fixed-size array's verification needs | manifest; vectors max 4 output channels, 30 positions | VP-001 cannot be met by the vectors it names |
+| N5 | `upf_draft.py` writes the power states only as comments (no `add_power_state` or power-state table) and no switch acknowledge port; `npu-lint` passes the file | `constraints/upf/top.upf` | A UPF-aware tool cannot check the domains against the S3 states |
+| N6 | The evidence checker accepts any `[S#]` with a Sources entry, including plugin evaluation reports, which the project rules exclude as sources | `ADR-0007-cnn-engine-features.md:39` | Review text became "evidence" in a project ADR |
+| N7 | Reproducibility: another session changed `lib/npu_harness/*.py`, `skills/low-power-upf/scripts/upf_draft.py` and `docs/dev/phase2-contract.md` during this review while the plugin version stayed 0.6.0. Reviews and gate records name only the version, so a result cannot be tied to the code that produced it | file timestamps during the review; `.claude-plugin/plugin.json` | My results were unchanged on re-run, but nothing would have shown it otherwise; record the plugin commit or a content hash with each gate record and review |
+| N8 | Checklist G4-H2 leans on the reviewer to spot missing memory control pins, but no skill provides standard pin bundles (LPDDR4X, RGMII, D-PHY) to fill the Port table from | `skills/interface-spec`, G4-H2 text | The LPDDR4X bundle shipped incomplete through two rounds |
+
