@@ -1147,6 +1147,66 @@ def test_perf_runs_intact(snap):
     assert check("perf_runs_intact", pending) == (True, "3 cited runs present and fresh")
 
 
+FIRST_DRAFT = "| 0.1 | 2026-12-16 | chief-architect | First draft |"
+
+
+def test_the_revision_history_is_not_evidence(snap):
+    # A history row may name a deleted run and a stale one; neither is a citation.
+    gone = "| 0.1 | 2026-12-16 | chief-architect | First draft with RUN-ffffffffff |"
+    deleted = edit(snap, "roofline", FIRST_DRAFT, gone)
+    assert check("perf_runs_intact", deleted) == (True, "4 cited runs present and fresh")
+    sweep = run_id(snap, "sweep")
+    stale_sweep = stale(snap, "perf/arch.toml")
+    history_only = edit(
+        edit(stale_sweep, "design_space", sweep, "pending", count=-1),
+        "roofline",
+        f"| {sweep} |",
+        "| RUN-0000000000 |",
+        count=-1,
+    )
+    history_only = edit(history_only, "roofline", FIRST_DRAFT, FIRST_DRAFT[:-2] + f", {sweep} |")
+    detail = failing("perf_runs_intact", history_only, "RUN-0000000000")
+    assert sweep not in detail
+    # The control table is history too; the same ID in prose is a citation.
+    control = "| Draft | 2026-12-16 | chief-architect |"
+    in_control = edit(snap, "roofline", control, control[:-2] + " (RUN-ffffffffff) |")
+    assert check("perf_runs_intact", in_control)[0]
+    prose = edit(snap, "roofline", FIRST_DRAFT, FIRST_DRAFT + "\n\nNow RUN-ffffffffff.")
+    failing("perf_runs_intact", prose, "RUN-ffffffffff: perf/runs/RUN-ffffffffff.json is missing")
+
+
+def test_a_superseded_golden_run_in_the_history_is_not_cited(snap):
+    golden = run_id(snap, "golden")
+    data = json.loads(snap.files[runs.run_path(golden)])
+    older = runs.new_record(
+        "golden",
+        perfmodel.ENGINE,
+        perfmodel.ENGINE_VERSION,
+        {"model/x.py": "0" * 64},
+        {},
+        True,
+        data["results"],
+        phase2kit.CREATED,
+    )
+    added = checks.with_files(
+        snap, {runs.run_path(older.id): json.dumps(runs.record_to_dict(older))}
+    )
+    old_row = FIRST_DRAFT[:-2] + f", golden run {older.id} |"
+    history = edit(added, "golden_model", FIRST_DRAFT, old_row)
+    for cid in (
+        "golden_model_verified",
+        "numerics_valid",
+        "golden_coverage",
+        "isa_numerics_mapped",
+    ):
+        ok, detail = check(cid, history)
+        assert ok, (cid, detail)
+    assert check("perf_runs_intact", history)[0]
+    # Cited in prose, the older run is a second golden citation.
+    prose = edit(added, "golden_model", FIRST_DRAFT, FIRST_DRAFT + f"\n\nAlso {older.id}.")
+    failing("numerics_valid", prose, "must cite exactly one golden run", "2 golden")
+
+
 def test_allocation_report_is_written_and_current(snap):
     rel = snap.layout.allocation
     failing(

@@ -116,6 +116,36 @@ def test_a_directory_argument_expands_to_its_markdown_files(run_cli, kit):
     assert result.code == 0 and "0 files checked" in result.out
 
 
+FIRST_DRAFT = "| 0.1 | 2026-12-16 | chief-architect | First draft |"
+
+
+def test_retired_ids_and_runs_in_the_history_do_not_dangle(run_cli, kit):
+    from npu_harness import cli_gate
+
+    model = kit / phase2kit.ARCH / "performance-model.md"
+    text = model.read_text().replace(
+        FIRST_DRAFT, FIRST_DRAFT[:-2] + "; KPI-07 dropped with RUN-eeeeeeeeee |"
+    )
+    prose = "KPI-09 is retired: the die area is closed in the PD plan.\nKPI-08 models the rest.\n"
+    model.write_text(text + "\n" + prose)
+    rel = model.relative_to(kit).as_posix()
+    result = trace(run_cli, kit, "validate", "--json")
+    dangling = [
+        (i["path"], i["message"].split()[0])
+        for i in result.json()["issues"]
+        if i["rule"] == "dangling-reference"
+    ]
+    # KPI-07 is a live citation in the history row; only RUN- IDs there are history.
+    assert dangling == [(rel, "KPI-07"), (rel, "KPI-08")]
+    matrix = trace(run_cli, kit, "matrix")
+    assert "cites KPI-08" in matrix.err and "KPI-09" not in matrix.err
+    assert "RUN-eeeeeeeeee" not in matrix.err
+    ci = run_cli(cli_gate.main, ["ci", "--json", "--project-dir", str(kit)]).json()
+    messages = [i["message"] for i in ci["validation"]["issues"]]
+    assert not any("KPI-09" in m or "RUN-eeeeeeeeee" in m for m in messages)
+    assert any(m.startswith("KPI-08 is cited") for m in messages)
+
+
 def test_run_ids_are_not_checked_before_any_run(run_cli, good_project_v2):
     concept = good_project_v2 / "docs/product-research/concept/mrd.md"
     concept.write_text(concept.read_text() + "\nThe sweep RUN-ffffffffff is pending.\n")

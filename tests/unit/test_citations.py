@@ -178,3 +178,113 @@ def test_other_ranges_cite_both_bounds():
     ]
     assert refs == ["SPEC-501", "SPEC-517", "SPEC-001", "SPEC-066"]
     assert [c.ref for c in citations.cited("SPEC-001 to SPEC-499; see SPEC-517.\n")] == ["SPEC-517"]
+
+
+# ---------------------------------------------------------------- history is not evidence
+
+CONTROL = (
+    "| Document | Version | Status | Date | Owner |\n"
+    "| --- | --- | --- | --- | --- |\n"
+    "| X-AP-DOC | 0.2 | Draft | 2026-12-17 | chief-architect |\n"
+)
+
+
+def history(*changes: str) -> str:
+    """Return a revision-history section with one row per change."""
+    rows = "".join(
+        f"| 0.{n} | 2026-12-1{n} | chief-architect | {c} |\n" for n, c in enumerate(changes)
+    )
+    return (
+        "## Revision history\n\n| Version | Date | Author | Change |\n| --- | --- | --- | --- |\n"
+        + rows
+    )
+
+
+def test_record_lines_are_the_control_and_revision_history_tables():
+    text = (
+        "# Doc\n\n" + CONTROL + "\nBody cites RUN-0123456789.\n\n"
+        "| ID | Name |\n| --- | --- |\n| A-1 | x |\n\n"
+        + history("First draft, RUN-aaaaaaaaaa", "Re-run, RUN-bbbbbbbbbb")
+    )
+    lines = text.splitlines()
+    found = citations.record_lines(text)
+    assert {lines[n - 1].split("|")[1].strip() for n in found} == {
+        "Document",
+        "---",
+        "X-AP-DOC",
+        "Version",
+        "0.0",
+        "0.1",
+    }
+    assert all(n not in found for n, line in enumerate(lines, 1) if "A-1" in line or "Body" in line)
+    blanked = citations.without_records(text)
+    assert len(blanked.splitlines()) == len(lines)
+    assert "RUN-aaaaaaaaaa" not in blanked and "X-AP-DOC" not in blanked
+    assert "RUN-0123456789" in blanked and "| A-1 | x |" in blanked
+    # A table in a code block is not a record table, and an empty history has only a header.
+    empty = "| Version | Date | Author | Change |\n| --- | --- | --- | --- |\n"
+    fenced = "```\n" + empty + "| 0.1 | d | a | c |\n```\n"
+    assert citations.record_lines(fenced) == frozenset()
+    assert citations.record_lines(empty) == frozenset({1, 2})
+
+
+def test_a_run_named_in_the_history_is_not_a_dangling_citation():
+    known = citations.defined({}, V2, (), ("RUN-0123456789.json",))
+    text = "# Doc\n\n" + CONTROL + "\nNow RUN-0123456789.\n\n" + history("Used RUN-fedcba9876")
+    assert citations.dangling(text, known) == ()
+    # Other kinds in the history are still citations, and a deleted run in prose dangles.
+    known = citations.defined({SPEC: spec_doc("SPEC-001")}, V2, (), ())
+    text = "Prose cites RUN-fedcba9876.\n\n" + history("Added SPEC-517, dropped RUN-1111111111")
+    assert [c.ref for c in citations.dangling(text, known)] == ["RUN-fedcba9876", "SPEC-517"]
+
+
+@given(st.text(alphabet="0123456789abcdef", min_size=10, max_size=10), st.booleans())
+def test_history_rows_never_make_a_run_dangle(digits, in_history):
+    rid = f"RUN-{digits}"
+    known = citations.defined({}, V2, (), ())
+    text = history(f"Superseded {rid}") if in_history else f"The model is {rid}.\n"
+    assert bool(citations.dangling(text, known)) is not in_history
+
+
+# ---------------------------------------------------------------- retired IDs
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "KPI-02 is retired: REQ-PERF-011 is a configuration.",
+        "The old KPI-02 (one core's peak) measured nothing new and is Retired.",
+        "| 0.3 | 2026-12-17 | performance-modeler | KPI-02 retired (carried by ISA rows) |",
+        "KPI-02 was WITHDRAWN at version 0.3.",
+    ],
+)
+def test_an_id_retired_on_its_line_is_not_dangling(line):
+    known = citations.defined({V2.path("performance_model"): KPI_DOC}, V2, ())
+    assert citations.dangling(line + "\n", known) == ()
+    assert citations.retired_lines(line + "\n") == frozenset({1})
+
+
+KPI_DOC = render_table(HEADERS["kpi"], (stage2_row("kpi", "KPI-01"),))
+
+
+def test_only_the_retiring_line_is_exempt():
+    known = citations.defined({V2.path("performance_model"): KPI_DOC}, V2, ())
+    text = (
+        "KPI-02 is retired.\n"
+        "KPI-02 still models the decode rate.\n"  # a live citation of a missing ID
+        "The retirement of KPI-03 is planned.\n"  # not the word "retired"
+        "```\nretired\n```\nKPI-04 after a code block.\n"
+    )
+    assert [(c.ref, c.line) for c in citations.dangling(text, known)] == [
+        ("KPI-02", 2),
+        ("KPI-03", 3),
+        ("KPI-04", 7),
+    ]
+    assert citations.retired_lines(text) == frozenset({1})
+
+
+@given(st.integers(min_value=2, max_value=99), st.sampled_from(["retired", "withdrawn", ""]))
+def test_a_missing_id_dangles_unless_its_line_retires_it(number, word):
+    known = citations.defined({V2.path("performance_model"): KPI_DOC}, V2, ())
+    text = f"KPI-{number:02d} {word} here.\n"
+    assert bool(citations.dangling(text, known)) is (word == "")

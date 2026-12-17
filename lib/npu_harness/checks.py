@@ -74,6 +74,7 @@ from typing import Any
 from npu_harness import (
     allocation,
     budget,
+    citations,
     doctor,
     evidence,
     goldencov,
@@ -1461,9 +1462,13 @@ def kpis_met(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
 
 
 def _golden_run(snap: Snapshot) -> tuple[runs.RunRecord | None, str]:
-    """Return the one golden run golden-model.md cites, or the reason there is none."""
+    """Return the one golden run golden-model.md cites, or the reason there is none.
+
+    Runs named in the control table or the revision history are history, not
+    citations (:func:`citations.without_records`).
+    """
     text = snap.files.get(snap.layout.path("golden_model"), "")
-    cited = ids.find_ids(text, ("RUN",))
+    cited = ids.find_ids(citations.without_records(text), ("RUN",))
     records = runs.parse_records(snap.files)[0]
     golden = [rid for rid in cited if rid in records and records[rid].kind == "golden"]
     if len(golden) != 1:
@@ -1763,7 +1768,11 @@ def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
 
 
 def perf_runs_intact(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check every run cited in a stage-2 document: present, right kind, not stale."""
+    """Check every run cited in a stage-2 document: present, right kind, not stale.
+
+    The rows of the control table and the revision history are history: they
+    may name runs that were deleted or went stale, and are not citations.
+    """
     needed: dict[str, str | None] = {}
     for path in _stage2_documents(snap):
         text = snap.files[path]
@@ -1771,7 +1780,7 @@ def perf_runs_intact(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool,
             for row in _rows_of(text, kind):
                 if runs.is_run_id(row["Run"]):
                     needed[row["Run"]] = run_kind
-        for rid in ids.find_ids(text, ("RUN",)):
+        for rid in ids.find_ids(citations.without_records(text), ("RUN",)):
             needed.setdefault(rid, None)
     problems = [p for rid, kind in needed.items() if (p := _run_problem(snap, rid, kind))]
     return _verdict(problems, f"{len(needed)} cited runs present and fresh")
