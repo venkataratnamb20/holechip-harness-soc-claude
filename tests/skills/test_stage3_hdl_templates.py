@@ -263,7 +263,7 @@ def test_cdc_template_moves_words_across_two_clocks(top, tmp_path):
 
 
 def test_formal_template_proves_and_covers(tmp_path):
-    tools = need("sby", "yosys", "yosys-smtbmc")
+    tools = need("sby", "yosys", "yosys-smtbmc", "yosys-abc", "yices-smt2")
     work = tmp_path / "formal"
     work.mkdir()
     sby = (FORMAL / "mac_lane.sby").read_text(encoding="utf-8")
