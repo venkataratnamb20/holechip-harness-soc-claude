@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from npu_golden import gemm
+from npu_golden import gemm, softmax, vectors
 
 
 class AccumulatorWidthTest(unittest.TestCase):
@@ -67,3 +67,83 @@ class GemmI8Test(unittest.TestCase):
         b = [[1, 2], [-3, 4]]
         expected = [[float(v) for v in row] for row in gemm.gemm_i8(a, b)]
         self.assertEqual(gemm.gemm_ref(a, b), expected)
+
+
+class MixedWidthTest(unittest.TestCase):
+    """Accumulator widths for unsigned activations (UINT8 image, UINT16 probabilities)."""
+
+    def test_unsigned_operand_widths(self) -> None:
+        """255 x (-128) needs 16 bits signed; 400 of them 25; UINT16 rows of 400 need 33."""
+        self.assertEqual(gemm.required_acc_bits_mixed(1, 8, 8, a_signed=False), 16)
+        self.assertEqual(gemm.required_acc_bits_mixed(400, 8, 8, a_signed=False), 25)
+        self.assertEqual(gemm.required_acc_bits_mixed(400, 16, 8, a_signed=False), 33)
+        self.assertEqual(gemm.required_acc_bits_mixed(4, 8, 8), gemm.required_acc_bits(4))
+
+    def test_rejects_an_empty_dot_product(self) -> None:
+        """K must be at least 1."""
+        with self.assertRaises(ValueError):
+            gemm.required_acc_bits_mixed(0, 8, 8, a_signed=False)
+
+
+class AttentionValueTest(unittest.TestCase):
+    """UINT16 probabilities times INT8 values in two UINT8 passes (C2PSA, 400 tokens)."""
+
+    def test_two_passes_equal_the_exact_product(self) -> None:
+        """High-byte and low-byte passes combine to the exact product."""
+        p = [[65535, 0, 256], [1, 2, 3]]
+        v = [[-128, 127], [5, -5], [1, 1]]
+        self.assertEqual(gemm.gemm_u16i8(p, v), gemm.gemm_ref(p, v))
+        hi, lo = gemm.u16_passes(p, v)
+        self.assertEqual(
+            [[(h << 8) + l for h, l in zip(hr, lr, strict=True)] for hr, lr in zip(hi, lo, strict=True)],
+            gemm.gemm_u16i8(p, v),
+        )
+
+    def test_each_pass_fits_int32_and_the_combine_40_bits(self) -> None:
+        """At K = 400 each UINT8 pass needs 25 bits and the combine 33, within 32 and 40."""
+        p = [[65535] * 400]
+        v = [[-128] for _ in range(400)]
+        self.assertEqual(gemm.gemm_u16i8(p, v), [[65535 * -128 * 400]])
+        with self.assertRaises(OverflowError):
+            gemm.gemm_u16i8(p, v, acc_bits=32)
+
+    def test_probability_rows_from_the_softmax(self) -> None:
+        """A softmax_i8_u16 row times a value column equals the exact weighted sum."""
+        logits = list(range(-100, 100, 1))[:200] * 2
+        probs = softmax.softmax_i8_u16(logits, 4)
+        values = [[(i * 37) % 256 - 128] for i in range(len(probs))]
+        got = gemm.gemm_u16i8([probs], values)
+        self.assertEqual(got, [[sum(p * w[0] for p, w in zip(probs, values, strict=True))]])
+
+    def test_rejects_values_outside_uint16(self) -> None:
+        """Negative or 17-bit probabilities raise ValueError."""
+        with self.assertRaises(ValueError):
+            gemm.gemm_u16i8([[-1]], [[1]])
+        with self.assertRaises(ValueError):
+            gemm.gemm_u16i8([[65536]], [[1]])
+
+
+class ProductionSizeTest(unittest.TestCase):
+    """GEMM vectors reach the production reduction lengths (template version 3)."""
+
+    def test_vectors_include_production_reductions(self) -> None:
+        """The first vectors of gemm_i8 reduce over LONG_K; gemm_u16i8 over the attention rows."""
+        case = next(c for c in vectors.CASES if c.name == "gemm_i8")
+        count = len(vectors.LONG_K) + 2
+        records, worst = vectors.generate(case, count, 1)
+        reductions = [len(r["in"]["a"][0]) for r in records]
+        self.assertEqual(reductions[: len(vectors.LONG_K)], list(vectors.LONG_K))
+        self.assertTrue(all(k <= 16 for k in reductions[len(vectors.LONG_K) :]))
+        self.assertEqual(worst, 0.0)
+        wide = next(c for c in vectors.CASES if c.name == "gemm_u16i8")
+        records, worst = vectors.generate(wide, 2, 1)
+        self.assertEqual(len(records[0]["in"]["p"][0]), max(vectors.LONG_ROWS))
+        self.assertEqual(worst, 0.0)
+
+    def test_the_longest_reduction_fits_the_accumulator(self) -> None:
+        """INT32 holds an INT8 dot product of the longest production reduction."""
+        self.assertLessEqual(gemm.required_acc_bits(max(vectors.LONG_K)), 32)
+
+
+if __name__ == "__main__":
+    unittest.main()

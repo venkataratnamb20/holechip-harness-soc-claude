@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-SOTA-SURVEY | 0.2 | Draft | 2026-12-16 | architecture-researcher |
+| CLIENTNPUIP-AP-SOTA-SURVEY | 0.3 | Draft | 2026-12-17 | architecture-researcher |
 
 **Product:** CN-4K, the MVP configuration of a licensable client NPU IP core, with a 4x2 [S13] Tiny Tapeout Sky130 pilot tile.
 **Inputs:** CLIENTNPUIP-PR-SRS, CLIENTNPUIP-PR-TARGET-SPEC-SHEET, CLIENTNPUIP-PR-MRD, CLIENTNPUIP-PR-COMPETITORS (frozen at G2), the source pack `docs/research/sources/`.
@@ -10,7 +10,7 @@
 ## 1. Scope and method
 
 - Question: which published and shipping NPU architectures and techniques can carry the frozen CN-4K specification: 4096 INT8 MACs per cycle at 1.25 GHz or faster on a 5 nm-class node (REQ-PERF-001, REQ-CLK-001), batch-1 small-LLM decode limited by system memory (REQ-PERF-003, REQ-MEM-003), INT4 weights with 8- and 16-bit activations (REQ-NUM-002, REQ-NUM-003), softmax, RMSNorm, GELU and SiLU without host fallback (REQ-NUM-008, REQ-NUM-009), two isolated contexts (REQ-SEC-001), power states down to Retention (REQ-PWR-005), 1.5 mm² with 2 MiB of SRAM (REQ-AREA-001, REQ-MEM-001), and a 16-MAC slice that fits a 4x2 Tiny Tapeout tile (REQ-PERF-012, REQ-AREA-002) [S13].
-- Where we looked: architecture papers on arXiv (ISCA, DAC, JETCAS), Hot Chips 2024 [S10], ISSCC 2021 coverage [S12], open-source accelerator repositories (Gemmini, NVDLA, VTA, Coral NPU) and client-NPU deep dives, all dated on or before the project's as-of date of 2026-12-14 [S13].
+- Where we looked: architecture papers on arXiv (ISCA, DAC, JETCAS), Hot Chips 2024 [S10], ISSCC 2021 coverage [S12], open-source accelerator repositories (Gemmini, NVDLA, VTA, Coral NPU), the Arm Vela compiler's Ethos-U85 configuration [S16], low-bit LLM inference (AWQ and TinyChat [S17]) and client-NPU deep dives (Intel NPU 4, AMD XDNA 2, Qualcomm Hexagon [S15]), all dated on or before the project's as-of date of 2026-12-14 [S13].
 - Open-source designs are pinned in the source pack with `npu-source add` from a sparse git checkout at a named commit dated on or before 2026-12-14 (pack names in `## Sources`). Papers and web pages on arxiv.org and press sites could not be pinned: the session's network proxy refused `npu-source fetch` for arxiv.org, so they are cited by URL and read through the web, and a user can pin them later with `npu-source add`.
 - Peak TOPS and TOPS/W are copied only where the source states them; a peak derived from MACs and a clock stays in prose with an assumption tag [A1]. `n/a` means the source read does not state the value.
 
@@ -28,8 +28,10 @@
 | REF-intel-npu4 | Intel NPU 4 (Lunar Lake) | Intel | 2024 | ASIC | other | 6 neural compute engines; 2,048 INT8 or 1,024 FP16 MACs per cycle per engine | INT8, FP16 | scratchpad RAM scaled with the engine count (size not stated) | SHAVE DSPs plus native activation functions and data conversion in the MAC array | 48 | n/a | n/a | [S9], [S10] | Medium |
 | REF-amd-xdna2 | AMD XDNA 2 | AMD | 2024 | ASIC | other | spatial dataflow 2D array of 32 compute tiles | INT8, Block FP16 | SRAM buffers placed throughout the array (size not stated) | none documented | 50 | n/a | n/a | [S11] | Medium |
 | REF-samsung-5nm-npu | Samsung 6K-MAC feature-map-sparsity-aware NPU (ISSCC 2021, paper 9.5) | Samsung | 2021 | ASIC | other | about 6,000 MACs | 8-bit | n/a | none documented | n/a | 13.6 | 5 nm | [S12] | Medium |
+| REF-qualcomm-hexagon | Qualcomm Hexagon NPU (Snapdragon 8 Gen 2, Hexagon V73) | Qualcomm | 2023 | ASIC | other | VLIW scalar DSP with HVX vector units (1024-bit vector registers, four vector contexts) beside a tensor coprocessor of about 16K MACs per cycle | 4-bit weights likely in the tensor coprocessor (the source's inference); INT4 weights with 16-bit activations measured on the X Elite and X2 Elite NPUs | 8 MB tightly coupled memory (TCM) | HVX programmable vector units | n/a | n/a | n/a | [S15], [S18] | Medium |
+| REF-arm-ethos-u85 | Arm Ethos-U85 (Ethos_U85_2048 configuration) | Arm | 2024 | IP | output-stationary | 2,048 MACs organised as 4 cores that each compute output-feature-map micro-blocks (2x2x64, 1x4x64 or 4x4x16) | INT8 weights with INT8 or INT16 activations; 32-bit or 48-bit accumulators | four internal RAMs of 32, 128, 8 and 12 KiB in the 2048-MAC configuration row; 29 to 267 KB of internal SRAM across the product range | elementwise operations and a 2 KB lookup-table RAM in the compiler's model; native transformer support claimed by Arm | 4 | n/a | n/a (licensee node) | [S14], [S16] | Medium |
 
-Ten references, five dataflow classes (weight-stationary, output-stationary, row-stationary, vector, other). The three non-GEMM approaches the SRS cares about are all represented: fixed-function engines (REF-nvdla-small, REF-gemmini read-out units), a programmable vector unit (REF-coral-npu, REF-intel-npu4, REF-mxgemmini) and none documented (REF-amd-xdna2, REF-samsung-5nm-npu, REF-eyeriss-v2).
+Twelve references, five dataflow classes (weight-stationary, output-stationary, row-stationary, vector, other). The three non-GEMM approaches the SRS cares about are all represented: fixed-function engines (REF-nvdla-small, REF-gemmini read-out units, the elementwise and lookup-table path of REF-arm-ethos-u85), a programmable vector unit (REF-coral-npu, REF-intel-npu4, REF-mxgemmini, REF-qualcomm-hexagon) and none documented (REF-amd-xdna2, REF-samsung-5nm-npu, REF-eyeriss-v2). REF-arm-ethos-u85's output-stationary class is read from its compiler model, which schedules output-feature-map micro-blocks per core [S16]; Arm does not name the dataflow, hence Medium confidence. REF-qualcomm-hexagon's tensor coprocessor dataflow is not described in the source read, so it is `other`.
 
 ## 3. Techniques
 
@@ -39,7 +41,7 @@ Ten references, five dataflow classes (weight-stationary, output-stationary, row
 | TECH-02 | Run-time selectable weight- or output-stationary dataflow | dataflow | One array serves square and skinny GEMM shapes | Extra muxing and a transposer per array | [S1], [S2] | REF-gemmini |
 | TECH-03 | Row-stationary dataflow with a hierarchical mesh network | dataflow | Minimises data movement for convolutions and compact networks | Complex PE control and mapping; little benefit on transformer GEMMs | [S7] | REF-eyeriss-v2 |
 | TECH-04 | Fixed-function post-processing engines (bias, normalisation, pooling, activation) | non-gemm | High throughput and low energy on known operators, no host round trip | No new operator types after tape-out | [S3], [S2] | REF-nvdla-small, REF-gemmini |
-| TECH-05 | Programmable vector unit beside the matrix engine | non-gemm | Softmax, norms, activations and new operators run on the NPU | Lower throughput and more area per operation than fixed-function engines | [S5], [S9] | REF-coral-npu, REF-intel-npu4, REF-mxgemmini |
+| TECH-05 | Programmable vector unit beside the matrix engine | non-gemm | Softmax, norms, activations and new operators run on the NPU | Lower throughput and more area per operation than fixed-function engines | [S5], [S9], [S15] | REF-coral-npu, REF-intel-npu4, REF-mxgemmini, REF-qualcomm-hexagon |
 | TECH-06 | Decoupled access-execute with a task ISA and descriptor-driven loads and stores | scheduling | Hides DMA latency behind compute; the host only queues tasks | The compiler places the dependency tokens | [S8], [S4] | REF-vta |
 | TECH-07 | Spatial array of compute tiles with per-column power gating and isolated streams | power | Power scales with the work; up to 8 isolated concurrent streams | Run-time programmable interconnect; more control area | [S11] | REF-amd-xdna2 |
 | TECH-08 | Several engines sharing a scaled scratchpad and a DMA | interconnect | Throughput scales by replicating engines; one software model | Shared-memory bandwidth and arbitration grow with the engine count | [S9], [S10] | REF-intel-npu4 |
@@ -48,15 +50,18 @@ Ten references, five dataflow classes (weight-stationary, output-stationary, row
 | TECH-11 | Block floating-point formats for FP16-class accuracy at INT8-like cost | numerics | FP16 accuracy without retraining at near-INT8 cost | Shared-exponent logic; format support in the compiler | [S11], [S2] | REF-amd-xdna2, REF-mxgemmini |
 | TECH-12 | Large software-managed on-chip buffer with weights streamed from DRAM | memory | Activations stay on chip; DMA streams weights layer by layer | Decode stays bound by DRAM bandwidth once weights exceed the buffer | [S6], [S1] | REF-tpu-v1, REF-gemmini |
 | TECH-13 | Requantisation of accumulators on read-out | numerics | INT32 sums leave the array as INT8 without a host pass | One multiplier and shifter per output lane | [S1], [S3] | REF-gemmini, REF-nvdla-small |
+| TECH-14 | Block- or group-scaled low-bit weights (one scale per group of weights along K) | numerics | 4-bit weights keep accuracy on LLMs where one scale per output channel does not; AWQ ships INT4 with groups of 128 and W4A16 inference | Scale storage (about 0.125 bit per weight at 16-bit scales per 128), a scale multiply per group and a wider accumulator | [S2], [S17] | REF-mxgemmini, REF-qualcomm-hexagon |
+| TECH-15 | Wide (48-bit) accumulators beside the 32-bit ones | numerics | Long reductions and 16-bit activations accumulate without overflow or a split into partial passes | Wider accumulator storage (the compiler model stores a 48-bit sum in 64 bits) | [S16] | REF-arm-ethos-u85 |
 
 ## 4. Gap to the specification
 
 | Requirement | Closest reference | What the reference shows | Gap |
 | --- | --- | --- | --- |
 | REQ-PERF-001 4096 INT8 MACs per cycle, at least 10.24 TOPS | REF-intel-npu4 | 2,048 INT8 MACs per engine and 48 TOPS from six engines [S9][S10]; a single CN-4K core equals two such engines | None in compute density; the clock must be proven on the reference node (RISK-015) |
-| REQ-PERF-003 12 tokens/s decode on WL-01 | none | No surveyed reference reports batch-1 language-model decode | Decode must be proven by the performance model (CLIENTNPUIP-AP-PERFORMANCE-MODEL); it is bound by DRAM bandwidth, not by the array |
-| REQ-NUM-003 INT4 weights with 16-bit activations | REF-mxgemmini | Precision-scaled MAC rates at 4-bit operands [S2]; no reference documents INT4-by-INT16 products | A W4A16 path in the PE is a differentiator to design and verify, not a copy |
+| REQ-PERF-003 12 tokens/s decode on WL-01 | REF-qualcomm-hexagon | Batch-1 decode of Llama 3 8B Instruct at INT4 weights and 16-bit activations: 10.623 tokens/s on the X Elite and 22.196 tokens/s on the X2 Elite NPU (BM-03, BM-04) [S18] | The shipping NPUs show decode is bound by the shared LPDDR5X, not the array; CN-4K's decode must be proven by the performance model at the licensee's 64 GB/s (CLIENTNPUIP-AP-PERFORMANCE-MODEL) |
+| REQ-NUM-003 INT4 weights with 16-bit activations | REF-qualcomm-hexagon | W4A16 is the shipping NPU format for client LLM decode (BM-03, BM-04) [S18]; AWQ quantises INT4 weights in groups of 128 for W4A16 inference [S17]; REF-arm-ethos-u85 multiplies INT8 weights by INT16 activations into 48-bit accumulators [S16] | The format is established; none of the sources read discloses the PE datapath for INT4-by-INT16 products, so CN-4K's own (two byte products on the 9-bit multipliers, group scales on a 48-bit read-out, ADR-0006) must be designed and verified, not copied |
 | REQ-NUM-008, REQ-NUM-009 softmax, RMSNorm, GELU, SiLU in hardware | REF-coral-npu, REF-mxgemmini | A programmable vector unit (RVV [S5]) or a BF16 vector unit for softmax and SwiGLU [S2]; NVDLA's fixed engines cover only bias, batch-norm, pooling and LRN [S3] | No reference documents a fixed-point softmax and RMSNorm engine; it is the pilot's differentiator (ADR-0001) |
+| REQ-PERF-011 four-core configuration of at least 40.96 TOPS | REF-intel-npu4 | Six engines of 2,048 INT8 MACs share a scaled scratchpad and one software model [S9][S10]; REF-arm-ethos-u85 builds its 2,048 MACs from 4 cores [S16] | Replicating engines under one driver is established; CN-4K replicates whole cores with their own SRAM and DMA and orders them with cluster events (ADR-0008) |
 | REQ-SEC-001 two isolated contexts | REF-amd-xdna2 | Up to eight concurrent isolated streams [S11] | Two contexts with separate memory windows is within the state of the art |
 | REQ-PWR-004, REQ-PWR-005 Retention and Off states | REF-amd-xdna2 | Per-column power gating [S11] | Retention of 64 KiB with everything else gated needs its own power intent (S5) |
 | REQ-AREA-001 1.5 mm² with 2 MiB SRAM on 5 nm | REF-samsung-5nm-npu | A shipping 5 nm NPU with about 6,000 MACs at 13.6 TOPS/W [S12]; area not stated | Area stays a model estimate until reference synthesis (RISK-015) |
@@ -69,24 +74,26 @@ Ten references, five dataflow classes (weight-stationary, output-stationary, row
 - Client NPUs scale by replicating engines around a shared scratchpad (TECH-08, REF-intel-npu4) or by a spatial tile array with fine-grained power gating (TECH-07, REF-amd-xdna2); one candidate should test that organisation for REQ-SEC-001 and REQ-PWR-005.
 - A programmable RISC-V vector machine (REF-coral-npu) gives the widest operator coverage; a candidate built on it tests whether flexibility can reach the 1.25 GHz, 4096-MAC peak of REQ-PERF-001.
 - Sparsity skipping (TECH-09) helps CNNs after ReLU but not transformer activations; it is ruled out for the MVP. Decode throughput comes from bytes per token (4-bit weights, REQ-NUM-002) and DRAM bandwidth (REQ-MEM-003), not from MACs.
+- Low-bit LLM practice has moved from per-channel to group-scaled 4-bit weights (TECH-14) with 16-bit activations, and the shipping client NPU that publishes LLM decode results runs exactly that format (REF-qualcomm-hexagon, BM-03, BM-04) [S17][S18]; a 48-bit accumulator (TECH-15) carries the longer, wider reductions this needs [S16].
+- MX and FP8 formats (REF-mxgemmini, TECH-11) are the next step in the state of the art; the MVP leaves them out (ADR-0008).
 
 ## Competitor coverage
 
-Every product of the S2 Competitor table [S14] is accounted for here. Four map to surveyed REF rows; for the other eleven the S2 sources give peaks, formats and at most buffer sizes, not the compute organisation or dataflow, so they are gaps that set targets (scorecard and benchmarks) rather than candidates.
+Every product of the S2 Competitor table [S14] is accounted for here. Seven map to surveyed REF rows. For the other eight, this revision has read only the S2 sources, which give peaks, formats and at most buffer sizes; they are not surveyed as REF rows yet and set targets (scorecard and benchmarks) rather than candidates. A survey refresh (`/npu:arch-research --refresh`) can add any of them whose organisation a vendor or a deep dive has published.
 
 - COMP-intel-npu-4 (Intel NPU 4): surveyed as REF-intel-npu4; S2 adds that its scratchpad size is not published and that it shares the on-package LPDDR5X [S14].
 - COMP-intel-npu-5 (Intel NPU 5): the successor of REF-intel-npu4, the nearest disclosed design; S2 records FP8 support, a 4.5 MB scratchpad and a 256 KB L2 [S14], but not how its engines changed.
 - COMP-amd-xdna-2 and COMP-amd-xdna-2-400 (XDNA 2 in Ryzen AI 300 and 400): surveyed as REF-amd-xdna2, the spatial tile array of TECH-07 with Block FP16 (TECH-11); S2 adds on-chip SRAM 1.6 times XDNA 1 without a size, and a higher peak on the 400 series [S14].
-- COMP-qualcomm-snapdragon-x2-elite and COMP-qualcomm-snapdragon-x-elite (Hexagon NPU): INT8 on the X2 Elite, sharing a 128-bit LPDDR5X [S14]. Gap: the Hexagon NPU's organisation is not described in the sources read.
-- COMP-apple-m5-neural-engine (M5 Neural Engine): 16 cores sharing the unified memory [S14]. Gap: core organisation, formats and peak are not disclosed.
-- COMP-cix-p1-npu (CIX P1): an NPU of undisclosed origin supporting INT4 to TF32 [S14]. Gap: no organisation disclosed.
-- COMP-arm-ethos-u85 (Ethos-U85): 2,048 MACs, INT8 weights with INT8 or INT16 activations, 2:4 weight sparsity and 29 to 267 KB of internal SRAM [S14]. Gap: an edge IP whose dataflow is not described in the S2 sources; its sparsity is weight sparsity, not the feature-map skipping of TECH-09.
-- COMP-cadence-neo-npu (Neo NPU): 32K MACs in the configuration S2 lists, INT4 to BF16 options and a local buffer of 16 kB to 32 MB [S14]. Gap: array organisation not described.
-- COMP-mips-arc-npx6 (ARC NPX6): 96K MACs in one engine, an L1 per core and a shared L2 [S14], comparable to the replicated engines of TECH-08. Gap: core-internal dataflow not described in the S2 sources.
-- COMP-ceva-neupro-m (NeuPro-M): peak only, precision not stated [S14]. Gap: no organisation disclosed.
-- COMP-verisilicon-mobile-npu (VeriSilicon Mobile NPU): mixed precision, not itemised [S14]. Gap: no organisation disclosed.
-- COMP-quadric-chimera-qc-perform (Chimera QC Perform): a general-purpose NPU with a tightly coupled L2 of user-selected size and optional 4-bit weights [S14]. Gap: the array of processing elements is not described in the S2 sources.
-- COMP-expedera-origin-e6 (Origin E6): 18K MACs, INT8, a 7 nm test chip [S14]. Gap: no organisation disclosed.
+- COMP-qualcomm-snapdragon-x2-elite and COMP-qualcomm-snapdragon-x-elite (Hexagon NPU): surveyed as REF-qualcomm-hexagon, whose scalar, HVX and tensor-coprocessor organisation is documented from the Hexagon V73 programmer's references [S15]; S2 adds INT8 on the X2 Elite and a shared 128-bit LPDDR5X [S14], and its W4A16 decode results (BM-03, BM-04) [S18].
+- COMP-apple-m5-neural-engine (M5 Neural Engine): 16 cores sharing the unified memory [S14]. Not surveyed yet: S2 gives no core organisation, formats or peak.
+- COMP-cix-p1-npu (CIX P1): an NPU supporting INT4 to TF32 whose IP origin S2 does not state [S14]. Not surveyed yet.
+- COMP-arm-ethos-u85 (Ethos-U85): surveyed as REF-arm-ethos-u85 from Arm's own compiler model of the accelerator (four cores, output micro-blocks, 48-bit accumulators) [S16]; S2 adds 2:4 weight sparsity and 29 to 267 KB of internal SRAM [S14]. Its sparsity is weight sparsity, not the feature-map skipping of TECH-09. It is the closest licensable IP, at the edge rather than the client tier (4 TOPS against CN-4K's 10.24).
+- COMP-cadence-neo-npu (Neo NPU): 32K MACs in the configuration S2 lists, INT4 to BF16 options and a local buffer of 16 kB to 32 MB [S14]. Not surveyed yet: S2 gives no array organisation.
+- COMP-mips-arc-npx6 (ARC NPX6): 96K MACs in one engine, an L1 per core and a shared L2 [S14], comparable to the replicated engines of TECH-08. Not surveyed yet: S2 gives no core-internal dataflow.
+- COMP-ceva-neupro-m (NeuPro-M): peak only, precision not stated [S14]. Not surveyed yet.
+- COMP-verisilicon-mobile-npu (VeriSilicon Mobile NPU): mixed precision, not itemised [S14]. Not surveyed yet.
+- COMP-quadric-chimera-qc-perform (Chimera QC Perform): a general-purpose NPU with a tightly coupled L2 of user-selected size and optional 4-bit weights [S14]. Not surveyed yet: S2 does not describe its array of processing elements.
+- COMP-expedera-origin-e6 (Origin E6): 18K MACs, INT8, a 7 nm test chip [S14]. Not surveyed yet.
 
 ## Sources
 
@@ -104,7 +111,11 @@ Every product of the S2 Competitor table [S14] is accounted for here. Four map t
 - [S12] EE Times Japan, ISSCC 2021 preview, 2021-01-18, https://eetimes.itmedia.co.jp/ee/articles/2101/18/news105_2.html (Samsung paper 9.5: 5 nm mobile SoC NPU with about 6,000 MACs, 8-bit, 13.6 TOPS/W, 623 inferences/s), accessed 2026-12-16; not pinned. Secondary source, hence Medium confidence.
 - [S13] Project file `docs/product-research/requirements/srs.md` (CLIENTNPUIP-PR-SRS): REQ-PERF-001, REQ-PERF-003, REQ-PERF-012, REQ-NUM-002, REQ-NUM-003, REQ-NUM-008, REQ-NUM-009, REQ-SEC-001, REQ-PWR-005, REQ-AREA-001, REQ-AREA-002, REQ-MEM-001, REQ-MEM-003, REQ-CLK-001.
 
-- [S14] Project file `docs/product-research/competition/competitors.md`, document CLIENTNPUIP-PR-COMPETITORS (frozen at G2): the Competitor table.
+- [S14] Project file `docs/product-research/competition/competitors.md`, document CLIENTNPUIP-PR-COMPETITORS (frozen at G2): the Competitor table, including COMP-arm-ethos-u85 (2,048 MACs, 4 TOPS, INT8 weights with INT8 or INT16 activations, 29 to 267 KB of internal SRAM, native transformer support, announced 2024-04-09 in its source S13).
+- [S15] Chips and Cheese, "Qualcomm's Hexagon DSP, and now, NPU", 2023-10-04, https://chipsandcheese.com/2023/10/04/qualcomms-hexagon-dsp-and-now-npu/ (read at old.chipsandcheese.com): HVX with 32 1024-bit vector registers and four vector contexts in the Hexagon V73 programmer's reference, a tensor coprocessor of 16K multiply-accumulate operations per cycle "likely using 4-bit weights", an 8 MB TCM on Snapdragon 8 Gen 2; accessed 2026-12-17; not pinned (the proxy refused the download, read through the web).
+- [S16] Arm, ethos-u-vela 5.3.0 (PyPI source distribution, 2026-11-30), `ethosu/regor/architecture/ethosu85/ethos_u85.cpp`, https://files.pythonhosted.org/packages/ac/b8/2d4bde880d87109c86be2dcce9ee5911bf4776ae35dbd7481c209a9a61e7/ethos_u_vela-5.3.0.tar.gz, source pack `vela-ethos-u85`, lines 41-42 (Acc32 and Acc48 accumulator types), 68-84 (the Ethos_U85_2048 configuration row: 2048 MACs, 4 cores, output micro-blocks 2x2x64, 1x4x64 and 4x4x16, RAM sizes 32768, 131072, 8192 and 12288 bytes), 98-108 (a 48-bit accumulator stored in 64 bits) and 158-176 (the configuration fields and a 2048-byte LUT RAM); accessed 2026-12-17.
+- [S17] MIT Han Lab, llm-awq (AWQ and TinyChat), `README.md` at commit d6e797a (2025-07-17), https://github.com/mit-han-lab/llm-awq/blob/d6e797a42b9ef7778de8ee2352116e0f48a78d61/README.md, source pack `llm-awq-readme`, lines 19-30 (4-bit W4A16 inference in TinyChat) and 159-221 (INT4-g128 results; `--w_bit 4 --q_group_size 128`); accessed 2026-12-17.
+- [S18] Project file `docs/product-research/competition/benchmarks.md` (CLIENTNPUIP-PR-BENCHMARKS): BM-03 and BM-04, Llama 3 8B Instruct at INT4 weights and 16-bit activations (w4a16) on the Snapdragon X Elite and X2 Elite NPUs, 10.623 and 22.196 tokens/s.
 
 ## Assumptions
 
@@ -116,3 +127,4 @@ Every product of the S2 Competitor table [S14] is accounted for here. Four map t
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | architecture-researcher | First survey for S4: ten references, thirteen techniques, gap to the frozen specification and findings for the candidates |
 | 0.2 | 2026-12-16 | architecture-researcher | Competitor coverage: the fifteen S2 competitors mapped to REF-intel-npu4 and REF-amd-xdna2 or named as gaps from the frozen Competitor table [S14] |
+| 0.3 | 2026-12-17 | architecture-researcher | Rework after the independent review: REF-qualcomm-hexagon (from the V73 programmer's references) and REF-arm-ethos-u85 (from Arm's pinned compiler model) added instead of being called gaps; low-bit LLM research (AWQ, TECH-14) and wide accumulators (TECH-15); the W4A16 and decode gap rows corrected with BM-03 and BM-04; a REQ-PERF-011 gap row; competitors not yet surveyed are no longer called undisclosed |

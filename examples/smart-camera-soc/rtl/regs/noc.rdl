@@ -44,8 +44,28 @@ addrmap noc {
     } QOS_CPU @ 0xc;
 
     reg {
+        name = "QOS_PERIPH";
+        desc = "Peripheral-DMA priority";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } PRIO[3:0] = 0x6;
+    } QOS_PERIPH @ 0x10;
+
+    reg {
+        name = "QOS_SEC";
+        desc = "Security-DMA priority";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } PRIO[3:0] = 0x6;
+    } QOS_SEC @ 0x14;
+
+    reg {
         name = "ERR_STATUS";
-        desc = "Bus errors";
+        desc = "Bus errors, the interconnect's interrupt causes";
         regwidth = 32;
         field {
             sw = rw;
@@ -57,5 +77,39 @@ addrmap noc {
             onwrite = woclr;
             hw = w;
         } SLAVE_ERR[1:1] = 0x0;
-    } ERR_STATUS @ 0x10;
+    } ERR_STATUS @ 0x18;
+
+    reg {
+        name = "ERR_ENABLE";
+        desc = "Bus-error interrupt enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DECODE_ERR[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } SLAVE_ERR[1:1] = 0x0;
+    } ERR_ENABLE @ 0x1c;
+
+    reg {
+        name = "ERR_ADDR";
+        desc = "Address of the first failing transfer since ERR_STATUS was cleared";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } ADDR[31:0] = 0x0;
+    } ERR_ADDR @ 0x20;
+
+    reg {
+        name = "ERR_MGR";
+        desc = "Manager port of that transfer (0 NPU, 1 ISP, 2 encoder, 3 CPU, 4 peripheral DMA, 5 security DMA)";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } MANAGER[2:0] = 0x0;
+    } ERR_MGR @ 0x24;
 };

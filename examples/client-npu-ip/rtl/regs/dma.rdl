@@ -5,7 +5,7 @@ addrmap dma {
 
     reg {
         name = "WIN0_BASE";
-        desc = "Context 0 memory window base";
+        desc = "Context 0 memory window base; host writes ignored while WIN_LOCK is set";
         regwidth = 64;
         field {
             sw = rw;
@@ -15,7 +15,7 @@ addrmap dma {
 
     reg {
         name = "WIN0_LIMIT";
-        desc = "Context 0 memory window limit";
+        desc = "Context 0 memory window limit; host writes ignored while WIN_LOCK is set";
         regwidth = 64;
         field {
             sw = rw;
@@ -25,7 +25,7 @@ addrmap dma {
 
     reg {
         name = "WIN1_BASE";
-        desc = "Context 1 memory window base";
+        desc = "Context 1 memory window base; host writes ignored while WIN_LOCK is set";
         regwidth = 64;
         field {
             sw = rw;
@@ -35,13 +35,24 @@ addrmap dma {
 
     reg {
         name = "WIN1_LIMIT";
-        desc = "Context 1 memory window limit";
+        desc = "Context 1 memory window limit; host writes ignored while WIN_LOCK is set";
         regwidth = 64;
         field {
             sw = rw;
             hw = r;
         } LIMIT[39:12] = 0x0;
     } WIN1_LIMIT @ 0x18;
+
+    reg {
+        name = "WIN_LOCK";
+        desc = "Set by the host after it writes both windows; from then on only the control-core firmware changes them; only a reset clears it";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woset;
+            hw = r;
+        } LOCK[0:0] = 0x0;
+    } WIN_LOCK @ 0x20;
 
     reg {
         name = "AXI_CFG";
@@ -63,5 +74,5 @@ addrmap dma {
             sw = rw;
             hw = r;
         } QOS1[23:20] = 0x0;
-    } AXI_CFG @ 0x20;
+    } AXI_CFG @ 0x24;
 };

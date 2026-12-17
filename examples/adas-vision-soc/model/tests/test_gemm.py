@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import random
 import unittest
 
-from npu_golden import gemm
+from npu_golden import gemm, vectors
 
 
 class AccumulatorWidthTest(unittest.TestCase):
@@ -103,3 +104,55 @@ class Int4Test(unittest.TestCase):
         """The output width must be at least 1."""
         with self.assertRaisesRegex(ValueError, "n must be >= 1"):
             gemm.gemm_w4a8([[1]], bytes([1]), n=0)
+
+
+class ProductionSizeTest(unittest.TestCase):
+    """GEMM vectors reach the production reduction lengths (template version 3)."""
+
+    def test_vectors_include_production_reductions(self) -> None:
+        """The first GEMM vectors reduce over LONG_K, the rest over 1..16."""
+        case = next(c for c in vectors.CASES if c.name == "gemm_i8")
+        count = len(vectors.LONG_K) + 2
+        records, worst = vectors.generate(case, count, 1)
+        reductions = [len(r["in"]["a"][0]) for r in records]
+        self.assertEqual(reductions[: len(vectors.LONG_K)], list(vectors.LONG_K))
+        self.assertTrue(all(k <= 16 for k in reductions[len(vectors.LONG_K) :]))
+        self.assertEqual(worst, 0.0)
+
+    def test_the_longest_reduction_fits_the_accumulator(self) -> None:
+        """INT32 holds an INT8 dot product of the longest production reduction."""
+        self.assertLessEqual(gemm.required_acc_bits(max(vectors.LONG_K)), 32)
+
+
+class FoldedDotTest(unittest.TestCase):
+    """Accumulation in 64-term passes, as the array and its accumulator buffer do."""
+
+    def test_equals_the_direct_sum(self) -> None:
+        """Folding never changes an exact integer sum."""
+        rng = random.Random(21)
+        for length in (1, 63, 64, 65, 1800, 4608):
+            a = [rng.randint(-128, 127) for _ in range(length)]
+            b = [rng.randint(-128, 127) for _ in range(length)]
+            total, running = gemm.folded_dot_i8(a, b)
+            self.assertEqual(total, gemm.gemm_i8([a], [[v] for v in b])[0][0])
+            self.assertEqual(len(running), -(-length // 64))
+
+    def test_worst_case_stays_inside_int32_at_every_pass(self) -> None:
+        """4,608 products of -128 x -128 never leave INT32; 72 passes of 64 terms."""
+        total, running = gemm.folded_dot_i8([-128] * 4608, [-128] * 4608)
+        self.assertEqual(total, 4608 * 16384)
+        self.assertEqual(len(running), 72)
+        self.assertEqual(running, sorted(running))
+
+    def test_a_narrow_accumulator_overflows(self) -> None:
+        """A 24-bit accumulator overflows on the production worst case."""
+        with self.assertRaises(OverflowError):
+            gemm.folded_dot_i8([-128] * 4608, [-128] * 4608, acc_bits=24)
+
+    def test_rejects_bad_operands(self) -> None:
+        """Different lengths, an empty product, a zero fold or values outside INT8 raise."""
+        for args in (([1], [1, 2]), ([], []), ([300], [1])):
+            with self.assertRaises(ValueError):
+                gemm.folded_dot_i8(*args)
+        with self.assertRaises(ValueError):
+            gemm.folded_dot_i8([1], [1], rows=0)

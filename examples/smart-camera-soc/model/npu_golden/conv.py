@@ -10,13 +10,21 @@ The accumulator width is checked before any arithmetic, as in
 :mod:`npu_golden.gemm`: production uses 32-bit accumulators, the pilot slice
 24-bit (REQ-NUM-001). The fused layer :func:`conv_layer_i8` is the WL-14 pilot
 operation: convolution, per-channel requantisation to INT8 and ReLU.
+:func:`conv2d_u8i8` is YOLO11n's first layer on the scaler's UINT8 RGB image
+(zero point 0, so padding reads 0): the array's UINT8 operand mode.
+
+In the production array a weight-stationary column adds 32 products before its
+partial sum leaves the array (21 bits for INT8 x INT8, 21 for UINT8 x INT8);
+longer reductions are added in INT32 in the accumulator lanes. Integer
+addition is exact, so the result equals the single sum computed here as long
+as the INT32 check below holds.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from npu_golden.gemm import required_acc_bits
+from npu_golden.gemm import required_acc_bits, required_acc_bits_mixed
 from npu_golden.quant import int_range, requantize, saturate
 
 Tensor3 = Sequence[Sequence[Sequence[int]]]
@@ -39,17 +47,18 @@ def required_conv_acc_bits(r: int, s: int, c: int, a_bits: int = 8, b_bits: int 
     return required_acc_bits(r * s * c, a_bits, b_bits)
 
 
-def _shape(x: Tensor3, name: str, bits: int = 8) -> tuple[int, int, int]:
+def _shape(x: Tensor3, name: str, bits: int = 8, signed: bool = True) -> tuple[int, int, int]:
     """Return ``(H, W, C)`` of a rectangular, non-empty tensor of ``bits``-bit values."""
     if not x or not x[0] or not x[0][0]:
         raise ValueError(f"{name} must be a non-empty H x W x C tensor")
     h, w, c = len(x), len(x[0]), len(x[0][0])
     if any(len(row) != w or any(len(px) != c for px in row) for row in x):
         raise ValueError(f"{name} must be a non-empty H x W x C tensor")
-    low, high = int_range(bits)
+    low, high = int_range(bits, signed)
     bad = next((v for row in x for px in row for v in px if not low <= v <= high), None)
     if bad is not None:
-        raise ValueError(f"{name} holds {bad}, outside INT{bits} ({low}..{high})")
+        kind = "INT" if signed else "UINT"
+        raise ValueError(f"{name} holds {bad}, outside {kind}{bits} ({low}..{high})")
     return h, w, c
 
 
@@ -101,6 +110,36 @@ def _depthwise_kernel_shape(w: Tensor3) -> tuple[int, int]:
     return r, s
 
 
+def _conv(
+    x: Tensor3, w: Tensor4, stride: int, pad: int, acc_bits: int, a_bits: int, a_signed: bool
+) -> list[list[list[int]]]:
+    """Checked direct convolution shared by the signed and unsigned operand modes."""
+    _check_geometry(stride, pad)
+    h, wd, c = _shape(x, "x", a_bits, a_signed)
+    k, r, s, wc = _kernel_shape(w)
+    if wc != c:
+        raise ValueError(f"input has {c} channels; the weights expect {wc}")
+    needed = required_acc_bits_mixed(r * s * c, a_bits, 8, a_signed)
+    if needed > acc_bits:
+        raise OverflowError(f"{r} x {s} x {c} needs {needed} bits; the accumulator has {acc_bits}")
+    ho, wo = _out_size(h, r, stride, pad), _out_size(wd, s, stride, pad)
+    taps = [(a, b, ch) for a in range(r) for b in range(s) for ch in range(c)]
+    out = []
+    for oi in range(ho):
+        row = []
+        for oj in range(wo):
+            top, left = oi * stride - pad, oj * stride - pad
+            window = [_at(x, top + a, left + b, ch, 0) for a, b, ch in taps]
+            row.append(
+                [
+                    sum(v * w[ko][a][b][ch] for v, (a, b, ch) in zip(window, taps, strict=True))
+                    for ko in range(k)
+                ]
+            )
+        out.append(row)
+    return out
+
+
 def conv2d_i8(
     x: Tensor3, w: Tensor4, stride: int = 1, pad: int = 0, acc_bits: int = 32, a_bits: int = 8
 ) -> list[list[list[int]]]:
@@ -122,30 +161,33 @@ def conv2d_i8(
             padding, or a kernel larger than the padded input.
         OverflowError: When the accumulator is narrower than the reduction needs.
     """
-    _check_geometry(stride, pad)
-    h, wd, c = _shape(x, "x", a_bits)
-    k, r, s, wc = _kernel_shape(w)
-    if wc != c:
-        raise ValueError(f"input has {c} channels; the weights expect {wc}")
-    needed = required_conv_acc_bits(r, s, c, a_bits)
-    if needed > acc_bits:
-        raise OverflowError(f"{r} x {s} x {c} needs {needed} bits; the accumulator has {acc_bits}")
-    ho, wo = _out_size(h, r, stride, pad), _out_size(wd, s, stride, pad)
-    taps = [(a, b, ch) for a in range(r) for b in range(s) for ch in range(c)]
-    out = []
-    for oi in range(ho):
-        row = []
-        for oj in range(wo):
-            top, left = oi * stride - pad, oj * stride - pad
-            window = [_at(x, top + a, left + b, ch, 0) for a, b, ch in taps]
-            row.append(
-                [
-                    sum(v * w[ko][a][b][ch] for v, (a, b, ch) in zip(window, taps, strict=True))
-                    for ko in range(k)
-                ]
-            )
-        out.append(row)
-    return out
+    return _conv(x, w, stride, pad, acc_bits, a_bits, True)
+
+
+def conv2d_u8i8(
+    x: Tensor3, w: Tensor4, stride: int = 1, pad: int = 0, acc_bits: int = 32
+) -> list[list[list[int]]]:
+    """Convolution of UINT8 pixels by INT8 weights (the array's UINT8 operand mode).
+
+    YOLO11n's layer 0 reads the 640 x 640 RGB image the ISP scaler writes as
+    UINT8 (intensity / 255, zero point 0), so padding reads 0 and no offset
+    correction is needed.
+
+    Args:
+        x: ``H x W x C`` UINT8 pixels.
+        w: ``K x R x S x C`` INT8 weights.
+        stride: Window step.
+        pad: Zero padding.
+        acc_bits: Accumulator width.
+
+    Returns:
+        ``Ho x Wo x K`` exact accumulators.
+
+    Raises:
+        ValueError: For pixels outside UINT8 or malformed tensors.
+        OverflowError: When the accumulator is narrower than the reduction needs.
+    """
+    return _conv(x, w, stride, pad, acc_bits, 8, False)
 
 
 def conv2d_a16w8(

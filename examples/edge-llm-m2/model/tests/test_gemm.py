@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from npu_golden import gemm
+from npu_golden import gemm, vectors
 
 
 class AccumulatorWidthTest(unittest.TestCase):
@@ -162,3 +162,96 @@ class GemmW4A8PilotTest(unittest.TestCase):
         k = 8192
         with self.assertRaisesRegex(OverflowError, "the accumulator has 24"):
             gemm.gemm_w4a8_pilot([[1] * k], gemm.pack_int4([1] * k), 1)
+
+
+class ProductionSizeTest(unittest.TestCase):
+    """GEMM vectors reach the production reduction lengths (template version 3)."""
+
+    def test_vectors_include_production_reductions(self) -> None:
+        """The first vectors of each GEMM case reduce over LONG_K, the rest over 1..16."""
+        for name in ("gemm_i8", "gemm_w4a8"):
+            case = next(c for c in vectors.CASES if c.name == name)
+            count = len(vectors.LONG_K) + 2
+            records, worst = vectors.generate(case, count, 1)
+            reductions = [len(r["in"]["a"][0]) for r in records]
+            self.assertEqual(reductions[: len(vectors.LONG_K)], list(vectors.LONG_K), name)
+            self.assertTrue(all(k <= 16 for k in reductions[len(vectors.LONG_K) :]), name)
+            self.assertEqual(worst, 0.0, name)
+
+    def test_the_longest_reduction_fits_the_accumulator(self) -> None:
+        """INT32 holds an INT8 dot product of the longest production reduction."""
+        self.assertLessEqual(gemm.required_acc_bits(max(vectors.LONG_K)), 32)
+
+    def test_grouped_vectors_include_the_int32_edge(self) -> None:
+        """Vector 0 is the worst case at K = 8,192: 2,139,095,040 fits INT32 exactly."""
+        case = next(c for c in vectors.CASES if c.name == "gemm_w4a8_grouped")
+        records, worst = vectors.generate(case, len(vectors.LONG_K) + 2, 1)
+        reductions = [len(r["in"]["a"][0]) for r in records]
+        self.assertEqual(reductions[: len(vectors.LONG_K) + 1], [8192, *vectors.LONG_K])
+        self.assertEqual(records[0]["out"], [[8192 * 1024 * 255] * 2])
+        self.assertLess(8192 * 1024 * 255, 2**31)
+        self.assertEqual(worst, 0.0)
+
+
+class GroupScaleTest(unittest.TestCase):
+    """encode_group_scales: UINT8 group scales relative to the column's largest."""
+
+    def test_largest_scale_is_255(self) -> None:
+        """The column scale is max / 255 and the largest group encodes as 255."""
+        codes, column = gemm.encode_group_scales([0.02, 0.01, 0.005])
+        self.assertEqual(codes, [255, 128, 64])
+        self.assertAlmostEqual(column, 0.02 / 255)
+
+    def test_error_within_the_specified_spread(self) -> None:
+        """A 16 x spread keeps every decoded scale within 3.2 %."""
+        scales = [1.0 / 16 ** (i / 100) for i in range(101)]
+        codes, column = gemm.encode_group_scales(scales)
+        self.assertLessEqual(gemm.group_scale_error(scales, codes, column), 0.032)
+        self.assertGreaterEqual(min(codes), 16)
+
+    def test_rejects_bad_columns(self) -> None:
+        """Empty columns, non-positive scales and spreads above 16 x."""
+        for scales in ([], [0.0, 1.0], [1.0, 0.05]):
+            with self.assertRaises(ValueError):
+                gemm.encode_group_scales(scales)
+
+
+class ProbabilityValueTest(unittest.TestCase):
+    """gemm_pv_u16: UINT16 probabilities times INT8 values."""
+
+    def test_two_byte_passes_are_exact(self) -> None:
+        """256 x (high bytes @ V) + (low bytes @ V) equals the product."""
+        p = [[40000, 20000, 5536], [1, 65535, 0]]
+        v = [[-128, 127], [5, -6], [100, 1]]
+        high, low = gemm.split_u16(p)
+        hi = gemm.gemm_i8(high, v, a_bits=9)
+        lo = gemm.gemm_i8(low, v, a_bits=9)
+        want = [
+            [256 * a + b for a, b in zip(r1, r2, strict=True)]
+            for r1, r2 in zip(hi, lo, strict=True)
+        ]
+        self.assertEqual(gemm.gemm_pv_u16(p, v), want)
+
+    def test_production_row_fits_int32(self) -> None:
+        """A 4,096-long probability row summing to one needs 25 bits, not K worst cases."""
+        p = [[16] * 4096]
+        v = [[-128]] * 4096
+        self.assertEqual(gemm.gemm_pv_u16(p, v), [[16 * 4096 * -128]])
+
+    def test_accumulator_checked_on_the_row_sum(self) -> None:
+        """A row that sums far above one does not fit a 24-bit accumulator."""
+        with self.assertRaises(OverflowError):
+            gemm.gemm_pv_u16([[65535] * 8], [[1]] * 8, acc_bits=24)
+
+    def test_rejects_bad_inputs(self) -> None:
+        """Values outside UINT16 or INT8 and mismatched shapes."""
+        for p, v in (([[70000]], [[1]]), ([[-1]], [[1]]), ([[1]], [[200]]), ([[1, 2]], [[1]])):
+            with self.assertRaises(ValueError):
+                gemm.gemm_pv_u16(p, v)
+
+    def test_vectors_reach_the_production_context(self) -> None:
+        """The first two vectors reduce over 4,096 and 4,034 probabilities."""
+        case = next(c for c in vectors.CASES if c.name == "gemm_pv_u16")
+        records, worst = vectors.generate(case, 3, 1)
+        self.assertEqual([len(r["in"]["p"][0]) for r in records[:2]], [4096, 4034])
+        self.assertEqual(worst, 0.0)

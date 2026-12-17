@@ -1,0 +1,210 @@
+# perf/sensitivity/arch-low.toml — Low corner of perf/arch.toml (design-space.md, section 4).
+# Identical to perf/arch.toml except the [tech] utilisation, energy per operation and DRAM
+# energy, and the per-point utilisation and energy overrides scaled by the same ratios.
+#
+# The KPIs are production requirements, so [tech] is the 22 nm planar production
+# node of ADR-0003 (REQ-PROC-001). The IHP SG13G2 pilot slice is modelled
+# separately in perf/arch-pilot.toml. Tags are listed in
+# docs/architecture-and-plan/architecture/design-space.md.
+# Area covers the NPU subsystem. Power covers the package on the WL-12 pipeline:
+# static_power_mw carries the rest of the SoC at its PPA-budget leaves, the DRAM
+# die's background power and the DDR PHY, so avg_power_w on WL-12 is the package
+# power of REQ-PWR-001 (plane "supply", the package pins; no conversion inside
+# the package, so regulator_efficiency is 1.0).
+# Every point runs at the frozen operating point of the spec sheet (SPEC-101
+# 500 MHz, SPEC-002 1,024 MACs) unless it is an explored point that the
+# clock constraint marks infeasible (DP-03, DP-05).
+
+[tech]
+node = "22nm-planar (production, ADR-0003)"
+source = "[S1], [S2], [S4], [S5], [S8], [S9], [A1], [A2], [A3], [A4], [A5], [A6], [A7], [A15]"
+area_per_mac_um2 = 230.0        # 650 GE per weight-stationary PE x 0.25 um2 per GE / 0.70 placement [A1]
+area_per_kb_sram_um2 = 2200.0   # [S1] 2,125-2,281 um2 per KB of Gemmini scratchpad and accumulator [A2]
+area_fixed_mm2 = 0.082          # post-processing, command processor, DMA and buffer bank logic, 230 kGE [A3]
+energy_per_op_pj = 1.15          # Low corner [A14]
+energy_per_byte_dram_pj = 140.0 # Low corner [A14]
+static_power_mw = 578.0         # [S2] rest-of-SoC leaves 455 + NPU leakage 15 + [S8] DRAM background 58 + DDR PHY 50 [A6]
+utilization = 0.19              # Low corner [A14]
+regulator_efficiency = 1.0      # REQ-PWR-001 is the package pins; the PMIC sits on the board [A15]
+
+[objective]
+metric = "inferences_per_s"     # WL-01 detection rate, the first Must performance row (REQ-PERF-001)
+workload = "WL-01"
+goal = "max"
+
+[[objective.constraint]]        # REQ-PERF-001: WL-01 at 20 frames/s or more
+metric = "inferences_per_s"
+workload = "WL-01"
+phase = "single"
+op = ">="
+value = 20
+
+[[objective.constraint]]        # REQ-PWR-001: package power on the WL-12 pipeline at its real-time rate
+metric = "avg_power_w"
+workload = "WL-12"
+phase = "single"
+op = "<="
+value = 1.0
+
+[[objective.constraint]]        # REQ-PERF-012 and REQ-MEM-003: the pipeline runs in real time on the DRAM cap
+metric = "inferences_per_s"
+workload = "WL-12"
+phase = "single"
+op = ">="
+value = 1.0
+
+[[objective.constraint]]        # REQ-MEM-004: 512 KiB NPU buffer in the PPA SRAM tree
+metric = "sram_kb"
+op = "<="
+value = 512
+
+[[objective.constraint]]        # SPEC-002: the frozen MAC count
+metric = "macs"
+op = "<="
+value = 1024
+
+[[objective.constraint]]        # SPEC-101: the frozen NPU clock; a faster point needs an ECO
+metric = "clock_mhz"
+op = "<="
+value = 500
+
+# CAND-01: NVDLA-style direct-convolution engine with fixed-function post-processing.
+# Softmax, depthwise and element-wise operators fall back to the application core.
+[[point]]
+id = "DP-01"
+dataflow = "other"
+macs = 1024
+clock_mhz = 500
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+utilization = 0.141             # 0.30 x 0.6652 / 0.8951, the direct mapping against WS 32 x 32 [A8]
+energy_per_op_pj = 1.035         # fixed-function datapath, about 1.1x less energy per operation [A9]
+
+[[point.engine]]
+name = "cpu-fallback"           # BLK-cpu running the operators the engine lacks [A10]
+macs = 1
+clock_mhz = 1000
+utilization = 0.5
+energy_per_op_pj = 20.0
+area_per_mac_um2 = 1.0
+runs = ["vector-unit operators", "depthwise convolution", "squeeze-and-excitation and activations", "activation and pooling", "NPU vector-unit operators at 20 frames/s"]
+
+# CAND-02 at the frozen operating point: 32 x 32 weight-stationary array plus a
+# 32-lane vector unit. The selected production point (ADR-0006, ADR-0009).
+[[point]]
+id = "DP-02"
+dataflow = "weight-stationary"
+macs = 1024
+clock_mhz = 500
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+
+[[point.engine]]
+name = "vector"                 # BLK-npu-vector: 256-bit SIMD, 32 INT8 MACs per cycle [A11]
+macs = 32
+utilization = 0.5
+energy_per_op_pj = 1.0
+area_per_mac_um2 = 1230.0
+runs = ["vector-unit operators", "depthwise convolution", "squeeze-and-excitation and activations", "activation and pooling", "NPU vector-unit operators at 20 frames/s"]
+
+# CAND-02 at 600 MHz: the first draft's point; above SPEC-101, so infeasible.
+[[point]]
+id = "DP-03"
+dataflow = "weight-stationary"
+macs = 1024
+clock_mhz = 600
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+
+[[point.engine]]
+name = "vector"
+macs = 32
+utilization = 0.5
+energy_per_op_pj = 1.0
+area_per_mac_um2 = 1230.0
+runs = ["vector-unit operators", "depthwise convolution", "squeeze-and-excitation and activations", "activation and pooling", "NPU vector-unit operators at 20 frames/s"]
+
+# CAND-03: Eyeriss v2-style row-stationary array with per-PE scratchpads. Its
+# array runs depthwise convolutions natively; it has no non-GEMM unit, so
+# softmax, element-wise and pooling operators fall back to the application core.
+[[point]]
+id = "DP-04"
+dataflow = "row-stationary"
+macs = 1024
+clock_mhz = 500
+sram_kb = 768
+dram_gbps = 2.612
+precision = "INT8"
+
+[[point.engine]]
+name = "cpu-fallback"
+macs = 1
+clock_mhz = 1000
+utilization = 0.5
+energy_per_op_pj = 20.0
+area_per_mac_um2 = 1.0
+runs = ["vector-unit operators", "squeeze-and-excitation and activations", "activation and pooling", "NPU vector-unit operators at 20 frames/s"]
+
+# CAND-04 as first sized: three Coral NPU-class cores at 800 MHz; above SPEC-101.
+[[point]]
+id = "DP-05"
+dataflow = "vector"
+macs = 768
+clock_mhz = 800
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+utilization = 0.205             # 0.30 x 0.9656 / 0.8951 [A8]
+energy_per_op_pj = 1.61          # instruction fetch and register files per operation [A12]
+extra_area_mm2 = 0.32           # three scalar front ends with 8 KB ITCM and 32 KB DTCM each [A12]
+
+[[point.engine]]
+name = "vector"
+macs = 48
+utilization = 0.5
+energy_per_op_pj = 1.0
+area_per_mac_um2 = 1230.0
+runs = ["vector-unit operators", "depthwise convolution", "squeeze-and-excitation and activations", "activation and pooling", "NPU vector-unit operators at 20 frames/s"]
+
+# CAND-02 with a 32-bit DDR3L-1866 (RISK-010 contingency; needs an ECO on REQ-MEM-001)
+[[point]]
+id = "DP-06"
+dataflow = "weight-stationary"
+macs = 1024
+clock_mhz = 500
+sram_kb = 512
+dram_gbps = 5.224
+precision = "INT8, INT16"
+
+[[point.engine]]
+name = "vector"
+macs = 32
+utilization = 0.5
+energy_per_op_pj = 1.0
+area_per_mac_um2 = 1230.0
+runs = ["vector-unit operators", "depthwise convolution", "squeeze-and-excitation and activations", "activation and pooling", "NPU vector-unit operators at 20 frames/s"]
+
+# CAND-04 at the frozen operating point: four cores, each a 256-MAC matrix unit
+# and a 16-lane vector unit, at 500 MHz.
+[[point]]
+id = "DP-08"
+dataflow = "vector"
+macs = 1024
+clock_mhz = 500
+sram_kb = 512
+dram_gbps = 2.612
+precision = "INT8, INT16"
+utilization = 0.201             # 0.30 x 0.9490 / 0.8951 [A8]
+energy_per_op_pj = 1.61          # [A12]
+extra_area_mm2 = 0.42           # four scalar front ends with their ITCM and DTCM [A12]
+
+[[point.engine]]
+name = "vector"
+macs = 64
+utilization = 0.5
+energy_per_op_pj = 1.0
+area_per_mac_um2 = 1230.0
+runs = ["vector-unit operators", "depthwise convolution", "squeeze-and-excitation and activations", "activation and pooling", "NPU vector-unit operators at 20 frames/s"]

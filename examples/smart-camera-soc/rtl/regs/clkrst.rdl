@@ -66,4 +66,18 @@ addrmap clkrst {
             hw = r;
         } PERIPH[2:2] = 0x0;
     } RST_CTRL @ 0xc;
+
+    reg {
+        name = "NPU_DVFS";
+        desc = "NPU clock point: 0 = 500 MHz, 1 = 250 MHz; the hardware gates clk_npu, re-locks PLL1, ungates it and sets DONE";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } POINT[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } DONE[4:4] = 0x0;
+    } NPU_DVFS @ 0x10;
 };

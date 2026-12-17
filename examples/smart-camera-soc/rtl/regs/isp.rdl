@@ -19,7 +19,7 @@ addrmap isp {
 
     reg {
         name = "CTRL";
-        desc = "Pipeline enables";
+        desc = "Pipeline enables: HDR merge, noise reduction, the scaler's NPU and sub-stream outputs, 3A statistics";
         regwidth = 32;
         field {
             sw = rw;
@@ -36,7 +36,15 @@ addrmap isp {
         field {
             sw = rw;
             hw = r;
-        } NPU_SCALER[3:3] = 0x0;
+        } NPU_OUT[3:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } SUB_OUT[4:4] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } STATS[5:5] = 0x0;
     } CTRL @ 0x4;
 
     reg {
@@ -55,7 +63,7 @@ addrmap isp {
 
     reg {
         name = "IRQ_STATUS";
-        desc = "Interrupt causes";
+        desc = "Interrupt causes; NPU_DONE when the 640 x 640 frame is in DRAM, the NPU job's trigger";
         regwidth = 32;
         field {
             sw = rw;
@@ -72,6 +80,11 @@ addrmap isp {
             onwrite = woclr;
             hw = w;
         } OVERFLOW[2:2] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } NPU_DONE[3:3] = 0x0;
     } IRQ_STATUS @ 0xc;
 
     reg {
@@ -90,35 +103,109 @@ addrmap isp {
             sw = rw;
             hw = r;
         } OVERFLOW[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } NPU_DONE[3:3] = 0x0;
     } IRQ_ENABLE @ 0x10;
 
     reg {
         name = "REF_ADDR";
-        desc = "3D noise-reduction reference frame";
-        regwidth = 64;
+        desc = "Previous main output frame, read as the 3D noise-reduction reference (ADR-0009)";
+        regwidth = 32;
         field {
             sw = rw;
             hw = r;
-        } ADDR[39:0] = 0x0;
-    } REF_ADDR @ 0x18;
+        } ADDR[31:0] = 0x0;
+    } REF_ADDR @ 0x14;
 
     reg {
         name = "OUT_ADDR";
-        desc = "YUV 4:2:0 output frame";
-        regwidth = 64;
+        desc = "Main YUV 4:2:0 output frame";
+        regwidth = 32;
         field {
             sw = rw;
             hw = r;
-        } ADDR[39:0] = 0x0;
-    } OUT_ADDR @ 0x20;
+        } ADDR[31:0] = 0x0;
+    } OUT_ADDR @ 0x18;
+
+    reg {
+        name = "SUB_ADDR";
+        desc = "Sub-stream YUV 4:2:0 output frame";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } SUB_ADDR @ 0x1c;
+
+    reg {
+        name = "SUB_SIZE";
+        desc = "Sub-stream size, reset 640 x 360";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } WIDTH[11:0] = 0x280;
+        field {
+            sw = rw;
+            hw = r;
+        } HEIGHT[27:16] = 0x168;
+    } SUB_SIZE @ 0x20;
 
     reg {
         name = "NPU_ADDR";
-        desc = "640 x 640 NPU input frame";
-        regwidth = 64;
+        desc = "RGB NPU input frame";
+        regwidth = 32;
         field {
             sw = rw;
             hw = r;
-        } ADDR[39:0] = 0x0;
-    } NPU_ADDR @ 0x28;
+        } ADDR[31:0] = 0x0;
+    } NPU_ADDR @ 0x24;
+
+    reg {
+        name = "NPU_SIZE";
+        desc = "NPU input size, reset 640 x 640";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } WIDTH[11:0] = 0x280;
+        field {
+            sw = rw;
+            hw = r;
+        } HEIGHT[27:16] = 0x280;
+    } NPU_SIZE @ 0x28;
+
+    reg {
+        name = "STATS_ADDR";
+        desc = "3A statistics buffer, written once per frame";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } STATS_ADDR @ 0x2c;
+
+    reg {
+        name = "STATS_CFG";
+        desc = "Auto-exposure grid (reset 15 x 15 zones) and white-balance and focus statistics enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } AE_ZONES_X[4:0] = 0xf;
+        field {
+            sw = rw;
+            hw = r;
+        } AE_ZONES_Y[12:8] = 0xf;
+        field {
+            sw = rw;
+            hw = r;
+        } AWB_EN[16:16] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } AF_EN[17:17] = 0x1;
+    } STATS_CFG @ 0x30;
 };

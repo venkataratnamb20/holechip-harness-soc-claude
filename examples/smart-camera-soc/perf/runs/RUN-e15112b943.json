@@ -1,0 +1,2115 @@
+{
+  "schema_version": 1,
+  "id": "RUN-e15112b943",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:47:09Z",
+  "inputs": {
+    "perf/model.toml": "dd83724c12e7887fd87c4186b3b6d6b9eeb97ea4f94cf05d9fe6cf8d2bb8a205",
+    "perf/arch.toml": "070609f02ab0b3eb159dc99c8a87ed765320e61e84202b52b39d922ff69553a1"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "utilization": 0.3,
+    "points": [
+      {
+        "id": "DP-01",
+        "dataflow": "other",
+        "macs": 1024,
+        "clock_mhz": 500.0,
+        "sram_kb": 512.0,
+        "dram_gbps": 2.612,
+        "precision": "INT8, INT16",
+        "ops_per_mac": 2.0,
+        "utilization": 0.223,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 1.024,
+        "area_mm2": 1.4439210000000002,
+        "power_w": 0.9413861756373937,
+        "feasible": false,
+        "objective": 14.591666943566176,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 1024,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.223,
+            "peak_tops": 1.024,
+            "area_mm2": 0.23552,
+            "runs": []
+          },
+          {
+            "name": "cpu-fallback",
+            "macs": 1,
+            "clock_mhz": 1000.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.002,
+            "area_mm2": 1e-06,
+            "runs": [
+              "vector-unit operators",
+              "depthwise convolution",
+              "squeeze-and-excitation and activations",
+              "activation and pooling",
+              "NPU vector-unit operators at 20 frames/s"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-02",
+        "dataflow": "weight-stationary",
+        "macs": 1024,
+        "clock_mhz": 500.0,
+        "sram_kb": 512.0,
+        "dram_gbps": 2.612,
+        "precision": "INT8, INT16",
+        "ops_per_mac": 2.0,
+        "utilization": 0.3,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 1.024,
+        "area_mm2": 1.4832800000000002,
+        "power_w": 0.9553333625218914,
+        "feasible": true,
+        "objective": 42.17810363291869,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 1024,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.3,
+            "peak_tops": 1.024,
+            "area_mm2": 0.23552,
+            "runs": []
+          },
+          {
+            "name": "vector",
+            "macs": 32,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.032,
+            "area_mm2": 0.03936,
+            "runs": [
+              "vector-unit operators",
+              "depthwise convolution",
+              "squeeze-and-excitation and activations",
+              "activation and pooling",
+              "NPU vector-unit operators at 20 frames/s"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-03",
+        "dataflow": "weight-stationary",
+        "macs": 1024,
+        "clock_mhz": 600.0,
+        "sram_kb": 512.0,
+        "dram_gbps": 2.612,
+        "precision": "INT8, INT16",
+        "ops_per_mac": 2.0,
+        "utilization": 0.3,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 1.2288,
+        "area_mm2": 1.4832800000000002,
+        "power_w": 0.9593716922068345,
+        "feasible": false,
+        "objective": 50.613724359502434,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 1024,
+            "clock_mhz": 600.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.3,
+            "peak_tops": 1.2288,
+            "area_mm2": 0.23552,
+            "runs": []
+          },
+          {
+            "name": "vector",
+            "macs": 32,
+            "clock_mhz": 600.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.0384,
+            "area_mm2": 0.03936,
+            "runs": [
+              "vector-unit operators",
+              "depthwise convolution",
+              "squeeze-and-excitation and activations",
+              "activation and pooling",
+              "NPU vector-unit operators at 20 frames/s"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-04",
+        "dataflow": "row-stationary",
+        "macs": 1024,
+        "clock_mhz": 500.0,
+        "sram_kb": 768.0,
+        "dram_gbps": 2.612,
+        "precision": "INT8",
+        "ops_per_mac": 2.0,
+        "utilization": 0.3,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 1.024,
+        "area_mm2": 2.007121,
+        "power_w": 0.9469357507082152,
+        "feasible": false,
+        "objective": 16.33747088292543,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 1024,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.3,
+            "peak_tops": 1.024,
+            "area_mm2": 0.23552,
+            "runs": []
+          },
+          {
+            "name": "cpu-fallback",
+            "macs": 1,
+            "clock_mhz": 1000.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.002,
+            "area_mm2": 1e-06,
+            "runs": [
+              "vector-unit operators",
+              "squeeze-and-excitation and activations",
+              "activation and pooling",
+              "NPU vector-unit operators at 20 frames/s"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-05",
+        "dataflow": "vector",
+        "macs": 768,
+        "clock_mhz": 800.0,
+        "sram_kb": 512.0,
+        "dram_gbps": 2.612,
+        "precision": "INT8, INT16",
+        "ops_per_mac": 2.0,
+        "utilization": 0.324,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 1.2288,
+        "area_mm2": 1.7640800000000003,
+        "power_w": 1.0483798469295247,
+        "feasible": false,
+        "objective": 57.44939481567419,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 768,
+            "clock_mhz": 800.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.324,
+            "peak_tops": 1.2288,
+            "area_mm2": 0.17664,
+            "runs": []
+          },
+          {
+            "name": "vector",
+            "macs": 48,
+            "clock_mhz": 800.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.0768,
+            "area_mm2": 0.05904,
+            "runs": [
+              "vector-unit operators",
+              "depthwise convolution",
+              "squeeze-and-excitation and activations",
+              "activation and pooling",
+              "NPU vector-unit operators at 20 frames/s"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-06",
+        "dataflow": "weight-stationary",
+        "macs": 1024,
+        "clock_mhz": 500.0,
+        "sram_kb": 512.0,
+        "dram_gbps": 5.224,
+        "precision": "INT8, INT16",
+        "ops_per_mac": 2.0,
+        "utilization": 0.3,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 1.024,
+        "area_mm2": 1.4832800000000002,
+        "power_w": 1.3158715014164306,
+        "feasible": true,
+        "objective": 42.17810363291869,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 1024,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.3,
+            "peak_tops": 1.024,
+            "area_mm2": 0.23552,
+            "runs": []
+          },
+          {
+            "name": "vector",
+            "macs": 32,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.032,
+            "area_mm2": 0.03936,
+            "runs": [
+              "vector-unit operators",
+              "depthwise convolution",
+              "squeeze-and-excitation and activations",
+              "activation and pooling",
+              "NPU vector-unit operators at 20 frames/s"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-08",
+        "dataflow": "vector",
+        "macs": 1024,
+        "clock_mhz": 500.0,
+        "sram_kb": 512.0,
+        "dram_gbps": 2.612,
+        "precision": "INT8, INT16",
+        "ops_per_mac": 2.0,
+        "utilization": 0.318,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 1.024,
+        "area_mm2": 1.9426400000000001,
+        "power_w": 1.0019161955484097,
+        "feasible": true,
+        "objective": 47.04006101894708,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 1024,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.318,
+            "peak_tops": 1.024,
+            "area_mm2": 0.23552,
+            "runs": []
+          },
+          {
+            "name": "vector",
+            "macs": 64,
+            "clock_mhz": 500.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8, INT16",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.064,
+            "area_mm2": 0.07872,
+            "runs": [
+              "vector-unit operators",
+              "depthwise convolution",
+              "squeeze-and-excitation and activations",
+              "activation and pooling",
+              "NPU vector-unit operators at 20 frames/s"
+            ]
+          }
+        ]
+      }
+    ],
+    "roofline": [
+      {
+        "point": "DP-01",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 291.3511111111111,
+        "attainable_gops": 228.352,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 68.53226597533632,
+          "power_w": 0.6718525803643316,
+          "tops_per_w": 0.14237381276407754,
+          "utilization": 0.38467566973471323,
+          "avg_power_w": 0.7066386,
+          "duty_cycle": 1.3706453195067265,
+          "inferences_per_s": 14.591666943566176,
+          "energy_mj_per_inference": 46.043579733744394
+        },
+        "effective_gops": 95.6542134818537,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 6.454,
+            "mb": 22.5,
+            "peak_gops": 1024.0,
+            "utilization": 0.223,
+            "time_ms": 28.26338284753363,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention (C2PSA)",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0614,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.223,
+            "time_ms": 0.26888312780269064,
+            "bound": "compute"
+          },
+          {
+            "operator": "vector-unit operators",
+            "engine": "cpu-fallback",
+            "precision": "INT8, INT16",
+            "gop": 0.04,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 40.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 149.67741935483875,
+        "attainable_gops": 228.352,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 104.64195627802691,
+          "power_w": 0.6105586420703739,
+          "tops_per_w": 0.01815619156299911,
+          "utilization": 0.4877121765040677,
+          "avg_power_w": 0.68021,
+          "duty_cycle": 3.1392586883408073,
+          "inferences_per_s": 9.556396263684755,
+          "energy_mj_per_inference": 63.89005072869955
+        },
+        "effective_gops": 11.085419665874317,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 1.06,
+            "mb": 7.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.223,
+            "time_ms": 4.641956278026906,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolution",
+            "engine": "cpu-fallback",
+            "precision": "INT8, INT16",
+            "gop": 0.08,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 80.0,
+            "bound": "compute"
+          },
+          {
+            "operator": "squeeze-and-excitation and activations",
+            "engine": "cpu-fallback",
+            "precision": "INT8, INT16",
+            "gop": 0.02,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 20.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-05",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 242.61037037037033,
+        "attainable_gops": 228.352,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 45.813568525784746,
+          "power_w": 0.751095990013019,
+          "tops_per_w": 0.23795430883548976,
+          "utilization": 0.2834624369839471,
+          "inferences_per_s": 21.827594579042255,
+          "energy_mj_per_inference": 34.41038760790358
+        },
+        "effective_gops": 178.72652717265586,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 8.174,
+            "mb": 33.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.223,
+            "time_ms": 35.79561378923766,
+            "bound": "compute"
+          },
+          {
+            "operator": "classifier",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0041,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.223,
+            "time_ms": 0.017954736547085202,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation and pooling",
+            "engine": "cpu-fallback",
+            "precision": "INT8, INT16",
+            "gop": 0.01,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 10.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 42.492917847025495,
+        "attainable_gops": 110.9915014164306,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.13514548238897395,
+          "power_w": 0.9413861756373937,
+          "tops_per_w": 0.11790220027533384,
+          "utilization": 0.108390138101983,
+          "inferences_per_s": 7399.43342776204,
+          "energy_mj_per_inference": 0.12722408882082695
+        },
+        "effective_gops": 110.9915014164306,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.015,
+            "mb": 0.353,
+            "peak_gops": 1024.0,
+            "utilization": 0.223,
+            "time_ms": 0.13514548238897395,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-12",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 68.10909090909091,
+        "attainable_gops": 177.90094545454545,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 1536.9831546707503,
+          "power_w": 0.776856766302994,
+          "tops_per_w": 0.10980592050702373,
+          "utilization": 0.3430459584236288,
+          "avg_power_w": 0.8836394999999999,
+          "duty_cycle": 1.5369831546707504,
+          "inferences_per_s": 0.6506252179544662,
+          "energy_mj_per_inference": 1194.0157633996937
+        },
+        "effective_gops": 85.30347232601007,
+        "operators": [
+          {
+            "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 130.31,
+            "mb": 1925.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.223,
+            "time_ms": 736.9831546707504,
+            "bound": "memory"
+          },
+          {
+            "operator": "NPU vector-unit operators at 20 frames/s",
+            "engine": "cpu-fallback",
+            "precision": "INT8, INT16",
+            "gop": 0.8,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 800.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 291.3511111111111,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 23.708984375,
+          "power_w": 0.8309716121591564,
+          "tops_per_w": 0.3327362048347304,
+          "utilization": 0.32108905181645936,
+          "avg_power_w": 0.697954,
+          "duty_cycle": 0.47417968749999995,
+          "inferences_per_s": 42.17810363291869,
+          "energy_mj_per_inference": 19.70149296875
+        },
+        "effective_gops": 276.49434055523517,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 6.454,
+            "mb": 22.5,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 21.009114583333332,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention (C2PSA)",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0614,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.19986979166666669,
+            "bound": "compute"
+          },
+          {
+            "operator": "vector-unit operators",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.04,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 2.5,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 149.67741935483875,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 9.700520833333334,
+          "power_w": 0.7388161073825503,
+          "tops_per_w": 0.1618551718875473,
+          "utilization": 0.4288590604026845,
+          "avg_power_w": 0.6247999999999999,
+          "duty_cycle": 0.291015625,
+          "inferences_per_s": 103.08724832214764,
+          "energy_mj_per_inference": 7.166901041666667
+        },
+        "effective_gops": 119.58120805369128,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 1.06,
+            "mb": 7.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 3.4505208333333335,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolution",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.08,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 5.0,
+            "bound": "compute"
+          },
+          {
+            "operator": "squeeze-and-excitation and activations",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.02,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 1.25,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-05",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 242.61037037037033,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 27.246419270833332,
+          "power_w": 0.8770870073236878,
+          "tops_per_w": 0.34263444865332926,
+          "utilization": 0.3045877588081385,
+          "inferences_per_s": 36.702070465107944,
+          "energy_mj_per_inference": 23.897480338541666
+        },
+        "effective_gops": 300.52022317535034,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 8.174,
+            "mb": 33.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 26.608072916666668,
+            "bound": "compute"
+          },
+          {
+            "operator": "classifier",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0041,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.01334635416666667,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation and pooling",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.01,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 0.625,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 42.492917847025495,
+        "attainable_gops": 110.9915014164306,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.13514548238897395,
+          "power_w": 0.9469357507082152,
+          "tops_per_w": 0.11721122719616385,
+          "utilization": 0.108390138101983,
+          "inferences_per_s": 7399.43342776204,
+          "energy_mj_per_inference": 0.12797408882082692
+        },
+        "effective_gops": 110.9915014164306,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.015,
+            "mb": 0.353,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.13514548238897395,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-12",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 68.10909090909091,
+        "attainable_gops": 177.90094545454545,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 786.9831546707504,
+          "power_w": 0.9553333625218914,
+          "tops_per_w": 0.1743875339888578,
+          "utilization": 0.1934677489236719,
+          "avg_power_w": 0.8749549999999999,
+          "duty_cycle": 0.7869831546707504,
+          "inferences_per_s": 1.2706752286437049,
+          "energy_mj_per_inference": 751.8312633996937
+        },
+        "effective_gops": 166.59822922747617,
+        "operators": [
+          {
+            "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 130.31,
+            "mb": 1925.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 736.9831546707504,
+            "bound": "memory"
+          },
+          {
+            "operator": "NPU vector-unit operators at 20 frames/s",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.8,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 50.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 291.3511111111111,
+        "attainable_gops": 368.64,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 19.757486979166664,
+          "power_w": 0.8815659345909878,
+          "tops_per_w": 0.37636800112996804,
+          "utilization": 0.32108905181645936,
+          "avg_power_w": 0.697954,
+          "duty_cycle": 0.3951497395833333,
+          "inferences_per_s": 50.613724359502434,
+          "energy_mj_per_inference": 17.417527473958334
+        },
+        "effective_gops": 331.7932086662822,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 6.454,
+            "mb": 22.5,
+            "peak_gops": 1228.8,
+            "utilization": 0.3,
+            "time_ms": 17.50759548611111,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention (C2PSA)",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0614,
+            "mb": 0.0,
+            "peak_gops": 1228.8,
+            "utilization": 0.3,
+            "time_ms": 0.16655815972222224,
+            "bound": "compute"
+          },
+          {
+            "operator": "vector-unit operators",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.04,
+            "mb": 0.0,
+            "peak_gops": 38.4,
+            "utilization": 0.5,
+            "time_ms": 2.0833333333333335,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 149.67741935483875,
+        "attainable_gops": 368.64,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 8.175408371618172,
+          "power_w": 0.7688161560975609,
+          "tops_per_w": 0.18455509221551858,
+          "utilization": 0.42405182926829266,
+          "avg_power_w": 0.6247999999999999,
+          "duty_cycle": 0.24526225114854516,
+          "inferences_per_s": 122.31804878048781,
+          "energy_mj_per_inference": 6.285386038795304
+        },
+        "effective_gops": 141.88893658536588,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 1.06,
+            "mb": 7.75,
+            "peak_gops": 1228.8,
+            "utilization": 0.3,
+            "time_ms": 2.967075038284839,
+            "bound": "memory"
+          },
+          {
+            "operator": "depthwise convolution",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.08,
+            "mb": 0.0,
+            "peak_gops": 38.4,
+            "utilization": 0.5,
+            "time_ms": 4.166666666666667,
+            "bound": "compute"
+          },
+          {
+            "operator": "squeeze-and-excitation and activations",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.02,
+            "mb": 0.0,
+            "peak_gops": 38.4,
+            "utilization": 0.5,
+            "time_ms": 1.0416666666666667,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-05",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 242.61037037037033,
+        "attainable_gops": 368.64,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 22.70534939236111,
+          "power_w": 0.9369044087884254,
+          "tops_per_w": 0.38491041821093364,
+          "utilization": 0.3045877588081385,
+          "inferences_per_s": 44.04248455812953,
+          "energy_mj_per_inference": 21.272741948784724
+        },
+        "effective_gops": 360.62426781042035,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 8.174,
+            "mb": 33.75,
+            "peak_gops": 1228.8,
+            "utilization": 0.3,
+            "time_ms": 22.17339409722222,
+            "bound": "compute"
+          },
+          {
+            "operator": "classifier",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0041,
+            "mb": 0.0,
+            "peak_gops": 1228.8,
+            "utilization": 0.3,
+            "time_ms": 0.011121961805555558,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation and pooling",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.01,
+            "mb": 0.0,
+            "peak_gops": 38.4,
+            "utilization": 0.5,
+            "time_ms": 0.5208333333333334,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 42.492917847025495,
+        "attainable_gops": 110.9915014164306,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.13514548238897395,
+          "power_w": 0.9469357507082152,
+          "tops_per_w": 0.11721122719616385,
+          "utilization": 0.09032511508498585,
+          "inferences_per_s": 7399.43342776204,
+          "energy_mj_per_inference": 0.12797408882082692
+        },
+        "effective_gops": 110.9915014164306,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.015,
+            "mb": 0.353,
+            "peak_gops": 1228.8,
+            "utilization": 0.3,
+            "time_ms": 0.13514548238897395,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-12",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 68.10909090909091,
+        "attainable_gops": 177.90094545454545,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 778.649821337417,
+          "power_w": 0.9593716922068345,
+          "tops_per_w": 0.17551196532623706,
+          "utilization": 0.16294858013910515,
+          "avg_power_w": 0.8749549999999999,
+          "duty_cycle": 0.778649821337417,
+          "inferences_per_s": 1.2842743587642385,
+          "energy_mj_per_inference": 747.014596733027
+        },
+        "effective_gops": 168.3812111775793,
+        "operators": [
+          {
+            "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 130.31,
+            "mb": 1925.0,
+            "peak_gops": 1228.8,
+            "utilization": 0.3,
+            "time_ms": 736.9831546707504,
+            "bound": "memory"
+          },
+          {
+            "operator": "NPU vector-unit operators at 20 frames/s",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.8,
+            "mb": 0.0,
+            "peak_gops": 38.4,
+            "utilization": 0.5,
+            "time_ms": 41.66666666666667,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 291.3511111111111,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 61.208984375,
+          "power_w": 0.6884037269855451,
+          "tops_per_w": 0.15557535851077428,
+          "utilization": 0.43069976706340346,
+          "avg_power_w": 0.713154,
+          "duty_cycle": 1.2241796875,
+          "inferences_per_s": 16.33747088292543,
+          "energy_mj_per_inference": 42.13649296874999
+        },
+        "effective_gops": 107.09865662592935,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 6.454,
+            "mb": 22.5,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 21.009114583333332,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention (C2PSA)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.0614,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.19986979166666669,
+            "bound": "compute"
+          },
+          {
+            "operator": "vector-unit operators",
+            "engine": "cpu-fallback",
+            "precision": "INT8",
+            "gop": 0.04,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 40.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 149.67741935483875,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 23.7109375,
+          "power_w": 0.6581317957166392,
+          "tops_per_w": 0.07433552114467092,
+          "utilization": 0.46869851729818784,
+          "avg_power_w": 0.635,
+          "duty_cycle": 0.7113281250000001,
+          "inferences_per_s": 42.17462932454695,
+          "energy_mj_per_inference": 15.604921875
+        },
+        "effective_gops": 48.92257001647447,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.06,
+            "mb": 7.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 3.4505208333333335,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolution",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.08,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.2604166666666667,
+            "bound": "compute"
+          },
+          {
+            "operator": "squeeze-and-excitation and activations",
+            "engine": "cpu-fallback",
+            "precision": "INT8",
+            "gop": 0.02,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 20.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-05",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 242.61037037037033,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 36.62141927083333,
+          "power_w": 0.805709634581026,
+          "tops_per_w": 0.2775041035758651,
+          "utilization": 0.3546128478857966,
+          "inferences_per_s": 27.306423942898288,
+          "energy_mj_per_inference": 29.506230338541666
+        },
+        "effective_gops": 223.58772988684544,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.174,
+            "mb": 33.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 26.608072916666668,
+            "bound": "compute"
+          },
+          {
+            "operator": "classifier",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.0041,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.01334635416666667,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation and pooling",
+            "engine": "cpu-fallback",
+            "precision": "INT8",
+            "gop": 0.01,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 10.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 42.492917847025495,
+        "attainable_gops": 110.9915014164306,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.13514548238897395,
+          "power_w": 0.9469357507082152,
+          "tops_per_w": 0.11721122719616385,
+          "utilization": 0.108390138101983,
+          "inferences_per_s": 7399.43342776204,
+          "energy_mj_per_inference": 0.12797408882082692
+        },
+        "effective_gops": 110.9915014164306,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.015,
+            "mb": 0.353,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.13514548238897395,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-12",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 68.10909090909091,
+        "attainable_gops": 177.90094545454545,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 1536.9831546707503,
+          "power_w": 0.7810959149105763,
+          "tops_per_w": 0.1092099839438746,
+          "utilization": 0.3430459584236288,
+          "avg_power_w": 0.890155,
+          "duty_cycle": 1.5369831546707504,
+          "inferences_per_s": 0.6506252179544662,
+          "energy_mj_per_inference": 1200.5312633996937
+        },
+        "effective_gops": 85.30347232601007,
+        "operators": [
+          {
+            "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 130.31,
+            "mb": 1925.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 736.9831546707504,
+            "bound": "memory"
+          },
+          {
+            "operator": "NPU vector-unit operators at 20 frames/s",
+            "engine": "cpu-fallback",
+            "precision": "INT8",
+            "gop": 0.8,
+            "mb": 0.0,
+            "peak_gops": 2.0,
+            "utilization": 0.5,
+            "time_ms": 800.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 291.3511111111111,
+        "attainable_gops": 398.1312,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 17.406623746141975,
+          "power_w": 0.9974253926823777,
+          "tops_per_w": 0.3775758723786543,
+          "utilization": 0.3345323890495403,
+          "avg_power_w": 0.7240156,
+          "duty_cycle": 0.3481324749228395,
+          "inferences_per_s": 57.44939481567419,
+          "energy_mj_per_inference": 17.36180852527006
+        },
+        "effective_gops": 376.6037627746706,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 6.454,
+            "mb": 22.5,
+            "peak_gops": 1228.8,
+            "utilization": 0.324,
+            "time_ms": 16.21073656121399,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention (C2PSA)",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0614,
+            "mb": 0.0,
+            "peak_gops": 1228.8,
+            "utilization": 0.324,
+            "time_ms": 0.15422051826131689,
+            "bound": "compute"
+          },
+          {
+            "operator": "vector-unit operators",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.04,
+            "mb": 0.0,
+            "peak_gops": 76.8,
+            "utilization": 0.5,
+            "time_ms": 1.0416666666666667,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 149.67741935483875,
+        "attainable_gops": 390.9574193548388,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 5.571241704951507,
+          "power_w": 0.896061949892627,
+          "tops_per_w": 0.2323635231836474,
+          "utilization": 0.38855136005726554,
+          "avg_power_w": 0.6311599999999999,
+          "duty_cycle": 0.1671372511485452,
+          "inferences_per_s": 179.49319971367214,
+          "energy_mj_per_inference": 4.9921777054619705
+        },
+        "effective_gops": 208.21211166785972,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 1.06,
+            "mb": 7.75,
+            "peak_gops": 1228.8,
+            "utilization": 0.324,
+            "time_ms": 2.967075038284839,
+            "bound": "memory"
+          },
+          {
+            "operator": "depthwise convolution",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.08,
+            "mb": 0.0,
+            "peak_gops": 76.8,
+            "utilization": 0.5,
+            "time_ms": 2.0833333333333335,
+            "bound": "compute"
+          },
+          {
+            "operator": "squeeze-and-excitation and activations",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.02,
+            "mb": 0.0,
+            "peak_gops": 76.8,
+            "utilization": 0.5,
+            "time_ms": 0.5208333333333334,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-05",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 242.61037037037033,
+        "attainable_gops": 398.1312,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 20.801635239840536,
+          "power_w": 1.0483798469295247,
+          "tops_per_w": 0.37546287164083986,
+          "utilization": 0.3262033524194074,
+          "inferences_per_s": 48.073143696161935,
+          "energy_mj_per_inference": 21.808015168627826
+        },
+        "effective_gops": 393.62770789854346,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 8.174,
+            "mb": 33.75,
+            "peak_gops": 1228.8,
+            "utilization": 0.324,
+            "time_ms": 20.530920460390945,
+            "bound": "compute"
+          },
+          {
+            "operator": "classifier",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0041,
+            "mb": 0.0,
+            "peak_gops": 1228.8,
+            "utilization": 0.324,
+            "time_ms": 0.010298112782921812,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation and pooling",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.01,
+            "mb": 0.0,
+            "peak_gops": 76.8,
+            "utilization": 0.5,
+            "time_ms": 0.2604166666666667,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 42.492917847025495,
+        "attainable_gops": 110.9915014164306,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.13514548238897395,
+          "power_w": 0.9691340509915014,
+          "tops_per_w": 0.11452646958682076,
+          "utilization": 0.09032511508498585,
+          "inferences_per_s": 7399.43342776204,
+          "energy_mj_per_inference": 0.13097408882082695
+        },
+        "effective_gops": 110.9915014164306,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.015,
+            "mb": 0.353,
+            "peak_gops": 1228.8,
+            "utilization": 0.324,
+            "time_ms": 0.13514548238897395,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-12",
+        "phase": "single",
+        "peak_gops": 1228.8,
+        "dram_gbps": 2.612,
+        "intensity": 68.10909090909091,
+        "attainable_gops": 177.90094545454545,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 757.8164880040838,
+          "power_w": 1.0042469939797078,
+          "tops_per_w": 0.17227855755394503,
+          "utilization": 0.15368261048604387,
+          "avg_power_w": 0.901017,
+          "duty_cycle": 0.7578164880040837,
+          "inferences_per_s": 1.3195806845451101,
+          "energy_mj_per_inference": 761.0349300663604
+        },
+        "effective_gops": 173.01022355070938,
+        "operators": [
+          {
+            "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 130.31,
+            "mb": 1925.0,
+            "peak_gops": 1228.8,
+            "utilization": 0.324,
+            "time_ms": 736.9831546707504,
+            "bound": "memory"
+          },
+          {
+            "operator": "NPU vector-unit operators at 20 frames/s",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.8,
+            "mb": 0.0,
+            "peak_gops": 76.8,
+            "utilization": 0.5,
+            "time_ms": 20.833333333333336,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 5.224,
+        "intensity": 291.3511111111111,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 23.708984375,
+          "power_w": 0.8309716121591564,
+          "tops_per_w": 0.3327362048347304,
+          "utilization": 0.32108905181645936,
+          "avg_power_w": 0.697954,
+          "duty_cycle": 0.47417968749999995,
+          "inferences_per_s": 42.17810363291869,
+          "energy_mj_per_inference": 19.70149296875
+        },
+        "effective_gops": 276.49434055523517,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 6.454,
+            "mb": 22.5,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 21.009114583333332,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention (C2PSA)",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0614,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.19986979166666669,
+            "bound": "compute"
+          },
+          {
+            "operator": "vector-unit operators",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.04,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 2.5,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 5.224,
+        "intensity": 149.67741935483875,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 9.700520833333334,
+          "power_w": 0.7388161073825503,
+          "tops_per_w": 0.1618551718875473,
+          "utilization": 0.4288590604026845,
+          "avg_power_w": 0.6247999999999999,
+          "duty_cycle": 0.291015625,
+          "inferences_per_s": 103.08724832214764,
+          "energy_mj_per_inference": 7.166901041666667
+        },
+        "effective_gops": 119.58120805369128,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 1.06,
+            "mb": 7.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 3.4505208333333335,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolution",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.08,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 5.0,
+            "bound": "compute"
+          },
+          {
+            "operator": "squeeze-and-excitation and activations",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.02,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 1.25,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-05",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 5.224,
+        "intensity": 242.61037037037033,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 27.246419270833332,
+          "power_w": 0.8770870073236878,
+          "tops_per_w": 0.34263444865332926,
+          "utilization": 0.3045877588081385,
+          "inferences_per_s": 36.702070465107944,
+          "energy_mj_per_inference": 23.897480338541666
+        },
+        "effective_gops": 300.52022317535034,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 8.174,
+            "mb": 33.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 26.608072916666668,
+            "bound": "compute"
+          },
+          {
+            "operator": "classifier",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0041,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.01334635416666667,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation and pooling",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.01,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 0.625,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 5.224,
+        "intensity": 42.492917847025495,
+        "attainable_gops": 221.9830028328612,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.06757274119448697,
+          "power_w": 1.3158715014164306,
+          "tops_per_w": 0.16869656542748604,
+          "utilization": 0.216780276203966,
+          "inferences_per_s": 14798.86685552408,
+          "energy_mj_per_inference": 0.08891704441041347
+        },
+        "effective_gops": 221.9830028328612,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.015,
+            "mb": 0.353,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 0.06757274119448697,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-12",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 5.224,
+        "intensity": 68.10909090909091,
+        "attainable_gops": 307.2,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 474.1861979166667,
+          "power_w": 1.2042413400151026,
+          "tops_per_w": 0.22960078926548233,
+          "utilization": 0.32108876227088623,
+          "avg_power_w": 0.8749549999999999,
+          "duty_cycle": 0.47418619791666666,
+          "inferences_per_s": 2.108876227088625,
+          "energy_mj_per_inference": 571.0346223958334
+        },
+        "effective_gops": 276.49476213358963,
+        "operators": [
+          {
+            "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 130.31,
+            "mb": 1925.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.3,
+            "time_ms": 424.1861979166667,
+            "bound": "compute"
+          },
+          {
+            "operator": "NPU vector-unit operators at 20 frames/s",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.8,
+            "mb": 0.0,
+            "peak_gops": 32.0,
+            "utilization": 0.5,
+            "time_ms": 50.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-08",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 291.3511111111111,
+        "attainable_gops": 325.632,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 21.258475825471695,
+          "power_w": 0.9214291366859085,
+          "tops_per_w": 0.3346610213702411,
+          "utilization": 0.32870161388181046,
+          "avg_power_w": 0.7240156,
+          "duty_cycle": 0.4251695165094339,
+          "inferences_per_s": 47.04006101894708,
+          "energy_mj_per_inference": 19.588179027122642
+        },
+        "effective_gops": 308.36641600360565,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 6.454,
+            "mb": 22.5,
+            "peak_gops": 1024.0,
+            "utilization": 0.318,
+            "time_ms": 19.819919418238992,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention (C2PSA)",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0614,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.318,
+            "time_ms": 0.18855640723270442,
+            "bound": "compute"
+          },
+          {
+            "operator": "vector-unit operators",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.04,
+            "mb": 0.0,
+            "peak_gops": 64.0,
+            "utilization": 0.5,
+            "time_ms": 1.25,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-08",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 149.67741935483875,
+        "attainable_gops": 325.632,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 6.380208333333333,
+          "power_w": 0.8557338775510204,
+          "tops_per_w": 0.2124635352970693,
+          "utilization": 0.4071428571428572,
+          "avg_power_w": 0.6311599999999999,
+          "duty_cycle": 0.19140625,
+          "inferences_per_s": 156.73469387755102,
+          "energy_mj_per_inference": 5.459760416666667
+        },
+        "effective_gops": 181.8122448979592,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 1.06,
+            "mb": 7.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.318,
+            "time_ms": 3.2552083333333335,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolution",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.08,
+            "mb": 0.0,
+            "peak_gops": 64.0,
+            "utilization": 0.5,
+            "time_ms": 2.5,
+            "bound": "compute"
+          },
+          {
+            "operator": "squeeze-and-excitation and activations",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.02,
+            "mb": 0.0,
+            "peak_gops": 64.0,
+            "utilization": 0.5,
+            "time_ms": 0.625,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-08",
+        "workload": "WL-05",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 242.61037037037033,
+        "attainable_gops": 325.632,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 25.427046481918236,
+          "power_w": 0.9628134704499833,
+          "tops_per_w": 0.33446067607181623,
+          "utilization": 0.32023679144333356,
+          "inferences_per_s": 39.3282012014696,
+          "energy_mj_per_inference": 24.481502866548738
+        },
+        "effective_gops": 322.0232442577531,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 8.174,
+            "mb": 33.75,
+            "peak_gops": 1024.0,
+            "utilization": 0.318,
+            "time_ms": 25.101955581761004,
+            "bound": "compute"
+          },
+          {
+            "operator": "classifier",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.0041,
+            "mb": 0.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.318,
+            "time_ms": 0.012590900157232705,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation and pooling",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.01,
+            "mb": 0.0,
+            "peak_gops": 64.0,
+            "utilization": 0.5,
+            "time_ms": 0.3125,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-08",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 42.492917847025495,
+        "attainable_gops": 110.9915014164306,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.13514548238897395,
+          "power_w": 0.9691340509915014,
+          "tops_per_w": 0.11452646958682076,
+          "utilization": 0.108390138101983,
+          "inferences_per_s": 7399.43342776204,
+          "energy_mj_per_inference": 0.13097408882082695
+        },
+        "effective_gops": 110.9915014164306,
+        "operators": [
+          {
+            "operator": "convolution",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 0.015,
+            "mb": 0.353,
+            "peak_gops": 1024.0,
+            "utilization": 0.318,
+            "time_ms": 0.13514548238897395,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-08",
+        "workload": "WL-12",
+        "phase": "single",
+        "peak_gops": 1024.0,
+        "dram_gbps": 2.612,
+        "intensity": 68.10909090909091,
+        "attainable_gops": 177.90094545454545,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 761.9831546707504,
+          "power_w": 1.0019161955484097,
+          "tops_per_w": 0.17173509320935432,
+          "utilization": 0.18341069421067177,
+          "avg_power_w": 0.901017,
+          "duty_cycle": 0.7619831546707504,
+          "inferences_per_s": 1.3123649701050093,
+          "energy_mj_per_inference": 763.4432633996937
+        },
+        "effective_gops": 172.0641712304678,
+        "operators": [
+          {
+            "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+            "engine": "main",
+            "precision": "INT8, INT16",
+            "gop": 130.31,
+            "mb": 1925.0,
+            "peak_gops": 1024.0,
+            "utilization": 0.318,
+            "time_ms": 736.9831546707504,
+            "bound": "memory"
+          },
+          {
+            "operator": "NPU vector-unit operators at 20 frames/s",
+            "engine": "vector",
+            "precision": "INT8, INT16",
+            "gop": 0.8,
+            "mb": 0.0,
+            "peak_gops": 64.0,
+            "utilization": 0.5,
+            "time_ms": 25.0,
+            "bound": "compute"
+          }
+        ]
+      }
+    ],
+    "objective": {
+      "metric": "inferences_per_s",
+      "workload": "WL-01",
+      "phase": "single",
+      "goal": "max",
+      "constraints": [
+        {
+          "metric": "inferences_per_s",
+          "op": ">=",
+          "value": 20.0,
+          "workload": "WL-01",
+          "phase": "single"
+        },
+        {
+          "metric": "avg_power_w",
+          "op": "<=",
+          "value": 1.0,
+          "workload": "WL-12",
+          "phase": "single"
+        },
+        {
+          "metric": "inferences_per_s",
+          "op": ">=",
+          "value": 1.0,
+          "workload": "WL-12",
+          "phase": "single"
+        },
+        {
+          "metric": "sram_kb",
+          "op": "<=",
+          "value": 512.0,
+          "workload": null,
+          "phase": null
+        },
+        {
+          "metric": "macs",
+          "op": "<=",
+          "value": 1024.0,
+          "workload": null,
+          "phase": null
+        },
+        {
+          "metric": "clock_mhz",
+          "op": "<=",
+          "value": 500.0,
+          "workload": null,
+          "phase": null
+        }
+      ]
+    },
+    "best": "DP-08"
+  }
+}

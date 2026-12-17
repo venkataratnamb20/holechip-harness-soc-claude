@@ -26,7 +26,7 @@ We choose option A because it gives the pilot a scan chain without touching the 
 
 - Positive: structural test of the pilot with 0 extra pins; the same SPI bench drives functional and scan tests.
 - Negative and accepted trade-offs: scan shifting at 10 MHz; about 200 patterns take about 20 ms, acceptable for bring-up [S2].
-- Follow-ups: the scan-mode entry is part of the pilot sequencer (`pilot_seq`) in SMARTCAMERASOC-AP-MICROARCH-SPEC; VP-033 covers the SPI commands.
+- Follow-ups: the scan-mode entry latch is part of the pilot host interface `BLK-pilot-io` (sub-block `rst_scan`) in SMARTCAMERASOC-AP-MICROARCH-SPEC; VP-033 covers the SPI commands.
 - How to revisit: a later shuttle with free pins, or a test-access standard required by the shuttle.
 
 ## Assumptions

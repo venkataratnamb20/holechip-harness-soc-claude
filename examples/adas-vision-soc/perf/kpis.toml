@@ -5,8 +5,14 @@
 # which are stricter splits of REQ-PERF-004. No workload is a language model,
 # so there are no prefill or decode phases: every workload is phase "single".
 # G3 needs every KPI at Pass with at least kpi_margin_pct (10 %).
+#
+# KPI-09 (die area) is retired: the model's area is cell area (contract §4.1),
+# so REQ-AREA-001 is carried by a Block row and closed by the production die
+# fit of pd-plan.md. KPI-10 is the average SoC power at the 30 frames/s of
+# D-Active (WL-03 rate), at the SoC's own supply pins (plane "supply", with
+# regulator_efficiency = 1 stated in perf/arch.toml: no on-die regulator).
 
-point = "DP-03"
+point = "DP-06"
 
 [[kpi]]
 id = "KPI-01"
@@ -51,7 +57,7 @@ unit = "frames/s"
 [[kpi]]
 id = "KPI-05"
 name = "Perception latency, CNN engine share, WL-03"
-req = "REQ-PERF-004, REQ-PERF-007, REQ-PERF-010"
+req = "REQ-PERF-004"
 workload = "WL-03"
 phase = "single"
 metric = "latency_ms"
@@ -87,22 +93,15 @@ target = ">= 4"
 unit = "TOPS"
 
 [[kpi]]
-id = "KPI-09"
-name = "Die area"
-req = "REQ-AREA-001"
-metric = "area_mm2"
-target = "<= 25"
-unit = "mm2"
-
-[[kpi]]
 id = "KPI-10"
-name = "Worst-case SoC power while the CNN engine runs, WL-03"
+name = "Worst-case SoC power at 30 frames/s, WL-03"
 req = "REQ-PWR-001"
 workload = "WL-03"
 phase = "single"
-metric = "power_w"
+metric = "avg_power_w"
 target = "<= 2.5"
 unit = "W"
+plane = "supply"
 
 [[kpi]]
 id = "KPI-11"

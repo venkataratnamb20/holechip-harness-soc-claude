@@ -5,8 +5,10 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import hashlib
+import importlib
 import io
 import json
+import pkgutil
 import runpy
 import sys
 import tempfile
@@ -17,6 +19,8 @@ from pathlib import Path
 from npu_golden import vectors
 
 MANIFEST_KEYS = {"op", "function", "file", "sha256", "count", "max_error", "bound", "metric"}
+#: Optional keys of a case with a row-sum check (a row of probabilities sums to one).
+SUM_KEYS = {"sum_error", "sum_tolerance"}
 
 
 def _quiet(func, *args, **kwargs):
@@ -45,6 +49,29 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(first, vectors.render_jsonl(vectors.generate(case, 4, 7)[0]))
         self.assertNotEqual(first, vectors.render_jsonl(vectors.generate(case, 4, 8)[0]))
 
+    def test_cases_cover_the_datapath(self) -> None:
+        """Every datapath module has a case, and every case names a function of it.
+
+        Derived from the package, so it holds after the operators change (a
+        crypto or DSP SoC replaces the modules and their cases together).
+        Operator-specific vector checks live in the operator's own test file.
+        """
+        package = importlib.import_module("npu_golden")
+        modules = {m.name for m in pkgutil.iter_modules(package.__path__)} - {"vectors"}
+        covered = set()
+        for case in vectors.CASES:
+            module_name, _, function = case.function.rpartition(".")
+            self.assertTrue(callable(getattr(importlib.import_module(module_name), function)))
+            self.assertTrue(case.op, case.name)
+            covered.add(module_name.removeprefix("npu_golden."))
+        self.assertEqual(modules - covered, set())
+        names = [case.name for case in vectors.CASES]
+        self.assertEqual(len(names), len(set(names)))
+
+
+class ProjectCaseTest(unittest.TestCase):
+    """SCS-1 specific vectors: exhaustive tables and the full pilot shape."""
+
     def test_activation_vectors_start_exhaustive(self) -> None:
         """The first SiLU vector covers all 256 INT8 inputs."""
         case = next(c for c in vectors.CASES if c.name == "silu_i8")
@@ -59,17 +86,62 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual((len(x), len(x[0]), len(x[0][0])), (16, 16, 8))
         self.assertEqual((len(out), len(out[0]), len(out[0][0])), (16, 16, 16))
         self.assertEqual(records[0]["in"]["acc_bits"], 24)
+        self.assertEqual(case.reduction(records[0]["in"]), 72)
 
-    def test_cases_cover_the_datapath(self) -> None:
-        """Every operator the numerics table names has a case."""
-        ops = {case.op for case in vectors.CASES}
-        expected = {"GEMM", "requantize", "softmax", "SiLU", "hardswish", "sigmoid"}
-        self.assertTrue(
-            expected | {"conv2d", "conv2d INT16", "depthwise conv2d", "conv layer", "max pool"}
-            <= ops
+    def test_production_sizes_follow_the_workloads(self) -> None:
+        """LONG_ROWS, LONG_K and LONG_CONV are the reductions perf/model.toml states."""
+        self.assertEqual(vectors.LONG_ROWS, (400,))
+        self.assertEqual(vectors.LONG_K, (2048, 400))
+        self.assertEqual(vectors.LONG_CONV, (4608, 2304))
+
+
+class RowSumTest(unittest.TestCase):
+    """Cases whose output rows must sum to one carry a row-sum check."""
+
+    def test_row_sum_cases_meet_their_tolerance(self) -> None:
+        """Every row-wise case's worst row-sum error is within its stated tolerance."""
+        for case in vectors.CASES:
+            records, _ = vectors.generate(case, 3, 1)
+            worst = vectors.row_sum_worst(case, records)
+            if case.row_sum is None:
+                self.assertIsNone(worst, case.name)
+            else:
+                self.assertIsNotNone(case.sum_tolerance, case.name)
+                self.assertLessEqual(worst, case.sum_tolerance, case.name)
+
+
+class ReductionTest(unittest.TestCase):
+    """A case may state the longest dot product its vectors exercise (template version 4).
+
+    A convolution reduces over Cin x kh x kw terms spread over several axes of
+    its inputs, which no single list length shows; its case gives a
+    ``reduction(inputs)`` function, and the manifest records the largest value
+    as ``reduction`` for ``npu-perf golden`` to compare with the production
+    size.
+    """
+
+    def test_a_stated_reduction_is_the_largest_over_the_vectors(self) -> None:
+        """The manifest's ``reduction`` is the case's largest reduction; None without one."""
+        case = dataclasses.replace(
+            vectors.CASES[0], name="reduced", reduction=lambda inputs: 3 + len(str(inputs)) % 2
         )
-        names = [case.name for case in vectors.CASES]
-        self.assertEqual(len(names), len(set(names)))
+        records, _ = vectors.generate(case, 4, 1)
+        expected = max(3 + len(str(r["in"])) % 2 for r in records)
+        self.assertEqual(vectors.max_reduction(case, records), expected)
+        self.assertIsNone(vectors.max_reduction(vectors.CASES[0], records))
+
+    def test_the_manifest_carries_the_reduction(self) -> None:
+        """Only a case with a reduction function writes the ``reduction`` key."""
+        case = dataclasses.replace(vectors.CASES[0], name="reduced", reduction=lambda _: 9)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "vectors"
+            (entry,) = vectors.write_vectors(out, "model/vectors", 2, 1, (case,))
+            (row,) = tomllib.loads((out / "manifest.toml").read_text(encoding="utf-8"))["vector"]
+        self.assertEqual(entry.reduction, 9)
+        self.assertEqual(row["reduction"], 9)
+        self.assertNotIn(
+            "reduction", vectors.render_manifest([dataclasses.replace(entry, reduction=None)], 1, 2)
+        )
 
 
 class WriteTest(unittest.TestCase):
@@ -84,8 +156,14 @@ class WriteTest(unittest.TestCase):
             rows = manifest["vector"]
             self.assertEqual(len(rows), len(vectors.CASES))
             self.assertEqual(len(entries), len(vectors.CASES))
+            summed = {c.function for c in vectors.CASES if c.row_sum is not None}
+            reduced = {c.function for c in vectors.CASES if c.reduction is not None}
             for row in rows:
-                self.assertEqual(set(row), MANIFEST_KEYS)
+                expected = MANIFEST_KEYS | (SUM_KEYS if row["function"] in summed else set())
+                expected |= {"reduction"} if row["function"] in reduced else set()
+                self.assertEqual(set(row), expected)
+                if row["function"] in summed:
+                    self.assertLessEqual(row["sum_error"], row["sum_tolerance"])
                 self.assertTrue(row["file"].startswith("model/vectors/"))
                 data = (out / Path(row["file"]).name).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(), row["sha256"])
@@ -117,7 +195,7 @@ class MainTest(unittest.TestCase):
             out = Path(tmp) / "vec"
             code, stdout, _ = _quiet(vectors.main, ["--out", str(out), "--count", "2"])
             self.assertEqual(code, 0)
-            self.assertIn("softmax_i8: 2 vectors, max error", stdout)
+            self.assertIn(f"{vectors.CASES[0].name}: 2 vectors, max error", stdout)
             self.assertIn("manifest.toml", stdout)
             manifest = tomllib.loads((out / "manifest.toml").read_text(encoding="utf-8"))
             self.assertTrue(manifest["vector"][0]["file"].startswith("model/vectors/"))
@@ -130,12 +208,29 @@ class MainTest(unittest.TestCase):
 
     def test_main_fails_when_a_bound_is_exceeded(self) -> None:
         """A function above its bound makes the run exit 1 with a message."""
-        tight = dataclasses.replace(vectors.CASES[2], bound=-1.0)
+        tight = dataclasses.replace(vectors.CASES[0], bound=-1.0)
         with tempfile.TemporaryDirectory() as tmp:
             code, _, stderr = _quiet(vectors.main, ["--out", tmp, "--count", "1"], cases=(tight,))
         self.assertEqual(code, 1)
         self.assertIn(f"{tight.name}: max error", stderr)
         self.assertIn("exceeds its bound", stderr)
+
+    def test_main_fails_when_a_row_sum_exceeds_its_tolerance(self) -> None:
+        """A row-sum error above the stated tolerance makes the run exit 1."""
+        summed = dataclasses.replace(vectors.CASES[0], row_sum=lambda _out: 0.25, sum_tolerance=0.5)
+        loose = dataclasses.replace(summed, sum_tolerance=0.125)
+        with tempfile.TemporaryDirectory() as tmp:
+            code, stdout, _ = _quiet(vectors.main, ["--out", tmp, "--count", "1"], cases=(summed,))
+            self.assertEqual(code, 0)
+            self.assertIn("row sum error 0.25 (tolerance 0.5)", stdout)
+            manifest = tomllib.loads((Path(tmp) / "manifest.toml").read_text(encoding="utf-8"))
+            self.assertEqual(
+                (manifest["vector"][0]["sum_error"], manifest["vector"][0]["sum_tolerance"]),
+                (0.25, 0.5),
+            )
+            code, _, stderr = _quiet(vectors.main, ["--out", tmp, "--count", "1"], cases=(loose,))
+        self.assertEqual(code, 1)
+        self.assertIn("row sum error 0.25 exceeds its tolerance 0.125", stderr)
 
     def test_main_rejects_a_bad_count(self) -> None:
         """A count below 1 is a usage error (exit 2)."""

@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "RUN-229150d4da",
+  "kind": "workload",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:48:41Z",
+  "inputs": {
+    "perf/pilot/model.toml": "9ad4c1d6ab13ff4c3bca7f8e010fa859e2640ceb398fa2589aeafdfb9f797f0c"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "rows": [
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "QKV projection",
+        "gop": 2.4576e-05,
+        "mb": 0.000768,
+        "intensity": 32.0
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "attention",
+        "gop": 8.704e-06,
+        "mb": 0.000512,
+        "intensity": 17.0
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "softmax",
+        "gop": 6.8e-07,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "output projection",
+        "gop": 8.192e-06,
+        "mb": 0.000256,
+        "intensity": 32.00000000000001
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "FFN",
+        "gop": 6.5536e-05,
+        "mb": 0.002048,
+        "intensity": 32.00000000000001
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "norm",
+        "gop": 3.072e-06,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "activation",
+        "gop": 8.192e-06,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "RoPE",
+        "gop": 1.536e-06,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "operator": "total",
+        "gop": 0.000120488,
+        "mb": 0.003584,
+        "intensity": 33.61830357142857
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "QKV projection",
+        "gop": 1.536e-06,
+        "mb": 0.000768,
+        "intensity": 2.0
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "attention",
+        "gop": 1.152e-06,
+        "mb": 0.000608,
+        "intensity": 1.894736842105263
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "softmax",
+        "gop": 9e-08,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "output projection",
+        "gop": 5.12e-07,
+        "mb": 0.000256,
+        "intensity": 2.0000000000000004
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "FFN",
+        "gop": 4.096e-06,
+        "mb": 0.002048,
+        "intensity": 2.0000000000000004
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "norm",
+        "gop": 1.92e-07,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "activation",
+        "gop": 5.12e-07,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "RoPE",
+        "gop": 9.6e-08,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "operator": "total",
+        "gop": 8.186000000000001e-06,
+        "mb": 0.00368,
+        "intensity": 2.2244565217391306
+      }
+    ],
+    "totals": [
+      {
+        "workload": "WL-13",
+        "phase": "prefill",
+        "gop": 0.000120488,
+        "mb": 0.003584,
+        "intensity": 33.61830357142857,
+        "tokens": 16
+      },
+      {
+        "workload": "WL-13",
+        "phase": "decode",
+        "gop": 8.186000000000001e-06,
+        "mb": 0.00368,
+        "intensity": 2.2244565217391306,
+        "tokens": 1
+      }
+    ]
+  }
+}

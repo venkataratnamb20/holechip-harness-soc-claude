@@ -2,86 +2,142 @@
 #
 # Same objective, constraints and design points as perf/arch.toml; the technology
 # constants are at their pessimistic values (tags defined in design-space.md):
-#   utilisation 0.4 instead of 0.6 [A7]; DRAM efficiency 65.9 % measured by FlightLLM [S3]
-#   instead of 70 % (34.1 x 0.659 = 22.47 GB/s); energy per operation, per DRAM byte and
-#   static power raised by 40 %, 23 % and 33 % [A8].
+#   utilisation 0.4 instead of 0.6 (0.33 instead of 0.5 for DP-03, 0.5 instead of 0.7 and
+#   0.25 instead of 0.35 on the nonlinear and vector engines) [A8];
+#   DRAM efficiency 65.9 % measured by FlightLLM [S3] instead of 70 % (34.1 x 0.659 = 22.47 GB/s);
+#   energy per operation and per DRAM byte raised by 40 % and 23 %; static power raised
+#   by 33 % (hotter leakage); regulator efficiency 0.80 instead of 0.85 [A8].
 # Run with: npu-perf sweep --arch perf/arch-pessimistic.toml
 
 [tech]
 node = "16nm-class FinFET (production die, ADR-0006), pessimistic corner"
-source = "[S1] [S2] [S3] [A1] [A2] [A7] [A8]"
-area_per_mac_um2 = 250.0
-area_per_kb_sram_um2 = 1000.0
-area_fixed_mm2 = 8.4
-energy_per_op_pj = 0.35
-energy_per_byte_dram_pj = 70.0
-static_power_mw = 800.0
-utilization = 0.4
+source = "[S1] [S2] [S3] [S4] [A1] [A2] [A8] [A12]"
+area_per_mac_um2 = 471.0        # 330 um2 of cells per dual-product W4A8 MAC with two INT32 accumulators, / 0.70 placement [A1]
+area_per_kb_sram_um2 = 1100.0   # 1000 um2 macro outline per KB plus a 10 % halo and channel [S1] [A2]
+area_fixed_mm2 = 8.25           # LPDDR4X 3.0, PCIe 1.5, IO ring and PLLs 3.0, control 0.6 (S3 die leaves), DMA 0.15 [S1] [A12]
+energy_per_op_pj = 0.2975       # 0.2125 x 1.40 [A8]
+energy_per_byte_dram_pj = 59.6  # 48.45 x 1.23 [A8]
+static_power_mw = 1144.0        # 860 x 1.33 [A8]
+utilization = 0.4               # [A8]
+regulator_efficiency = 0.80     # [A8]
 
 [objective]
-metric = "decode_tokens_per_s"
+metric = "decode_tokens_per_s"  # REQ-PERF-003, the lead MRD need (MR-001)
 workload = "WL-01"
 goal = "max"
 
-[[objective.constraint]]
+[[objective.constraint]]        # REQ-AREA-001 root 20 mm2 less its 10 % margin [S1]; die area
 metric = "area_mm2"
 op = "<="
 value = 18.0
 
-[[objective.constraint]]
+[[objective.constraint]]        # REQ-PWR-001 root 5.0 W less its 10 % margin, at the highest-power phase [S1]
 metric = "power_w"
 workload = "WL-02"
 phase = "prefill"
 op = "<="
 value = 4.5
 
-[[objective.constraint]]
-metric = "power_w"
+[[objective.constraint]]        # REQ-PWR-002 root 3.0 W less its 10 % margin, WL-01 decode at 8 tokens/s [S1]
+metric = "avg_power_w"
 workload = "WL-01"
 phase = "decode"
 op = "<="
 value = 2.7
 
-[[objective.constraint]]
+[[objective.constraint]]        # REQ-MEM-004: at least 4 MiB of on-chip SRAM [S2]
 metric = "sram_kb"
 op = ">="
 value = 4096.0
 
-[[objective.constraint]]
+[[objective.constraint]]        # REQ-PERF-001: 10.24 TOPS INT8, fixed by SPEC-001 and SPEC-003 [S2] [S4]
 metric = "peak_tops"
 op = ">="
-value = 11.264
+value = 10.24
 
+# CAND-01: weight-stationary systolic array (80 x 64) with fixed-function post-processing
 [[point]]
 id = "DP-01"
 dataflow = "weight-stationary"
-macs = 8192
+macs = 5120
 clock_mhz = 1000
 sram_kb = 4096
 dram_gbps = 22.47
-precision = "INT8, W4A8"
+precision = "INT8"
 ops_per_mac = 2
+rates = { W4A8 = 4 }
 
+[[point.engine]]                # the same array at its INT8 x INT8 rate: attention on INT8 K and V, 8-bit LM head [A10]
+name = "int8"
+macs = 5120
+precision = "INT8"
+area_per_mac_um2 = 0.0001       # counted once, in main
+runs = ["attention", "LM head"]
+
+[[point.engine]]                # softmax, RMSNorm, SiLU and RoPE engines: 128 lanes [A10]
+name = "nonlinear"
+macs = 128
+precision = "INT16"
+utilization = 0.5
+area_per_mac_um2 = 1286.0
+runs = ["softmax", "norm", "activation", "RoPE"]
+
+# CAND-02: hybrid GEMM/GEMV array (80 x 64 in 8 clusters of 10 x 64; output-stationary in prefill, per-cluster GEMV in decode)
 [[point]]
 id = "DP-02"
 dataflow = "output-stationary"
-macs = 6144
+macs = 5120
 clock_mhz = 1000
 sram_kb = 4096
 dram_gbps = 22.47
-precision = "INT8, W4A8"
+precision = "INT8"
 ops_per_mac = 2
+rates = { W4A8 = 4 }
 
+[[point.engine]]
+name = "int8"
+macs = 5120
+precision = "INT8"
+area_per_mac_um2 = 0.0001
+runs = ["attention", "LM head"]
+
+[[point.engine]]
+name = "nonlinear"
+macs = 128
+precision = "INT16"
+utilization = 0.5
+area_per_mac_um2 = 1286.0
+runs = ["softmax", "norm", "activation", "RoPE"]
+
+# CAND-03: programmable cluster, 8 RISC-V vector cores, each with a 640-MAC matrix engine and 128 KB TCM [A11]
 [[point]]
 id = "DP-03"
 dataflow = "vector"
-macs = 6144
+macs = 5120
 clock_mhz = 1000
 sram_kb = 5120
 dram_gbps = 22.47
-precision = "INT8, W4A8"
+precision = "INT8"
 ops_per_mac = 2
+rates = { W4A8 = 4 }
+utilization = 0.33
 
+[[point.engine]]
+name = "int8"
+macs = 5120
+precision = "INT8"
+area_per_mac_um2 = 0.0001
+runs = ["attention", "LM head"]
+
+[[point.engine]]                # nonlinear operators as RVV code on 8 cores x 16 INT8 lanes; core area per lane [A11]
+name = "vector"
+macs = 128
+precision = "INT16"
+utilization = 0.25
+area_per_mac_um2 = 9375.0
+runs = ["softmax", "norm", "activation", "RoPE"]
+
+# CAND-02 without the W4A8 rate: plain INT8 multipliers, one accumulator per MAC (the option ADR-0002 rejected)
 [[point]]
 id = "DP-04"
 dataflow = "output-stationary"
@@ -89,5 +145,14 @@ macs = 5120
 clock_mhz = 1000
 sram_kb = 4096
 dram_gbps = 22.47
-precision = "INT8, W4A8"
+precision = "INT8"
 ops_per_mac = 2
+area_per_mac_um2 = 357.0        # 250 um2 of cells / 0.70 [A1]
+
+[[point.engine]]
+name = "nonlinear"
+macs = 128
+precision = "INT16"
+utilization = 0.5
+area_per_mac_um2 = 1286.0
+runs = ["softmax", "norm", "activation", "RoPE"]

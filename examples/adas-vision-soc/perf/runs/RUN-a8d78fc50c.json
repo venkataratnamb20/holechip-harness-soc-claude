@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "id": "RUN-a8d78fc50c",
+  "kind": "kpi",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:43:28Z",
+  "inputs": {
+    "perf/model.toml": "04bc8f01d8d93ba35fd7b76528aa579442fb9d1137dd461cab7890b32217889b",
+    "perf/sensitivity/arch-u054.toml": "d15bc0bcc3d2fc803942949a7cfa4e75ffbf0ff031474022eb8ab279a1172fa5",
+    "perf/kpis.toml": "82cbba21efc4b2166d90e14131c41df920f63a60bb99cd36cb815283c97f06fd"
+  },
+  "params": {
+    "point": "DP-06"
+  },
+  "ok": true,
+  "results": {
+    "point": "DP-06",
+    "rows": [
+      {
+        "id": "KPI-01",
+        "kpi": "Detection frame rate, WL-01",
+        "req": "REQ-PERF-001",
+        "workload": "WL-01",
+        "phase": "single",
+        "target": ">= 30",
+        "model": 162.00597014925373,
+        "unit": "frames/s",
+        "margin_pct": 440.0199004975124,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-02",
+        "kpi": "Lane detection frame rate, WL-04",
+        "req": "REQ-PERF-002",
+        "workload": "WL-04",
+        "phase": "single",
+        "target": ">= 30",
+        "model": 118.2790479426565,
+        "unit": "frames/s",
+        "margin_pct": 294.26349314218834,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-03",
+        "kpi": "Sign classification rate, WL-06",
+        "req": "REQ-PERF-003",
+        "workload": "WL-06",
+        "phase": "single",
+        "target": ">= 300",
+        "model": 108544.0,
+        "unit": "crops/s",
+        "margin_pct": 36081.333333333336,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-04",
+        "kpi": "Concurrent pipeline frame rate, WL-03",
+        "req": "REQ-PERF-001, REQ-PERF-002, REQ-PERF-003",
+        "workload": "WL-03",
+        "phase": "single",
+        "target": ">= 30",
+        "model": 67.93790567833246,
+        "unit": "frames/s",
+        "margin_pct": 126.45968559444154,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-05",
+        "kpi": "Perception latency, CNN engine share, WL-03",
+        "req": "REQ-PERF-004",
+        "workload": "WL-03",
+        "phase": "single",
+        "target": "<= 50",
+        "model": 14.719323329375628,
+        "unit": "ms",
+        "margin_pct": 70.56135334124875,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-06",
+        "kpi": "Detection latency against its PPA leaf, WL-01",
+        "req": "REQ-PERF-004",
+        "workload": "WL-01",
+        "phase": "single",
+        "target": "<= 17",
+        "model": 6.172612028301887,
+        "unit": "ms",
+        "margin_pct": 63.690517480577135,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-07",
+        "kpi": "Lane detection latency against its PPA leaf, WL-04",
+        "req": "REQ-PERF-004",
+        "workload": "WL-04",
+        "phase": "single",
+        "target": "<= 11",
+        "model": 8.454582763337893,
+        "unit": "ms",
+        "margin_pct": 23.140156696928248,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-08",
+        "kpi": "Peak dense INT8 compute",
+        "req": "REQ-PERF-005",
+        "workload": null,
+        "phase": null,
+        "target": ">= 4",
+        "model": 8.192,
+        "unit": "TOPS",
+        "margin_pct": 104.80000000000001,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-10",
+        "kpi": "Worst-case SoC power at 30 frames/s, WL-03",
+        "req": "REQ-PWR-001",
+        "workload": "WL-03",
+        "phase": "single",
+        "target": "<= 2.5",
+        "model": 1.98611011225,
+        "unit": "W",
+        "margin_pct": 20.555595510000003,
+        "verdict": "Pass",
+        "plane": "supply",
+        "reason": null
+      },
+      {
+        "id": "KPI-11",
+        "kpi": "ResNet50-v1.5 frame rate, WL-10",
+        "req": "REQ-PERF-006",
+        "workload": "WL-10",
+        "phase": "single",
+        "target": ">= 60",
+        "model": 216.66963068350228,
+        "unit": "frames/s",
+        "margin_pct": 261.11605113917045,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      }
+    ]
+  }
+}

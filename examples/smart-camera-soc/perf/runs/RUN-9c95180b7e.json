@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "RUN-9c95180b7e",
+  "kind": "workload",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:35:17Z",
+  "inputs": {
+    "perf/model-pilot.toml": "9c462fb5cc4bd4a09613ca8e9c4500f70c3aab314c808ce7183794c29d8664d3"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "rows": [
+      {
+        "workload": "WL-14",
+        "phase": "single",
+        "operator": "3x3 convolution, 8 to 16 channels",
+        "gop": 0.000589824,
+        "mb": 0.007296,
+        "intensity": 80.84210526315789
+      },
+      {
+        "workload": "WL-14",
+        "phase": "single",
+        "operator": "requantisation and ReLU",
+        "gop": 8.192e-06,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-14",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.0005980159999999999,
+        "mb": 0.007296,
+        "intensity": 81.96491228070174
+      }
+    ],
+    "totals": [
+      {
+        "workload": "WL-14",
+        "phase": "single",
+        "gop": 0.0005980159999999999,
+        "mb": 0.007296,
+        "intensity": 81.96491228070174,
+        "tokens": 1
+      }
+    ]
+  }
+}

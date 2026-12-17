@@ -20,18 +20,32 @@ addrmap sram {
     } ECC_STATUS @ 0x0;
 
     reg {
+        name = "ECC_ENABLE";
+        desc = "Corrected-event interrupt and uncorrectable-error report enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } CORRECTED[0:0] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } UNCORRECTABLE[1:1] = 0x1;
+    } ECC_ENABLE @ 0x4;
+
+    reg {
         name = "ECC_ADDR";
-        desc = "Address of the last event";
+        desc = "Word and bank of the last event (16 banks of 7808 words)";
         regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } WORD[16:0] = 0x0;
+        } WORD[12:0] = 0x0;
         field {
             sw = r;
             hw = w;
-        } BANK[19:17] = 0x0;
-    } ECC_ADDR @ 0x4;
+        } BANK[16:13] = 0x0;
+    } ECC_ADDR @ 0x8;
 
     reg {
         name = "ECC_CORR_COUNT";
@@ -42,7 +56,7 @@ addrmap sram {
             onread = rclr;
             hw = w;
         } DATA[31:0] = 0x0;
-    } ECC_CORR_COUNT @ 0x8;
+    } ECC_CORR_COUNT @ 0xc;
 
     reg {
         name = "SCRUB_CTRL";
@@ -56,5 +70,5 @@ addrmap sram {
             sw = rw;
             hw = r;
         } RATE[7:4] = 0x0;
-    } SCRUB_CTRL @ 0xc;
+    } SCRUB_CTRL @ 0x10;
 };

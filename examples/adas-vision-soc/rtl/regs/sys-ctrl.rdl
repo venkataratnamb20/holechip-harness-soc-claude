@@ -37,34 +37,42 @@ addrmap sys_ctrl {
 
     reg {
         name = "MON_STATUS";
-        desc = "Clock and supply monitor events (REQ-SAF-013)";
+        desc = "Loss or out-of-range flags of clk_cnn, clk_sys, clk_cpu, clk_safe, clk_isp, clk_csi, clk_ddr, clk_per, clk_ospi and clk_eth, and the supply monitors (REQ-SAF-013)";
         regwidth = 32;
         field {
             sw = rw;
             onwrite = woclr;
             hw = w;
-        } CLK_CNN[0:0] = 0x0;
+        } CLK_LOSS[9:0] = 0x0;
         field {
             sw = rw;
             onwrite = woclr;
             hw = w;
-        } CLK_CPU[1:1] = 0x0;
+        } VDD_LOW[10:10] = 0x0;
         field {
             sw = rw;
             onwrite = woclr;
             hw = w;
-        } CLK_SYS[2:2] = 0x0;
-        field {
-            sw = rw;
-            onwrite = woclr;
-            hw = w;
-        } VDD_LOW[3:3] = 0x0;
-        field {
-            sw = rw;
-            onwrite = woclr;
-            hw = w;
-        } VDD_HIGH[4:4] = 0x0;
+        } VDD_HIGH[11:11] = 0x0;
     } MON_STATUS @ 0x8;
+
+    reg {
+        name = "MON_ENABLE";
+        desc = "Report enables to the safety island; a clock's flag is masked by hardware while its domain is off";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } CLK_LOSS[9:0] = 0x3ff;
+        field {
+            sw = rw;
+            hw = r;
+        } VDD_LOW[10:10] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } VDD_HIGH[11:11] = 0x1;
+    } MON_ENABLE @ 0xc;
 
     reg {
         name = "RESET_CAUSE";
@@ -90,11 +98,11 @@ addrmap sys_ctrl {
             sw = r;
             hw = w;
         } SOFTWARE[4:4] = 0x0;
-    } RESET_CAUSE @ 0xc;
+    } RESET_CAUSE @ 0x10;
 
     reg {
         name = "SW_RESET";
-        desc = "Software reset requests";
+        desc = "Software reset requests; the island's CNN reset holds rst_cnn_n in D-Safe";
         regwidth = 32;
         field {
             sw = w;
@@ -108,5 +116,58 @@ addrmap sys_ctrl {
             sw = w;
             hw = r;
         } SOC[2:2] = 0x0;
-    } SW_RESET @ 0x10;
+    } SW_RESET @ 0x14;
+
+    reg {
+        name = "PS_IRQ_STATUS";
+        desc = "Power-state change and wake causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } WAKE_CAN[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } WAKE_PIN[2:2] = 0x0;
+    } PS_IRQ_STATUS @ 0x18;
+
+    reg {
+        name = "PS_IRQ_ENABLE";
+        desc = "Interrupt enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } WAKE_CAN[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } WAKE_PIN[2:2] = 0x0;
+    } PS_IRQ_ENABLE @ 0x1c;
+
+    reg {
+        name = "CLK_SWITCH";
+        desc = "clk_safe and clk_per running from clk_ref (D-Standby)";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } SAFE_ON_REF[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } PER_ON_REF[1:1] = 0x0;
+    } CLK_SWITCH @ 0x20;
 };

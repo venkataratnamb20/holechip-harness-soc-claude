@@ -8,14 +8,16 @@ title = "UC Berkeley Gemmini, src/main/scala/gemmini/Configs.scala (commit 27e74
 url = "https://github.com/ucb-bar/gemmini/blob/27e74cd9b676e24a904fd876fd841a81a9c9f429/src/main/scala/gemmini/Configs.scala"
 final_url = "https://github.com/ucb-bar/gemmini/blob/27e74cd9b676e24a904fd876fd841a81a9c9f429/src/main/scala/gemmini/Configs.scala"
 file = "gemmini-configs.scala"
-text = ""
+text = "gemmini-configs.txt"
 sha256 = "1e4f0109d70e5b6092e4556996b9dea02e2351b1a2c5b3d4b8be1d83d7147591"
 bytes = 14521
-pages = 0
+pages = 1
 content_type = ""
-engine = ""
+engine = "text"
 retrieved = "2026-12-16"
-warnings = ["no text: the file is neither a PDF nor a web page"]
+warnings = []
+published = "2026-12-09"
+stage = "S4"
 
 [[source]]
 name = "nvdla-nv-small-spec"
@@ -23,14 +25,16 @@ title = "NVIDIA NVDLA hw, spec/defs/nv_small.spec (branch nv_small, commit 771f2
 url = "https://github.com/nvdla/hw/blob/771f20cc9e69759d7277978eb41e8d47f1547374/spec/defs/nv_small.spec"
 final_url = "https://github.com/nvdla/hw/blob/771f20cc9e69759d7277978eb41e8d47f1547374/spec/defs/nv_small.spec"
 file = "nvdla-nv-small-spec.spec"
-text = ""
+text = "nvdla-nv-small-spec.txt"
 sha256 = "2742d9af707238baac400adbb4b3c8ba6d3ca58c0ce95f54c3f6d7b44e659cac"
 bytes = 1160
-pages = 0
+pages = 1
 content_type = ""
-engine = ""
+engine = "text"
 retrieved = "2026-12-16"
-warnings = ["no text: the file is neither a PDF nor a web page"]
+warnings = []
+published = "2018-06-21"
+stage = "S4"
 
 [[source]]
 name = "vta-config"
@@ -38,14 +42,16 @@ title = "Apache TVM VTA, config/vta_config.json (commit d4a15f6, 2022-01-27)"
 url = "https://github.com/apache/tvm-vta/blob/d4a15f627d5cc9762a82270d1be60a136e6af9c2/config/vta_config.json"
 final_url = "https://github.com/apache/tvm-vta/blob/d4a15f627d5cc9762a82270d1be60a136e6af9c2/config/vta_config.json"
 file = "vta-config.json"
-text = ""
+text = "vta-config.txt"
 sha256 = "8a99d1c4b68dd44cf4551cbdd599801c7079acdb3489bc4459507da3d14dbeb4"
 bytes = 264
-pages = 0
+pages = 1
 content_type = ""
-engine = ""
+engine = "text"
 retrieved = "2026-12-16"
-warnings = ["no text: the file is neither a PDF nor a web page"]
+warnings = []
+published = "2022-01-27"
+stage = "S4"
 
 [[source]]
 name = "coralnpu-overview"
@@ -61,6 +67,8 @@ content_type = ""
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+published = "2026-12-14"
+stage = "S4"
 
 [[source]]
 name = "gemmini-readme"
@@ -76,3 +84,124 @@ content_type = ""
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+published = "2026-12-09"
+stage = "S4"
+
+[[source]]
+name = "vela-ethos-u85"
+title = "Arm ethos-u-vela 5.3.0 (PyPI sdist, 2026-11-30), ethosu/regor/architecture/ethosu85/ethos_u85.cpp: Ethos-U85 accelerator configurations"
+url = "https://files.pythonhosted.org/packages/ac/b8/2d4bde880d87109c86be2dcce9ee5911bf4776ae35dbd7481c209a9a61e7/ethos_u_vela-5.3.0.tar.gz"
+final_url = "https://files.pythonhosted.org/packages/ac/b8/2d4bde880d87109c86be2dcce9ee5911bf4776ae35dbd7481c209a9a61e7/ethos_u_vela-5.3.0.tar.gz"
+file = "vela-ethos-u85.gz"
+text = "vela-ethos-u85.txt"
+sha256 = "04fecf21aba0438b10d429fae93f880a0a5008e3c322565bb0dc6cd6fa66d936"
+bytes = 64782
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2026-11-30"
+stage = "S4"
+
+[[source]]
+name = "ibex-readme"
+title = "lowRISC Ibex, README.md (commit c06c5bd, 2026-10-26): configuration area table"
+url = "https://github.com/lowRISC/ibex/blob/c06c5bde6c73315f37d5523c5a3827380d71a7bf/README.md"
+final_url = "https://github.com/lowRISC/ibex/blob/c06c5bde6c73315f37d5523c5a3827380d71a7bf/README.md"
+file = "ibex-readme.md"
+text = "ibex-readme.txt"
+sha256 = "75b5682c3c1fce84808e4683d97bc67fb669fb9363599252e197ef2ffbe3ffa1"
+bytes = 7053
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2026-10-26"
+stage = "S4"
+
+[[source]]
+name = "llm-awq-readme"
+title = "MIT Han Lab llm-awq (AWQ and TinyChat), README.md (commit d6e797a, 2025-07-17)"
+url = "https://github.com/mit-han-lab/llm-awq/blob/d6e797a42b9ef7778de8ee2352116e0f48a78d61/README.md"
+final_url = "https://github.com/mit-han-lab/llm-awq/blob/d6e797a42b9ef7778de8ee2352116e0f48a78d61/README.md"
+file = "llm-awq-readme.md"
+text = "llm-awq-readme.txt"
+sha256 = "98c1caabd48369d81b527df210b01886d1b103534925374e5bdf6ff3b73b66e0"
+bytes = 18206
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2025-07-17"
+stage = "S4"
+
+[[source]]
+name = "torchvision-resnet"
+title = "PyTorch torchvision, torchvision/models/resnet.py (commit 4252acb, 2026-06-01): ResNet-50 v1.5 bottleneck layout"
+url = "https://github.com/pytorch/vision/blob/4252acbef3d7f37380860b0edb0f44424dcdfc0c/torchvision/models/resnet.py"
+final_url = "https://github.com/pytorch/vision/blob/4252acbef3d7f37380860b0edb0f44424dcdfc0c/torchvision/models/resnet.py"
+file = "torchvision-resnet.py"
+text = "torchvision-resnet.txt"
+sha256 = "9faf2f321fdaf7edbd791aedc6e3610c7edf9c892112cbd75861beae1e9518d1"
+bytes = 38920
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2026-06-01"
+stage = "S4"
+
+[[source]]
+name = "sky130-hd-fa-1"
+title = "SkyWater sky130_fd_sc_hd__fa_1 liberty JSON, tt_025C_1v80 (commit ac7fb61, 2020-11-10)"
+url = "https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1/cells/fa/sky130_fd_sc_hd__fa_1__tt_025C_1v80.lib.json"
+final_url = "https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1/cells/fa/sky130_fd_sc_hd__fa_1__tt_025C_1v80.lib.json"
+file = "sky130-hd-fa-1.json"
+text = "sky130-hd-fa-1.txt"
+sha256 = "5b102dcfe2d0ef808195bd4ea7f7206e99d9180e5637525edc65edc7c19ca988"
+bytes = 94193
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2020-11-10"
+stage = "S4"
+
+[[source]]
+name = "sky130-hd-and2-1"
+title = "SkyWater sky130_fd_sc_hd__and2_1 liberty JSON, tt_025C_1v80 (commit ac7fb61, 2020-11-10)"
+url = "https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1/cells/and2/sky130_fd_sc_hd__and2_1__tt_025C_1v80.lib.json"
+final_url = "https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1/cells/and2/sky130_fd_sc_hd__and2_1__tt_025C_1v80.lib.json"
+file = "sky130-hd-and2-1.json"
+text = "sky130-hd-and2-1.txt"
+sha256 = "1d05a8f751e2fb1030ac056989936f1c4b1e73c4cd7e43060433e64383773e03"
+bytes = 26221
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2020-11-10"
+stage = "S4"
+
+[[source]]
+name = "sky130-hd-mux2-1"
+title = "SkyWater sky130_fd_sc_hd__mux2_1 liberty JSON, tt_025C_1v80 (commit ac7fb61, 2020-11-10)"
+url = "https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1/cells/mux2/sky130_fd_sc_hd__mux2_1__tt_025C_1v80.lib.json"
+final_url = "https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1/cells/mux2/sky130_fd_sc_hd__mux2_1__tt_025C_1v80.lib.json"
+file = "sky130-hd-mux2-1.json"
+text = "sky130-hd-mux2-1.txt"
+sha256 = "452552ffde3b971638d0bed88c9f84e5d81e9e6bd1632e5b216dc375608a6dcf"
+bytes = 46669
+pages = 1
+content_type = ""
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2020-11-10"
+stage = "S4"

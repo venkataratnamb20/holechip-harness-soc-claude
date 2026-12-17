@@ -1,0 +1,1171 @@
+{
+  "schema_version": 1,
+  "id": "RUN-eba433fee0",
+  "kind": "workload",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:35:51Z",
+  "inputs": {
+    "perf/model.toml": "b4fff435510d0b5877debddb26db6d491c6ba99160ae6eb8b5e02efa12eab4eb"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "rows": [
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "QKV projection",
+        "gop": 901.94313216,
+        "mb": 259.2866304,
+        "intensity": 3478.5562632696397
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "attention",
+        "gop": 180.5647872,
+        "mb": 58.720256,
+        "intensity": 3075.0000000000005
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "softmax",
+        "gop": 1.763328,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "output projection",
+        "gop": 541.165879296,
+        "mb": 155.57197824000002,
+        "intensity": 3478.5562632696387
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "FFN",
+        "gop": 4329.327034368,
+        "mb": 1244.5758259200002,
+        "intensity": 3478.5562632696387
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "norm",
+        "gop": 0.717225984,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "activation",
+        "gop": 1.879048192,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "RoPE",
+        "gop": 0.352321536,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "operator": "total",
+        "gop": 5958.500761599999,
+        "mb": 1950.1236224000002,
+        "intensity": 3055.4477127285522
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "QKV projection",
+        "gop": 0.88080384,
+        "mb": 259.2866304,
+        "intensity": 3.3970276008492575
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "attention",
+        "gop": 0.396361728,
+        "mb": 66.117632,
+        "intensity": 5.9947961838681705
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "softmax",
+        "gop": 0.00387072,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "output projection",
+        "gop": 0.528482304,
+        "mb": 155.57197824000002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "FFN",
+        "gop": 4.227858432,
+        "mb": 1244.5758259200002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "norm",
+        "gop": 0.000700416,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "activation",
+        "gop": 0.001835008,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "RoPE",
+        "gop": 0.000344064,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "operator": "total",
+        "gop": 6.8282613759999995,
+        "mb": 1957.5209984000003,
+        "intensity": 3.488218712126791
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "QKV projection",
+        "gop": 901.94313216,
+        "mb": 259.2866304,
+        "intensity": 3478.5562632696397
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "attention",
+        "gop": 180.5647872,
+        "mb": 58.720256,
+        "intensity": 3075.0000000000005
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "softmax",
+        "gop": 1.763328,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "output projection",
+        "gop": 541.165879296,
+        "mb": 155.57197824000002,
+        "intensity": 3478.5562632696387
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "FFN",
+        "gop": 4329.327034368,
+        "mb": 1244.5758259200002,
+        "intensity": 3478.5562632696387
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "norm",
+        "gop": 0.717225984,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "activation",
+        "gop": 1.879048192,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "RoPE",
+        "gop": 0.352321536,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "operator": "total",
+        "gop": 5958.500761599999,
+        "mb": 1950.1236224000002,
+        "intensity": 3055.4477127285522
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "QKV projection",
+        "gop": 0.88080384,
+        "mb": 259.2866304,
+        "intensity": 3.3970276008492575
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "attention",
+        "gop": 0.396361728,
+        "mb": 66.117632,
+        "intensity": 5.9947961838681705
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "softmax",
+        "gop": 0.00387072,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "output projection",
+        "gop": 0.528482304,
+        "mb": 155.57197824000002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "FFN",
+        "gop": 4.227858432,
+        "mb": 1244.5758259200002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "norm",
+        "gop": 0.000700416,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "activation",
+        "gop": 0.001835008,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "RoPE",
+        "gop": 0.000344064,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "operator": "total",
+        "gop": 6.8282613759999995,
+        "mb": 1957.5209984000003,
+        "intensity": 3.488218712126791
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "QKV projection",
+        "gop": 3440.41979904,
+        "mb": 259.2866304,
+        "intensity": 13268.789808917198
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "attention",
+        "gop": 2625.335967744,
+        "mb": 223.985664,
+        "intensity": 11720.999999999998
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "softmax",
+        "gop": 25.63804656,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "output projection",
+        "gop": 2064.251879424,
+        "mb": 155.57197824000002,
+        "intensity": 13268.789808917196
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "FFN",
+        "gop": 16514.015035392,
+        "mb": 1244.5758259200002,
+        "intensity": 13268.789808917196
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "norm",
+        "gop": 2.735824896,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "activation",
+        "gop": 7.167541248,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "RoPE",
+        "gop": 1.343913984,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "operator": "total",
+        "gop": 24681.696013152,
+        "mb": 2115.3890304,
+        "intensity": 11667.686490973683
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "QKV projection",
+        "gop": 0.88080384,
+        "mb": 259.2866304,
+        "intensity": 3.3970276008492575
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "attention",
+        "gop": 1.36593408,
+        "mb": 227.713024,
+        "intensity": 5.998489045580459
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "softmax",
+        "gop": 0.0133392,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "output projection",
+        "gop": 0.528482304,
+        "mb": 155.57197824000002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "FFN",
+        "gop": 4.227858432,
+        "mb": 1244.5758259200002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "norm",
+        "gop": 0.000700416,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "activation",
+        "gop": 0.001835008,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "RoPE",
+        "gop": 0.000344064,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "operator": "total",
+        "gop": 7.807302207999999,
+        "mb": 2119.1163904,
+        "intensity": 3.6842252947353726
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "QKV projection",
+        "gop": 901.94313216,
+        "mb": 259.2866304,
+        "intensity": 3478.5562632696397
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "attention",
+        "gop": 180.5647872,
+        "mb": 58.720256,
+        "intensity": 3075.0000000000005
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "softmax",
+        "gop": 1.763328,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "output projection",
+        "gop": 541.165879296,
+        "mb": 155.57197824000002,
+        "intensity": 3478.5562632696387
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "FFN",
+        "gop": 4329.327034368,
+        "mb": 1244.5758259200002,
+        "intensity": 3478.5562632696387
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "norm",
+        "gop": 0.717225984,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "activation",
+        "gop": 1.879048192,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "RoPE",
+        "gop": 0.352321536,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "operator": "total",
+        "gop": 5958.500761599999,
+        "mb": 1950.1236224000002,
+        "intensity": 3055.4477127285522
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "QKV projection",
+        "gop": 0.88080384,
+        "mb": 259.2866304,
+        "intensity": 3.3970276008492575
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "attention",
+        "gop": 0.396361728,
+        "mb": 66.117632,
+        "intensity": 5.9947961838681705
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "softmax",
+        "gop": 0.00387072,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "output projection",
+        "gop": 0.528482304,
+        "mb": 155.57197824000002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "FFN",
+        "gop": 4.227858432,
+        "mb": 1244.5758259200002,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "norm",
+        "gop": 0.000700416,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "activation",
+        "gop": 0.001835008,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "RoPE",
+        "gop": 0.000344064,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "LM head",
+        "gop": 0.788004864,
+        "mb": 231.96893184,
+        "intensity": 3.3970276008492566
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "operator": "total",
+        "gop": 6.8282613759999995,
+        "mb": 1957.5209984000003,
+        "intensity": 3.488218712126791
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "QKV projection",
+        "gop": 206.158430208,
+        "mb": 63.543705599999996,
+        "intensity": 3244.3564356435645
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "attention",
+        "gop": 68.7865856,
+        "mb": 16.777216,
+        "intensity": 4100.0
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "softmax",
+        "gop": 1.343488,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "output projection",
+        "gop": 137.438953472,
+        "mb": 42.3624704,
+        "intensity": 3244.356435643565
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "FFN",
+        "gop": 1649.267441664,
+        "mb": 508.34964479999996,
+        "intensity": 3244.3564356435645
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "norm",
+        "gop": 0.276824064,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "activation",
+        "gop": 1.073741824,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "RoPE",
+        "gop": 0.12582912,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "LM head",
+        "gop": 0.525336576,
+        "mb": 165.8093568,
+        "intensity": 3.168316831683169
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "operator": "total",
+        "gop": 2064.996630528,
+        "mb": 796.8423935999999,
+        "intensity": 2591.4743581835455
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "QKV projection",
+        "gop": 0.201326592,
+        "mb": 63.543705599999996,
+        "intensity": 3.1683168316831685
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "attention",
+        "gop": 0.150994944,
+        "mb": 18.890752,
+        "intensity": 7.993061578490894
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "softmax",
+        "gop": 0.00294912,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "output projection",
+        "gop": 0.134217728,
+        "mb": 42.3624704,
+        "intensity": 3.168316831683169
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "FFN",
+        "gop": 1.610612736,
+        "mb": 508.34964479999996,
+        "intensity": 3.1683168316831685
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "norm",
+        "gop": 0.000270336,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "activation",
+        "gop": 0.001048576,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "RoPE",
+        "gop": 0.00012288,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "LM head",
+        "gop": 0.525336576,
+        "mb": 165.8093568,
+        "intensity": 3.168316831683169
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "operator": "total",
+        "gop": 2.626879488,
+        "mb": 798.9559296,
+        "intensity": 3.2878903462361886
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "QKV projection",
+        "gop": 206.158430208,
+        "mb": 63.543705599999996,
+        "intensity": 3244.3564356435645
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "attention",
+        "gop": 68.7865856,
+        "mb": 16.777216,
+        "intensity": 4100.0
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "softmax",
+        "gop": 1.343488,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "output projection",
+        "gop": 137.438953472,
+        "mb": 42.3624704,
+        "intensity": 3244.356435643565
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "FFN",
+        "gop": 1649.267441664,
+        "mb": 508.34964479999996,
+        "intensity": 3244.3564356435645
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "norm",
+        "gop": 0.276824064,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "activation",
+        "gop": 1.073741824,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "RoPE",
+        "gop": 0.12582912,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "LM head",
+        "gop": 0.525336576,
+        "mb": 165.8093568,
+        "intensity": 3.168316831683169
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "operator": "total",
+        "gop": 2064.996630528,
+        "mb": 796.8423935999999,
+        "intensity": 2591.4743581835455
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "QKV projection",
+        "gop": 0.201326592,
+        "mb": 63.543705599999996,
+        "intensity": 3.1683168316831685
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "attention",
+        "gop": 0.150994944,
+        "mb": 18.890752,
+        "intensity": 7.993061578490894
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "softmax",
+        "gop": 0.00294912,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "output projection",
+        "gop": 0.134217728,
+        "mb": 42.3624704,
+        "intensity": 3.168316831683169
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "FFN",
+        "gop": 1.610612736,
+        "mb": 508.34964479999996,
+        "intensity": 3.1683168316831685
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "norm",
+        "gop": 0.000270336,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "activation",
+        "gop": 0.001048576,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "RoPE",
+        "gop": 0.00012288,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "LM head",
+        "gop": 0.525336576,
+        "mb": 165.8093568,
+        "intensity": 3.168316831683169
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "operator": "total",
+        "gop": 2.626879488,
+        "mb": 798.9559296,
+        "intensity": 3.2878903462361886
+      },
+      {
+        "workload": "WL-11",
+        "phase": "single",
+        "operator": "YOLO11m frame",
+        "gop": 68.1,
+        "mb": 100.1,
+        "intensity": 680.3196803196804
+      },
+      {
+        "workload": "WL-11",
+        "phase": "single",
+        "operator": "total",
+        "gop": 68.1,
+        "mb": 100.1,
+        "intensity": 680.3196803196804
+      },
+      {
+        "workload": "WL-13",
+        "phase": "single",
+        "operator": "YOLO11s frames, 4 streams",
+        "gop": 86.4,
+        "mb": 169.4,
+        "intensity": 510.0354191263282
+      },
+      {
+        "workload": "WL-13",
+        "phase": "single",
+        "operator": "total",
+        "gop": 86.4,
+        "mb": 169.4,
+        "intensity": 510.0354191263282
+      },
+      {
+        "workload": "WL-14",
+        "phase": "single",
+        "operator": "ResNet50-v1.5 image",
+        "gop": 8.2,
+        "mb": 25.6,
+        "intensity": 320.3125
+      },
+      {
+        "workload": "WL-14",
+        "phase": "single",
+        "operator": "total",
+        "gop": 8.2,
+        "mb": 25.6,
+        "intensity": 320.3125
+      },
+      {
+        "workload": "WL-16",
+        "phase": "single",
+        "operator": "YOLO11m frame",
+        "gop": 68.1,
+        "mb": 100.1,
+        "intensity": 680.3196803196804
+      },
+      {
+        "workload": "WL-16",
+        "phase": "single",
+        "operator": "total",
+        "gop": 68.1,
+        "mb": 100.1,
+        "intensity": 680.3196803196804
+      }
+    ],
+    "totals": [
+      {
+        "workload": "WL-01",
+        "phase": "prefill",
+        "gop": 5958.500761599999,
+        "mb": 1950.1236224000002,
+        "intensity": 3055.4477127285522,
+        "tokens": 1024
+      },
+      {
+        "workload": "WL-01",
+        "phase": "decode",
+        "gop": 6.8282613759999995,
+        "mb": 1957.5209984000003,
+        "intensity": 3.488218712126791,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-02",
+        "phase": "prefill",
+        "gop": 5958.500761599999,
+        "mb": 1950.1236224000002,
+        "intensity": 3055.4477127285522,
+        "tokens": 1024
+      },
+      {
+        "workload": "WL-02",
+        "phase": "decode",
+        "gop": 6.8282613759999995,
+        "mb": 1957.5209984000003,
+        "intensity": 3.488218712126791,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-08",
+        "phase": "prefill",
+        "gop": 24681.696013152,
+        "mb": 2115.3890304,
+        "intensity": 11667.686490973683,
+        "tokens": 3906
+      },
+      {
+        "workload": "WL-08",
+        "phase": "decode",
+        "gop": 7.807302207999999,
+        "mb": 2119.1163904,
+        "intensity": 3.6842252947353726,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-10",
+        "phase": "prefill",
+        "gop": 5958.500761599999,
+        "mb": 1950.1236224000002,
+        "intensity": 3055.4477127285522,
+        "tokens": 1024
+      },
+      {
+        "workload": "WL-10",
+        "phase": "decode",
+        "gop": 6.8282613759999995,
+        "mb": 1957.5209984000003,
+        "intensity": 3.488218712126791,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-04",
+        "phase": "prefill",
+        "gop": 2064.996630528,
+        "mb": 796.8423935999999,
+        "intensity": 2591.4743581835455,
+        "tokens": 1024
+      },
+      {
+        "workload": "WL-04",
+        "phase": "decode",
+        "gop": 2.626879488,
+        "mb": 798.9559296,
+        "intensity": 3.2878903462361886,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-05",
+        "phase": "prefill",
+        "gop": 2064.996630528,
+        "mb": 796.8423935999999,
+        "intensity": 2591.4743581835455,
+        "tokens": 1024
+      },
+      {
+        "workload": "WL-05",
+        "phase": "decode",
+        "gop": 2.626879488,
+        "mb": 798.9559296,
+        "intensity": 3.2878903462361886,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-11",
+        "phase": "single",
+        "gop": 68.1,
+        "mb": 100.1,
+        "intensity": 680.3196803196804,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-13",
+        "phase": "single",
+        "gop": 86.4,
+        "mb": 169.4,
+        "intensity": 510.0354191263282,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-14",
+        "phase": "single",
+        "gop": 8.2,
+        "mb": 25.6,
+        "intensity": 320.3125,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-16",
+        "phase": "single",
+        "gop": 68.1,
+        "mb": 100.1,
+        "intensity": 680.3196803196804,
+        "tokens": 1
+      }
+    ]
+  }
+}

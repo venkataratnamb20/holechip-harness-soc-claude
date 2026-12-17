@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "id": "RUN-1f1006e717",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:48:41Z",
+  "inputs": {
+    "perf/pilot/model.toml": "9ad4c1d6ab13ff4c3bca7f8e010fa859e2640ceb398fa2589aeafdfb9f797f0c",
+    "perf/pilot/arch.toml": "f8b73f82527b64c8ffd70b8374681e2fc779b3c0cc6d74b95cf142d7c7d7d106"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "utilization": 0.5,
+    "points": [
+      {
+        "id": "DP-51",
+        "dataflow": "weight-stationary",
+        "macs": 16,
+        "clock_mhz": 50.0,
+        "sram_kb": 0.0,
+        "dram_gbps": 0.05,
+        "precision": "INT8",
+        "ops_per_mac": 2.0,
+        "utilization": 0.5,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 0.0016,
+        "area_mm2": 0.0743783,
+        "power_w": 0.006475931213066862,
+        "feasible": true,
+        "objective": 0.15061,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 16,
+            "clock_mhz": 50.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.5,
+            "peak_tops": 0.0016,
+            "area_mm2": 0.044,
+            "runs": []
+          }
+        ]
+      }
+    ],
+    "roofline": [
+      {
+        "point": "DP-51",
+        "workload": "WL-13",
+        "phase": "prefill",
+        "peak_gops": 1.6,
+        "dram_gbps": 0.05,
+        "intensity": 33.61830357142857,
+        "attainable_gops": 0.8,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.15061,
+          "power_w": 0.006475931213066862,
+          "tops_per_w": 0.12353435724977957,
+          "utilization": 0.5,
+          "ttft_ms": 0.15061,
+          "prefill_tokens_per_s": 106234.645773853,
+          "energy_mj_per_token": 6.0958750000000007e-05
+        },
+        "effective_gops": 0.8,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 2.4576e-05,
+            "mb": 0.000768,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.030719999999999997,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.704e-06,
+            "mb": 0.000512,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.010879999999999999,
+            "bound": "compute"
+          },
+          {
+            "operator": "softmax",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 6.8e-07,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.00085,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.192e-06,
+            "mb": 0.000256,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.01024,
+            "bound": "compute"
+          },
+          {
+            "operator": "FFN",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 6.5536e-05,
+            "mb": 0.002048,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.08192,
+            "bound": "compute"
+          },
+          {
+            "operator": "norm",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 3.072e-06,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.0038399999999999997,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.192e-06,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.01024,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.536e-06,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.0019199999999999998,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-51",
+        "workload": "WL-13",
+        "phase": "decode",
+        "peak_gops": 1.6,
+        "dram_gbps": 0.05,
+        "intensity": 2.2244565217391306,
+        "attainable_gops": 0.11122282608695654,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.0747125,
+          "power_w": 0.005690547097205956,
+          "tops_per_w": 0.01925415436723078,
+          "utilization": 0.06847917015225027,
+          "tpot_ms": 0.0747125,
+          "decode_tokens_per_s": 13384.641124309854,
+          "energy_mj_per_token": 0.000425155
+        },
+        "effective_gops": 0.10956667224360048,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.536e-06,
+            "mb": 0.000768,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.015360000000000002,
+            "bound": "memory"
+          },
+          {
+            "operator": "attention",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.152e-06,
+            "mb": 0.000608,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.01216,
+            "bound": "memory"
+          },
+          {
+            "operator": "softmax",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 9e-08,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.0001125,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 5.12e-07,
+            "mb": 0.000256,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.00512,
+            "bound": "memory"
+          },
+          {
+            "operator": "FFN",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 4.096e-06,
+            "mb": 0.002048,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.04096,
+            "bound": "memory"
+          },
+          {
+            "operator": "norm",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.92e-07,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.00023999999999999998,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 5.12e-07,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.00064,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 9.6e-08,
+            "mb": 0.0,
+            "peak_gops": 1.6,
+            "utilization": 0.5,
+            "time_ms": 0.00011999999999999999,
+            "bound": "compute"
+          }
+        ]
+      }
+    ],
+    "objective": {
+      "metric": "ttft_ms",
+      "workload": "WL-13",
+      "phase": "prefill",
+      "goal": "min",
+      "constraints": [
+        {
+          "metric": "area_mm2",
+          "op": "<=",
+          "value": 0.086573,
+          "workload": null,
+          "phase": null
+        }
+      ]
+    },
+    "best": "DP-51"
+  }
+}

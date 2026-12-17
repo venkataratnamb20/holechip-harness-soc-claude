@@ -5,7 +5,17 @@
 op = "GEMM"
 function = "npu_golden.gemm.gemm_i8"
 file = "model/vectors/gemm_i8.jsonl"
-sha256 = "75cb7b1f4e5ae3b0b12d576bd782c0008c6874f988b0a659fd1b6e17b68a56f8"
+sha256 = "290445d9cac84bfd8a59086eaf3e4aa5e173ad07281e3b20c7e760ebee9cf390"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "GEMM UINT16 x INT8"
+function = "npu_golden.gemm.gemm_u16i8"
+file = "model/vectors/gemm_u16i8.jsonl"
+sha256 = "5b6fb7c46ddc9f0d45292495425e8ae8af3bfee73dd1877f0e53bea323f07fa9"
 count = 64
 max_error = 0.0
 bound = 0.0
@@ -15,21 +25,34 @@ metric = "abs"
 op = "conv2d"
 function = "npu_golden.conv.conv2d_i8"
 file = "model/vectors/conv2d_i8.jsonl"
-sha256 = "235ea6695be4585b2f148a16c9a4814ef4580a3365f2abbb4924486690096301"
+sha256 = "e81dcb9d0d0ba2cc66b8dc3d941db21d78160f807a43a7a759b18c2e5a509253"
 count = 64
 max_error = 0.0
 bound = 0.0
 metric = "abs"
+reduction = 4608
+
+[[vector]]
+op = "conv2d UINT8 image"
+function = "npu_golden.conv.conv2d_u8i8"
+file = "model/vectors/conv2d_u8i8.jsonl"
+sha256 = "847d5109cde0f77119bcb4b9f50a5ee13232a76269826c7468e42b88cc7a1903"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+reduction = 36
 
 [[vector]]
 op = "conv2d INT16"
 function = "npu_golden.conv.conv2d_a16w8"
 file = "model/vectors/conv2d_a16w8.jsonl"
-sha256 = "c3ddc8386632e75f7be753f6068fa586f3fa4f944543fbc864d30daf4da736de"
+sha256 = "f5b7d0b78676e3eba0dca31423702075af65afde3661464bbaad1f58b918ee7e"
 count = 64
 max_error = 0.0
 bound = 0.0
 metric = "abs"
+reduction = 2304
 
 [[vector]]
 op = "depthwise conv2d"
@@ -40,6 +63,7 @@ count = 64
 max_error = 0.0
 bound = 0.0
 metric = "abs"
+reduction = 9
 
 [[vector]]
 op = "requantize"
@@ -60,6 +84,7 @@ count = 64
 max_error = 0.49994208415
 bound = 0.51
 metric = "lsb"
+reduction = 72
 
 [[vector]]
 op = "max pool"
@@ -75,11 +100,25 @@ metric = "abs"
 op = "softmax"
 function = "npu_golden.softmax.softmax_i8"
 file = "model/vectors/softmax_i8.jsonl"
-sha256 = "769a7a6e80d51ee56fc517bba985d959a7b19a7be73dd48b2444fcc96ff06615"
+sha256 = "7975362c4fa72c83ac1be0497c43aeb95e666089ded58dc4e4968db5cce72be2"
 count = 64
 max_error = 0.00390625
 bound = 0.0045
 metric = "abs"
+sum_error = 0.0234375
+sum_tolerance = 0.251953125
+
+[[vector]]
+op = "softmax (long rows)"
+function = "npu_golden.softmax.softmax_i8_u16"
+file = "model/vectors/softmax_i8_u16.jsonl"
+sha256 = "82e4ad8299ef0452a19e55c8876a9b058738ed546b8f077b2ed0ccc6a954b4cc"
+count = 64
+max_error = 1.5253186e-05
+bound = 1.75e-05
+metric = "abs"
+sum_error = 0.0009765625
+sum_tolerance = 0.003067016602
 
 [[vector]]
 op = "SiLU"
@@ -108,5 +147,55 @@ file = "model/vectors/sigmoid_i8.jsonl"
 sha256 = "22c043e9243112bbb20c6477dd15480830348dfcb17c1fbebd5590f82ff11f1f"
 count = 64
 max_error = 0.498540339302
+bound = 0.51
+metric = "lsb"
+
+[[vector]]
+op = "element-wise add"
+function = "npu_golden.eltwise.add_i8"
+file = "model/vectors/eltwise_add_i8.jsonl"
+sha256 = "f2ff310ab28e741626573a49b4600841b802b7db1ecc404e423764e7362629fa"
+count = 64
+max_error = 0.499936856047
+bound = 0.51
+metric = "lsb"
+
+[[vector]]
+op = "element-wise multiply"
+function = "npu_golden.eltwise.mul_i8"
+file = "model/vectors/eltwise_mul_i8.jsonl"
+sha256 = "de07901cbed9773f1076a7adecc415efe47692645738dbc87a9101b7a9d0181d"
+count = 64
+max_error = 0.498859229665
+bound = 0.51
+metric = "lsb"
+
+[[vector]]
+op = "upsample"
+function = "npu_golden.eltwise.upsample2x_i8"
+file = "model/vectors/upsample2x_i8.jsonl"
+sha256 = "b4e1bac2a7dfca31cf561bb80ec4f2d063409f7132e8decba98eb6e643416037"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "concat"
+function = "npu_golden.eltwise.concat_i8"
+file = "model/vectors/concat_i8.jsonl"
+sha256 = "094e836919098de2f1318fec54571bc1d056ecb54c7f33c7d4b0f38acc4ed1dc"
+count = 64
+max_error = 0.499539390328
+bound = 0.51
+metric = "lsb"
+
+[[vector]]
+op = "global average pool"
+function = "npu_golden.eltwise.global_avgpool_i8"
+file = "model/vectors/global_avgpool_i8.jsonl"
+sha256 = "2833cca56cb19fa80bae6e3ead856eff20acf000b005811ff85cf745d49d4fc1"
+count = 64
+max_error = 0.499425104552
 bound = 0.51
 metric = "lsb"

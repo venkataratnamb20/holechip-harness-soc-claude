@@ -19,7 +19,7 @@ addrmap venc {
 
     reg {
         name = "CTRL";
-        desc = "Codec select (H.265, H.264), JPEG snapshot, rate-control mode";
+        desc = "Main-stream codec (H.265, H.264), JPEG snapshot start, rate-control mode, sub-stream enable and codec";
         regwidth = 32;
         field {
             sw = rw;
@@ -32,11 +32,19 @@ addrmap venc {
         field {
             sw = rw;
             hw = r;
-        } JPEG[3:3] = 0x0;
+        } JPEG_GO[3:3] = 0x0;
         field {
             sw = rw;
             hw = r;
         } VBR[4:4] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } SUB_EN[5:5] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } SUB_CODEC[7:6] = 0x0;
     } CTRL @ 0x4;
 
     reg {
@@ -77,6 +85,16 @@ addrmap venc {
             onwrite = woclr;
             hw = w;
         } BUF_FULL[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } SUB_DONE[2:2] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } JPEG_DONE[3:3] = 0x0;
     } IRQ_STATUS @ 0x10;
 
     reg {
@@ -91,25 +109,153 @@ addrmap venc {
             sw = rw;
             hw = r;
         } BUF_FULL[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } SUB_DONE[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } JPEG_DONE[3:3] = 0x0;
     } IRQ_ENABLE @ 0x14;
 
     reg {
         name = "SRC_ADDR";
-        desc = "Source frame";
-        regwidth = 64;
+        desc = "Main-stream source frame";
+        regwidth = 32;
         field {
             sw = rw;
             hw = r;
-        } ADDR[39:0] = 0x0;
+        } ADDR[31:0] = 0x0;
     } SRC_ADDR @ 0x18;
 
     reg {
-        name = "BS_ADDR";
-        desc = "Bitstream buffer";
-        regwidth = 64;
+        name = "REF_ADDR";
+        desc = "Main-stream reference frame (read)";
+        regwidth = 32;
         field {
             sw = rw;
             hw = r;
-        } ADDR[39:0] = 0x0;
-    } BS_ADDR @ 0x20;
+        } ADDR[31:0] = 0x0;
+    } REF_ADDR @ 0x1c;
+
+    reg {
+        name = "RECON_ADDR";
+        desc = "Main-stream reconstructed frame (written, the next frame's reference)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } RECON_ADDR @ 0x20;
+
+    reg {
+        name = "BS_ADDR";
+        desc = "Main-stream bitstream buffer";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } BS_ADDR @ 0x24;
+
+    reg {
+        name = "BS_SIZE";
+        desc = "Main-stream bitstream buffer size";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } BYTES[23:0] = 0x0;
+    } BS_SIZE @ 0x28;
+
+    reg {
+        name = "BS_LEVEL";
+        desc = "Bytes of the last encoded main-stream frame";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } BYTES[23:0] = 0x0;
+    } BS_LEVEL @ 0x2c;
+
+    reg {
+        name = "SUB_BITRATE";
+        desc = "Sub-stream bitrate, set by the driver";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } KBPS[15:0] = 0x0;
+    } SUB_BITRATE @ 0x30;
+
+    reg {
+        name = "SUB_SRC_ADDR";
+        desc = "Sub-stream source frame (the ISP's sub-stream output)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } SUB_SRC_ADDR @ 0x34;
+
+    reg {
+        name = "SUB_REF_ADDR";
+        desc = "Sub-stream reference frame";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } SUB_REF_ADDR @ 0x38;
+
+    reg {
+        name = "SUB_RECON_ADDR";
+        desc = "Sub-stream reconstructed frame";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } SUB_RECON_ADDR @ 0x3c;
+
+    reg {
+        name = "SUB_BS_ADDR";
+        desc = "Sub-stream bitstream buffer";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } SUB_BS_ADDR @ 0x40;
+
+    reg {
+        name = "JPEG_SRC_ADDR";
+        desc = "Snapshot source frame";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } JPEG_SRC_ADDR @ 0x44;
+
+    reg {
+        name = "JPEG_BS_ADDR";
+        desc = "Snapshot output buffer";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } JPEG_BS_ADDR @ 0x48;
+
+    reg {
+        name = "JPEG_QUALITY";
+        desc = "JPEG quality factor, set by the driver";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } QUALITY[6:0] = 0x0;
+    } JPEG_QUALITY @ 0x4c;
 };

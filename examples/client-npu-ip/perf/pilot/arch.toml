@@ -1,19 +1,22 @@
 # perf/pilot/arch.toml — the pilot tile on Sky130 (Phase 2 contract §5.3).
 #
-# Technology constants come from the frozen PPA budget's pilot trees and
-# ADR-0001 (tags in docs/architecture-and-plan/architecture/design-space.md,
+# Technology constants come from the frozen PPA budget's pilot trees, ADR-0001
+# and ADR-0007 (tags in docs/architecture-and-plan/architecture/design-space.md,
 # section 5): processing element 2,750 µm² with its accumulator; no SRAM
 # (operands stream through the 8-bit IO); fixed area = skew registers 3,844 +
 # requantisation 7,000 + reduced non-GEMM unit 13,100 + control and IO 12,400
-# = 36,344 µm²; MAC array 3.0 mW at 1.6 GOPS; the other pilot power leaves
-# 4.5 mW as static power.
+# = 36,344 µm², less 5,965.7 µm² because the non-GEMM unit now uses the
+# requantiser's 16 x 16 multiplier (ADR-0007: 256 AND2 x 6.256 + 240 FA x
+# 20.0192 = 6,406.1 µm² removed, 32 MUX2 x 11.2608 + 4 flip-flops x 20.0192 =
+# 440.4 µm² added) = 30,378.3 µm²; MAC array 3.0 mW at 1.6 GOPS; the other
+# pilot power leaves 4.5 mW as static power.
 
 [tech]
 node = "sky130"
-source = "[S5], [S6], [A8]"
+source = "[S5], [S6], [S7], [A8], [A15]"
 area_per_mac_um2 = 2750.0
 area_per_kb_sram_um2 = 0.0
-area_fixed_mm2 = 0.036344
+area_fixed_mm2 = 0.0303783
 energy_per_op_pj = 1.875
 energy_per_byte_dram_pj = 20.0
 static_power_mw = 4.5
@@ -30,10 +33,10 @@ op = "<="
 value = 0.086573
 
 [[point]]
-id = "DP-51"                      # CAND-01's 4x4 slice (ADR-0001 option A)
+id = "DP-51"                      # CAND-01's 4x4 slice (ADR-0001 option A, ADR-0007)
 dataflow = "weight-stationary"
 macs = 16
 clock_mhz = 50
 sram_kb = 0
 dram_gbps = 0.05                  # the 8-bit operand stream at 50 MHz
-precision = "INT8, W4A8"
+precision = "INT8"

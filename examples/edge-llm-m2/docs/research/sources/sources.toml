@@ -166,3 +166,84 @@ content_type = "text/plain; charset=utf-8"
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+
+[[source]]
+name = "bitnet-readme"
+title = "Microsoft, bitnet.cpp README"
+url = "https://raw.githubusercontent.com/microsoft/BitNet/main/README.md"
+final_url = "https://raw.githubusercontent.com/microsoft/BitNet/main/README.md"
+file = "bitnet-readme.md"
+text = "bitnet-readme.txt"
+sha256 = "f4e045fd07ed789ea28095c3f87ef0453d0c31218fb033b74543dff0f16910b0"
+bytes = 20666
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "kivi-readme"
+title = "KIVI: tuning-free asymmetric 2bit quantization for KV cache, README"
+url = "https://raw.githubusercontent.com/jy-yuan/KIVI/main/README.md"
+final_url = "https://raw.githubusercontent.com/jy-yuan/KIVI/main/README.md"
+file = "kivi-readme.md"
+text = "kivi-readme.txt"
+sha256 = "baa1095e6edf8263bbf20507f0d1ce444c3cb57d97d5f5677c2ac19c3b934bbf"
+bytes = 5931
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "tmac-readme"
+title = "Microsoft, T-MAC README"
+url = "https://raw.githubusercontent.com/microsoft/T-MAC/main/README.md"
+final_url = "https://raw.githubusercontent.com/microsoft/T-MAC/main/README.md"
+file = "tmac-readme.md"
+text = "tmac-readme.txt"
+sha256 = "ae3d63264c0a8a4fe87195db5c61780bad3b6ff85b262c6d3d0aed7007185ffb"
+bytes = 21903
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "medusa-readme"
+title = "Medusa: simple LLM inference acceleration framework with multiple decoding heads, README"
+url = "https://raw.githubusercontent.com/FasterDecoding/Medusa/main/README.md"
+final_url = "https://raw.githubusercontent.com/FasterDecoding/Medusa/main/README.md"
+file = "medusa-readme.md"
+text = "medusa-readme.txt"
+sha256 = "bdde36fe5eef987357fe60e7277c57267be40cc594c6750fe3db7cca7735e825"
+bytes = 14001
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"
+
+[[source]]
+name = "tt-template-project-v"
+title = "Tiny Tapeout ttsky-verilog-template src/project.v (module ports)"
+url = "https://raw.githubusercontent.com/TinyTapeout/ttsky-verilog-template/main/src/project.v"
+final_url = "https://raw.githubusercontent.com/TinyTapeout/ttsky-verilog-template/main/src/project.v"
+file = "tt-template-project-v.v"
+text = "tt-template-project-v.txt"
+sha256 = "743b565c95299d3f7a7a36fbecf62573b495f52b96118d4db2e0656a24c35ef8"
+bytes = 912
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+published = "2024"
+stage = "S4"

@@ -1,9 +1,11 @@
 # perf/pilot/kpis.toml — pilot-scope KPIs at the pilot design point (Phase 2 contract §5.4).
 #
 # Targets are copied from the [Pilot] rows of the SRS. DP-51 is the `Pilot` row
-# of design-space.md, so the KPI table of performance-model.md carries the rows
-# of this run that hold the G3 margin. REQ-PERF-012 fixes exactly 16 MACs at the
-# 50 MHz template clock, an exact target (`=`, met within 0.5 %, margin 0).
+# of design-space.md, and every row of this run is a row of the KPI table of
+# performance-model.md (none may be left out). REQ-PERF-012 fixes exactly 16
+# MACs at the 50 MHz template clock (SPEC-505, SPEC-508), an exact target
+# (`=`, met within 0.5 %, margin 0). REQ-PWR-006 is written at the pilot's
+# 1.8 V core supply, which the dev kit feeds directly: plane "core".
 
 point = "DP-51"
 
@@ -25,13 +27,14 @@ unit = "mm2"
 
 [[kpi]]
 id = "KPI-53"
-name = "Pilot power on the WL-13 prompt"
+name = "Pilot power on the WL-13 prompt at the 1.8 V core supply"
 req = "REQ-PWR-006"
 workload = "WL-13"
 phase = "prefill"
 metric = "power_w"
 target = "<= 0.01"
 unit = "W"
+plane = "core"
 
 [[kpi]]
 id = "KPI-54"

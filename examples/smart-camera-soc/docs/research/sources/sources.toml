@@ -76,3 +76,19 @@ content_type = "text/plain; charset=utf-8"
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+
+[[source]]
+name = "ti-edgeai-tidl-tools-readme"
+title = "Texas Instruments, edgeai-tidl-tools repository README (TIDL on C7x DSP and MMA)"
+url = "https://raw.githubusercontent.com/TexasInstruments/edgeai-tidl-tools/master/README.md"
+final_url = "https://raw.githubusercontent.com/TexasInstruments/edgeai-tidl-tools/master/README.md"
+file = "ti-edgeai-tidl-tools-readme.md"
+text = "ti-edgeai-tidl-tools-readme.txt"
+sha256 = "e328f86b5c9c4cdb863c82ebf873438b17d8cbefe7ec9f926cfb3f3bada30b03"
+bytes = 27464
+pages = 1
+content_type = "text/plain; charset=utf-8"
+engine = "text"
+retrieved = "2026-12-17"
+warnings = []
+stage = "S4"

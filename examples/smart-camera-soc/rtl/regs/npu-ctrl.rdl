@@ -5,12 +5,12 @@ addrmap npu_ctrl {
 
     reg {
         name = "VERSION";
-        desc = "Descriptor-format version 1.0 and vector-unit microcode version; the runtime checks it before loading a model";
+        desc = "Descriptor-format version 2.0 and the loaded vector-unit microcode version; the runtime checks it before loading a model and HDR descriptors are checked against it";
         regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } FMT_MAJOR[31:24] = 0x1;
+        } FMT_MAJOR[31:24] = 0x2;
         field {
             sw = r;
             hw = w;
@@ -76,6 +76,11 @@ addrmap npu_ctrl {
             onwrite = woclr;
             hw = w;
         } VERSION_MISMATCH[2:2] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } BUS_ERROR[3:3] = 0x0;
     } IRQ_STATUS @ 0xc;
 
     reg {
@@ -94,16 +99,20 @@ addrmap npu_ctrl {
             sw = rw;
             hw = r;
         } VERSION_MISMATCH[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } BUS_ERROR[3:3] = 0x0;
     } IRQ_ENABLE @ 0x10;
 
     reg {
         name = "JOB_ADDR";
-        desc = "DRAM address of the job's first descriptor";
-        regwidth = 64;
+        desc = "DRAM address of the job's first descriptor, 32 bits like the NPU's AXI port";
+        regwidth = 32;
         field {
             sw = rw;
             hw = r;
-        } ADDR[39:0] = 0x0;
+        } ADDR[31:0] = 0x0;
     } JOB_ADDR @ 0x18;
 
     reg {
@@ -114,7 +123,7 @@ addrmap npu_ctrl {
             sw = rw;
             hw = r;
         } DESCRIPTORS[19:0] = 0x0;
-    } JOB_LEN @ 0x20;
+    } JOB_LEN @ 0x1c;
 
     reg {
         name = "DOORBELL";
@@ -124,7 +133,7 @@ addrmap npu_ctrl {
             sw = w;
             hw = r;
         } GO[0:0] = 0x0;
-    } DOORBELL @ 0x24;
+    } DOORBELL @ 0x20;
 
     reg {
         name = "JOB_ID";
@@ -134,7 +143,7 @@ addrmap npu_ctrl {
             sw = r;
             hw = w;
         } ID[15:0] = 0x0;
-    } JOB_ID @ 0x28;
+    } JOB_ID @ 0x24;
 
     reg {
         name = "ERR_INFO";
@@ -148,7 +157,17 @@ addrmap npu_ctrl {
             sw = r;
             hw = w;
         } DESC_INDEX[27:8] = 0x0;
-    } ERR_INFO @ 0x2c;
+    } ERR_INFO @ 0x28;
+
+    reg {
+        name = "ERR_ADDR";
+        desc = "Address of the AXI transfer that returned an error";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } ADDR[31:0] = 0x0;
+    } ERR_ADDR @ 0x2c;
 
     reg {
         name = "PERF_CYCLES";

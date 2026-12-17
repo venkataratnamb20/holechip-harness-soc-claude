@@ -1,10 +1,18 @@
-"""Integer matrix products: INT8 x INT8 with checked INT32 accumulators.
+"""Integer matrix products with checked accumulators.
 
 The accumulator width is checked before any arithmetic: a dot product of
 length ``K`` of ``a_bits`` x ``b_bits`` signed values needs
-:func:`required_acc_bits` bits, and a product that could overflow the
-accumulator is refused instead of wrapping. SCS-1 has no INT4 weights
-(ADR-0004); the C2PSA attention products of YOLO11 use :func:`gemm_i8`.
+:func:`required_acc_bits` bits (:func:`required_acc_bits_mixed` when the left
+operand is unsigned), and a product that could overflow the accumulator is
+refused instead of wrapping. SCS-1 has no INT4 weights (ADR-0004).
+
+* :func:`gemm_i8`: INT8 x INT8 into INT32 (C2PSA query-key products, the
+  ResNet50 classifier, every pointwise layer seen as a matrix product).
+* :func:`gemm_u16i8`: UINT16 probabilities x INT8 values (C2PSA
+  attention-value product over 400 tokens). The array runs it as two UINT8
+  passes, the high and the low byte of each probability (:func:`u16_passes`),
+  each into INT32; the post-processing unit combines ``(high << 8) + low`` in
+  its 40-bit register. The result is the exact product.
 """
 
 from __future__ import annotations
@@ -37,12 +45,35 @@ def required_acc_bits(k: int, a_bits: int = 8, b_bits: int = 8) -> int:
     return worst.bit_length() + 1
 
 
-def _check_values(values: Sequence[int], bits: int, name: str) -> None:
-    """Raise ValueError when a value does not fit a signed format."""
-    low, high = int_range(bits)
+def required_acc_bits_mixed(k: int, a_bits: int, b_bits: int, a_signed: bool = True) -> int:
+    """Return the signed accumulator width for a dot product with a possibly unsigned left operand.
+
+    Args:
+        k: Dot-product length.
+        a_bits: Width of the left operand (activations, image pixels, probabilities).
+        b_bits: Width of the signed right operand (weights, values).
+        a_signed: Whether the left operand is signed.
+
+    Returns:
+        The smallest signed width holding ``k`` products of the largest
+        magnitudes: ``(k * |a|max * |b|max).bit_length() + 1``.
+
+    Raises:
+        ValueError: When ``k`` is less than 1.
+    """
+    if k < 1:
+        raise ValueError("k must be >= 1")
+    a_max = (1 << (a_bits - 1)) if a_signed else (1 << a_bits) - 1
+    return (k * a_max * (1 << (b_bits - 1))).bit_length() + 1
+
+
+def _check_values(values: Sequence[int], bits: int, name: str, signed: bool = True) -> None:
+    """Raise ValueError when a value does not fit an integer format."""
+    low, high = int_range(bits, signed)
     bad = next((v for v in values if not low <= v <= high), None)
     if bad is not None:
-        raise ValueError(f"{name} holds {bad}, outside INT{bits} ({low}..{high})")
+        kind = "INT" if signed else "UINT"
+        raise ValueError(f"{name} holds {bad}, outside {kind}{bits} ({low}..{high})")
 
 
 def _check_matrix(matrix: Matrix, name: str) -> int:
@@ -99,3 +130,62 @@ def gemm_ref(a: Matrix, b: Matrix) -> list[list[float]]:
     return [
         [sum(float(x) * w for x, w in zip(row, col, strict=True)) for col in columns] for row in a
     ]
+
+
+def u16_passes(p: Matrix, v: Matrix) -> tuple[list[list[int]], list[list[int]]]:
+    """Return the two UINT8 passes of a UINT16 x INT8 product.
+
+    Args:
+        p: ``M x K`` UINT16 matrix (probabilities in units of 1/65536).
+        v: ``K x N`` INT8 matrix.
+
+    Returns:
+        ``(high, low)``: the products of the high bytes and of the low bytes
+        of ``p`` with ``v``, each exact and within INT32 for ``K <= 2**15``.
+
+    Raises:
+        ValueError: For malformed matrices or values outside their formats.
+        OverflowError: When a pass does not fit INT32.
+    """
+    k = _check_matrix(p, "p")
+    n = _check_matrix(v, "v")
+    if len(v) != k:
+        raise ValueError(f"inner dimensions differ: {k} != {len(v)}")
+    _check_values([x for row in p for x in row], 16, "p", signed=False)
+    _check_values([x for row in v for x in row], 8, "v")
+    needed = required_acc_bits_mixed(k, 8, 8, a_signed=False)
+    if needed > 32:
+        raise OverflowError(f"K = {k} needs {needed} bits per UINT8 pass; the array has 32")
+    columns = [[row[j] for row in v] for j in range(n)]
+
+    def product(rows: list[list[int]]) -> list[list[int]]:
+        return [[sum(x * w for x, w in zip(row, col, strict=True)) for col in columns] for row in rows]
+
+    high = product([[x >> 8 for x in row] for row in p])
+    low = product([[x & 0xFF for x in row] for row in p])
+    return high, low
+
+
+def gemm_u16i8(p: Matrix, v: Matrix, acc_bits: int = 40) -> list[list[int]]:
+    """Multiply UINT16 probabilities by INT8 values (attention-value product).
+
+    Args:
+        p: ``M x K`` UINT16 probabilities.
+        v: ``K x N`` INT8 values.
+        acc_bits: Width of the combining register (40 bits in the
+            post-processing unit).
+
+    Returns:
+        The exact ``M x N`` product ``(high << 8) + low`` of :func:`u16_passes`.
+
+    Raises:
+        ValueError: For malformed matrices or values outside their formats.
+        OverflowError: When a pass exceeds INT32 or the combination exceeds
+            ``acc_bits``.
+    """
+    k = _check_matrix(p, "p")
+    needed = required_acc_bits_mixed(k, 16, 8, a_signed=False)
+    if needed > acc_bits:
+        raise OverflowError(f"K = {k} needs {needed} bits; the combining register has {acc_bits}")
+    high, low = u16_passes(p, v)
+    return [[(h << 8) + lo for h, lo in zip(hr, lr, strict=True)] for hr, lr in zip(high, low, strict=True)]

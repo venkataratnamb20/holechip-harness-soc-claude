@@ -5,7 +5,7 @@ addrmap mac_array {
 
     reg {
         name = "MAC_STATUS";
-        desc = "Array mode (GEMM, GEMV, CONV) and active clusters";
+        desc = "Array mode (GEMM, GEMV, CONV), activation format (INT8, UINT16 in two passes), weight format (INT8, INT4, INT4G32) and active clusters";
         regwidth = 32;
         field {
             sw = r;
@@ -15,6 +15,14 @@ addrmap mac_array {
             sw = r;
             hw = w;
         } MODE[2:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } AFMT[3:3] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } WFMT[5:4] = 0x0;
         field {
             sw = r;
             hw = w;

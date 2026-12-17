@@ -2,36 +2,38 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-AP-ARCHITECTURE-SELECTION | 0.1 | Draft | 2026-12-16 | chief-architect |
+| SMARTCAMERASOC-AP-ARCHITECTURE-SELECTION | 0.2 | Draft | 2026-12-17 | chief-architect |
 
-Four candidate NPU organisations for SCS-1, each built from surveyed references (SMARTCAMERASOC-AP-SOTA-SURVEY) and modelled as design points (SMARTCAMERASOC-AP-DESIGN-SPACE, RUN-d5c4f4eff1), scored against criteria that cite the frozen requirements. The rest of the SoC (ISP, encoder, application core, DDR3L controller, peripherals) is the same in every candidate: it follows the camera-SoC organisation of REF-sg2002 (TECH-12) and the frozen PPA budget.
+**Review:** chief-architect, 2026-12-17: scores, decision and ADR-0006 re-checked against the review of 2026-12-16 at the frozen operating point (SPEC-101 500 MHz, SPEC-002 1,024 MACs).
+
+Four candidate NPU organisations for SCS-1, each built from surveyed references (SMARTCAMERASOC-AP-SOTA-SURVEY) and modelled at the frozen operating point of 1,024 MACs and 500 MHz (SMARTCAMERASOC-AP-DESIGN-SPACE, RUN-e15112b943), scored against criteria that cite the frozen requirements. The rest of the SoC (ISP, encoder, application core, DDR3L controller, peripherals) is the same in every candidate: it follows the camera-SoC organisation of REF-sg2002 (TECH-12) and the frozen PPA budget.
 
 ## 1. Criteria
 
 - Criteria are the `Must` requirements (and two `Could` rows) that differ between NPU organisations: the WL-01 rate and the peak margin (REQ-PERF-001, REQ-PERF-005), every WL-01 operator on the NPU (REQ-SW-002), depthwise efficiency for WL-03 and WL-07 (REQ-PERF-002, REQ-PERF-004), pipeline energy (REQ-PWR-001), SRAM and DRAM traffic (REQ-MEM-003, REQ-MEM-004), logic size (REQ-AREA-001) and numerics with pilot reuse (REQ-NUM-001, REQ-NUM-002, REQ-NUM-501) [S1]. Interface, security and media requirements are met by blocks common to all candidates and are not criteria.
 - Weights follow the MRD and SRS priorities: detection rate and full operator coverage are the product's first needs (MR-001, MR-011; RISK-012), so they weigh most; area and numerics weigh least because every candidate can be sized into the budget [A1].
-- Scores are on a zero-to-ten scale; modelled criteria use the candidate's design point in RUN-d5c4f4eff1, qualitative ones the survey's evidence (section 4).
+- Scores are on a zero-to-ten scale. Three criteria are scored from the model at each candidate's design point in RUN-e15112b943 (WL-01 rate, WL-03 rate, WL-12 package power), with the per-point utilisations of the layer-by-layer mapping RUN-9c638aa0d2; the other four from the survey's evidence and the block budget (section 4).
 
 ## 2. Candidates
 
 | ID | Candidate | Based on | Techniques | Design points | Score | Decision | Rationale |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CAND-01 | Direct-convolution engine with fixed-function post-processing (NVDLA style), CPU for other operators | REF-nvdla-small, REF-ethos-u55 | TECH-05, TECH-07, TECH-09, TECH-10 | DP-01 | 5.5 | Rejected | Misses REQ-SW-002: the C2PSA softmax and attention products fall back to the CPU; its 1.024 TOPS sits 2.4 % above REQ-PERF-005, under the G3 margin |
-| CAND-02 | Weight- or output-stationary INT8 systolic array (32 x 32) with fused requantisation, a programmable vector unit, layer fusion in a 512 KiB buffer and compressed weights | REF-gemmini, REF-tpu-v1, REF-coral-npu, REF-ethos-u55, REF-vta | TECH-01, TECH-02, TECH-06, TECH-07, TECH-08, TECH-09, TECH-11 | DP-02, DP-03, DP-06 | 7.85 | Selected | Highest total: every WL-01 operator on the NPU, 1.229 TOPS at DP-03, the pilot's output-stationary PE reused in production |
-| CAND-03 | Row-stationary array with per-PE scratchpads and compressed sparse operands (Eyeriss v2 style) | REF-eyeriss-v2 | TECH-03, TECH-04 | DP-04 | 5.5 | Rejected | Breaks REQ-MEM-004: 768 KB of SRAM against the 512 KiB NPU leaf (infeasible in RUN-d5c4f4eff1); no non-GEMM unit for REQ-SW-002 |
-| CAND-04 | Three RISC-V vector cores, each with a 256-MAC matrix unit (Coral NPU class) | REF-coral-npu | TECH-06, TECH-09 | DP-05 | 7.1 | Fallback | Fully programmable and covers every operator; lower convolution efficiency and energy per operation than a systolic array are the risks |
+| CAND-01 | Direct-convolution engine with fixed-function post-processing (NVDLA style), CPU for other operators | REF-nvdla-small, REF-ethos-u55 | TECH-05, TECH-07, TECH-09, TECH-10 | DP-01 | 4.45 | Rejected | Misses REQ-SW-002 and REQ-PERF-001: the C2PSA softmax, depthwise and element-wise operators fall back to the CPU, 14.59 frames/s on WL-01 (RUN-e15112b943) |
+| CAND-02 | Weight-stationary INT8 systolic array (32 x 32) with fused requantisation, a programmable 32-lane vector unit and layer fusion in a 512 KiB buffer | REF-gemmini, REF-tpu-v1, REF-coral-npu, REF-ti-am62a, REF-ethos-u55, REF-vta | TECH-01, TECH-06, TECH-08, TECH-09, TECH-11 | DP-02, DP-03, DP-06 | 8 | Selected | Highest total: every WL-01 operator on the NPU, 42.18 frames/s on WL-01 and 0.875 W on WL-12 at DP-02, 12.5 % of power margin |
+| CAND-03 | Row-stationary array with per-PE scratchpads and compressed sparse operands (Eyeriss v2 style) | REF-eyeriss-v2 | TECH-03, TECH-04 | DP-04 | 4.5 | Rejected | Breaks the 512 KiB NPU leaf of the S3 SRAM tree (768 KB, infeasible in RUN-e15112b943) and misses REQ-SW-002: no non-GEMM unit, so the CPU fallback holds WL-01 at 16.34 frames/s |
+| CAND-04 | Four RISC-V vector cores, each with a 256-MAC matrix unit and a 16-lane vector unit (Coral NPU class) | REF-coral-npu | TECH-06, TECH-09 | DP-05, DP-08 | 7.85 | Fallback | Fully programmable and the fastest WL-01 in the model (47.04 frames/s at DP-08), but 0.901 W on WL-12, a 9.9 % margin under the G3 margin, and infeasible at the low corner (1.058 W) |
 
 ## 3. Selection matrix
 
 | Selection criterion | Weight | Req | CAND-01 | CAND-02 | CAND-03 | CAND-04 |
 | --- | --- | --- | --- | --- | --- | --- |
-| WL-01 detection rate and peak-compute margin | 0.20 | REQ-PERF-001, REQ-PERF-005 | 5 | 9 | 5 | 7 |
+| WL-01 detection rate at the frozen operating point | 0.20 | REQ-PERF-001, REQ-PERF-005 | 2 | 8 | 3 | 9 |
 | Every WL-01 operator on the NPU, no CPU fallback | 0.20 | REQ-SW-002, REQ-SW-001 | 2 | 9 | 4 | 10 |
-| Depthwise and compact-network efficiency (WL-03, WL-07) | 0.15 | REQ-PERF-002, REQ-PERF-004 | 4 | 6 | 9 | 7 |
-| WL-12 pipeline energy within the package cap | 0.15 | REQ-PWR-001 | 8 | 7 | 7 | 5 |
+| Depthwise and compact-network efficiency (WL-03, WL-07) | 0.15 | REQ-PERF-002, REQ-PERF-004 | 2 | 8 | 5 | 9 |
+| WL-12 package power within the cap | 0.15 | REQ-PWR-001 | 7 | 8 | 7 | 6 |
 | SRAM and DRAM traffic within budget | 0.10 | REQ-MEM-003, REQ-MEM-004 | 7 | 7 | 3 | 6 |
-| Logic size within the NPU leaf | 0.10 | REQ-AREA-001 | 8 | 7 | 4 | 5 |
-| INT8 and INT16 numerics, pilot PE reuse | 0.10 | REQ-NUM-001, REQ-NUM-002, REQ-NUM-501 | 8 | 9 | 6 | 8 |
+| Logic size within the NPU leaf | 0.10 | REQ-AREA-001 | 8 | 7 | 4 | 4 |
+| INT8 and INT16 numerics, pilot reuse | 0.10 | REQ-NUM-001, REQ-NUM-002, REQ-NUM-501 | 8 | 8 | 6 | 8 |
 
 ## Weighted totals
 
@@ -39,37 +41,38 @@ Generated by `selection_matrix.py totals`: each candidate's weighted total is th
 
 | Rank | Candidate | Weighted total | Decision |
 | --- | --- | --- | --- |
-| 1 | CAND-02 | 7.85 | Selected |
-| 2 | CAND-04 | 7.10 | Fallback |
-| 3 | CAND-01 | 5.50 | Rejected |
-| 4 | CAND-03 | 5.50 | Rejected |
+| 1 | CAND-02 | 8.00 | Selected |
+| 2 | CAND-04 | 7.85 | Fallback |
+| 3 | CAND-03 | 4.50 | Rejected |
+| 4 | CAND-01 | 4.45 | Rejected |
 
 ## 4. Score basis and decision
 
-- **Detection rate and peak margin.** DP-01, DP-02 and DP-04 reach 47.26 frames/s on WL-01 with a 1.024 TOPS peak, 2.4 % above REQ-PERF-005; DP-03 and DP-05 reach 56.71 frames/s at 1.229 TOPS, 22.9 % above it (RUN-d5c4f4eff1). CAND-02 scores 9 at DP-03; CAND-04 scores 7 because its matrix units are fed by in-order vector cores, so the model's common utilisation of 0.30 is optimistic for it [A2]; CAND-01 and CAND-03 score 5 at their peak margin.
-- **Operator coverage.** YOLO11's C2PSA block needs softmax and attention products [S3]. CAND-01 sends them to the CPU as Ethos-U55 does with softmax (TECH-10) [S2]; CAND-03 documents no non-GEMM support [S2]; CAND-02's vector unit runs them (TECH-06) with fixed-function requantisation and look-up activations on the array output; CAND-04 runs everything in software on its vector cores, hence 10.
-- **Depthwise efficiency.** Gemmini reaches 18.7 frames/s on MobileNetV2 against 22.8 frames/s on ResNet50 at 1 GHz because of low depthwise reuse [S2]; the row-stationary CAND-03 is built for compact networks (Eyeriss v2: 1470.6 inferences/s on sparse MobileNet) [S2], hence 9. CAND-02 runs depthwise layers on its vector unit beside the array (6); CAND-04 runs them on vector lanes (7); CAND-01's direct-convolution atomics have no depthwise path (4).
-- **Energy.** The engine uses one energy per operation for all candidates (757.6 mJ per pipeline-second at DP-03, RUN-d5c4f4eff1), so the scores come from the survey: the Gemmini paper measures a TPU-like 256-PE array at 3.0x the power of an NVDLA-like design [S2], so the fixed-function CAND-01 scores highest (8); CAND-02 and CAND-03 score 7; CAND-04's instruction fetch and register files per operation score 5 [A2].
-- **SRAM and traffic.** CAND-03 needs 768 KB at DP-04 and is infeasible (3); CAND-01 and CAND-02 hold the 512 KiB buffer with fusion (7); CAND-04 splits it over three cores, which raises spill between cores (6) [A2].
-- **Logic size.** Fixed-function CAND-01 is smallest (8); CAND-02 adds a vector unit (7); CAND-03's per-PE scratchpads and sparse decoders (4) and CAND-04's three core front ends (5) cost more [S2][A2].
-- **Numerics and pilot reuse.** CAND-02's run-time weight- or output-stationary PE (TECH-02) is the pilot slice's output-stationary PE, with INT8 operands, 32-bit production and 24-bit pilot accumulators and INT16 by two passes (9); CAND-01 and CAND-04 support INT8 and INT16 (8); CAND-03's 20-bit partial sums are narrower than REQ-NUM-001 allows and would need widening (6) [S2].
-- **Decision.** CAND-02 at DP-03 (1,024 MACs at 600 MHz, 512 KiB, INT8 and INT16), recorded in ADR-0006. **Fallback:** CAND-04 at DP-05, if the vector-unit operator coverage of CAND-02 proves too slow for the C2PSA block or if an open RISC-V vector core is reused instead of a custom one.
-- **Robustness of the decision.** Moving 0.05 of weight from the first criterion to the second leaves CAND-02 at 7.85 and moves CAND-04 to 7.25; moving it the other way gives CAND-04 6.95. CAND-02 wins in both. Raising the depthwise criterion to 0.25 at the expense of logic size and numerics would still leave CAND-02 first unless CAND-04's convolution efficiency were measured at par with a systolic array [A2].
-- **What would change the decision.** A measured utilisation of the vector unit on the C2PSA block that misses WL-01's 20 frames/s; a 22 nm library that makes the vector unit too large for the 1,000 kGE leaf; or a cycle-level model that shows CAND-04's convolution utilisation within a few points of CAND-02's.
+- **Detection rate.** Every candidate runs at 1,024 MACs and 500 MHz, so all have the 1.024 TOPS peak, 2.4 % above REQ-PERF-005; the criterion is the modelled WL-01 rate (RUN-e15112b943). CAND-04 at DP-08 reaches 47.04 frames/s and CAND-02 at DP-02 42.18, because the layer mapping gives four 16 x 16 units a higher spatial utilisation on YOLO11n's narrow layers (0.949 against 0.8951, RUN-9c638aa0d2); CAND-01 (direct convolution, 0.6652 in the mapping) and CAND-03 send their non-GEMM operators to the application core and reach 14.59 and 16.34 frames/s, below REQ-PERF-001. Scores 9, 8, 2 and 3.
+- **Operator coverage.** YOLO11's C2PSA block needs softmax and attention products [S3]. CAND-01 sends them to the CPU as Ethos-U55 does with softmax (TECH-10) [S2]; CAND-03 documents no non-GEMM support [S2]; CAND-02's vector unit runs them (TECH-06) beside the array, the organisation REF-ti-am62a ships with its C7x DSP [S2]; CAND-04 runs everything in software on its vector cores, hence 10.
+- **Depthwise efficiency.** The modelled WL-03 rates are 156.7 (CAND-04), 103.1 (CAND-02), 42.17 (CAND-03, depthwise on its own array, squeeze-and-excitation on the CPU) and 9.556 frames/s (CAND-01, depthwise on the CPU) (RUN-e15112b943). Scores 9, 8, 5 and 2.
+- **Package power.** At WL-12's real-time rate the package draws 0.875 W at DP-02, 0.8836 W at DP-01, 0.8902 W at DP-04 and 0.901 W at DP-08 (RUN-e15112b943): CAND-04's instruction fetch and register files per operation (0.7 pJ against 0.5 pJ) take its margin to 9.9 %, under the G3 margin, and its low corner to 1.058 W, over the cap (RUN-7cfc0e790f). CAND-01's lower energy per operation is worth little because its pipeline misses real time. Scores 6 for CAND-04, 7 for CAND-01 and CAND-03, 8 for CAND-02. The Gemmini paper's TPU-like design draws 3.0x the power of an NVDLA-like one at 2.7x its clock [S2], about 1.1x the energy per operation, which is the gap the model gives DP-01 (0.45 against 0.5 pJ).
+- **SRAM and traffic.** CAND-03 needs 768 KB at DP-04 and is infeasible (3); CAND-01 and CAND-02 hold the 512 KiB buffer with fusion (7); CAND-04 splits it over four cores, which raises spill between cores (6) [A2].
+- **Logic size.** Fixed-function CAND-01 is smallest (8); CAND-02 adds a vector unit and fits a re-derived 1,020 kGE NPU into a logic tree with about 13 kGE to spare (SMARTCAMERASOC-AP-BLOCK-BUDGET), 7; CAND-03's per-PE scratchpads and sparse decoders and CAND-04's four scalar front ends with their instruction and data memories (0.42 mm² of extra area at DP-08 in RUN-e15112b943) do not fit that tree (4 each) [S2][A2].
+- **Numerics and pilot reuse.** CAND-02's weight-stationary PE shares the pilot's multiplier, requantisation and control but not its output-stationary dataflow (ADR-0010), with INT8, UINT8 and two-pass INT16 operands (8); CAND-01 and CAND-04 support INT8 and INT16 (8); CAND-03's 20-bit partial sums are narrower than REQ-NUM-001 allows and would need widening (6) [S2].
+- **Decision.** CAND-02 at DP-02 (1,024 MACs at the frozen 500 MHz, 512 KiB, INT8, UINT8 and INT16), recorded in ADR-0006; the operating point and the DRAM-traffic changes in ADR-0009, the datapath in ADR-0010. The sweep's objective alone would pick DP-08 (the fastest WL-01); the chief architect chooses DP-02 for its power margin at the base and low corners and its logic size. **Fallback:** CAND-04 at DP-08, if the vector unit of CAND-02 proves too slow for the C2PSA block or if an open RISC-V vector core is reused instead of a custom one.
+- **Robustness of the decision.** CAND-02 leads by 0.15 [A1]. Moving 0.05 of weight from power to the WL-01 rate gives 8.0 against 8.0 for CAND-04, a tie; moving 0.05 from logic size to depthwise efficiency gives 8.05 against 8.1. CAND-02 wins as long as power and logic weigh at least as much as the MRD priorities give them; the deciding facts are DP-08's power margin under the G3 margin and its infeasibility at the low corner, which no weight change moves.
+- **What would change the decision.** A measured utilisation of the vector unit on the C2PSA block that misses WL-01's 20 frames/s; a 22 nm library that makes the vector unit too large for the logic tree; or a cycle-level model that shows CAND-04's energy per operation at par with a systolic array.
 
 ## Sources
 
 - [S1] Project files `docs/product-research/requirements/srs.md` (SMARTCAMERASOC-PR-SRS) and `docs/product-research/concept/mrd.md` (SMARTCAMERASOC-PR-MRD): the cited REQ- rows and the MRD priorities MR-001 and MR-011; RISK-012 in `docs/program/risk-register.md`.
-- [S2] Project file `docs/architecture-and-plan/architecture/sota-survey.md` (SMARTCAMERASOC-AP-SOTA-SURVEY): REF- and TECH- rows, the Gemmini MobileNetV2 and ResNet50 rates and the 3.0x power ratio, Eyeriss v2's 1470.6 inferences/s and 20-bit partial sums, Ethos-U55's softmax fallback.
+- [S2] Project file `docs/architecture-and-plan/architecture/sota-survey.md` (SMARTCAMERASOC-AP-SOTA-SURVEY): REF- and TECH- rows, the Gemmini 3.0x power ratio at 2.7x the clock, Eyeriss v2's 20-bit partial sums, Ethos-U55's softmax fallback, REF-ti-am62a's matrix engine beside a vector DSP.
 - [S3] Ultralytics, `yolo11.yaml`, https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/cfg/models/11/yolo11.yaml, source pack `yolo11-yaml`: C2PSA at layer 10. Accessed 2026-12-16.
 
 ## Assumptions
 
 - [A1] Weights set by the chief architect from the MRD and SRS priorities; the user confirms them at G3.
-- [A2] Qualitative scores where the builtin engine has one utilisation, one area per MAC and one energy per operation for every candidate: vector-core matrix units, per-core front ends and multi-core spill are judged from the survey's descriptions of REF-coral-npu and REF-eyeriss-v2 [S2], not measured. A cycle-level cross-check (SCALE-Sim or ZigZag) before G4 would replace them.
+- [A2] Qualitative scores for the criteria the model does not reach: multi-core spill, per-core front ends and per-PE scratchpads are judged from the survey's descriptions of REF-coral-npu and REF-eyeriss-v2 [S2] and the block budget, not measured. CAND-03's utilisation is the `[tech]` value because the layer mapping RUN-9c638aa0d2 has no row-stationary model.
 
 ## Revision history
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-16 | chief-architect | First selection: four candidates, CAND-02 selected at DP-03, CAND-04 fallback |
+| 0.1 | 2026-12-16 | chief-architect | First selection: four candidates, CAND-02 selected, CAND-04 fallback (engine version 1) |
+| 0.2 | 2026-12-17 | chief-architect | Review round 2: every candidate at the frozen 500 MHz and 1,024 MACs (RUN-e15112b943), three criteria scored from the model with mapped utilisations, CAND-03 reason corrected to the SRAM leaf, CAND-04 at DP-08, CAND-02 at DP-02 without weight compression or the output-stationary mode (ADR-0009, ADR-0010) |

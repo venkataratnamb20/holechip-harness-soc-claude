@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-AP-DFT-PLAN | 0.1 | Draft | 2026-12-16 | dft-engineer |
+| ADASVISIONSOC-AP-DFT-PLAN | 0.2 | Draft | 2026-12-17 | dft-engineer |
 
 ## 1. Test access
 
@@ -20,8 +20,8 @@
 | Pilot functional test | Replay of the golden pilot_layer_i8 vectors through the stream | 100% of pilot vectors bit-exact | BLK-cnn-array | REQ-NUM-005 |
 | Production full scan | Full mux-D scan with on-chip compression, at least one chain per clock domain, launch-on-capture transition patterns | >= 99% stuck-at and >= 90% transition coverage | all | — |
 | Production JTAG and boundary scan | IEEE 1149.1 TAP with boundary-scan cells on every signal pad, behind the debug lock | pass: boundary-scan interconnect test on every part | BLK-debug, BLK-io-ring | REQ-DBG-001, REQ-SEC-004 |
-| Production memory BIST | March C- MBIST on every SRAM bank including the check bits, run in production test and at every power-up | 100% of SRAM bits within the 50 ms start-up self-test | BLK-sram | REQ-SAF-012, REQ-MEM-002 |
-| Production logic BIST | STUMPS logic BIST of the CNN engine at every power-up | >= 90% stuck-at coverage of the ASIL B engine logic within the 50 ms start-up self-test | BLK-cnn-array, BLK-cnn-vector, BLK-cnn-dma, BLK-cnn-safety | REQ-SAF-012, REQ-SAF-005 |
+| Production memory BIST | March C- MBIST on every shared-SRAM bank, the accumulator buffer, the vector-DSP instruction and data memories and the safety island's TCM, including the check bits, run in production test and at every power-up | 100% of on-chip memory bits within the 50 ms start-up self-test | BLK-sram, BLK-cnn-array, BLK-cnn-vector, BLK-safety-island | REQ-SAF-012, REQ-MEM-002 |
+| Production logic BIST | STUMPS logic BIST of the CNN engine at every power-up, started by the engine's self-test sequencer (`selftest_seq`) and followed by SELFTEST descriptors with injected faults that prove the comparators | >= 90% stuck-at coverage of the ASIL B engine logic within the 50 ms start-up self-test | BLK-cnn-array, BLK-cnn-vector, BLK-cnn-dma, BLK-cnn-safety | REQ-SAF-012, REQ-SAF-005 |
 | Production IJTAG network | IEEE 1687 access to MBIST, LBIST, PLL and monitor instruments | pass: every instrument reachable from the TAP | BLK-sys-ctrl, BLK-debug | REQ-SAF-013 |
 | At-speed clock control | On-chip clock controllers per PLL output for transition test | 100% of functional clocks controllable in test mode | BLK-sys-ctrl | REQ-CLK-002 |
 
@@ -45,3 +45,4 @@
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | dft-engineer | First DFT plan: pilot partial scan, shared-pin TAP, buffer march test; production scan, boundary scan, MBIST, LBIST and IJTAG |
+| 0.2 | 2026-12-17 | dft-engineer | Memory BIST extended to the accumulator buffer, the vector-DSP memories and the safety island's TCM of the reworked micro-architecture; logic BIST tied to the engine's self-test sequencer |

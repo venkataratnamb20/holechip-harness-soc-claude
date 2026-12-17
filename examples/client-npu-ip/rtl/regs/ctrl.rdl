@@ -5,7 +5,7 @@ addrmap ctrl {
 
     reg {
         name = "VERSION";
-        desc = "Register-map version 1.0";
+        desc = "Register-map version 2.0";
         regwidth = 32;
         field {
             sw = r;
@@ -14,7 +14,7 @@ addrmap ctrl {
         field {
             sw = r;
             hw = w;
-        } MAJOR[31:16] = 0x1;
+        } MAJOR[31:16] = 0x2;
     } VERSION @ 0x0;
 
     reg {
@@ -136,14 +136,28 @@ addrmap ctrl {
     } RING0_SIZE @ 0x1c;
 
     reg {
-        name = "RING0_DOORBELL";
-        desc = "Context 0 new tail; wakes the core";
+        name = "RING0_HEAD";
+        desc = "Context 0: index of the next descriptor the control core will fetch; the driver may reuse every slot before it";
         regwidth = 32;
         field {
-            sw = w;
-            hw = r;
-        } TAIL[15:0] = 0x0;
-    } RING0_DOORBELL @ 0x20;
+            sw = r;
+            hw = w;
+        } HEAD[15:0] = 0x0;
+    } RING0_HEAD @ 0x20;
+
+    reg {
+        name = "RING0_DONE";
+        desc = "Context 0: last completed descriptor and a wrapping completion count";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } INDEX[15:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } SEQ[31:16] = 0x0;
+    } RING0_DONE @ 0x24;
 
     reg {
         name = "RING1_BASE_LO";
@@ -153,7 +167,7 @@ addrmap ctrl {
             sw = rw;
             hw = r;
         } ADDR[31:6] = 0x0;
-    } RING1_BASE_LO @ 0x24;
+    } RING1_BASE_LO @ 0x28;
 
     reg {
         name = "RING1_BASE_HI";
@@ -163,7 +177,7 @@ addrmap ctrl {
             sw = rw;
             hw = r;
         } ADDR[7:0] = 0x0;
-    } RING1_BASE_HI @ 0x28;
+    } RING1_BASE_HI @ 0x2c;
 
     reg {
         name = "RING1_SIZE";
@@ -173,17 +187,31 @@ addrmap ctrl {
             sw = rw;
             hw = r;
         } ENTRIES[15:0] = 0x0;
-    } RING1_SIZE @ 0x2c;
+    } RING1_SIZE @ 0x30;
 
     reg {
-        name = "RING1_DOORBELL";
-        desc = "Context 1 new tail; wakes the core";
+        name = "RING1_HEAD";
+        desc = "Context 1: index of the next descriptor the control core will fetch";
         regwidth = 32;
         field {
-            sw = w;
-            hw = r;
-        } TAIL[15:0] = 0x0;
-    } RING1_DOORBELL @ 0x30;
+            sw = r;
+            hw = w;
+        } HEAD[15:0] = 0x0;
+    } RING1_HEAD @ 0x34;
+
+    reg {
+        name = "RING1_DONE";
+        desc = "Context 1: last completed descriptor and a wrapping completion count";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } INDEX[15:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } SEQ[31:16] = 0x0;
+    } RING1_DONE @ 0x38;
 
     reg {
         name = "ERR_CAUSE";
@@ -201,23 +229,35 @@ addrmap ctrl {
             sw = r;
             hw = w;
         } DESC_INDEX[31:16] = 0x0;
-    } ERR_CAUSE @ 0x34;
+    } ERR_CAUSE @ 0x3c;
 
     reg {
-        name = "FW_STATUS";
-        desc = "Firmware authentication and version";
+        name = "CORE_ID";
+        desc = "This core's number from the core-number strap (four-core configuration)";
         regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } AUTH_OK[0:0] = 0x0;
+        } ID[1:0] = 0x0;
+    } CORE_ID @ 0x40;
+
+    reg {
+        name = "CORE_COUNT";
+        desc = "Cores in the cluster, an integration parameter from one to four; the driver reads it";
+        regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } BOOTED[1:1] = 0x0;
+        } COUNT[2:0] = 0x1;
+    } CORE_COUNT @ 0x44;
+
+    reg {
+        name = "EVT_STATUS";
+        desc = "Cluster events arrived and not yet consumed by EVT.WAIT";
+        regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } FW_VERSION[31:16] = 0x0;
-    } FW_STATUS @ 0x38;
+        } ARRIVED[3:0] = 0x0;
+    } EVT_STATUS @ 0x48;
 };

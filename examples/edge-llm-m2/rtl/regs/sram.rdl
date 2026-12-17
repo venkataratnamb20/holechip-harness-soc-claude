@@ -30,4 +30,18 @@ addrmap sram {
             hw = r;
         } EN[15:0] = 0xffff;
     } BANK_EN @ 0x4;
+
+    reg {
+        name = "MBIST_CTRL";
+        desc = "Start the March C- self-test on the selected banks";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } START[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } BANK_MASK[31:16] = 0x0;
+    } MBIST_CTRL @ 0x8;
 };

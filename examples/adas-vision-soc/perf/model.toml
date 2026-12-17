@@ -5,35 +5,48 @@
 # crop per inference). Tags in `source` are defined in
 # docs/architecture-and-plan/architecture/workload-analysis.md (Sources and
 # Assumptions). GOP counts one MAC as two operations; MB is external-memory
-# (LPDDR4X) traffic per inference: INT8 weights read once, activation spill
-# written and read once, the input image read once.
+# (LPDDR4X) traffic per inference of the CNN engine: INT8 weights read once,
+# activation spill written and read once, the input image read once.
+#
+# The image pipeline's and the CPUs' DRAM traffic (1.65 GB/s on average, the
+# S3 DRAM leaves) runs concurrently with the engine and is not an operator
+# here: perf/arch.toml takes it off the bandwidth the engine sees and adds its
+# DRAM energy to the static power (workload-analysis.md [A4]).
+#
+# `dims` states the production reduction lengths the golden model must reach
+# (contract §5.5), from the layer tables of perf/mapping/ws_mapping.py
+# (workload-analysis.md [A8]): conv = Cin x kh x kw, gemm = K.
+# `rate` is the camera rate at which the D-Active state runs the pipeline.
 
 [[workload]]
 id = "WL-01"
 kind = "ops"
 phase = "single"
-source = "[S1] [S2] [S3] [S4] [A1] [A2] [A6]"
+source = "[S1] [S2] [S3] [S4] [S9] [A1] [A2] [A6] [A8]"
 
 [[workload.op]]
 name = "YOLOX-S network, 640 x 640"
 gop = 26.8          # [S2] [S3]: 26.8 GFLOPs = 2 x MACs
 mb = 44.639         # 9.0 weights [S2] + 34.406 spill [A1] + 1.229 input [A6]
+dims = { conv = 2304 }   # dark5 3 x 3 x 256 [S9] [A8]
 
 [[workload]]
 id = "WL-04"
 kind = "ops"
 phase = "single"
-source = "[S1] [S5] [S6] [S7] [A1] [A2] [A3] [A5] [A6]"
+source = "[S1] [S5] [S6] [S7] [A1] [A2] [A3] [A5] [A6] [A8]"
 
 [[workload.op]]
 name = "ResNet-18 backbone, 288 x 800"
 gop = 16.6          # [S1] sizing check: 2 x 1.81 G MACs [S7] x 4.59 [A3]
 mb = 28.457         # 11.177 weights [S7] + 16.589 spill [A1] + 0.691 input [A6]
+dims = { conv = 4608 }   # layer4 3 x 3 x 512 [S7] [A8]
 
 [[workload.op]]
 name = "lane classification head (1x1 conv, two FC layers)"
 gop = 0.06849       # 2 x 34.25 M MACs [S5] [S6] [A5]
 mb = 33.346         # 33.346 M INT8 weights [S5] [S6] [A5]
+dims = { gemm = 2048 }   # Linear(2048, 14472) [S5] [A8]
 
 [[workload]]
 id = "WL-06"
@@ -50,45 +63,40 @@ mb = 0.003072       # 32 x 32 x 3 input [A6]; weights resident on chip [A7]
 id = "WL-03"
 kind = "ops"
 phase = "single"
-source = "[S1] [S2] [S5] [S6] [S7] [S8] [A1] [A2] [A4] [A5] [A6] [A7]"
+source = "[S1] [S2] [S5] [S6] [S7] [S8] [A1] [A2] [A4] [A5] [A6] [A7] [A8]"
+rate = 30           # frames/s: one 2048 x 1280 camera at 30 frames/s in D-Active [S1] [S8]
 
 [[workload.op]]
 name = "YOLOX-S network (WL-01)"
 gop = 26.8
 mb = 44.639
+dims = { conv = 2304 }
 
 [[workload.op]]
 name = "ResNet-18 lane backbone (WL-04)"
 gop = 16.6
 mb = 28.457
+dims = { conv = 4608 }
 
 [[workload.op]]
 name = "lane classification head (WL-04)"
 gop = 0.06849
 mb = 33.346
+dims = { gemm = 2048 }
 
 [[workload.op]]
 name = "sign CNN, 10 crops (WL-06)"
 gop = 0.4
 mb = 0.03072
 
-[[workload.op]]
-name = "image pipeline frame traffic (HDR exposures and YUV)"
-gop = 0.0
-mb = 28.333         # (0.35 + 0.5) GB/s / 30 frames/s [S8] [A4]
-
-[[workload.op]]
-name = "CPU and software traffic"
-gop = 0.0
-mb = 26.667         # 0.8 GB/s / 30 frames/s [S8] [A4]
-
 [[workload]]
 id = "WL-10"
 kind = "ops"
 phase = "single"
-source = "[S1] [S7] [A1] [A2] [A3] [A6]"
+source = "[S1] [S7] [A1] [A2] [A3] [A6] [A8]"
 
 [[workload.op]]
 name = "ResNet50-v1.5, 224 x 224"
 gop = 8.178         # 2 x 4.089 G MACs [S7] [A3]
 mb = 33.738         # 25.557 weights [S7] + 8.028 spill [A1] + 0.151 input [A6]
+dims = { conv = 4608, gemm = 2048 }   # layer4 3 x 3 x 512; fc 2048 x 1000 [S7] [A8]

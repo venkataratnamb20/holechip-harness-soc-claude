@@ -179,3 +179,131 @@ def silu_ref(x: Sequence[int], in_frac_bits: int = 5, out_frac_bits: int = 5) ->
         Real outputs (not rounded).
     """
     return _reference(silu, x, in_frac_bits, out_frac_bits)
+
+
+# --- Sigmoid and tanh tables (GRU gates of WL-08) ------------------------------
+
+
+def sigmoid(x: float) -> float:
+    """Logistic sigmoid ``1 / (1 + exp(-x))``, without overflow for large ``|x|``."""
+    if x >= 0:
+        return 1.0 / (1.0 + math.exp(-x))
+    e = math.exp(x)
+    return e / (1.0 + e)
+
+
+def sigmoid_i8(x: Sequence[int], in_frac_bits: int = 4, out_frac_bits: int = 7) -> list[int]:
+    """Integer sigmoid by a 256-entry table (output Q0.7 by default).
+
+    Args:
+        x: INT8 inputs.
+        in_frac_bits: Fractional bits of the input.
+        out_frac_bits: Fractional bits of the output.
+
+    Returns:
+        INT8 outputs (1.0 saturates to 127).
+
+    Raises:
+        ValueError: For an input outside INT8 or bad fractional bits.
+    """
+    _check_frac(in_frac_bits, out_frac_bits)
+    return _lookup(_table(sigmoid, in_frac_bits, out_frac_bits), x)
+
+
+def tanh_i8(x: Sequence[int], in_frac_bits: int = 4, out_frac_bits: int = 7) -> list[int]:
+    """Integer tanh by a 256-entry table (output Q0.7 by default).
+
+    Args:
+        x: INT8 inputs.
+        in_frac_bits: Fractional bits of the input.
+        out_frac_bits: Fractional bits of the output.
+
+    Returns:
+        INT8 outputs (1.0 saturates to 127).
+
+    Raises:
+        ValueError: For an input outside INT8 or bad fractional bits.
+    """
+    _check_frac(in_frac_bits, out_frac_bits)
+    return _lookup(_table(math.tanh, in_frac_bits, out_frac_bits), x)
+
+
+def sigmoid_ref(x: Sequence[int], in_frac_bits: int = 4, out_frac_bits: int = 7) -> list[float]:
+    """Float reference sigmoid in output LSBs, clipped to INT8."""
+    return _reference(sigmoid, x, in_frac_bits, out_frac_bits)
+
+
+def tanh_ref(x: Sequence[int], in_frac_bits: int = 4, out_frac_bits: int = 7) -> list[float]:
+    """Float reference tanh in output LSBs, clipped to INT8."""
+    return _reference(math.tanh, x, in_frac_bits, out_frac_bits)
+
+
+# --- 16-bit SiLU (CN-4K W4A16 path) by an interpolated table --------------------
+
+#: Input and output fractional bits of the 16-bit activations (Q5.10).
+FRAC_I16 = 10
+#: The table spans [-16, 16) in steps of 1/16: 512 segments, 513 entries.
+_SEG_BITS = 4
+_SPAN = 16
+#: Extra fraction bits of the table entries over the output format.
+_EXTRA = 6
+_LOW_EDGE = -_SPAN << FRAC_I16
+_HIGH_EDGE = _SPAN << FRAC_I16
+_STEP_SHIFT = FRAC_I16 - _SEG_BITS
+
+
+@cache
+def silu_i16_table() -> Table:
+    """Return the 513-entry SiLU breakpoint table in Q.16 (output LSBs x 2**6).
+
+    Entry ``i`` is ``round(silu(-16 + i / 16) * 2**16)``, ties to even.
+    """
+    count = (2 * _SPAN << _SEG_BITS) + 1
+    return tuple(
+        round_half_even(Fraction(silu(-_SPAN + i / (1 << _SEG_BITS))) * (1 << (FRAC_I16 + _EXTRA)))
+        for i in range(count)
+    )
+
+
+def silu_i16(x: Sequence[int]) -> list[int]:
+    """Integer SiLU of INT16 inputs (Q5.10 in and out) by linear interpolation.
+
+    Inside ``[-16, 16)`` the input selects one of 512 segments (its top 9
+    bits above the 6-bit position) and interpolates linearly between two Q.16
+    table entries: ``y = T[i] + (((T[i+1] - T[i]) * f + 32) >> 6)``; the
+    result is rounded to Q5.10 (half away from zero). Below -16 the output is
+    0 (``|silu| < 2e-6``); from 16 on it is the input (``x - silu(x) < 2e-6``).
+
+    Args:
+        x: INT16 inputs in Q5.10.
+
+    Returns:
+        INT16 outputs in Q5.10.
+
+    Raises:
+        ValueError: For an input outside INT16.
+    """
+    low, high = int_range(16)
+    bad = next((v for v in x if not low <= v <= high), None)
+    if bad is not None:
+        raise ValueError(f"x holds {bad}, outside INT16 ({low}..{high})")
+    table = silu_i16_table()
+    out = []
+    for v in x:
+        if v < _LOW_EDGE:
+            out.append(0)
+        elif v >= _HIGH_EDGE:
+            out.append(v)
+        else:
+            u = v - _LOW_EDGE
+            i, f = u >> _STEP_SHIFT, u & ((1 << _STEP_SHIFT) - 1)
+            y = table[i] + (((table[i + 1] - table[i]) * f + (1 << (_STEP_SHIFT - 1))) >> _STEP_SHIFT)
+            half = 1 << (_EXTRA - 1)
+            out.append(saturate((y + half) >> _EXTRA if y >= 0 else -((-y + half) >> _EXTRA), 16))
+    return out
+
+
+def silu_i16_ref(x: Sequence[int]) -> list[float]:
+    """Float reference of :func:`silu_i16` in output LSBs, clipped to INT16."""
+    scale = 2.0**-FRAC_I16
+    return [min(max(silu(v * scale) / scale, -32768.0), 32767.0) for v in x]

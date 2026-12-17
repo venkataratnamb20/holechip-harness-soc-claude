@@ -23,7 +23,7 @@ addrmap cnn_safety {
 
     reg {
         name = "ERR_STATUS";
-        desc = "Engine error causes, also sent to the safety island";
+        desc = "Engine error causes";
         regwidth = 32;
         field {
             sw = rw;
@@ -45,7 +45,47 @@ addrmap cnn_safety {
             onwrite = woclr;
             hw = w;
         } SELFTEST_FAIL[3:3] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ACC_UNCORR[4:4] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } VEC_UNCORR[5:5] = 0x0;
     } ERR_STATUS @ 0x4;
+
+    reg {
+        name = "ERR_ENABLE";
+        desc = "Causes forwarded to the safety island on `err_out`; on after reset";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } CMP_ARRAY[0:0] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } CMP_VECTOR[1:1] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } WDG[2:2] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } SELFTEST_FAIL[3:3] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } ACC_UNCORR[4:4] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } VEC_UNCORR[5:5] = 0x1;
+    } ERR_ENABLE @ 0x8;
 
     reg {
         name = "WDG_WINDOW";
@@ -55,7 +95,17 @@ addrmap cnn_safety {
             sw = rw;
             hw = r;
         } TICKS[23:0] = 0x7a120;
-    } WDG_WINDOW @ 0x8;
+    } WDG_WINDOW @ 0xc;
+
+    reg {
+        name = "WDG_KICK";
+        desc = "Frame start: restarts the watchdog window";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KICK[0:0] = 0x0;
+    } WDG_KICK @ 0x10;
 
     reg {
         name = "INJECT";
@@ -73,7 +123,7 @@ addrmap cnn_safety {
             sw = w;
             hw = r;
         } ARM[31:31] = 0x0;
-    } INJECT @ 0xc;
+    } INJECT @ 0x14;
 
     reg {
         name = "ERR_COUNT";
@@ -84,5 +134,27 @@ addrmap cnn_safety {
             onread = rclr;
             hw = w;
         } DATA[31:0] = 0x0;
-    } ERR_COUNT @ 0x10;
+    } ERR_COUNT @ 0x18;
+
+    reg {
+        name = "SELFTEST_STATUS";
+        desc = "Result of the start-up self-test";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DONE[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } PASS[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } MBIST_FAIL[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } INJECT_MISSED[3:3] = 0x0;
+    } SELFTEST_STATUS @ 0x1c;
 };

@@ -5,7 +5,7 @@
 op = "GEMM"
 function = "npu_golden.gemm.gemm_i8"
 file = "model/vectors/gemm_i8.jsonl"
-sha256 = "75cb7b1f4e5ae3b0b12d576bd782c0008c6874f988b0a659fd1b6e17b68a56f8"
+sha256 = "e5003d1cbd9898ddc4d47c9cf1b6a3d484183246e34e7581b4bb7530eff1da40"
 count = 64
 max_error = 0.0
 bound = 0.0
@@ -15,24 +15,24 @@ metric = "abs"
 op = "GEMM"
 function = "npu_golden.gemm.gemm_w4a8"
 file = "model/vectors/gemm_w4a8.jsonl"
-sha256 = "2eda0590720acc1d42aa6e84498711f182e86c83b99d1c647a0eac68ac6ddf51"
+sha256 = "e9da6edff5c0bf4b9e42fadb07738968872269d3375c94f3deca6e3bb0fa81c3"
 count = 64
 max_error = 0.0
 bound = 0.0
 metric = "abs"
 
 [[vector]]
-op = "GEMM (W4A8, group 32)"
+op = "GEMM (W4A8 group 32)"
 function = "npu_golden.gemm.gemm_w4a8_grouped"
 file = "model/vectors/gemm_w4a8_grouped.jsonl"
-sha256 = "99385d75424bdbdca40e0135573a980ab154ab11800e6125c1f0398277c7b24a"
+sha256 = "c0ea33398f48dd05bc76cc3a4665e0d6b50c1737dde8a2998f1dde0d668ba993"
 count = 64
 max_error = 0.0
 bound = 0.0
 metric = "abs"
 
 [[vector]]
-op = "GEMM (pilot W4A8, 24-bit)"
+op = "GEMM (pilot W4A8 24-bit)"
 function = "npu_golden.gemm.gemm_w4a8_pilot"
 file = "model/vectors/gemm_w4a8_pilot.jsonl"
 sha256 = "2d32c8f2ee7aab16ab327e3ce50a973304bb4a0e58c52a6ea7d26133eebc5100"
@@ -40,6 +40,37 @@ count = 64
 max_error = 0.0
 bound = 0.0
 metric = "abs"
+
+[[vector]]
+op = "GEMM (probability x value)"
+function = "npu_golden.gemm.gemm_pv_u16"
+file = "model/vectors/gemm_pv_u16.jsonl"
+sha256 = "a93fb94a854684cb48883cc529f175f537377566ba0b46923be647c31407ecbf"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "group-scale encoding"
+function = "npu_golden.gemm.encode_group_scales"
+file = "model/vectors/group_scale_u8.jsonl"
+sha256 = "44e1454f1814b9b49163d9b7e49a043ec84225f40aa63cb4f288c9f1250372df"
+count = 64
+max_error = 0.029990731376
+bound = 0.032
+metric = "rel"
+
+[[vector]]
+op = "CONV"
+function = "npu_golden.conv.conv2d_i8"
+file = "model/vectors/conv2d_i8.jsonl"
+sha256 = "4a08477c660714581e2099fcb117cd2b97a936b4a9184f7f42a629047f7807f2"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+reduction = 4608
 
 [[vector]]
 op = "requantize"
@@ -52,22 +83,60 @@ bound = 0.51
 metric = "lsb"
 
 [[vector]]
-op = "softmax"
+op = "softmax (short rows)"
 function = "npu_golden.softmax.softmax_i8"
 file = "model/vectors/softmax_i8.jsonl"
-sha256 = "769a7a6e80d51ee56fc517bba985d959a7b19a7be73dd48b2444fcc96ff06615"
+sha256 = "7975362c4fa72c83ac1be0497c43aeb95e666089ded58dc4e4968db5cce72be2"
 count = 64
 max_error = 0.00390625
 bound = 0.0045
 metric = "abs"
+sum_error = 0.0234375
+sum_tolerance = 0.251953125
+
+[[vector]]
+op = "softmax (long rows, per-element rounding)"
+function = "npu_golden.softmax.softmax_i8_u16"
+file = "model/vectors/softmax_i8_u16.jsonl"
+sha256 = "e0ebbb15b8f1c3b8f33e9173456f016b082253b879d4e38934e73b4a1eed2183"
+count = 64
+max_error = 1.5258789e-05
+bound = 1.75e-05
+metric = "abs"
+sum_error = 0.001647949219
+sum_tolerance = 0.031265258789
+
+[[vector]]
+op = "softmax"
+function = "npu_golden.softmax.softmax_i8_u16_cum"
+file = "model/vectors/softmax_i8_u16_cum.jsonl"
+sha256 = "90bc19d38365fad538c71d2960819e3f7d6114bf01328c905f540c087091d15b"
+count = 64
+max_error = 1.5258789e-05
+bound = 2e-05
+metric = "abs"
+sum_error = 0.00048828125
+sum_tolerance = 0.000991821289
+
+[[vector]]
+op = "softmax (causal mask)"
+function = "npu_golden.softmax.softmax_causal_u16"
+file = "model/vectors/softmax_causal_u16.jsonl"
+sha256 = "f24c7bc7c718784f9e1cc9539aadba6b608dc4601a16f959e8edde4d677c890b"
+count = 64
+max_error = 1.5258789e-05
+bound = 2e-05
+metric = "abs"
+sum_error = 4.5776367e-05
+sum_tolerance = 0.000991821289
 
 [[vector]]
 op = "RMSNorm"
 function = "npu_golden.norm.rmsnorm_i8"
 file = "model/vectors/rmsnorm_i8.jsonl"
-sha256 = "56e9b21d19ab7384b3e96d246f2a5794a0044b94092436eb4e6be02ae62143ec"
+sha256 = "b507e0b526b848f982d08223510cac71f14a7062cda12e5751350c9107ae74c6"
 count = 64
-max_error = 0.499990388589
+max_error = 0.499847382029
 bound = 0.51
 metric = "lsb"
 
@@ -75,9 +144,9 @@ metric = "lsb"
 op = "LayerNorm"
 function = "npu_golden.norm.layernorm_i8"
 file = "model/vectors/layernorm_i8.jsonl"
-sha256 = "168a00a12af5eb297701e786c105df77c2973ee6387ec5d49daf86a4fa0205fd"
+sha256 = "12a34ff986169dae69053e53de9b7aa20cc4d177ceca6f350ac5d263f37ecbf7"
 count = 64
-max_error = 0.499994259136
+max_error = 0.499981820236
 bound = 0.51
 metric = "lsb"
 
@@ -102,11 +171,51 @@ bound = 0.51
 metric = "lsb"
 
 [[vector]]
+op = "SwiGLU gate"
+function = "npu_golden.eltwise.swiglu_i8"
+file = "model/vectors/swiglu_i8.jsonl"
+sha256 = "5c6b3b5080f2999899af3dd6080d1fd4ee114e7af14a1b3e73568859214e1823"
+count = 64
+max_error = 0.499953525119
+bound = 0.51
+metric = "lsb"
+
+[[vector]]
+op = "EWADD"
+function = "npu_golden.eltwise.ewadd_i8"
+file = "model/vectors/ewadd_i8.jsonl"
+sha256 = "64093851c62ec8abb8bfa50955a05cc2204bbfd60aa70bb3d1a22e8cc405b5db"
+count = 64
+max_error = 0.501201907241
+bound = 0.51
+metric = "lsb"
+
+[[vector]]
+op = "max pool"
+function = "npu_golden.pool.maxpool2d_i8"
+file = "model/vectors/maxpool2d_i8.jsonl"
+sha256 = "ef7c56fd9d6ad476368c056c82ffdbd3dca06b556460fb984ffabac96cb0e499"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "average pool"
+function = "npu_golden.pool.avgpool2d_i8"
+file = "model/vectors/avgpool2d_i8.jsonl"
+sha256 = "05ff20f5080246063673441c64754fba28f7ab021c7a505e18560a5c6c4fb78d"
+count = 64
+max_error = 0.5
+bound = 0.51
+metric = "lsb"
+
+[[vector]]
 op = "RoPE"
 function = "npu_golden.rope.rope_i8"
 file = "model/vectors/rope_i8.jsonl"
-sha256 = "19c50692d01045a451dd9dc5aa4951b20598fb696d5f44c9db7f6496e8efff97"
+sha256 = "e260243c61084720509ff584e617095ad6b118960bd29e7f1a751d1177d0752b"
 count = 64
-max_error = 0.501993408837
+max_error = 0.502201518399
 bound = 0.52
 metric = "lsb"

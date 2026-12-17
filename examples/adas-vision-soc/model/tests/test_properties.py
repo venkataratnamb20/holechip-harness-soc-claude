@@ -16,7 +16,7 @@ try:
 except ImportError as exc:
     raise unittest.SkipTest("hypothesis is not installed") from exc
 
-from npu_golden import activation, conv, gemm, quant, secded
+from npu_golden import activation, conv, elementwise, gemm, quant, secded
 
 INT8 = st.integers(min_value=-128, max_value=127)
 INT4 = st.integers(min_value=-8, max_value=7)
@@ -138,3 +138,73 @@ class ActivationProperties(unittest.TestCase):
         got = activation.sigmoid_u8(x, frac)
         ref = activation.sigmoid_ref(x, frac)
         self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.5)
+
+
+def _tensors(h: int, w: int, c: int) -> st.SearchStrategy:
+    """H x W x C INT8 tensors."""
+    return st.lists(
+        st.lists(st.lists(INT8, min_size=c, max_size=c), min_size=w, max_size=w),
+        min_size=h,
+        max_size=h,
+    )
+
+
+class ElementwiseProperties(unittest.TestCase):
+    """Residual add, concatenation, arg-max, pooling and the Focus mapping."""
+
+    @FAST
+    @given(
+        data=st.data(),
+        n=st.integers(1, 16),
+        ra=st.floats(0.25, 2.0),
+        rb=st.floats(0.25, 2.0),
+    )
+    def test_add_within_bound(self, data: st.DataObject, n: int, ra: float, rb: float) -> None:
+        """The residual add is within 0.51 LSB of the real sum, clipped to INT8."""
+        a = data.draw(st.lists(INT8, min_size=n, max_size=n))
+        b = data.draw(st.lists(INT8, min_size=n, max_size=n))
+        got = elementwise.add_i8(a, b, *elementwise.add_multipliers(ra, rb))
+        ref = elementwise.add_ref(a, b, ra, rb)
+        self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.51)
+
+    @FAST
+    @given(a=_tensors(2, 3, 2), b=_tensors(2, 3, 3))
+    def test_concat_at_unit_ratio_is_exact(self, a: list, b: list) -> None:
+        """Ratio 1 concatenates the values unchanged."""
+        m, s = quant.quantize_multiplier(1.0)
+        out = elementwise.concat_i8(a, b, m, s, m, s)
+        joined = [
+            [pa + pb for pa, pb in zip(ra, rb, strict=True)] for ra, rb in zip(a, b, strict=True)
+        ]
+        self.assertEqual(out, joined)
+
+    @FAST
+    @given(rows=st.lists(st.lists(INT8, min_size=1, max_size=40), min_size=1, max_size=4))
+    def test_argmax_is_the_first_maximum(self, rows: list) -> None:
+        """Each index points at the row's maximum and no earlier element equals it."""
+        for row, index in zip(rows, elementwise.argmax_i8(rows), strict=True):
+            self.assertEqual(row[index], max(row))
+            self.assertNotIn(max(row), row[:index])
+
+    @FAST
+    @given(data=st.data(), size=st.sampled_from([2, 3, 5]), stride=st.integers(1, 2))
+    def test_padded_maxpool_equals_the_reference(
+        self, data: st.DataObject, size: int, stride: int
+    ) -> None:
+        """INT8-minimum padding gives the same maxima as -inf padding."""
+        pad = data.draw(st.integers(0, size // 2))
+        x = data.draw(_tensors(size + 1, size + 2, 2))
+        got = conv.maxpool2d_i8(x, size, stride, pad)
+        ref = conv.maxpool2d_ref(x, size, stride, pad)
+        self.assertEqual([[[float(v) for v in px] for px in row] for row in got], ref)
+
+    @FAST
+    @given(x=_tensors(4, 4, 3), w=st.lists(
+        st.lists(st.lists(st.lists(INT8, min_size=2, max_size=2), min_size=12, max_size=12),
+                 min_size=3, max_size=3), min_size=3, max_size=3))
+    def test_focus_is_one_strided_convolution(self, x: list, w: list) -> None:
+        """Focus plus a 3 x 3 convolution equals the permuted 6 x 6 / 2 / 2 convolution."""
+        focus = conv.conv2d_i8(elementwise.space_to_depth(x), w, stride=1, padding=1)
+        single = conv.conv2d_i8(x, elementwise.focus_kernel(w), stride=2, padding=2)
+        self.assertEqual(focus, single)
+

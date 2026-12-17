@@ -1,0 +1,9 @@
+load,mode,useful_gmac,array_cycles,utilisation
+WL-11 ResNet-50 v1.5 batch 8,INT8,32.7135,8076544,0.9889
+WL-11 ResNet-50 v1.5 batch 1,INT8,4.0892,1029952,0.9693
+WL-02 prefill linear 128 tokens,W4A16,412.3169,100679680,0.9998
+WL-03 prefill linear 830 tokens,W4A16,2673.6171,652754944,1.0000
+WL-01 decode linear batch 1,W4A16,3.2212,12599296,0.0624
+INT8 GEMV batch 1 (K=N=3072),INT8,0.0094,73856,0.0312
+WL-02 attention 128 tokens,INT16 four byte passes,2.4159,3932160,0.6000
+WL-03 attention 830 tokens,INT16 four byte passes,72.9313,81469440,0.8742

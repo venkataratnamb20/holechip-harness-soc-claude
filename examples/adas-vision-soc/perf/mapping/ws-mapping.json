@@ -1,0 +1,407 @@
+{
+  "depth": 256,
+  "model": "weight-stationary, column fold outer",
+  "networks": {
+    "WL-01 YOLOX-S 640": {
+      "conv_gmacs": 13.3428,
+      "depths_64x64": {
+        "128": {
+          "cycles": 3625088,
+          "macs": 13342771200,
+          "utilisation": 0.8986
+        },
+        "256": {
+          "cycles": 3559424,
+          "macs": 13342771200,
+          "utilisation": 0.9152
+        },
+        "512": {
+          "cycles": 3559424,
+          "macs": 13342771200,
+          "utilisation": 0.9152
+        },
+        "64": {
+          "cycles": 3625088,
+          "macs": 13342771200,
+          "utilisation": 0.8986
+        }
+      },
+      "fc_gmacs": 0.0,
+      "gmacs": 13.3428,
+      "max_column_fold_weights_kib": 144.0,
+      "max_conv_reduction": 2304,
+      "max_fc_reduction": 0,
+      "shapes": {
+        "128x32": {
+          "convolutions": {
+            "cycles": 3535920,
+            "macs": 13342771200,
+            "utilisation": 0.9213
+          },
+          "network": {
+            "cycles": 3535920,
+            "macs": 13342771200,
+            "utilisation": 0.9213
+          }
+        },
+        "128x64": {
+          "convolutions": {
+            "cycles": 1917952,
+            "macs": 13342771200,
+            "utilisation": 0.8492
+          },
+          "network": {
+            "cycles": 1917952,
+            "macs": 13342771200,
+            "utilisation": 0.8492
+          }
+        },
+        "32x128": {
+          "convolutions": {
+            "cycles": 4414880,
+            "macs": 13342771200,
+            "utilisation": 0.7378
+          },
+          "network": {
+            "cycles": 4414880,
+            "macs": 13342771200,
+            "utilisation": 0.7378
+          }
+        },
+        "64x32": {
+          "convolutions": {
+            "cycles": 6645568,
+            "macs": 13342771200,
+            "utilisation": 0.9804
+          },
+          "network": {
+            "cycles": 6645568,
+            "macs": 13342771200,
+            "utilisation": 0.9804
+          }
+        },
+        "64x40": {
+          "convolutions": {
+            "cycles": 6434232,
+            "macs": 13342771200,
+            "utilisation": 0.81
+          },
+          "network": {
+            "cycles": 6434232,
+            "macs": 13342771200,
+            "utilisation": 0.81
+          }
+        },
+        "64x48": {
+          "convolutions": {
+            "cycles": 5310096,
+            "macs": 13342771200,
+            "utilisation": 0.8179
+          },
+          "network": {
+            "cycles": 5310096,
+            "macs": 13342771200,
+            "utilisation": 0.8179
+          }
+        },
+        "64x64": {
+          "convolutions": {
+            "cycles": 3559424,
+            "macs": 13342771200,
+            "utilisation": 0.9152
+          },
+          "network": {
+            "cycles": 3559424,
+            "macs": 13342771200,
+            "utilisation": 0.9152
+          }
+        }
+      },
+      "vector_work": {
+        "add": {
+          "elements": 2662400,
+          "inputs": 5324800
+        },
+        "concat": {
+          "elements": 9110800,
+          "inputs": 9110800
+        },
+        "pool": {
+          "elements": 307200,
+          "inputs": 28160000
+        },
+        "space-to-depth": {
+          "elements": 1228800,
+          "inputs": 1228800
+        },
+        "upsample": {
+          "elements": 1228800,
+          "inputs": 1228800
+        }
+      },
+      "weights_mb": 8.945
+    },
+    "WL-04 UFLD ResNet-18 288x800": {
+      "conv_gmacs": 8.3285,
+      "depths_64x64": {
+        "128": {
+          "cycles": 2114952,
+          "macs": 8328499200,
+          "utilisation": 0.9614
+        },
+        "256": {
+          "cycles": 2084232,
+          "macs": 8328499200,
+          "utilisation": 0.9756
+        },
+        "512": {
+          "cycles": 2084232,
+          "macs": 8328499200,
+          "utilisation": 0.9756
+        },
+        "64": {
+          "cycles": 2178688,
+          "macs": 8328499200,
+          "utilisation": 0.9333
+        }
+      },
+      "fc_gmacs": 0.033325,
+      "gmacs": 8.3618,
+      "max_column_fold_weights_kib": 288.0,
+      "max_conv_reduction": 4608,
+      "max_fc_reduction": 2048,
+      "shapes": {
+        "128x32": {
+          "convolutions": {
+            "cycles": 2224804,
+            "macs": 8328499200,
+            "utilisation": 0.9139
+          },
+          "network": {
+            "cycles": 3275748,
+            "macs": 8361824256,
+            "utilisation": 0.6232
+          }
+        },
+        "128x64": {
+          "convolutions": {
+            "cycles": 1115204,
+            "macs": 8328499200,
+            "utilisation": 0.9116
+          },
+          "network": {
+            "cycles": 1641924,
+            "macs": 8361824256,
+            "utilisation": 0.6217
+          }
+        },
+        "32x128": {
+          "convolutions": {
+            "cycles": 2716208,
+            "macs": 8328499200,
+            "utilisation": 0.7486
+          },
+          "network": {
+            "cycles": 2979184,
+            "macs": 8361824256,
+            "utilisation": 0.6852
+          }
+        },
+        "64x32": {
+          "convolutions": {
+            "cycles": 4163304,
+            "macs": 8328499200,
+            "utilisation": 0.9768
+          },
+          "network": {
+            "cycles": 5210024,
+            "macs": 8361824256,
+            "utilisation": 0.7837
+          }
+        },
+        "64x40": {
+          "convolutions": {
+            "cycles": 3875472,
+            "macs": 8328499200,
+            "utilisation": 0.8395
+          },
+          "network": {
+            "cycles": 4713568,
+            "macs": 8361824256,
+            "utilisation": 0.693
+          }
+        },
+        "64x48": {
+          "convolutions": {
+            "cycles": 3411768,
+            "macs": 8328499200,
+            "utilisation": 0.7946
+          },
+          "network": {
+            "cycles": 4110296,
+            "macs": 8361824256,
+            "utilisation": 0.6622
+          }
+        },
+        "64x64": {
+          "convolutions": {
+            "cycles": 2084232,
+            "macs": 8328499200,
+            "utilisation": 0.9756
+          },
+          "network": {
+            "cycles": 2608776,
+            "macs": 8361824256,
+            "utilisation": 0.7825
+          }
+        }
+      },
+      "vector_work": {
+        "add": {
+          "elements": 3456000,
+          "inputs": 6912000
+        },
+        "argmax": {
+          "elements": 72,
+          "inputs": 14472
+        },
+        "pool": {
+          "elements": 921600,
+          "inputs": 8294400
+        }
+      },
+      "weights_mb": 44.496
+    },
+    "WL-10 ResNet50-v1.5 224": {
+      "conv_gmacs": 4.0871,
+      "depths_64x64": {
+        "128": {
+          "cycles": 1081600,
+          "macs": 4087136256,
+          "utilisation": 0.9226
+        },
+        "256": {
+          "cycles": 1081600,
+          "macs": 4087136256,
+          "utilisation": 0.9226
+        },
+        "512": {
+          "cycles": 1066240,
+          "macs": 4087136256,
+          "utilisation": 0.9358
+        },
+        "64": {
+          "cycles": 1191040,
+          "macs": 4087136256,
+          "utilisation": 0.8378
+        }
+      },
+      "fc_gmacs": 0.002048,
+      "gmacs": 4.0892,
+      "max_column_fold_weights_kib": 288.0,
+      "max_conv_reduction": 4608,
+      "max_fc_reduction": 2048,
+      "shapes": {
+        "128x32": {
+          "convolutions": {
+            "cycles": 1409440,
+            "macs": 4087136256,
+            "utilisation": 0.708
+          },
+          "network": {
+            "cycles": 1475136,
+            "macs": 4089184256,
+            "utilisation": 0.6768
+          }
+        },
+        "128x64": {
+          "convolutions": {
+            "cycles": 710656,
+            "macs": 4087136256,
+            "utilisation": 0.7021
+          },
+          "network": {
+            "cycles": 743616,
+            "macs": 4089184256,
+            "utilisation": 0.6713
+          }
+        },
+        "32x128": {
+          "convolutions": {
+            "cycles": 1158240,
+            "macs": 4087136256,
+            "utilisation": 0.8615
+          },
+          "network": {
+            "cycles": 1174784,
+            "macs": 4089184256,
+            "utilisation": 0.8498
+          }
+        },
+        "64x32": {
+          "convolutions": {
+            "cycles": 2154720,
+            "macs": 4087136256,
+            "utilisation": 0.9262
+          },
+          "network": {
+            "cycles": 2220352,
+            "macs": 4089184256,
+            "utilisation": 0.8993
+          }
+        },
+        "64x40": {
+          "convolutions": {
+            "cycles": 1916456,
+            "macs": 4087136256,
+            "utilisation": 0.8331
+          },
+          "network": {
+            "cycles": 1967760,
+            "macs": 4089184256,
+            "utilisation": 0.8118
+          }
+        },
+        "64x48": {
+          "convolutions": {
+            "cycles": 1637040,
+            "macs": 4087136256,
+            "utilisation": 0.8127
+          },
+          "network": {
+            "cycles": 1680160,
+            "macs": 4089184256,
+            "utilisation": 0.7923
+          }
+        },
+        "64x64": {
+          "convolutions": {
+            "cycles": 1081600,
+            "macs": 4087136256,
+            "utilisation": 0.9226
+          },
+          "network": {
+            "cycles": 1114496,
+            "macs": 4089184256,
+            "utilisation": 0.8958
+          }
+        }
+      },
+      "vector_work": {
+        "add": {
+          "elements": 5519360,
+          "inputs": 11038720
+        },
+        "argmax": {
+          "elements": 1,
+          "inputs": 1000
+        },
+        "pool": {
+          "elements": 202752,
+          "inputs": 1906688
+        }
+      },
+      "weights_mb": 25.503
+    }
+  }
+}

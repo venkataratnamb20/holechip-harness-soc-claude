@@ -240,6 +240,222 @@ addrmap ctrl {
     } BOOT_STATUS @ 0x50;
 
     reg {
+        name = "RING_HEAD";
+        desc = "Device-side head of the submission ring: entries before it have been issued and may be reused";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } HEAD[15:0] = 0x0;
+    } RING_HEAD @ 0x54;
+
+    reg {
+        name = "COMPL_BASE";
+        desc = "Completion-ring base in host memory, 16-byte aligned records";
+        regwidth = 64;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[63:4] = 0x0;
+    } COMPL_BASE @ 0x58;
+
+    reg {
+        name = "COMPL_SIZE";
+        desc = "Completion-ring size in entries";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ENTRIES[15:0] = 0x0;
+    } COMPL_SIZE @ 0x60;
+
+    reg {
+        name = "COMPL_TAIL";
+        desc = "Device producer index of the completion ring, advanced by TOKEN.OUT";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } TAIL[15:0] = 0x0;
+    } COMPL_TAIL @ 0x64;
+
+    reg {
+        name = "COMPL_HEAD";
+        desc = "Host consumer index of the completion ring; the device stalls TOKEN.OUT when the ring is full";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } HEAD[15:0] = 0x0;
+    } COMPL_HEAD @ 0x68;
+
+    reg {
+        name = "PWR_STATUS";
+        desc = "Power-domain, IO-retention and self-refresh state";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } PD_NPU_ON[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } PD_DDR_ON[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } DDR_IORET[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } DDR_SELF_REFRESH[3:3] = 0x0;
+    } PWR_STATUS @ 0x6c;
+
+    reg {
+        name = "CLK_CTRL";
+        desc = "DVFS: 1 selects the 0.5 GHz decode point; automatic thermal throttle (on at reset); manual throttle floor in sixteenths";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DECODE_DIV[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } THROTTLE_AUTO[1:1] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } THROTTLE_MAN[7:4] = 0x0;
+    } CLK_CTRL @ 0x70;
+
+    reg {
+        name = "CLK_STATUS";
+        desc = "NPU PLL lock, divider state, glitch-free switch in progress, current throttle level k (k of 16 edges removed)";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } PLL_LOCK[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } DIV_ACTIVE[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } SWITCH_BUSY[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } THROTTLE_LEVEL[7:4] = 0x0;
+    } CLK_STATUS @ 0x74;
+
+    reg {
+        name = "THERM_STEP";
+        desc = "Throttle loop interval (1,000 µs at reset) and hysteresis (3 °C at reset)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } STEP_US[15:0] = 0x3e8;
+        field {
+            sw = rw;
+            hw = r;
+        } HYST_C[23:16] = 0x3;
+    } THERM_STEP @ 0x78;
+
+    reg {
+        name = "FW_ADDR";
+        desc = "Firmware image address in module DRAM, written by the host driver before FW_CTRL.START";
+        regwidth = 64;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[63:4] = 0x0;
+    } FW_ADDR @ 0x80;
+
+    reg {
+        name = "FW_SIZE";
+        desc = "Firmware image size in bytes, signature included";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } BYTES[23:0] = 0x0;
+    } FW_SIZE @ 0x88;
+
+    reg {
+        name = "FW_CTRL";
+        desc = "Boot ROM verifies the image against the OTP key hash and starts it; result in BOOT_STATUS";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } START[0:0] = 0x0;
+    } FW_CTRL @ 0x8c;
+
+    reg {
+        name = "FW_VERSION";
+        desc = "Version word of the running firmware image";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } VERSION[31:0] = 0x0;
+    } FW_VERSION @ 0x90;
+
+    reg {
+        name = "OTP_CTRL";
+        desc = "OTP provisioning: word of the 256-bit key hash, program strobe, permanent lock";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } WORD[2:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } PROGRAM[8:8] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } LOCK[9:9] = 0x0;
+    } OTP_CTRL @ 0x94;
+
+    reg {
+        name = "OTP_DATA";
+        desc = "OTP word to program, or the word read back";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } OTP_DATA @ 0x98;
+
+    reg {
+        name = "OTP_STATUS";
+        desc = "OTP programming state; LOCKED refuses further programming (REQ-SEC-002)";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } BUSY[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } ERROR[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } LOCKED[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } BLANK[3:3] = 0x0;
+    } OTP_STATUS @ 0x9c;
+
+    reg {
         name = "P_STATUS";
         desc = "Pilot status byte returned by P.STATUS";
         regwidth = 8;

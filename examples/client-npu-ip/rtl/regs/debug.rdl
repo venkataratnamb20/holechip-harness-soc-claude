@@ -4,94 +4,6 @@ addrmap debug {
     desc = "Registers of BLK-debug";
 
     reg {
-        name = "CTX0_CYCLES";
-        desc = "Context 0 busy cycles";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX0_CYCLES @ 0x0;
-
-    reg {
-        name = "CTX0_MACS";
-        desc = "Context 0 MAC operations";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX0_MACS @ 0x8;
-
-    reg {
-        name = "CTX0_STALLS";
-        desc = "Context 0 stall cycles";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX0_STALLS @ 0x10;
-
-    reg {
-        name = "CTX0_BYTES";
-        desc = "Context 0 bytes moved";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX0_BYTES @ 0x18;
-
-    reg {
-        name = "CTX1_CYCLES";
-        desc = "Context 1 busy cycles";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX1_CYCLES @ 0x20;
-
-    reg {
-        name = "CTX1_MACS";
-        desc = "Context 1 MAC operations";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX1_MACS @ 0x28;
-
-    reg {
-        name = "CTX1_STALLS";
-        desc = "Context 1 stall cycles";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX1_STALLS @ 0x30;
-
-    reg {
-        name = "CTX1_BYTES";
-        desc = "Context 1 bytes moved";
-        regwidth = 64;
-        field {
-            sw = r;
-            onread = rclr;
-            hw = w;
-        } COUNT[63:0] = 0x0;
-    } CTX1_BYTES @ 0x38;
-
-    reg {
         name = "CNT_CTRL";
         desc = "Counter enable and freeze";
         regwidth = 32;
@@ -103,5 +15,115 @@ addrmap debug {
             sw = rw;
             hw = r;
         } FREEZE[1:1] = 0x0;
-    } CNT_CTRL @ 0x40;
+    } CNT_CTRL @ 0x0;
+
+    reg {
+        name = "SNAP";
+        desc = "Copy all eight live counters into the snapshot registers in one clk_core cycle; PERF.SNAP does the same";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TAKE[0:0] = 0x0;
+    } SNAP @ 0x4;
+
+    reg {
+        name = "CNT_CLEAR";
+        desc = "Clear the live counters";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } CLEAR[0:0] = 0x0;
+    } CNT_CLEAR @ 0x8;
+
+    reg {
+        name = "SNAP_SEQ";
+        desc = "Snapshots taken; a reader checks it is unchanged across its reads";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } SEQ[31:0] = 0x0;
+    } SNAP_SEQ @ 0xc;
+
+    reg {
+        name = "CTX0_CYCLES";
+        desc = "Context 0 busy cycles at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX0_CYCLES @ 0x10;
+
+    reg {
+        name = "CTX0_MACS";
+        desc = "Context 0 MAC operations at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX0_MACS @ 0x18;
+
+    reg {
+        name = "CTX0_STALLS";
+        desc = "Context 0 stall cycles at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX0_STALLS @ 0x20;
+
+    reg {
+        name = "CTX0_BYTES";
+        desc = "Context 0 bytes moved at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX0_BYTES @ 0x28;
+
+    reg {
+        name = "CTX1_CYCLES";
+        desc = "Context 1 busy cycles at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX1_CYCLES @ 0x30;
+
+    reg {
+        name = "CTX1_MACS";
+        desc = "Context 1 MAC operations at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX1_MACS @ 0x38;
+
+    reg {
+        name = "CTX1_STALLS";
+        desc = "Context 1 stall cycles at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX1_STALLS @ 0x40;
+
+    reg {
+        name = "CTX1_BYTES";
+        desc = "Context 1 bytes moved at the last snapshot";
+        regwidth = 64;
+        field {
+            sw = r;
+            hw = w;
+        } COUNT[63:0] = 0x0;
+    } CTX1_BYTES @ 0x48;
 };

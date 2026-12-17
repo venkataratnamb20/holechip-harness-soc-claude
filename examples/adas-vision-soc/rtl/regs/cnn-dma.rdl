@@ -55,7 +55,7 @@ addrmap cnn_dma {
 
     reg {
         name = "CTRL";
-        desc = "Engine enable, halt at the next descriptor, weight prefetch";
+        desc = "Engine enable, halt at the next descriptor, weight streaming (`DMA.STREAM`) enable";
         regwidth = 32;
         field {
             sw = rw;
@@ -68,12 +68,12 @@ addrmap cnn_dma {
         field {
             sw = rw;
             hw = r;
-        } PREFETCH_EN[2:2] = 0x0;
+        } STREAM_EN[2:2] = 0x0;
     } CTRL @ 0x14;
 
     reg {
         name = "STATUS";
-        desc = "Scheduler state";
+        desc = "Scheduler state; STOPPED when the safety monitor halted it";
         regwidth = 32;
         field {
             sw = r;
@@ -91,6 +91,10 @@ addrmap cnn_dma {
             sw = r;
             hw = w;
         } BAD_VERSION[3:3] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } STOPPED[4:4] = 0x0;
     } STATUS @ 0x18;
 
     reg {
@@ -112,6 +116,11 @@ addrmap cnn_dma {
             onwrite = woclr;
             hw = w;
         } AXI_ERR[2:2] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } STOPPED[3:3] = 0x0;
     } IRQ_STATUS @ 0x1c;
 
     reg {
@@ -130,6 +139,10 @@ addrmap cnn_dma {
             sw = rw;
             hw = r;
         } AXI_ERR[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } STOPPED[3:3] = 0x0;
     } IRQ_ENABLE @ 0x20;
 
     reg {
@@ -153,4 +166,25 @@ addrmap cnn_dma {
             hw = w;
         } DATA[31:0] = 0x0;
     } BYTES_MOVED @ 0x28;
+
+    reg {
+        name = "STREAM_HALF";
+        desc = "Size of each weight-cache half `DMA.STREAM` uses, in KiB; 256 at reset";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } KIB[9:0] = 0x100;
+    } STREAM_HALF @ 0x2c;
+
+    reg {
+        name = "STREAM_STALLS";
+        desc = "clk_cnn cycles the array waited for a weight half since the last read (VP-045)";
+        regwidth = 32;
+        field {
+            sw = r;
+            onread = rclr;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } STREAM_STALLS @ 0x30;
 };

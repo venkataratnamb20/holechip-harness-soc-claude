@@ -15,7 +15,7 @@ addrmap pilot_io {
 
     reg {
         name = "CFG";
-        desc = "INT4-weight mode, ReLU clamp, non-GEMM select";
+        desc = "INT4-weight mode, ReLU clamp, non-GEMM operator (0 softmax, 1 RMSNorm)";
         regwidth = 8;
         field {
             sw = rw;
@@ -28,7 +28,7 @@ addrmap pilot_io {
         field {
             sw = rw;
             hw = r;
-        } NL_SEL[3:2] = 0x0;
+        } NL_SEL[2:2] = 0x0;
     } CFG @ 0x1;
 
     reg {
@@ -80,6 +80,16 @@ addrmap pilot_io {
     } ACC_SEL @ 0x6;
 
     reg {
+        name = "NL_LEN";
+        desc = "Elements per row for PILOT.NL, 1 to 16";
+        regwidth = 8;
+        field {
+            sw = rw;
+            hw = r;
+        } LEN[4:0] = 0x10;
+    } NL_LEN @ 0x7;
+
+    reg {
         name = "ACC_DATA";
         desc = "24-bit accumulator of the selected PE";
         regwidth = 32;
@@ -99,4 +109,26 @@ addrmap pilot_io {
             hw = w;
         } COUNT[31:0] = 0x0;
     } CYCLES @ 0xc;
+
+    reg {
+        name = "NL_PARAM";
+        desc = "Softmax logit fraction bits, RMSNorm gain and output fraction bits and epsilon, as `softmax_i8` and `rmsnorm_i8` take them; RMSNorm gains stream in ahead of each row";
+        regwidth = 16;
+        field {
+            sw = rw;
+            hw = r;
+        } SM_FRAC[2:0] = 0x4;
+        field {
+            sw = rw;
+            hw = r;
+        } GAMMA_FRAC[5:3] = 0x6;
+        field {
+            sw = rw;
+            hw = r;
+        } OUT_FRAC[8:6] = 0x4;
+        field {
+            sw = rw;
+            hw = r;
+        } EPS[15:9] = 0x1;
+    } NL_PARAM @ 0x10;
 };

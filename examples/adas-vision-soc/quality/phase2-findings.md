@@ -47,3 +47,60 @@ Severity: **High** breaks a real user's run or hides evidence; **Medium** forces
 - The golden-model template (Fraction rounding, seeded per-function vectors, hashed manifest, unittest classes) adapted cleanly to vision operators (convolution, pilot layer, SiLU, sigmoid, ReLU, max pool, SECDED) test first; `npu-perf golden` runs without writing caches into `model/`.
 - The workload analysis forced a real finding: the lane network's head holds 33.35 M weights (RUN-182a0807b9), three times the S3 sizing, now RISK-019 and a re-split DRAM tree.
 - `evals/score_phase2.py` is a useful independent health check; its survey cross-check caught an error.
+
+## Round 2 rework (plugin 0.6.0)
+
+Run on 2026-12-17 by one agent session against the independent review `evals/reports/phase2/architecture-review/adas-vision-soc.md` (rubric 21/40) and the 0.6.0 migration. No gate was recorded, no ECO opened, no frozen file edited. Result: `npu-gate check G3` 19/19, `npu-gate check G4` 14/14 (G3 not yet recorded), `npu-gate ci` clean, `npu-perf check` 13 cited runs fresh, `npu-trace validate` 0 errors, golden tests 115 passed from a clean temporary copy.
+
+### Review findings
+
+| Finding | Status | What changed (file, version) or why open |
+| --- | --- | --- |
+| G3-H1 State of the art | Addressed in part | `sota-survey.md` 0.4: REF-renesas-v3u-cnn from the 2021-02-17 disclosure (wrong "not disclosed" reason removed), REF-ceva-neupro-m (licensable ASIL B NPU IP), 13 REFs. Cadence, VeriSilicon and Arm automotive NPU IP are still not surveyed. |
+| G3-H2 Sources pinned and dated | Addressed in part | Pinned with published dates: YOLOX 0.3.0 network files and torchvision v0.16.0 quantised ResNet (`docs/research/sources/sources.toml`); TDA4VM rated Medium; NPX6FS re-read. Open: 9 REF rows rest on unpinned URLs (the proxy refuses arxiv.org, nvdla.org, renesas.com and mips.com; the TI, MIT, NVIDIA Research and Hot Chips PDFs need the user's go-ahead to download); the NVDLA, Gemmini and VTA files pinned in round 1 came from branch URLs after the as-of date. |
+| G3-H6 Dataflow and sizing | Addressed | `perf/mapping/ws_mapping.py` (RUN-376a8c24c0) derives 64 x 64 from the networks' channel counts; 128 KiB accumulator buffer and `DMA.STREAM` through two 256 KiB halves instead of prefetch (ADR-0007 0.1, `architecture-spec.md` 0.3, `isa.md` 0.2, `roofline.md` 0.2, `design-space.md` 0.2, ADR-0006 0.2: DP-06). |
+| G3-H9 KPI margins credible | Addressed in part | Cell area and die area separated (former die-area KPI retired; die estimate 23.4 mm² in `pd-plan.md` 0.2, RISK-021); worst-case-corner energy 0.4675 pJ; per-shape utilisation from the mapping x a 0.45 derate calibrated on TDA4VM and NVDLA; KPI-07 costed per operator, 9.628 ms, 12.48% (RUN-374668d5ca); KPI-05 cites REQ-PERF-004 only. Open: KPI-07 fails at the TDA4VM derate (11.8 ms, RUN-b1b02b2c36; RISK-018, VP-045); DRAM energy per byte is still an assumption. |
+| G3-H10 Numerics accuracy | Addressed in part | `numerics.md` 0.2: rows with bounds for average pool, residual add, concatenation, arg-max and nearest upsample; published INT8 results for ResNet-18 and ResNet-50 (torchvision v0.16.0). Open: no INT8 accuracy figure exists for YOLOX-S, the lane network or the sign CNN (RISK-022, VP-005). |
+| G3-H11 Golden-model coverage | Addressed | Template v4, 14 functions incl. padded and average pooling, add, concat, arg-max, upsample, `folded_dot_i8`; vectors at production sizes (conv 4608, GEMM 2048); RUN-097d778c28, 115 tests (`golden-model.md` 0.2). |
+| G3-H12 ISA against compiler needs | Addressed | `isa.md` 0.2: descriptor format 2 (POOL padding and mode, CONV pad value and activation, Focus as one 6 x 6 / 2 CONV, strided DMA, `DMA.STREAM`), Numerics column, dated compiler-engineer review. |
+| G3-H13 Accountable sign-off | Addressed in part | Dated chief-architect review in `architecture-spec.md` 0.3; ADR-0006 to ADR-0008 stay `Proposed` until the user accepts them at G3 and G4. |
+| G3-H18 Safety mechanisms | Addressed | `architecture-spec.md` 0.3 section 4: mechanism and DC target for every ASIL B block; REQ-SAF-001 to -003 allocated; ADR-0008 0.1; VP-046 to VP-050 and VP-053. DC targets wait for the S11 FMEDA. |
+| G4-H1 Features final | Addressed | `microarch-spec.md` 0.2: accumulator buffer, write-back activation, vector-DSP instruction memory with DMA load and CRC-gated release; INT16 activations (REQ-NUM-006, Could) not provided by decision (ADR-0007, RISK-022). |
+| G4-H2 Ports frozen | Addressed | `microarch-spec.md` 0.2: 149 ports with Peer, 83 connections; 12 interrupt lines concatenated into `BLK-cpu.irq_in`, 21 error lines into `BLK-safety-island.err_in`; OSPI `axi_s` fed by `BLK-noc.axi_m_ospi`; the safe state split into `engine_stop`, `err_pin_req` and `irq_cpu` with receivers; one SRAM port per engine stream; dated rtl-designer and chief-architect sign-off. |
+| G4-H3 Registers for firmware | Addressed in part | `register-map.md` 0.2: 90 registers on 13 blocks, vector-DSP program-load, CRC and run registers, an enable register for every cause register, dated compiler-engineer sign-off; `rtl/regs/*.rdl` regenerated, `regmap.py --check` no drift. Open: PeakRDL is not installed, so the RDL is not compiled. |
+| G4-H4 Clock, reset and CDC | Addressed | `clock-reset.md` 0.2: 56 crossings incl. APB into clk_cnn, clk_ref and every other target clock, every interrupt into clk_cpu, the island's error lines, the always-on bus; D-Standby clocks defined (clk_safe and clk_per on the 25 MHz reference). |
+| G4-H5 Power intent vs states | Addressed | `power-intent.md` 0.2: BLK-aon-bus and the island's 96 KiB TCM in PD_AON; Path table of seven always-on paths (no warning); PD_PILOT moved to the Pilot power-domain table; `top.upf` and `pilot.upf` regenerated, both `--check` 0 errors, 0 warnings. |
+| G4-H6 Block budgets (note) | Addressed | `block-budget.md` 0.3: production area leaves sum to DP-06's 20.056 mm² (vector DSP 0.5 mm² with its memories), power tree equals KPI-10's 1986 mW with the busy 2.583 W and 2.959 W stated, DRAM tree from RUN-91badfb362. |
+| G4-H7 Verification covers the design | Addressed | `verification-plan.md` 0.4: VP-045 (S7 cycle-level simulation) and VP-052 (S13 FPGA cycle counts) for REQ-PERF-001 to -004, VP-051 (S9 gate-level power) for REQ-PWR-001; VP-004 lists only kernels with golden vectors; 55 rows. |
+| G4-H12 Risks updated | Addressed | `risk-register.md` 0.7: RISK-021 (die margin), RISK-023 (1 GHz timing), RISK-024 (56 crossings and isolation), RISK-025 (third-party IP). |
+| G4-H13 Safety in the micro-architecture | Addressed | Safety sub-blocks `csi_monitor`, `isp_safety`, `noc_safety`, cache ECC in `a55_cluster`, `aon_safety`, `ecc_collect`, `selftest_seq`, `err_aggregator`, with VP rows VP-046 to VP-050 and VP-053. |
+| Rubric 4: pre-G4 cycle-level simulation | Open | Not run: no cycle-level simulator is installed; VP-045 plans it for S7 with `npu-perf import`. |
+| SOTA verdict: weight compression | Open | TECH-07 is still not adopted; the lane head is streamed at DRAM speed and KPI-07 passes at the 0.45 derate only. |
+
+### Migration items (0.6.0)
+
+| Item | Status | What changed |
+| --- | --- | --- |
+| Golden model template v4, `dims`, `reduction`, production-size vectors, golden run | Done | `model/npu_golden` 1.1.0, `perf/model.toml` dims conv 4608 and GEMM 2048, RUN-097d778c28 |
+| KPI `plane` with explicit `regulator_efficiency` | Done | `perf/kpis.toml` KPI-10 plane `supply`; `perf/arch.toml` `regulator_efficiency = 1.0` [A13] |
+| All `npu-perf` runs at engine version 3 | Done | RUN-91badfb362, RUN-41d1f7d2ba, RUN-374668d5ca and four sensitivity pairs; engine-version-1 IDs removed from revision histories |
+| ISA `Numerics` | Done | `isa.md` 0.2 |
+| Partition `States` | Done | `architecture-spec.md` 0.3 |
+| Port `Peer` | Done | `microarch-spec.md` 0.2 |
+| Sign-off tables | Done | `microarch-spec.md` 0.2 (rtl-designer, chief-architect), `register-map.md` 0.2 (compiler-engineer) |
+| CDC rows for connected ports | Done | `clock-reset.md` 0.2 |
+| Analysis VP rows for Must Analysis requirements | Done | VP-054 (REQ-PERF-005), VP-055 (REQ-AREA-001) in `verification-plan.md` 0.4 |
+| PD plan production rows | Done | `pd-plan.md` 0.2: Die area (production) 23.4 mm², Utilisation (production) 86% |
+| Die-area KPI as `mm2 die` or dropped | Done | Dropped from `perf/kpis.toml`; die area closed in the PD plan (RISK-021) |
+| Pilot power-domain table and Path table | Done | `power-intent.md` 0.2 |
+| `top.upf`, `pilot.upf`, `allocation.md`, `rtl/regs/*.rdl` regenerated | Done | `upf_draft.py`, `upf_draft.py --pilot`, `npu-trace allocation --write`, `regmap.py` |
+
+### Plugin observations from this round
+
+| # | Severity | Where | Finding |
+| --- | --- | --- | --- |
+| R2-1 | Medium | `checks.py` `perf_runs_intact` | A run ID in a revision-history row counts as a citation, so recording which superseded run a version used fails G3; history rows had to be rewritten without their IDs. |
+| R2-2 | Low | `npu-trace validate` dangling-reference rule | A retired ID mentioned in prose ("KPI-09 retired") is a dangling-reference warning, although CLAUDE.md says to retire IDs in prose. |
+| R2-3 | Low | contract §4.1 Dataflow values | No value for an array that supports two dataflows (Gemmini: weight- and output-stationary); `other` was used. |
+| R2-4 | Low | `npu-trace evidence --strict` | Eight lines in frozen S1 to S3 documents are flagged ("3D", "year 3", a sign-off date); they cannot be changed without an ECO. |
+| R2-5 | Low | `checks.py` `_pd_values` | The PD items are matched by substring and the first row wins, so an item such as "Production die area" without the `(production)` suffix would silently be read as the pilot die if it came first. |

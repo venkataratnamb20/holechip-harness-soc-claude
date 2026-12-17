@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "RUN-9c638aa0d2",
+  "kind": "import",
+  "engine": "array-mapping",
+  "engine_version": "external",
+  "created": "2026-12-17T08:35:53Z",
+  "inputs": {
+    "perf/mapping/array-mapping.json": "d4b19f4e0efe3f70e4971516ed7ac683067f9ae9db5ae2d60c972438a886db22",
+    "perf/mapping/array_mapping.py": "2b83b993acce1e2bb233363ced62416e32a8cc5a7edfedf89137b233746a7c07"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "tool": "array-mapping",
+    "files": {
+      "perf/mapping/array-mapping.json": "d4b19f4e0efe3f70e4971516ed7ac683067f9ae9db5ae2d60c972438a886db22"
+    },
+    "note": "Layer-by-layer mapping of YOLO11n (640x640, from the pinned yolo11.yaml) and ResNet50-v1.5 onto the candidate arrays: WS 32x32 0.8951 and 0.981 spatial utilisation, direct 32x32 0.6652, multi-WS 3x16x16 0.9656, 4x16x16 0.949 on YOLO11n; longest conv reduction 2304 (YOLO11n) and 4608 (ResNet50), GEMM 400 and 2048"
+  }
+}

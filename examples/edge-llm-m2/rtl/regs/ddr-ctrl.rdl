@@ -5,7 +5,7 @@ addrmap ddr_ctrl {
 
     reg {
         name = "DDR_STATUS";
-        desc = "Controller state";
+        desc = "Controller state; RESTORE_DONE after a power-gated restart";
         regwidth = 32;
         field {
             sw = r;
@@ -19,11 +19,15 @@ addrmap ddr_ctrl {
             sw = r;
             hw = w;
         } TRAIN_ERR[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } RESTORE_DONE[3:3] = 0x0;
     } DDR_STATUS @ 0x0;
 
     reg {
         name = "DDR_CTRL";
-        desc = "Self-refresh request and training start";
+        desc = "Self-refresh request, training start, and restart from saved training values without retraining (D3hot-standby exit)";
         regwidth = 32;
         field {
             sw = rw;
@@ -33,6 +37,10 @@ addrmap ddr_ctrl {
             sw = rw;
             hw = r;
         } TRAIN_START[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } RESTORE[2:2] = 0x0;
     } DDR_CTRL @ 0x4;
 
     reg {

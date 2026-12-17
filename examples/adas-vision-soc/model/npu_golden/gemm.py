@@ -85,6 +85,49 @@ def gemm_i8(
     return [[sum(x * w for x, w in zip(row, col, strict=True)) for col in columns] for row in a]
 
 
+def folded_dot_i8(
+    a: Sequence[int], b: Sequence[int], rows: int = 64, acc_bits: int = 32
+) -> tuple[int, list[int]]:
+    """Accumulate an INT8 dot product fold by fold, as the array and its accumulator do.
+
+    The weight-stationary array reduces ``rows`` terms per pass; the
+    accumulator buffer adds each pass's partial sum to the running value
+    (ADASVISIONSOC-AP-ARCHITECTURE-SPEC, BLK-cnn-array). Every running value is
+    checked against the accumulator, so a reduction of 4,608 terms is shown to
+    stay inside INT32 at every fold, not only at the end.
+
+    Args:
+        a: Activations (INT8).
+        b: Weights (INT8), as long as ``a``.
+        rows: Terms per pass (the array's row count).
+        acc_bits: Accumulator width.
+
+    Returns:
+        ``(sum, running)``: the exact dot product and the running value after
+        each pass.
+
+    Raises:
+        ValueError: For different lengths, an empty product, values outside
+            INT8 or ``rows`` below 1.
+        OverflowError: When a running value leaves the accumulator.
+    """
+    if len(a) != len(b) or not a:
+        raise ValueError("operands must be non-empty and of equal length")
+    if rows < 1:
+        raise ValueError("rows must be >= 1")
+    _check_values(a, 8, "a")
+    _check_values(b, 8, "b")
+    low, high = int_range(acc_bits)
+    total, running = 0, []
+    for start in range(0, len(a), rows):
+        part = zip(a[start : start + rows], b[start : start + rows], strict=True)
+        total += sum(x * w for x, w in part)
+        if not low <= total <= high:
+            raise OverflowError(f"running sum {total} leaves INT{acc_bits}")
+        running.append(total)
+    return total, running
+
+
 def gemm_ref(a: Matrix, b: Matrix) -> list[list[float]]:
     """Float reference product (exact for integer inputs of this size).
 

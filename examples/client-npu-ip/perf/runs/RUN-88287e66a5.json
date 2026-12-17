@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "id": "RUN-88287e66a5",
+  "kind": "kpi",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:50:09Z",
+  "inputs": {
+    "perf/model.toml": "776441228c0fd90375d68684592f5c143f465d02d9559ddd3050ce7dd101e1ae",
+    "perf/arch.toml": "a0615a759bc466ca117acf7e4cac47c60ad0b26e7d85578f3890f190e8622efc",
+    "perf/kpis.toml": "72125855ff06da1ccba293a0d09a5da2ccdfa287cd81df5e2190ce8e5bdf636b"
+  },
+  "params": {
+    "point": "DP-01"
+  },
+  "ok": true,
+  "results": {
+    "point": "DP-01",
+    "rows": [
+      {
+        "id": "KPI-01",
+        "kpi": "Peak INT8 throughput, one core",
+        "req": "REQ-PERF-001",
+        "workload": null,
+        "phase": null,
+        "target": "= 10.24",
+        "model": 10.24,
+        "unit": "TOPS",
+        "margin_pct": 0.0,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-03",
+        "kpi": "Assistant decode rate, WL-01",
+        "req": "REQ-PERF-003",
+        "workload": "WL-01",
+        "phase": "decode",
+        "target": ">= 12",
+        "model": 31.78280697614814,
+        "unit": "tokens/s",
+        "margin_pct": 164.85672480123452,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-04",
+        "kpi": "Short-prompt first token, WL-02",
+        "req": "REQ-PERF-004",
+        "workload": "WL-02",
+        "phase": "prefill",
+        "target": "<= 500",
+        "model": 111.793568,
+        "unit": "ms",
+        "margin_pct": 77.6412864,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-05",
+        "kpi": "Document-prompt first token, WL-03",
+        "req": "REQ-PERF-005",
+        "workload": "WL-03",
+        "phase": "prefill",
+        "target": "<= 3000",
+        "model": 799.7205739999999,
+        "unit": "ms",
+        "margin_pct": 73.34264753333332,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-06",
+        "kpi": "Camera effect frame rate, WL-06",
+        "req": "REQ-PERF-006",
+        "workload": "WL-06",
+        "phase": "single",
+        "target": ">= 30",
+        "model": 1280.0,
+        "unit": "frames/s",
+        "margin_pct": 4166.666666666666,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-07",
+        "kpi": "Voice focus latency per 10 ms hop (real-time factor 0.2), WL-08",
+        "req": "REQ-PERF-007",
+        "workload": "WL-08",
+        "phase": "single",
+        "target": "<= 2",
+        "model": 0.036125,
+        "unit": "ms",
+        "margin_pct": 98.19375000000001,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-08",
+        "kpi": "ResNet-50 Offline throughput, WL-11",
+        "req": "REQ-PERF-009",
+        "workload": "WL-11",
+        "phase": "single",
+        "target": ">= 600",
+        "model": 988.9486552567238,
+        "unit": "inferences/s",
+        "margin_pct": 64.82477587612064,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-10",
+        "kpi": "Camera effect energy per frame at the NPU rail, WL-07",
+        "req": "REQ-PWR-002",
+        "workload": "WL-07",
+        "phase": "single",
+        "target": "<= 1",
+        "model": 0.06179850000000001,
+        "unit": "mJ/frame",
+        "margin_pct": 93.82015,
+        "verdict": "Pass",
+        "plane": "core",
+        "reason": null
+      },
+      {
+        "id": "KPI-11",
+        "kpi": "Core die area with 2048 KiB SRAM (cells at 70% placement, macros with halo)",
+        "req": "REQ-AREA-001",
+        "workload": null,
+        "phase": null,
+        "target": "<= 1.5",
+        "model": 1.2391377152,
+        "unit": "mm2 die",
+        "margin_pct": 17.390818986666666,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      }
+    ]
+  }
+}

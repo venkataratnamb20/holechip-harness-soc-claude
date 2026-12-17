@@ -1,12 +1,15 @@
 # perf/kpis.toml: KPIs the selected design point must meet (Phase 2 contract §5.4).
 #
 # Targets are the acceptance criteria of the frozen SRS (EDGELLMM2-PR-SRS), same
-# number and direction. Two rows restate an SRS criterion in a metric the engine
-# has, exactly (see performance-model.md): KPI-02 (W4A8 peak as MACs at the fixed
-# 1000 MHz clock) and KPI-15 (15 frames/s per W as at most 66.67 mJ per frame).
-# KPI-16 exists because kpis_met needs every Must REQ-PERF- on a KPI row; the
-# bit-exact proof of REQ-PERF-014 is the golden run, not this row.
-
+# number and direction. Power and energy KPIs are written at the plane of their
+# requirement, the module's 3.3 V M.2 supply (plane = "supply"), referred through the
+# explicit regulator efficiency of perf/arch.toml. Notes in performance-model.md:
+#   KPI-01 is an exact target: SPEC-001 and SPEC-003 fix the peak at 5,120 MACs x 2 x 1.0 GHz.
+#   KPI-08 is the duty-cycle power of WL-01 at the 8 tokens/s of SPEC-051.
+#   KPI-15 restates 15 frames/s per W as at most 66.67 mJ per frame.
+# Retired rows 02 (a MAC-count proxy for REQ-PERF-002, now carried by the GEMM row of
+# the ISA table and modelled through the W4A8 rate) and 16 (a contrived MAC-count row
+# for REQ-PERF-014 and REQ-NUM-008, carried by the pilot GEMM row of the Numerics table).
 point = "DP-02"
 
 [[kpi]]
@@ -14,21 +17,13 @@ id = "KPI-01"
 name = "Peak INT8 compute"
 req = "REQ-PERF-001"
 metric = "peak_tops"
-target = ">= 10.24"
+target = "= 10.24"
 unit = "TOPS"
-
-[[kpi]]
-id = "KPI-02"
-name = "W4A8 peak: MACs at 1000 MHz for 20.48 TOPS"
-req = "REQ-PERF-002"
-metric = "macs"
-target = ">= 5120"
-unit = "MACs"
 
 [[kpi]]
 id = "KPI-03"
 name = "Decode, Llama 3.2 3B, WL-01"
-req = "REQ-PERF-003, REQ-MEM-003"
+req = "REQ-PERF-003"
 workload = "WL-01"
 phase = "decode"
 metric = "decode_tokens_per_s"
@@ -77,23 +72,25 @@ unit = "frames/s per stream"
 
 [[kpi]]
 id = "KPI-08"
-name = "Typical module power, WL-01 decode"
+name = "Typical module power, WL-01 decode at 8 tokens/s"
 req = "REQ-PWR-002"
 workload = "WL-01"
 phase = "decode"
-metric = "power_w"
+metric = "avg_power_w"
 target = "<= 3.0"
 unit = "W"
+plane = "supply"
 
 [[kpi]]
 id = "KPI-09"
-name = "Maximum module power, worst workload (WL-14)"
+name = "Maximum module power, highest phase (WL-02 prefill at the W4A8 rate, Tj 105 C)"
 req = "REQ-PWR-001, REQ-PWR-007"
-workload = "WL-14"
-phase = "single"
+workload = "WL-02"
+phase = "prefill"
 metric = "power_w"
 target = "<= 5.0"
 unit = "W"
+plane = "supply"
 
 [[kpi]]
 id = "KPI-10"
@@ -101,7 +98,7 @@ name = "Production die area"
 req = "REQ-AREA-001"
 metric = "area_mm2"
 target = "<= 20"
-unit = "mm2"
+unit = "mm2 die"
 
 [[kpi]]
 id = "KPI-11"
@@ -132,6 +129,7 @@ phase = "decode"
 metric = "energy_mj_per_token"
 target = "<= 400"
 unit = "mJ/token"
+plane = "supply"
 
 [[kpi]]
 id = "KPI-14"
@@ -152,11 +150,4 @@ phase = "single"
 metric = "energy_mj_per_inference"
 target = "<= 66.67"
 unit = "mJ/frame"
-
-[[kpi]]
-id = "KPI-16"
-name = "Pilot slice contained in the array (coverage row)"
-req = "REQ-PERF-014, REQ-NUM-008"
-metric = "macs"
-target = ">= 8"
-unit = "MACs"
+plane = "supply"

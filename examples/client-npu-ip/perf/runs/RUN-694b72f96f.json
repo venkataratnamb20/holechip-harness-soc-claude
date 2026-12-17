@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "RUN-694b72f96f",
+  "kind": "kpi",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:48:41Z",
+  "inputs": {
+    "perf/pilot/model.toml": "9ad4c1d6ab13ff4c3bca7f8e010fa859e2640ceb398fa2589aeafdfb9f797f0c",
+    "perf/pilot/arch.toml": "f8b73f82527b64c8ffd70b8374681e2fc779b3c0cc6d74b95cf142d7c7d7d106",
+    "perf/pilot/kpis.toml": "92f11afda6648ed3e6bcec81fc558dd2445a70df1a56944fd4eb8ba09f0b945a"
+  },
+  "params": {
+    "point": "DP-51"
+  },
+  "ok": true,
+  "results": {
+    "point": "DP-51",
+    "rows": [
+      {
+        "id": "KPI-51",
+        "kpi": "Pilot MAC rate, 16 MACs at 50 MHz",
+        "req": "REQ-PERF-012",
+        "workload": null,
+        "phase": null,
+        "target": "= 0.0016",
+        "model": 0.0016,
+        "unit": "TOPS",
+        "margin_pct": 0.0,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-52",
+        "kpi": "Pilot cell area within the 4x2 tile at 60% density",
+        "req": "REQ-AREA-002",
+        "workload": null,
+        "phase": null,
+        "target": "<= 0.086573",
+        "model": 0.0743783,
+        "unit": "mm2",
+        "margin_pct": 14.086031441673509,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-53",
+        "kpi": "Pilot power on the WL-13 prompt at the 1.8 V core supply",
+        "req": "REQ-PWR-006",
+        "workload": "WL-13",
+        "phase": "prefill",
+        "target": "<= 0.01",
+        "model": 0.006475931213066862,
+        "unit": "W",
+        "margin_pct": 35.24068786933139,
+        "verdict": "Pass",
+        "plane": "core",
+        "reason": null
+      },
+      {
+        "id": "KPI-54",
+        "kpi": "Pilot WL-13 prompt pass (16 tokens)",
+        "req": "REQ-PERF-013",
+        "workload": "WL-13",
+        "phase": "prefill",
+        "target": "<= 1",
+        "model": 0.15061,
+        "unit": "ms",
+        "margin_pct": 84.939,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      }
+    ]
+  }
+}

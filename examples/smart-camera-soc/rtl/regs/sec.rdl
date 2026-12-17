@@ -5,7 +5,7 @@ addrmap sec {
 
     reg {
         name = "CTRL";
-        desc = "Crypto start and key-slot select";
+        desc = "Crypto start, key slot (0 to 2 OTP keys, 3 the KEY registers), AES mode (ECB, CBC, CTR), key length, data from the security DMA instead of the data registers";
         regwidth = 32;
         field {
             sw = rw;
@@ -19,11 +19,23 @@ addrmap sec {
             sw = rw;
             hw = r;
         } KEY_SEL[5:4] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } AES_MODE[9:8] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } AES_256[10:10] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } DMA_EN[12:12] = 0x0;
     } CTRL @ 0x0;
 
     reg {
         name = "STATUS";
-        desc = "Crypto and TRNG state";
+        desc = "Crypto, TRNG, OTP and public-key engine state";
         regwidth = 32;
         field {
             sw = r;
@@ -41,6 +53,18 @@ addrmap sec {
             sw = r;
             hw = w;
         } HEALTH_FAIL[3:3] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } OTP_BUSY[4:4] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } OTP_ERR[5:5] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } PKE_BUSY[6:6] = 0x0;
     } STATUS @ 0x4;
 
     reg {
@@ -77,4 +101,537 @@ addrmap sec {
             hw = w;
         } UNLOCKED_BY_TOKEN[1:1] = 0x0;
     } DBG_LOCK @ 0x10;
+
+    reg {
+        name = "IRQ_STATUS";
+        desc = "Interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } CRYPTO_DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } TRNG_READY[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } HEALTH_FAIL[2:2] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DMA_DONE[3:3] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } PKE_DONE[4:4] = 0x0;
+    } IRQ_STATUS @ 0x14;
+
+    reg {
+        name = "IRQ_ENABLE";
+        desc = "Interrupt enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } CRYPTO_DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } TRNG_READY[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } HEALTH_FAIL[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } DMA_DONE[3:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } PKE_DONE[4:4] = 0x0;
+    } IRQ_ENABLE @ 0x18;
+
+    reg {
+        name = "KEY0";
+        desc = "AES key word 0 (key slot 3); KEY0 to KEY7 hold a 256-bit key and read as zero";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY0 @ 0x20;
+
+    reg {
+        name = "KEY1";
+        desc = "AES key word 1";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY1 @ 0x24;
+
+    reg {
+        name = "KEY2";
+        desc = "AES key word 2";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY2 @ 0x28;
+
+    reg {
+        name = "KEY3";
+        desc = "AES key word 3";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY3 @ 0x2c;
+
+    reg {
+        name = "KEY4";
+        desc = "AES key word 4 (AES-256 only)";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY4 @ 0x30;
+
+    reg {
+        name = "KEY5";
+        desc = "AES key word 5 (AES-256 only)";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY5 @ 0x34;
+
+    reg {
+        name = "KEY6";
+        desc = "AES key word 6 (AES-256 only)";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY6 @ 0x38;
+
+    reg {
+        name = "KEY7";
+        desc = "AES key word 7 (AES-256 only)";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } KEY[31:0] = 0x0;
+    } KEY7 @ 0x3c;
+
+    reg {
+        name = "IV0";
+        desc = "AES initialisation vector or counter word 0";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } IV[31:0] = 0x0;
+    } IV0 @ 0x40;
+
+    reg {
+        name = "IV1";
+        desc = "AES initialisation vector or counter word 1";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } IV[31:0] = 0x0;
+    } IV1 @ 0x44;
+
+    reg {
+        name = "IV2";
+        desc = "AES initialisation vector or counter word 2";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } IV[31:0] = 0x0;
+    } IV2 @ 0x48;
+
+    reg {
+        name = "IV3";
+        desc = "AES initialisation vector or counter word 3";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } IV[31:0] = 0x0;
+    } IV3 @ 0x4c;
+
+    reg {
+        name = "DATA_IN0";
+        desc = "Register-mode input block word 0 (AES block or SHA-256 message word)";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } DATA_IN0 @ 0x50;
+
+    reg {
+        name = "DATA_IN1";
+        desc = "Register-mode input block word 1";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } DATA_IN1 @ 0x54;
+
+    reg {
+        name = "DATA_IN2";
+        desc = "Register-mode input block word 2";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } DATA_IN2 @ 0x58;
+
+    reg {
+        name = "DATA_IN3";
+        desc = "Register-mode input block word 3";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } DATA_IN3 @ 0x5c;
+
+    reg {
+        name = "DATA_OUT0";
+        desc = "Register-mode AES output word 0";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } DATA_OUT0 @ 0x60;
+
+    reg {
+        name = "DATA_OUT1";
+        desc = "Register-mode AES output word 1";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } DATA_OUT1 @ 0x64;
+
+    reg {
+        name = "DATA_OUT2";
+        desc = "Register-mode AES output word 2";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } DATA_OUT2 @ 0x68;
+
+    reg {
+        name = "DATA_OUT3";
+        desc = "Register-mode AES output word 3";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } DATA_OUT3 @ 0x6c;
+
+    reg {
+        name = "DIGEST0";
+        desc = "SHA-256 digest word 0";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST0 @ 0x70;
+
+    reg {
+        name = "DIGEST1";
+        desc = "SHA-256 digest word 1";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST1 @ 0x74;
+
+    reg {
+        name = "DIGEST2";
+        desc = "SHA-256 digest word 2";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST2 @ 0x78;
+
+    reg {
+        name = "DIGEST3";
+        desc = "SHA-256 digest word 3";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST3 @ 0x7c;
+
+    reg {
+        name = "DIGEST4";
+        desc = "SHA-256 digest word 4";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST4 @ 0x80;
+
+    reg {
+        name = "DIGEST5";
+        desc = "SHA-256 digest word 5";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST5 @ 0x84;
+
+    reg {
+        name = "DIGEST6";
+        desc = "SHA-256 digest word 6";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST6 @ 0x88;
+
+    reg {
+        name = "DIGEST7";
+        desc = "SHA-256 digest word 7";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DIGEST[31:0] = 0x0;
+    } DIGEST7 @ 0x8c;
+
+    reg {
+        name = "DMA_SRC";
+        desc = "Security-DMA source in DRAM";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } DMA_SRC @ 0x90;
+
+    reg {
+        name = "DMA_DST";
+        desc = "Security-DMA destination in DRAM (unused for SHA-256)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } DMA_DST @ 0x94;
+
+    reg {
+        name = "DMA_LEN";
+        desc = "Security-DMA length in bytes, a multiple of 16 for AES";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } BYTES[23:0] = 0x0;
+    } DMA_LEN @ 0x98;
+
+    reg {
+        name = "OTP_ADDR";
+        desc = "OTP word address (256 words of 32 bits, the 8 kbit array)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } WORD[7:0] = 0x0;
+    } OTP_ADDR @ 0xa0;
+
+    reg {
+        name = "OTP_DATA";
+        desc = "OTP read data, or the word to program; key words read as zero";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } OTP_DATA @ 0xa4;
+
+    reg {
+        name = "OTP_CMD";
+        desc = "OTP read or program; PROGRAM needs the unlock pattern in UNLOCK in the same write";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } READ[0:0] = 0x0;
+        field {
+            sw = w;
+            hw = r;
+        } PROGRAM[1:1] = 0x0;
+        field {
+            sw = w;
+            hw = r;
+        } UNLOCK[31:16] = 0x0;
+    } OTP_CMD @ 0xa8;
+
+    reg {
+        name = "PKE_CTRL";
+        desc = "ECDSA P-256 public-key engine: start, operation (signature verify, point check)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } START[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } OP[2:1] = 0x0;
+    } PKE_CTRL @ 0xb0;
+
+    reg {
+        name = "PKE_ARGS";
+        desc = "Address of the operand block: public key, signature and digest";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:0] = 0x0;
+    } PKE_ARGS @ 0xb4;
+
+    reg {
+        name = "PKE_RESULT";
+        desc = "Signature-verify result of the last operation";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } VALID[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } ERROR[1:1] = 0x0;
+    } PKE_RESULT @ 0xb8;
+
+    reg {
+        name = "UNLOCK_TOKEN0";
+        desc = "Debug-unlock token word 0; the 256-bit token's SHA-256 is compared with the hash in OTP (REQ-SEC-006)";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN0 @ 0xc0;
+
+    reg {
+        name = "UNLOCK_TOKEN1";
+        desc = "Debug-unlock token word 1";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN1 @ 0xc4;
+
+    reg {
+        name = "UNLOCK_TOKEN2";
+        desc = "Debug-unlock token word 2";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN2 @ 0xc8;
+
+    reg {
+        name = "UNLOCK_TOKEN3";
+        desc = "Debug-unlock token word 3";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN3 @ 0xcc;
+
+    reg {
+        name = "UNLOCK_TOKEN4";
+        desc = "Debug-unlock token word 4";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN4 @ 0xd0;
+
+    reg {
+        name = "UNLOCK_TOKEN5";
+        desc = "Debug-unlock token word 5";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN5 @ 0xd4;
+
+    reg {
+        name = "UNLOCK_TOKEN6";
+        desc = "Debug-unlock token word 6";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN6 @ 0xd8;
+
+    reg {
+        name = "UNLOCK_TOKEN7";
+        desc = "Debug-unlock token word 7";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TOKEN[31:0] = 0x0;
+    } UNLOCK_TOKEN7 @ 0xdc;
+
+    reg {
+        name = "UNLOCK_CMD";
+        desc = "Compares the written token; success sets DBG_LOCK.UNLOCKED_BY_TOKEN until the next reset";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } CHECK[0:0] = 0x0;
+    } UNLOCK_CMD @ 0xe0;
 };

@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import unittest
 
-from npu_golden import conv, quant
+from npu_golden import conv, quant, vectors
 
 NINE = [[[1], [2], [3]], [[4], [5], [6]], [[7], [8], [9]]]  # 3 x 3 x 1, values 1..9
 ONES_3X3 = [[[[1], [1], [1]], [[1], [1], [1]], [[1], [1], [1]]]]  # 1 x 3 x 3 x 1
@@ -208,6 +208,63 @@ class MaxPoolTest(unittest.TestCase):
             conv.maxpool2d_i8(NINE, 0)
         with self.assertRaisesRegex(ValueError, "stride must be >= 1"):
             conv.maxpool2d_i8(NINE, 2, stride=0)
+
+
+
+class FirstLayerTest(unittest.TestCase):
+    """UINT8 image by INT8 weights: YOLO11n layer 0 on the 640 x 640 RGB input."""
+
+    def test_unsigned_pixels_multiply_exactly(self) -> None:
+        """Pixels up to 255 are not sign-extended."""
+        x = [[[255, 0, 128]]]
+        w = [[[[-128, 1, 2]]]]
+        self.assertEqual(conv.conv2d_u8i8(x, w), [[[255 * -128 + 256]]])
+
+    def test_zero_padding_is_zero_intensity(self) -> None:
+        """Padding reads 0, the zero point of the image."""
+        x = [[[200]]]
+        w = [[[[1], [1], [1]], [[1], [1], [1]], [[1], [1], [1]]]]
+        self.assertEqual(conv.conv2d_u8i8(x, w, pad=1), [[[200]]])
+
+    def test_layer_zero_reduction_and_reference(self) -> None:
+        """A 3 x 3 x 3 kernel reduces 27 terms (21 bits) and matches the reference."""
+        rng = random.Random(4)
+        x = [[[rng.randint(0, 255) for _ in range(3)] for _ in range(6)] for _ in range(6)]
+        w = [_random_tensor(rng, 3, 3, 3) for _ in range(4)]
+        got = conv.conv2d_u8i8(x, w, stride=2, pad=1)
+        ref = conv.conv2d_ref(x, w, stride=2, pad=1)
+        self.assertEqual(got, [[[int(v) for v in px] for px in row] for row in ref])
+        self.assertEqual(conv.required_conv_acc_bits(3, 3, 3, 9), 21)
+
+    def test_rejects_negative_or_wide_pixels(self) -> None:
+        """Pixels must be UINT8."""
+        with self.assertRaises(ValueError):
+            conv.conv2d_u8i8([[[-1]]], [[[[1]]]])
+        with self.assertRaises(ValueError):
+            conv.conv2d_u8i8([[[256]]], [[[[1]]]])
+
+
+class ProductionReductionTest(unittest.TestCase):
+    """Convolution vectors reach the production reductions and state them (template version 4)."""
+
+    def test_first_conv_vectors_reach_the_production_reductions(self) -> None:
+        """conv2d_i8's first vectors reduce 3 x 3 x 512 = 4608 and 3 x 3 x 256 = 2304 terms."""
+        case = next(c for c in vectors.CASES if c.name == "conv2d_i8")
+        records, worst = vectors.generate(case, len(vectors.LONG_CONV) + 1, 1)
+        stated = [case.reduction(r["in"]) for r in records]
+        self.assertEqual(stated[: len(vectors.LONG_CONV)], list(vectors.LONG_CONV))
+        self.assertEqual(vectors.max_reduction(case, records), max(vectors.LONG_CONV))
+        self.assertEqual(worst, 0.0)
+
+    def test_every_convolution_case_states_its_reduction(self) -> None:
+        """Each case of a convolution function has a reduction function."""
+        for case in vectors.CASES:
+            if case.function.startswith("npu_golden.conv.") and "pool" not in case.name:
+                self.assertIsNotNone(case.reduction, case.name)
+
+    def test_the_longest_reduction_fits_int32(self) -> None:
+        """3 x 3 x 512 INT8 products need 28 bits."""
+        self.assertEqual(conv.required_conv_acc_bits(3, 3, 512), 28)
 
 
 if __name__ == "__main__":

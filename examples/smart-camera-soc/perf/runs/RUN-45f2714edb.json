@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "id": "RUN-45f2714edb",
+  "kind": "kpi",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:47:09Z",
+  "inputs": {
+    "perf/model.toml": "dd83724c12e7887fd87c4186b3b6d6b9eeb97ea4f94cf05d9fe6cf8d2bb8a205",
+    "perf/arch.toml": "070609f02ab0b3eb159dc99c8a87ed765320e61e84202b52b39d922ff69553a1",
+    "perf/kpis.toml": "42f00e4803efe6b3fe804c62ab76098ca364fe1372bb22c186dc95b4b633da69"
+  },
+  "params": {
+    "point": "DP-02"
+  },
+  "ok": true,
+  "results": {
+    "point": "DP-02",
+    "rows": [
+      {
+        "id": "KPI-01",
+        "kpi": "Detection rate, WL-01 YOLO11n",
+        "req": "REQ-PERF-001",
+        "workload": "WL-01",
+        "phase": "single",
+        "target": ">= 20",
+        "model": 42.17810363291869,
+        "unit": "frames/s",
+        "margin_pct": 110.89051816459347,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-02",
+        "kpi": "Permissive detector rate, WL-03 SSDLite MobileNetV3",
+        "req": "REQ-PERF-002",
+        "workload": "WL-03",
+        "phase": "single",
+        "target": ">= 30",
+        "model": 103.08724832214764,
+        "unit": "frames/s",
+        "margin_pct": 243.6241610738255,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-04",
+        "kpi": "Concurrent pipeline in real time on the shared DRAM, WL-12",
+        "req": "REQ-PERF-012",
+        "workload": "WL-12",
+        "phase": "single",
+        "target": ">= 1",
+        "model": 1.2706752286437049,
+        "unit": "pipeline-seconds/s",
+        "margin_pct": 27.067522864370485,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-05",
+        "kpi": "Package power on the WL-12 pipeline at its real-time rate",
+        "req": "REQ-PWR-001",
+        "workload": "WL-12",
+        "phase": "single",
+        "target": "<= 1",
+        "model": 0.8749549999999999,
+        "unit": "W",
+        "margin_pct": 12.504500000000007,
+        "verdict": "Pass",
+        "plane": "supply",
+        "reason": null
+      },
+      {
+        "id": "KPI-06",
+        "kpi": "Classification rate, WL-05 ResNet50",
+        "req": "REQ-PERF-003",
+        "workload": "WL-05",
+        "phase": "single",
+        "target": ">= 25",
+        "model": 36.702070465107944,
+        "unit": "frames/s",
+        "margin_pct": 46.80828186043178,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      },
+      {
+        "id": "KPI-07",
+        "kpi": "Pre-filter latency, WL-07 visual wake words",
+        "req": "REQ-PERF-004",
+        "workload": "WL-07",
+        "phase": "single",
+        "target": "<= 2",
+        "model": 0.13514548238897395,
+        "unit": "ms",
+        "margin_pct": 93.2427258805513,
+        "verdict": "Pass",
+        "plane": null,
+        "reason": null
+      }
+    ]
+  }
+}

@@ -17,6 +17,8 @@ from pathlib import Path
 from npu_golden import vectors
 
 MANIFEST_KEYS = {"op", "function", "file", "sha256", "count", "max_error", "bound", "metric"}
+#: Keys only some rows carry: the longest reduction of a convolution case.
+OPTIONAL_KEYS = {"reduction"}
 
 
 def _quiet(func, *args, **kwargs):
@@ -60,6 +62,11 @@ class GenerateTest(unittest.TestCase):
             "convolution",
             "convolution (pilot WL-12)",
             "max pool",
+            "average pool",
+            "residual add",
+            "concatenation",
+            "arg-max",
+            "nearest upsample",
             "ReLU",
             "SiLU",
             "sigmoid",
@@ -68,6 +75,71 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(ops, expected)
         names = [case.name for case in vectors.CASES]
         self.assertEqual(len(names), len(set(names)))
+
+
+class ReductionTest(unittest.TestCase):
+    """A case may state the longest dot product its vectors exercise (template version 4).
+
+    A convolution reduces over Cin x kh x kw terms spread over several axes of
+    its inputs, which no single list length shows; its case gives a
+    ``reduction(inputs)`` function, and the manifest records the largest value
+    as ``reduction`` for ``npu-perf golden`` to compare with the production
+    size.
+    """
+
+    def test_a_stated_reduction_is_the_largest_over_the_vectors(self) -> None:
+        """The manifest's ``reduction`` is the case's largest reduction; None without one."""
+        case = dataclasses.replace(
+            vectors.CASES[0], name="reduced", reduction=lambda inputs: 3 + len(str(inputs)) % 2
+        )
+        records, _ = vectors.generate(case, 4, 1)
+        expected = max(3 + len(str(r["in"])) % 2 for r in records)
+        self.assertEqual(vectors.max_reduction(case, records), expected)
+        self.assertIsNone(vectors.max_reduction(vectors.CASES[0], records))
+
+    def test_the_manifest_carries_the_reduction(self) -> None:
+        """Only a case with a reduction function writes the ``reduction`` key."""
+        case = dataclasses.replace(vectors.CASES[0], name="reduced", reduction=lambda _: 9)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "vectors"
+            (entry,) = vectors.write_vectors(out, "model/vectors", 2, 1, (case,))
+            (row,) = tomllib.loads((out / "manifest.toml").read_text(encoding="utf-8"))["vector"]
+        self.assertEqual(entry.reduction, 9)
+        self.assertEqual(row["reduction"], 9)
+        self.assertNotIn(
+            "reduction", vectors.render_manifest([dataclasses.replace(entry, reduction=None)], 1, 2)
+        )
+
+    def test_every_convolution_states_its_reduction(self) -> None:
+        """Both convolution cases have a reduction function (G3 golden_coverage)."""
+        for name in ("conv2d_i8", "pilot_layer_i8"):
+            case = next(c for c in vectors.CASES if c.name == name)
+            self.assertIsNotNone(case.reduction, name)
+
+
+class ProductionShapeTest(unittest.TestCase):
+    """The first vectors use the production shapes of perf/model.toml (AVS-1)."""
+
+    def test_convolution_reaches_4608_terms(self) -> None:
+        """The first conv vectors reduce over 4608, 2304, 2048, 108 and 147 terms."""
+        case = next(c for c in vectors.CASES if c.name == "conv2d_i8")
+        records, worst = vectors.generate(case, len(vectors.CONV_SHAPES) + 1, 1)
+        reductions = [case.reduction(r["in"]) for r in records[: len(vectors.CONV_SHAPES)]]
+        self.assertEqual(reductions, [4608, 2304, 2048, 108, 147])
+        self.assertEqual(vectors.max_reduction(case, records), 4608)
+        bias = records[0]["in"]["bias"]
+        self.assertEqual(records[0]["out"], [[[4608 * 16384 + b for b in bias]]])
+        self.assertEqual(worst, 0.0)
+
+    def test_pooling_and_argmax_reach_production_windows(self) -> None:
+        """Max pooling covers 3x3/2/1 and the SPP windows; arg-max covers 72 x 201."""
+        pool = next(c for c in vectors.CASES if c.name == "maxpool2d_i8")
+        records, _ = vectors.generate(pool, len(vectors.POOL_SHAPES), 1)
+        windows = [(r["in"]["size"], r["in"]["stride"], r["in"]["padding"]) for r in records]
+        self.assertEqual(windows, [(3, 2, 1), (5, 1, 2), (9, 1, 4), (13, 1, 6), (2, 2, 0)])
+        arg = next(c for c in vectors.CASES if c.name == "argmax_i8")
+        records, _ = vectors.generate(arg, 1, 1)
+        self.assertEqual((len(records[0]["in"]["x"]), len(records[0]["in"]["x"][0])), (72, 201))
 
 
 class WriteTest(unittest.TestCase):
@@ -83,7 +155,7 @@ class WriteTest(unittest.TestCase):
             self.assertEqual(len(rows), len(vectors.CASES))
             self.assertEqual(len(entries), len(vectors.CASES))
             for row in rows:
-                self.assertEqual(set(row), MANIFEST_KEYS)
+                self.assertEqual(set(row) - OPTIONAL_KEYS, MANIFEST_KEYS)
                 self.assertTrue(row["file"].startswith("model/vectors/"))
                 data = (out / Path(row["file"]).name).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(), row["sha256"])

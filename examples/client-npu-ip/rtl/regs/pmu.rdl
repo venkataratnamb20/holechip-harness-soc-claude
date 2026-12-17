@@ -4,18 +4,63 @@ addrmap pmu {
     desc = "Registers of BLK-pmu";
 
     reg {
+        name = "RING0_DOORBELL";
+        desc = "Context 0 new ring tail; decoded in the always-on domain, wakes the core from D0-idle or Retention and is replayed to BLK-ctrl once PD_CORE is on";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TAIL[15:0] = 0x0;
+    } RING0_DOORBELL @ 0x0;
+
+    reg {
+        name = "RING1_DOORBELL";
+        desc = "Context 1 new ring tail, as RING0_DOORBELL";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } TAIL[15:0] = 0x0;
+    } RING1_DOORBELL @ 0x4;
+
+    reg {
         name = "PSTATE";
-        desc = "Current power state";
+        desc = "Power state (0 D0-active, 1 D0-idle, 2 Retention, 3 Off), a transition in progress, and PD_CORE powered";
         regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } STATE[1:0] = 0x0;
+        } STATE[1:0] = 0x3;
         field {
             sw = r;
             hw = w;
         } IN_TRANSITION[2:2] = 0x0;
-    } PSTATE @ 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } CORE_ON[3:3] = 0x0;
+    } PSTATE @ 0x8;
+
+    reg {
+        name = "WAKE_STATUS";
+        desc = "Wake causes latched while PD_CORE was off";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DB0[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DB1[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } PWR_REQ[2:2] = 0x0;
+    } WAKE_STATUS @ 0xc;
 
     reg {
         name = "CG_OVERRIDE";
@@ -25,15 +70,77 @@ addrmap pmu {
             sw = rw;
             hw = r;
         } FORCE_ON[5:0] = 0x0;
-    } CG_OVERRIDE @ 0x4;
+    } CG_OVERRIDE @ 0x10;
 
     reg {
         name = "IDLE_THRESH";
-        desc = "Idle cycles before D0-idle entry";
+        desc = "clk_aon cycles of all-idle before D0-idle entry";
         regwidth = 32;
         field {
             sw = rw;
             hw = r;
         } CYCLES[15:0] = 0x400;
-    } IDLE_THRESH @ 0x8;
+    } IDLE_THRESH @ 0x14;
+
+    reg {
+        name = "FW_BASE";
+        desc = "Firmware image base in system memory; secure-only; a write clears FW_AUTH";
+        regwidth = 64;
+        field {
+            sw = rw;
+            hw = r;
+        } BASE[39:12] = 0x0;
+    } FW_BASE @ 0x18;
+
+    reg {
+        name = "FW_LEN";
+        desc = "Firmware image length in bytes, at most the retained bank; secure-only; a write clears FW_AUTH";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } LEN[16:0] = 0x0;
+    } FW_LEN @ 0x20;
+
+    reg {
+        name = "FW_AUTH";
+        desc = "Set by the SoC root of trust once it has verified the image at FW_BASE; secure-only";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } AUTH[0:0] = 0x0;
+    } FW_AUTH @ 0x24;
+
+    reg {
+        name = "FW_BOOT";
+        desc = "FW.BOOT: with AUTH set, BLK-dma copies the image into BLK-ret-sram and BLK-pmu releases the control core; without AUTH, sets REJECTED and does nothing else";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } GO[0:0] = 0x0;
+    } FW_BOOT @ 0x28;
+
+    reg {
+        name = "FW_STATUS";
+        desc = "Firmware boot state";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } COPY_BUSY[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } COPY_DONE[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } CORE_RELEASED[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } REJECTED[3:3] = 0x0;
+    } FW_STATUS @ 0x2c;
 };

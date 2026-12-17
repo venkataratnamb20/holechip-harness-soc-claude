@@ -16,13 +16,14 @@ try:
 except ImportError as exc:
     raise unittest.SkipTest("hypothesis is not installed") from exc
 
-from npu_golden import gemm, quant, softmax
+from npu_golden import activation, eltwise, gemm, quant, softmax
 
 INT8 = st.integers(min_value=-128, max_value=127)
 INT4 = st.integers(min_value=-8, max_value=7)
 INT32 = st.integers(min_value=-(2**31), max_value=2**31 - 1)
 FACTORS = st.floats(min_value=1e-9, max_value=1e4, allow_nan=False, allow_infinity=False)
-FAST = settings(max_examples=150, deadline=None)
+# database=None: no .hypothesis/ example folder wherever the tests run from.
+FAST = settings(max_examples=150, deadline=None, database=None)
 
 
 class QuantProperties(unittest.TestCase):
@@ -94,3 +95,62 @@ class SoftmaxProperties(unittest.TestCase):
         pairs = sorted(zip(logits, probs, strict=True))
         self.assertTrue(all(a[1] <= b[1] for a, b in zip(pairs, pairs[1:], strict=False)))
         self.assertLessEqual(abs(sum(probs) - 256), len(logits) / 2 + 1)
+
+    @FAST
+    @given(logits=st.lists(INT8, min_size=1, max_size=300), frac_bits=st.integers(0, 7))
+    def test_wide_range_order_and_row_sum(self, logits: list[int], frac_bits: int) -> None:
+        """UINT16 outputs, ordered like the logits, row sum within its tolerance."""
+        probs = softmax.softmax_i8_u16(logits, frac_bits)
+        self.assertTrue(all(0 <= p <= 65535 for p in probs))
+        pairs = sorted(zip(logits, probs, strict=True))
+        self.assertTrue(all(a[1] <= b[1] for a, b in zip(pairs, pairs[1:], strict=False)))
+        tolerance = softmax.row_sum_tolerance(len(logits), 16)
+        self.assertLessEqual(softmax.row_sum_error(probs, 16), tolerance)
+
+
+INT16 = st.integers(min_value=-32768, max_value=32767)
+
+
+class Cn4kProperties(unittest.TestCase):
+    """Properties of the CN-4K additions: 16-bit paths and the byte-pass GEMM."""
+
+    @FAST
+    @given(
+        a=st.lists(INT16, min_size=1, max_size=40),
+        b=st.lists(INT16, min_size=1, max_size=40),
+        unsigned=st.booleans(),
+    )
+    def test_byte_passes_are_exact(self, a: list[int], b: list[int], unsigned: bool) -> None:
+        """Four byte passes equal the exact dot product for INT16 and UINT16 rows."""
+        k = min(len(a), len(b))
+        row = [v & 0xFFFF for v in a[:k]] if unsigned else a[:k]
+        col = [[v] for v in b[:k]]
+        expected = sum(x * w[0] for x, w in zip(row, col, strict=True))
+        self.assertEqual(gemm.gemm_i16([row], col, unsigned), [[expected]])
+
+    @FAST
+    @given(logits=st.lists(INT16, min_size=1, max_size=300), frac_bits=st.integers(0, 12), cut=st.integers(0, 299))
+    def test_masked_softmax_row_sum(self, logits: list[int], frac_bits: int, cut: int) -> None:
+        """Kept probabilities sum to one within tolerance; masked ones are zero."""
+        valid = 1 + cut % len(logits)
+        probs = softmax.softmax_i16_u16(logits, frac_bits, valid)
+        self.assertTrue(all(p == 0 for p in probs[valid:]))
+        self.assertLessEqual(softmax.row_sum_error(probs, 16), softmax.row_sum_tolerance(valid, 16))
+
+    @FAST
+    @given(x=st.lists(INT16, min_size=1, max_size=64))
+    def test_silu16_within_its_bound(self, x: list[int]) -> None:
+        """Every 16-bit SiLU output is within 0.8 LSB of the real function."""
+        got, ref = activation.silu_i16(x), activation.silu_i16_ref(x)
+        self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.8)
+
+    @FAST
+    @given(a=st.lists(INT16, min_size=1, max_size=32), b=st.lists(INT16, min_size=1, max_size=32))
+    def test_eltwise_within_half_an_lsb(self, a: list[int], b: list[int]) -> None:
+        """Residual add and gated multiply round to nearest and stay in INT16."""
+        k = min(len(a), len(b))
+        got = eltwise.add_requant(a[:k], b[:k], 30000, 20000, 15)
+        ref = eltwise.add_ref(a[:k], b[:k], 30000, 20000, 15)
+        self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.5)
+        prod = eltwise.mul_requant(a[:k], b[:k], 50000, 40)
+        self.assertTrue(all(-32768 <= v <= 32767 for v in prod))

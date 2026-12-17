@@ -194,3 +194,55 @@ def requantize(
         ``saturate(round_half_away(acc * multiplier / 2**shift) + zero_point)``.
     """
     return saturate(rounding_shift(acc * multiplier, shift) + zero_point, bits, signed)
+
+
+#: Widest accumulator the CN-4K read-out stage requantises (48-bit, signed).
+ACC_BITS_WIDE = 48
+
+
+def requantize_channels(
+    acc: list[int],
+    multipliers: list[int],
+    shifts: list[int],
+    zero_point: int = 0,
+    bits: int = 16,
+) -> list[int]:
+    """Rescale one output row with a multiplier and shift per output channel.
+
+    The REQUANT command reads a table of ``(multiplier, shift)`` pairs, one
+    per output channel, so per-channel weight scales (and the per-channel
+    part of group-scaled weights) fold into the read-out. Each lane
+    multiplies a 48-bit accumulator by a 31-bit mantissa and rounds the
+    product's right shift to nearest, ties away from zero.
+
+    Args:
+        acc: Accumulators of one output row (INT48 at most).
+        multipliers: One mantissa per channel (``2**30 .. 2**31 - 1``, from
+            :func:`quantize_multiplier`).
+        shifts: One right shift per channel (0..79).
+        zero_point: Output zero point.
+        bits: Output width, 8 or 16 (signed).
+
+    Returns:
+        The requantised row.
+
+    Raises:
+        ValueError: For mismatched lengths, an accumulator outside INT48, a
+            mantissa or shift outside its range, or another output width.
+    """
+    if not len(acc) == len(multipliers) == len(shifts):
+        raise ValueError("acc, multipliers and shifts must have one entry per channel")
+    if bits not in (8, 16):
+        raise ValueError("bits must be 8 or 16")
+    low, high = int_range(ACC_BITS_WIDE)
+    bad = next((v for v in acc if not low <= v <= high), None)
+    if bad is not None:
+        raise ValueError(f"acc holds {bad}, outside INT{ACC_BITS_WIDE}")
+    if any(not (1 << 30) <= m < (1 << 31) for m in multipliers):
+        raise ValueError("every multiplier must be in 2**30 .. 2**31 - 1")
+    if any(not 0 <= s <= 79 for s in shifts):
+        raise ValueError("every shift must be in 0..79")
+    return [
+        requantize(v, m, s, zero_point, bits)
+        for v, m, s in zip(acc, multipliers, shifts, strict=True)
+    ]

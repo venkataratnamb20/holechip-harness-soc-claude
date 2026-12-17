@@ -178,3 +178,90 @@ def layernorm_ref(
         min(max((v - mean) * g * scale / std + b, -128.0), 127.0)
         for v, g, b in zip(x, gamma, beta, strict=True)
     ]
+
+
+# --- 16-bit RMSNorm (CN-4K W4A16 path) ----------------------------------------
+
+#: Fraction bits of the reciprocal RMS in the 16-bit datapath (Q24 keeps its
+#: rounding below 0.01 output LSB at the full INT16 range).
+_Q16 = 24
+
+
+def _check16(x: Sequence[int], gamma: Sequence[int], eps: int) -> None:
+    """Raise ValueError for empty, mismatched or out-of-INT16 vectors or eps < 1."""
+    if not x:
+        raise ValueError("normalisation needs at least one element")
+    if len(gamma) != len(x):
+        raise ValueError(f"gamma has {len(gamma)} values, x has {len(x)}")
+    if eps < 1:
+        raise ValueError("eps must be >= 1")
+    low, high = int_range(16)
+    for name, values in (("x", x), ("gamma", gamma)):
+        bad = next((v for v in values if not low <= v <= high), None)
+        if bad is not None:
+            raise ValueError(f"{name} holds {bad}, outside INT16 ({low}..{high})")
+
+
+def rmsnorm_i16(
+    x: Sequence[int],
+    gamma: Sequence[int],
+    gamma_frac_bits: int = 12,
+    out_frac_bits: int = 10,
+    eps: int = 1,
+) -> list[int]:
+    """Integer RMSNorm of an INT16 row with INT16 gains and INT16 output.
+
+    Same method as :func:`rmsnorm_i8` with 24 fraction bits on the RMS. The
+    sum of squares of a 3072-wide INT16 row needs 43 bits, so the 16-bit
+    datapath accumulates it in 48 bits.
+
+    Args:
+        x: INT16 input vector (any common scale).
+        gamma: INT16 gains with ``gamma_frac_bits`` fractional bits.
+        gamma_frac_bits: Fractional bits of ``gamma``.
+        out_frac_bits: Fractional bits of the output.
+        eps: Stabiliser in input LSB squared (>= 1).
+
+    Returns:
+        The INT16 output.
+
+    Raises:
+        ValueError: For an empty, mismatched or out-of-range input, or eps < 1.
+    """
+    _check16(x, gamma, eps)
+    n = len(x)
+    rms_q = math.isqrt(((sum(v * v for v in x) + eps * n) << (2 * _Q16)) // n)
+    den = rms_q << gamma_frac_bits
+    return [
+        saturate(round_half_away(Fraction((v * g) << (_Q16 + out_frac_bits), den)), 16)
+        for v, g in zip(x, gamma, strict=True)
+    ]
+
+
+def rmsnorm_i16_ref(
+    x: Sequence[int],
+    gamma: Sequence[int],
+    gamma_frac_bits: int = 12,
+    out_frac_bits: int = 10,
+    eps: int = 1,
+) -> list[float]:
+    """Float reference of :func:`rmsnorm_i16` in output LSBs, clipped to INT16.
+
+    Args:
+        x: INT16 input vector.
+        gamma: INT16 gains.
+        gamma_frac_bits: Fractional bits of ``gamma``.
+        out_frac_bits: Fractional bits of the output.
+        eps: Stabiliser in input LSB squared.
+
+    Returns:
+        The real outputs (not rounded).
+
+    Raises:
+        ValueError: As :func:`rmsnorm_i16`.
+    """
+    _check16(x, gamma, eps)
+    n = len(x)
+    rms = math.sqrt((sum(v * v for v in x) + eps * n) / n)
+    scale = 2.0 ** (out_frac_bits - gamma_frac_bits)
+    return [min(max(v * g * scale / rms, -32768.0), 32767.0) for v, g in zip(x, gamma, strict=True)]

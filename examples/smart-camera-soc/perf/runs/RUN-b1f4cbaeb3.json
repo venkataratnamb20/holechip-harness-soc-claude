@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "id": "RUN-b1f4cbaeb3",
+  "kind": "workload",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:35:17Z",
+  "inputs": {
+    "perf/model.toml": "dd83724c12e7887fd87c4186b3b6d6b9eeb97ea4f94cf05d9fe6cf8d2bb8a205"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "rows": [
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "convolution",
+        "gop": 6.454,
+        "mb": 22.5,
+        "intensity": 286.84444444444443
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "attention (C2PSA)",
+        "gop": 0.0614,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "vector-unit operators",
+        "gop": 0.04,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "operator": "total",
+        "gop": 6.5554,
+        "mb": 22.5,
+        "intensity": 291.3511111111111
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "convolution",
+        "gop": 1.06,
+        "mb": 7.75,
+        "intensity": 136.7741935483871
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "depthwise convolution",
+        "gop": 0.08,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "squeeze-and-excitation and activations",
+        "gop": 0.02,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "operator": "total",
+        "gop": 1.1600000000000001,
+        "mb": 7.75,
+        "intensity": 149.67741935483875
+      },
+      {
+        "workload": "WL-05",
+        "phase": "single",
+        "operator": "convolution",
+        "gop": 8.174,
+        "mb": 33.75,
+        "intensity": 242.19259259259258
+      },
+      {
+        "workload": "WL-05",
+        "phase": "single",
+        "operator": "classifier",
+        "gop": 0.0041,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "single",
+        "operator": "activation and pooling",
+        "gop": 0.01,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-05",
+        "phase": "single",
+        "operator": "total",
+        "gop": 8.188099999999999,
+        "mb": 33.75,
+        "intensity": 242.61037037037033
+      },
+      {
+        "workload": "WL-07",
+        "phase": "single",
+        "operator": "convolution",
+        "gop": 0.015,
+        "mb": 0.353,
+        "intensity": 42.492917847025495
+      },
+      {
+        "workload": "WL-07",
+        "phase": "single",
+        "operator": "total",
+        "gop": 0.015,
+        "mb": 0.353,
+        "intensity": 42.492917847025495
+      },
+      {
+        "workload": "WL-12",
+        "phase": "single",
+        "operator": "NPU array work at 20 frames/s with every master's DRAM traffic",
+        "gop": 130.31,
+        "mb": 1925.0,
+        "intensity": 67.69350649350649
+      },
+      {
+        "workload": "WL-12",
+        "phase": "single",
+        "operator": "NPU vector-unit operators at 20 frames/s",
+        "gop": 0.8,
+        "mb": 0.0,
+        "intensity": null
+      },
+      {
+        "workload": "WL-12",
+        "phase": "single",
+        "operator": "total",
+        "gop": 131.11,
+        "mb": 1925.0,
+        "intensity": 68.10909090909091
+      }
+    ],
+    "totals": [
+      {
+        "workload": "WL-01",
+        "phase": "single",
+        "gop": 6.5554,
+        "mb": 22.5,
+        "intensity": 291.3511111111111,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-03",
+        "phase": "single",
+        "gop": 1.1600000000000001,
+        "mb": 7.75,
+        "intensity": 149.67741935483875,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-05",
+        "phase": "single",
+        "gop": 8.188099999999999,
+        "mb": 33.75,
+        "intensity": 242.61037037037033,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-07",
+        "phase": "single",
+        "gop": 0.015,
+        "mb": 0.353,
+        "intensity": 42.492917847025495,
+        "tokens": 1
+      },
+      {
+        "workload": "WL-12",
+        "phase": "single",
+        "gop": 131.11,
+        "mb": 1925.0,
+        "intensity": 68.10909090909091,
+        "tokens": 1
+      }
+    ]
+  }
+}

@@ -71,6 +71,37 @@ class Conv2dTest(unittest.TestCase):
             flat_ref = [v for row in ref for px in row for v in px]
             self.assertEqual(flat, [int(v) for v in flat_ref])
 
+    def test_production_reduction_worst_case_fits_int32(self) -> None:
+        """A 3 x 3 x 512 window of -128 inputs and weights sums to 75,497,472 inside INT32."""
+        x = [[[-128] * 512] * 3] * 3
+        w = [[[[-128]] * 512] * 3] * 3
+        self.assertEqual(conv.conv2d_i8(x, w), [[[4608 * 16384]]])
+        self.assertLess(4608 * 16384 + 2**20, 2**31)
+
+    def test_zero_point_folds_into_the_bias(self) -> None:
+        """Asymmetric activations run on the signed array: pad with the zero point, fold it.
+
+        A post-ReLU tensor stored as q = r - 128 (zero point -128) convolves as
+        sum((q + 128) w) = sum(q w) + 128 sum(w): padding with -128 and adding
+        128 x sum(w) to the bias equals the convolution of the unsigned codes.
+        """
+        rng = random.Random(15)
+        unsigned = [[[rng.randint(0, 255) for _ in range(3)] for _ in range(5)] for _ in range(4)]
+        w = _kernel(3, 3, 3, 2, rng)
+        bias = [rng.randint(-1000, 1000) for _ in range(2)]
+        reference = conv.conv2d_ref(unsigned, w, bias, stride=1, padding=1)
+        signed = [[[v - 128 for v in px] for px in row] for row in unsigned]
+        taps = [(a, b, c) for a in range(3) for b in range(3) for c in range(3)]
+        sums = [sum(w[a][b][c][k] for a, b, c in taps) for k in range(2)]
+        folded = [b + 128 * s for b, s in zip(bias, sums, strict=True)]
+        got = conv.conv2d_i8(signed, w, folded, stride=1, padding=1, pad_value=-128)
+        self.assertEqual([[[float(v) for v in px] for px in row] for row in got], reference)
+
+    def test_rejects_a_pad_value_outside_int8(self) -> None:
+        """The pad value is an INT8 code."""
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8([[[1]]], [[[[1]]]], padding=0, pad_value=200)
+
     def test_rejects_a_narrow_accumulator(self) -> None:
         """A 3 x 3 x 512 window does not fit a 24-bit accumulator."""
         x = [[[0] * 512] * 3] * 3
@@ -93,19 +124,79 @@ class Conv2dTest(unittest.TestCase):
 
 
 class MaxPoolTest(unittest.TestCase):
-    """Exact 2 x 2 max pooling."""
+    """Exact max pooling, padded with the INT8 minimum."""
 
     def test_hand_example(self) -> None:
         """Each 2 x 2 window keeps its largest value per channel."""
         x = [[[1, -1], [2, -2]], [[3, -3], [4, -4]]]
         self.assertEqual(conv.maxpool2d_i8(x), [[[4, -1]]])
 
+    def test_padding_never_wins(self) -> None:
+        """A padded window of all -128 inputs still returns -128, as -inf padding would."""
+        x = [[[-128], [-128]], [[-128], [-128]]]
+        self.assertEqual(conv.maxpool2d_i8(x, 3, 2, 1), [[[-128]]])
+
+    def test_production_windows_match_the_reference(self) -> None:
+        """ResNet's 3x3/2/1, YOLOX's SPP 5, 9 and 13 at stride 1 and the 2x2/2 pool."""
+        rng = random.Random(12)
+        for size, stride, pad, hw in ((3, 2, 1, 9), (5, 1, 2, 20), (9, 1, 4, 20), (13, 1, 6, 20),
+                                      (2, 2, 0, 8)):
+            x = _tensor(hw, hw, 2, rng)
+            got = conv.maxpool2d_i8(x, size, stride, pad)
+            ref = conv.maxpool2d_ref(x, size, stride, pad)
+            self.assertEqual([[[float(v) for v in px] for px in row] for row in got], ref)
+            expected = (hw + 2 * pad - size) // stride + 1
+            self.assertEqual((len(got), len(got[0])), (expected, expected))
+
+    def test_spp_cascade_equals_the_large_windows(self) -> None:
+        """Two and three 5x5/1/2 pools equal the 9x9/1/4 and 13x13/1/6 pools (SPPF mapping)."""
+        rng = random.Random(13)
+        x = _tensor(20, 20, 3, rng)
+        five = conv.maxpool2d_i8(x, 5, 1, 2)
+        nine = conv.maxpool2d_i8(five, 5, 1, 2)
+        self.assertEqual(nine, conv.maxpool2d_i8(x, 9, 1, 4))
+        self.assertEqual(conv.maxpool2d_i8(nine, 5, 1, 2), conv.maxpool2d_i8(x, 13, 1, 6))
+
     def test_rejects_bad_geometry(self) -> None:
-        """A window larger than the input or a zero stride raises ValueError."""
+        """A window larger than the input, a zero stride or too much padding raises ValueError."""
         with self.assertRaises(ValueError):
             conv.maxpool2d_i8([[[1]]], size=2)
         with self.assertRaises(ValueError):
             conv.maxpool2d_i8([[[1]]], size=1, stride=0)
+        with self.assertRaises(ValueError):
+            conv.maxpool2d_i8([[[1]] * 3] * 3, size=3, stride=1, padding=2)
+
+
+class AvgPoolTest(unittest.TestCase):
+    """Average pooling: exact window sums requantised to INT8."""
+
+    def test_global_pool(self) -> None:
+        """A 7x7 global pool of a constant tensor returns the constant at ratio 1."""
+        x = [[[5, -9]] * 7] * 7
+        multiplier, shift = quant.quantize_multiplier(1.0 / 49)
+        self.assertEqual(conv.avgpool2d_i8(x, 7, 7, multiplier, shift), [[[5, -9]]])
+
+    def test_within_half_an_lsb(self) -> None:
+        """Random pools stay within 0.51 LSB of the rescaled real mean."""
+        rng = random.Random(14)
+        for _ in range(50):
+            x = _tensor(6, 6, 3, rng)
+            ratio = rng.uniform(0.25, 2.0)
+            multiplier, shift = quant.quantize_multiplier(ratio / 9)
+            got = conv.avgpool2d_i8(x, 3, 3, multiplier, shift)
+            ref = conv.avgpool2d_ref(x, 3, 3, ratio)
+            worst = max(
+                abs(g - r)
+                for grow, rrow in zip(got, ref, strict=True)
+                for gp, rp in zip(grow, rrow, strict=True)
+                for g, r in zip(gp, rp, strict=True)
+            )
+            self.assertLessEqual(worst, 0.51)
+
+    def test_rejects_bad_geometry(self) -> None:
+        """A zero window raises ValueError."""
+        with self.assertRaises(ValueError):
+            conv.avgpool2d_i8([[[1]]], 0, 1, 1 << 30, 30)
 
 
 class PilotLayerTest(unittest.TestCase):

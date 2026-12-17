@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "RUN-ff56ea4679",
+  "kind": "kpi",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:48:41Z",
+  "inputs": {
+    "perf/model.toml": "776441228c0fd90375d68684592f5c143f465d02d9559ddd3050ce7dd101e1ae",
+    "perf/peak/arch.toml": "18caf13cc3b56588c782f7e266aa43eb3d3d1e960cf1027aea6d87134e7ee6ca",
+    "perf/peak/kpis.toml": "2d427adb753b35e500de10851e07feedf56df0b85f50a37f16d5cb4b72253745"
+  },
+  "params": {
+    "point": "DP-01"
+  },
+  "ok": true,
+  "results": {
+    "point": "DP-01",
+    "rows": [
+      {
+        "id": "KPI-09",
+        "kpi": "Peak active power on WL-11 at full array activity",
+        "req": "REQ-PWR-001",
+        "workload": "WL-11",
+        "phase": "single",
+        "target": "<= 1.5",
+        "model": 1.1947919413202934,
+        "unit": "W",
+        "margin_pct": 20.347203911980436,
+        "verdict": "Pass",
+        "plane": "core",
+        "reason": null
+      }
+    ]
+  }
+}

@@ -53,76 +53,39 @@ addrmap periph {
 
     reg {
         name = "IRQ_STATUS";
-        desc = "Summary interrupt causes";
+        desc = "Levels of the 8 interrupt lines, each cleared in its controller's own register file";
         regwidth = 32;
         field {
-            sw = rw;
-            onwrite = woclr;
+            sw = r;
             hw = w;
         } ETH[0:0] = 0x0;
         field {
-            sw = rw;
-            onwrite = woclr;
+            sw = r;
             hw = w;
         } USB[1:1] = 0x0;
         field {
-            sw = rw;
-            onwrite = woclr;
+            sw = r;
             hw = w;
         } SDIO[2:2] = 0x0;
         field {
-            sw = rw;
-            onwrite = woclr;
+            sw = r;
             hw = w;
         } SD[3:3] = 0x0;
         field {
-            sw = rw;
-            onwrite = woclr;
+            sw = r;
             hw = w;
         } QSPI[4:4] = 0x0;
         field {
-            sw = rw;
-            onwrite = woclr;
+            sw = r;
             hw = w;
         } AUDIO[5:5] = 0x0;
         field {
-            sw = rw;
-            onwrite = woclr;
+            sw = r;
             hw = w;
-        } GPIO[6:6] = 0x0;
+        } LOWSPEED[6:6] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } GPIO[7:7] = 0x0;
     } IRQ_STATUS @ 0x8;
-
-    reg {
-        name = "IRQ_ENABLE";
-        desc = "Summary interrupt enables";
-        regwidth = 32;
-        field {
-            sw = rw;
-            hw = r;
-        } ETH[0:0] = 0x0;
-        field {
-            sw = rw;
-            hw = r;
-        } USB[1:1] = 0x0;
-        field {
-            sw = rw;
-            hw = r;
-        } SDIO[2:2] = 0x0;
-        field {
-            sw = rw;
-            hw = r;
-        } SD[3:3] = 0x0;
-        field {
-            sw = rw;
-            hw = r;
-        } QSPI[4:4] = 0x0;
-        field {
-            sw = rw;
-            hw = r;
-        } AUDIO[5:5] = 0x0;
-        field {
-            sw = rw;
-            hw = r;
-        } GPIO[6:6] = 0x0;
-    } IRQ_ENABLE @ 0xc;
 };

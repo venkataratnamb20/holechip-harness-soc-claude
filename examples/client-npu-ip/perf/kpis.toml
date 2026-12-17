@@ -1,12 +1,18 @@
 # perf/kpis.toml — KPIs of the selected CN-4K design point (Phase 2 contract §5.4).
 #
 # Every target is the SRS acceptance criterion with its comparator, in the
-# unit of the metric. Two targets are expressed in another unit of the same
-# quantity (see performance-model.md, assumptions): REQ-PERF-007's real-time
-# factor 0.2 on a 10 ms hop is a latency of 2 ms per hop, and REQ-PERF-011's
-# 40.96 TOPS for four identical cores is 10.24 TOPS per core.
-# Pilot-scope KPIs (REQ-PERF-012, REQ-PERF-013, REQ-PWR-006, REQ-AREA-002)
-# are in perf/pilot/kpis.toml at the pilot point DP-51.
+# unit of the metric (see performance-model.md, assumptions):
+# - REQ-PERF-001 defines its value: 4096 MACs (SPEC-004) x 2 x 1.25 GHz
+#   (SPEC-070) = 10.24 TOPS. At the specified operating point the peak is
+#   fixed, so KPI-01 is an exact target (`=`), which also fails if the model
+#   exceeds it.
+# - REQ-PERF-007's real-time factor 0.2 on a 10 ms hop is a latency of 2 ms.
+# KPI-02 is retired: REQ-PERF-011 (four cores) is a configuration, carried by
+# the ISA's cross-core commands, the DP-07 configuration point and an analysis
+# VP row, not by a per-core peak.
+# KPI-09 (REQ-PWR-001, power at peak INT8 throughput on WL-11) is evaluated at
+# full array activity in perf/peak/kpis.toml.
+# Pilot-scope KPIs are in perf/pilot/kpis.toml at the pilot point DP-51.
 
 point = "DP-01"
 
@@ -15,15 +21,7 @@ id = "KPI-01"
 name = "Peak INT8 throughput, one core"
 req = "REQ-PERF-001"
 metric = "peak_tops"
-target = ">= 10.24"
-unit = "TOPS"
-
-[[kpi]]
-id = "KPI-02"
-name = "Four-core peak, per-core share (40.96 TOPS / 4)"
-req = "REQ-PERF-011"
-metric = "peak_tops"
-target = ">= 10.24"
+target = "= 10.24"
 unit = "TOPS"
 
 [[kpi]]
@@ -84,27 +82,19 @@ target = ">= 600"
 unit = "inferences/s"
 
 [[kpi]]
-id = "KPI-09"
-name = "Peak active power on WL-11"
-req = "REQ-PWR-001"
-workload = "WL-11"
-metric = "power_w"
-target = "<= 1.5"
-unit = "W"
-
-[[kpi]]
 id = "KPI-10"
-name = "Camera effect energy per frame, WL-07"
+name = "Camera effect energy per frame at the NPU rail, WL-07"
 req = "REQ-PWR-002"
 workload = "WL-07"
 metric = "energy_mj_per_inference"
 target = "<= 1"
 unit = "mJ/frame"
+plane = "core"
 
 [[kpi]]
 id = "KPI-11"
-name = "Core area with 2048 KiB SRAM"
-req = "REQ-AREA-001, REQ-MEM-001"
+name = "Core die area with 2048 KiB SRAM (cells at 70% placement, macros with halo)"
+req = "REQ-AREA-001"
 metric = "area_mm2"
 target = "<= 1.5"
-unit = "mm2"
+unit = "mm2 die"

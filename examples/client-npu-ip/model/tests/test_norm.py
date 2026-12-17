@@ -74,3 +74,30 @@ class LayerNormTest(unittest.TestCase):
             norm.layernorm_i8([1, 2], [1, 1], [0])
         with self.assertRaisesRegex(ValueError, "beta has 1 values, x has 2"):
             norm.layernorm_ref([1, 2], [1, 1], [0])
+
+
+class RmsNorm16Test(unittest.TestCase):
+    """16-bit RMSNorm of the W4A16 path."""
+
+    def test_constant_row_normalises_to_the_gain(self) -> None:
+        """A constant row has RMS equal to its value: the output is gamma in Q10."""
+        out = norm.rmsnorm_i16([1000] * 3072, [4096] * 3072, eps=1)
+        self.assertTrue(all(v == 1024 for v in out))
+
+    def test_within_half_an_lsb_of_the_reference(self) -> None:
+        """A production-width row is within 0.51 LSB of the real RMSNorm."""
+        x = [((i * 7919) % 20001) - 10000 for i in range(3072)]
+        gamma = [((i * 104729) % 16384) - 8192 for i in range(3072)]
+        got, ref = norm.rmsnorm_i16(x, gamma), norm.rmsnorm_i16_ref(x, gamma)
+        self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.51)
+
+    def test_rejects_bad_inputs(self) -> None:
+        """INT16 values, matching lengths and eps >= 1."""
+        with self.assertRaisesRegex(ValueError, "outside INT16"):
+            norm.rmsnorm_i16([40000], [1])
+        with self.assertRaisesRegex(ValueError, "gamma has 1 values, x has 2"):
+            norm.rmsnorm_i16_ref([1, 2], [1])
+        with self.assertRaisesRegex(ValueError, "eps must be >= 1"):
+            norm.rmsnorm_i16([1], [1], eps=0)
+        with self.assertRaisesRegex(ValueError, "at least one element"):
+            norm.rmsnorm_i16([], [])

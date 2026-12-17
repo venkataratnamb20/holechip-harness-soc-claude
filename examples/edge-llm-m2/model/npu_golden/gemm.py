@@ -10,8 +10,9 @@ byte, the first value in the low nibble.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from fractions import Fraction
 
-from npu_golden.quant import int_range
+from npu_golden.quant import int_range, round_half_away
 
 Matrix = Sequence[Sequence[int]]
 
@@ -291,3 +292,107 @@ def gemm_w4a8_pilot(a: Matrix, packed_b: bytes, n: int) -> list[list[int]]:
         OverflowError: When K needs more than 24 accumulator bits.
     """
     return gemm_w4a8(a, packed_b, n, acc_bits=PILOT_ACC_BITS)
+
+
+#: Largest spread of group scales within one output column that the UINT8
+#: encoding is specified for: ``max / min <= GROUP_SCALE_RANGE`` keeps every code
+#: at 16 or more, so each decoded scale is within 3.2 % of the released one.
+GROUP_SCALE_RANGE = 16
+
+
+def encode_group_scales(scales: Sequence[float]) -> tuple[list[int], float]:
+    """Encode one output column's group scales as UINT8 factors of a column scale.
+
+    The compiler keeps the released model's per-group scales ``s_g`` (BF16) of
+    one output column as ``q_g = round_half_away(255 * s_g / max(s))`` and
+    folds ``max(s) / 255`` into the column's requantisation multiplier; the
+    datapath multiplies each group's partial sum by ``q_g``
+    (:func:`gemm_w4a8_grouped`).
+
+    Args:
+        scales: Positive group scales of one output column.
+
+    Returns:
+        ``(codes, column_scale)`` with ``codes`` in ``1..255``.
+
+    Raises:
+        ValueError: For an empty column, a scale that is not positive, or a
+            spread above :data:`GROUP_SCALE_RANGE`.
+    """
+    if not scales or min(scales) <= 0:
+        raise ValueError("a column needs at least one group scale, all positive")
+    top = max(scales)
+    if top / min(scales) > GROUP_SCALE_RANGE:
+        raise ValueError(
+            f"group scales spread {top / min(scales):.3g} x; the encoding is specified "
+            f"for at most {GROUP_SCALE_RANGE} x"
+        )
+    codes = [round_half_away(Fraction(s) * 255 / Fraction(top)) for s in scales]
+    return codes, top / 255
+
+
+def group_scale_error(scales: Sequence[float], codes: Sequence[int], column: float) -> float:
+    """Return the worst relative error of the decoded group scales.
+
+    Args:
+        scales: Released group scales.
+        codes: Their UINT8 codes.
+        column: The column scale.
+
+    Returns:
+        ``max |q_g * column - s_g| / s_g``.
+    """
+    return max(abs(q * column - s) / s for s, q in zip(scales, codes, strict=True))
+
+
+def gemm_pv_u16(p: Matrix, v: Matrix, acc_bits: int = 32) -> list[list[int]]:
+    """Probability-value product: UINT16 probability rows times INT8 values, exact.
+
+    The SOFTMAX command writes UINT16 probabilities (``2**-16`` steps) and the
+    array multiplies them by the INT8 value rows of the KV cache. The array's
+    activation port takes an unsigned-byte mode, so a GEMM with ``afmt`` UINT16
+    runs as two passes, high byte then low byte:
+    ``P @ V = 256 * (P_hi @ V) + P_lo @ V``, which is exact. Because a row of
+    probabilities sums to about ``2**16``, ``|sum_k p_k v_k| <= sum(p) * 128``,
+    and the accumulator width is checked against each row's actual sum, not
+    against ``K`` worst-case products.
+
+    Args:
+        p: ``M x K`` UINT16 probabilities.
+        v: ``K x N`` INT8 values.
+        acc_bits: Accumulator width.
+
+    Returns:
+        The exact ``M x N`` product.
+
+    Raises:
+        ValueError: For a malformed matrix, mismatched inner dimensions or
+            values outside UINT16 or INT8.
+        OverflowError: When a row's sum times 128 does not fit the accumulator.
+    """
+    k = _check_matrix(p, "p")
+    n = _check_matrix(v, "v")
+    if len(v) != k:
+        raise ValueError(f"inner dimensions differ: {k} != {len(v)}")
+    low, high = int_range(16, signed=False)
+    bad = next((x for row in p for x in row if not low <= x <= high), None)
+    if bad is not None:
+        raise ValueError(f"p holds {bad}, outside UINT16 ({low}..{high})")
+    _check_values([x for row in v for x in row], 8, "v")
+    needed = (max(sum(row) for row in p) << 7).bit_length() + 1
+    if needed > acc_bits:
+        raise OverflowError(f"a row sum needs {needed} bits; the accumulator has {acc_bits}")
+    columns = [[row[j] for row in v] for j in range(n)]
+    return [[sum(a * b for a, b in zip(row, col, strict=True)) for col in columns] for row in p]
+
+
+def split_u16(p: Matrix) -> tuple[list[list[int]], list[list[int]]]:
+    """Split UINT16 probabilities into the high and low bytes the two array passes use.
+
+    Args:
+        p: UINT16 matrix.
+
+    Returns:
+        ``(high, low)`` with ``p = 256 * high + low`` element by element.
+    """
+    return [[x >> 8 for x in row] for row in p], [[x & 0xFF for x in row] for row in p]

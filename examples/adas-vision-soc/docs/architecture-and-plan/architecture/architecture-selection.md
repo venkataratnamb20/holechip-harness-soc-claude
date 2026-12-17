@@ -2,36 +2,36 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-AP-ARCHITECTURE-SELECTION | 0.1 | Draft | 2026-12-16 | chief-architect |
+| ADASVISIONSOC-AP-ARCHITECTURE-SELECTION | 0.2 | Draft | 2026-12-17 | chief-architect |
 
-Four candidate CNN-engine architectures for AVS-1, each built from surveyed references (ADASVISIONSOC-AP-SOTA-SURVEY) and modelled as design points (ADASVISIONSOC-AP-DESIGN-SPACE, RUN-9e0ecdda0d), scored against criteria that cite the frozen requirements. The rest of the SoC (CPUs, safety island, image pipeline, LPDDR4X, CSI-2, peripherals) is the same in every candidate and is fixed by the S3 documents; the candidates differ in the CNN engine.
+Four candidate CNN-engine architectures for AVS-1, each built from surveyed references (ADASVISIONSOC-AP-SOTA-SURVEY) and modelled as design points (ADASVISIONSOC-AP-DESIGN-SPACE, RUN-41d1f7d2ba), scored against criteria that cite the frozen requirements. The rest of the SoC (CPUs, safety island, image pipeline, LPDDR4X, CSI-2, peripherals) is the same in every candidate and is fixed by the S3 documents; the candidates differ in the CNN engine.
 
 ## 1. Criteria
 
 - Criteria come from the requirements on which the candidates differ: the concurrent frame rate and latency (REQ-PERF-001 to REQ-PERF-004), compute margin and robustness to utilisation (REQ-PERF-005, REQ-PERF-008), die area and cost (REQ-AREA-001, REQ-PROC-002), worst-case power (REQ-PWR-001, REQ-PWR-002), non-GEMM operator coverage (REQ-NUM-001, REQ-SW-001), the open toolchain (REQ-SW-001, REQ-SW-002) and the lockstep datapath protection the pilot proves (REQ-SAF-010, REQ-SAF-017). Requirements every candidate meets equally (the LPDDR4X interface, the SRAM size, the INT8 format) are not criteria.
-- Weights follow the MRD: the networks at camera rate are the first need (MR-001, MR-003 to MR-005), so the frame-rate criterion weighs 0.20; area, power, robustness and the open toolchain (MR-007, MR-010, MR-014) weigh 0.15 each; non-GEMM coverage and lockstep fit weigh 0.10 each, because every candidate can add a unit or a lockstep wrapper at a cost [A1].
-- Scores are on a zero-to-ten scale. Frame rate, robustness, area and power are set from the modelled values at each candidate's representative design point (RUN-9e0ecdda0d, RUN-7175b0eb79) against the requirement with its 10% G3 margin; the other criteria from the survey's evidence. The basis of every score is in section 4.
+- Weights follow the MRD: the networks at camera rate are the first need (MR-001, MR-003 to MR-005), so frame rate and latency weigh 0.20; robustness, area, power (MR-007, MR-010, MR-014) and the ASIL B datapath protection (MR-008, MR-012, a Must and an MRD differentiator) weigh 0.15 each; non-GEMM coverage and the open toolchain weigh 0.10 each, because a unit can be added at a cost and every candidate's toolchain is partly to be built [A1].
+- Scores are on a zero-to-ten scale. Frame rate, robustness and area are set from the modelled values at each candidate's representative design point (RUN-41d1f7d2ba, RUN-f19db88b74) against the requirement with its margin; power, non-GEMM coverage, toolchain and lockstep from the survey's evidence, because the model gives every dataflow the same energy per operation. The basis of every score is in section 4.
 
 ## 2. Candidates
 
 | ID | Candidate | Based on | Techniques | Design points | Score | Decision | Rationale |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CAND-01 | NVDLA-derived direct-convolution engine with fixed-function post-processing, in lockstep | REF-nvdla-full, REF-nvdla-small | TECH-04, TECH-05, TECH-07, TECH-14, TECH-12 | DP-01, DP-02 | 7.00 | Fallback | Open RTL and software and the strongest frame rate, but NVDLA's atomic sizes fall on either side of the need: DP-01 misses the REQ-PERF-005 margin and DP-02 misses the area and power margins (REQ-AREA-001, REQ-PWR-001) |
-| CAND-02 | Weight-stationary systolic array with a programmable vector DSP, in lockstep | REF-tpu-v1, REF-ti-tda4vm, REF-arc-npx6fs | TECH-01, TECH-06, TECH-10, TECH-12, TECH-15 | DP-03 | 7.75 | Selected | Only candidate that meets every KPI with the G3 margin and REQ-PERF-001 at the low utilisation; the vector DSP covers every non-GEMM operator; one systolic lane is the pilot's lockstep slice |
-| CAND-03 | Row-stationary spatial array with per-PE scratchpads, in lockstep | REF-eyeriss | TECH-02, TECH-08, TECH-12 | DP-04 | 5.20 | Rejected | Best energy per operation, but the scratchpads of both lockstep copies push the die to 26.81 mm², above REQ-AREA-001, and no production compiler exists (REQ-SW-001) |
-| CAND-04 | Multi-core weight-stationary tiles on a mesh, cores in lockstep pairs | REF-simba, REF-tesla-fsd-npu | TECH-01, TECH-11, TECH-12, TECH-15 | DP-05 | 6.40 | Rejected | Feasible, but REQ-PERF-001 holds with only 8.3% margin at the low utilisation (REQ-PERF-008) and the multi-core compiler is research-grade (REQ-SW-001) |
+| CAND-01 | NVDLA-derived direct-convolution engine with fixed-function post-processing, in lockstep | REF-nvdla-full, REF-nvdla-small | TECH-04, TECH-05, TECH-07, TECH-14, TECH-12 | DP-01, DP-02 | 5.95 | Fallback | Open RTL and software, but its atomic sizes fall on either side of the need: DP-01 misses the WL-04 latency leaf (REQ-PERF-004) and DP-02's whole-engine logic per MAC puts it 2.08 mm² over the area leaves (REQ-AREA-001) |
+| CAND-02 | Weight-stationary systolic array with an accumulator buffer and a programmable vector DSP, in lockstep | REF-tpu-v1, REF-ti-tda4vm, REF-arc-npx6fs, REF-gemmini | TECH-01, TECH-06, TECH-10, TECH-12, TECH-15 | DP-03, DP-06 | 7.15 | Selected | At DP-06 (64 x 64) the only feasible point: every KPI passes with the G3 margin, the area fits the leaves, the vector DSP and write-back cover every operator, and one array row is the pilot's lockstep slice; the first sizing DP-03 (64 x 40) misses the WL-04 leaf |
+| CAND-03 | Row-stationary spatial array with per-PE scratchpads, in lockstep | REF-eyeriss | TECH-02, TECH-08, TECH-12 | DP-04 | 4.05 | Rejected | Best energy per operation, but the scratchpads of both lockstep copies take 26.91 mm² of cell area, above REQ-AREA-001's whole die; WL-04 misses its leaf (REQ-PERF-004); no production compiler (REQ-SW-001) |
+| CAND-04 | Multi-core weight-stationary tiles on a mesh, cores in lockstep pairs | REF-simba, REF-tesla-fsd-npu | TECH-01, TECH-11, TECH-12, TECH-15 | DP-05 | 4.85 | Rejected | 21.99 mm² over the area leaves (REQ-AREA-001), WL-04 misses its leaf (REQ-PERF-004), WL-03 falls below 30 frames/s at the low utilisation (REQ-PERF-001) and the multi-core compiler is research-grade (REQ-SW-001) |
 
 ## 3. Selection matrix
 
 | Selection criterion | Weight | Req | CAND-01 | CAND-02 | CAND-03 | CAND-04 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Concurrent pipeline frame rate and latency, WL-03 | 0.20 | REQ-PERF-001, REQ-PERF-002, REQ-PERF-003, REQ-PERF-004 | 9 | 8 | 7.5 | 7.5 |
-| Compute margin and robustness to utilisation | 0.15 | REQ-PERF-005, REQ-PERF-008 | 10 | 8 | 6 | 6 |
-| Die area and unit cost | 0.15 | REQ-AREA-001, REQ-PROC-002 | 4 | 8 | 1 | 6 |
-| Worst-case power and energy per operation | 0.15 | REQ-PWR-001, REQ-PWR-002 | 3 | 6 | 8 | 8 |
-| Non-GEMM operator coverage without a host round trip | 0.10 | REQ-NUM-001, REQ-SW-001 | 7 | 9 | 4 | 5 |
-| Open toolchain and reusable proven design | 0.15 | REQ-SW-001, REQ-SW-002 | 9 | 7 | 3 | 4 |
-| Lockstep integration and pilot representativeness | 0.10 | REQ-SAF-010, REQ-SAF-017 | 6 | 9 | 6 | 8 |
+| Concurrent pipeline frame rate and latency, WL-03 and the WL-04 leaf | 0.20 | REQ-PERF-001, REQ-PERF-002, REQ-PERF-003, REQ-PERF-004 | 8 | 8 | 4 | 4 |
+| Compute margin and robustness to utilisation | 0.15 | REQ-PERF-005, REQ-PERF-008 | 6 | 6 | 2 | 2 |
+| Die area and unit cost | 0.15 | REQ-AREA-001, REQ-PROC-002 | 2 | 6 | 1 | 3 |
+| Worst-case power and energy per operation | 0.15 | REQ-PWR-001, REQ-PWR-002 | 5 | 6 | 8 | 8 |
+| Non-GEMM operator coverage without a host round trip | 0.10 | REQ-NUM-001, REQ-SW-001 | 6 | 9 | 4 | 5 |
+| Open toolchain and reusable proven design | 0.10 | REQ-SW-001, REQ-SW-002 | 9 | 6 | 3 | 4 |
+| Lockstep integration and pilot representativeness | 0.15 | REQ-SAF-010, REQ-SAF-017 | 6 | 9 | 6 | 8 |
 
 ## Weighted totals
 
@@ -39,24 +39,24 @@ Generated by `selection_matrix.py totals`: each candidate's weighted total is th
 
 | Rank | Candidate | Weighted total | Decision |
 | --- | --- | --- | --- |
-| 1 | CAND-02 | 7.75 | Selected |
-| 2 | CAND-01 | 7.00 | Fallback |
-| 3 | CAND-04 | 6.40 | Rejected |
-| 4 | CAND-03 | 5.20 | Rejected |
+| 1 | CAND-02 | 7.15 | Selected |
+| 2 | CAND-01 | 5.95 | Fallback |
+| 3 | CAND-04 | 4.85 | Rejected |
+| 4 | CAND-03 | 4.05 | Rejected |
 
 ## 4. Score basis and decision
 
-- Representative design points: CAND-01 is scored at DP-02, the NVDLA atomic size that meets the compute margin; DP-01, the S3 sizing, is kept to show that 2048 useful MACs at 1 GHz give 4.096 TOPS (RUN-9e0ecdda0d), 2.4% above REQ-PERF-005, and 27.08 frames/s on WL-03 at the low utilisation (RUN-7175b0eb79). CAND-02 is scored at DP-03, CAND-03 at DP-04, CAND-04 at DP-05.
-- Frame rate and latency (WL-03, RUN-9e0ecdda0d): DP-02 55.49 frames/s and 18.02 ms (memory-bound) scores 9; DP-03 46.68 frames/s and 21.42 ms scores 8; DP-04 and DP-05 44.82 frames/s and 22.31 ms score 7.5. All exceed 30 frames/s by more than the 10% margin.
-- Robustness (peak against 4.4 TOPS; WL-03 at utilisation 0.29, RUN-7175b0eb79): DP-02 8.192 TOPS and 54.15 frames/s scores 10; DP-03 5.12 TOPS and 33.85 frames/s (12.8% margin) scores 8; DP-04 and DP-05 4.915 TOPS and 32.49 frames/s (8.3%, below the G3 margin) score 6.
-- Die area (RUN-9e0ecdda0d against 25 mm² with a 10% margin): DP-03 20.06 mm² (19.7% margin) scores 8; DP-05 21.89 mm² (12.4%) scores 6; DP-02 23.23 mm² (7.1%) scores 4; DP-04 26.81 mm², above the requirement, scores 1.
-- Worst-case power while the engine runs, WL-03 (RUN-9e0ecdda0d, against 2.5 W): DP-04 and DP-05 2.166 W (13.4%) and DP-03 2.204 W (11.8%) pass; DP-02 2.384 W (4.6%) does not hold the margin. Energy per operation is one model constant, so the survey decides the rest: row-stationary is 1.4 to 2.5 times more energy-efficient than other dataflows on AlexNet [S2] and Simba's weight-stationary PEs reach 0.11 to 0.16 pJ/op at 16 nm [S3]; CAND-03 and CAND-04 score 8, CAND-02 6, CAND-01 3.
-- Non-GEMM coverage: the three networks need SiLU, sigmoid, pooling, upsampling, concatenation and the sign classifier's arg-max (ADASVISIONSOC-AP-WORKLOAD-ANALYSIS). CAND-02's vector DSP runs all of them [S4] and scores 9; CAND-01's SDP lookup table and pooling engine cover SiLU, sigmoid and pooling but not arg-max or resize [S1] and score 7; Simba documents no non-GEMM unit [S3] (5) and Eyeriss only data gating and compression [S2] (4), each needing a unit to be added.
-- Open toolchain (REQ-SW-001, REQ-SW-002): NVDLA ships open RTL and open headless-mode software [S1] (9); weight-stationary systolic arrays have open full stacks (Gemmini, VTA in Apache TVM) and the TDA4VM proves a production DSP-plus-matrix flow [S4] [S5] (7); multi-core partitioning (Simba) and row-stationary mapping (Eyeriss) are research tools only [S2] [S3] (4 and 3).
+- Representative design points: CAND-01 at DP-02, the NVDLA atomic size with CAND-02's compute (4096 useful MACs); DP-01, the S3 sizing, misses the WL-04 leaf at 14.694 ms and keeps only 6.5% over 30 frames/s on WL-03 (31.95 frames/s, RUN-41d1f7d2ba). CAND-02 at DP-06; its first sizing DP-03 (64 x 40) is kept to show why the array grew (WL-04 13.568 ms). CAND-03 at DP-04, CAND-04 at DP-05.
+- Frame rate and latency (WL-03 and WL-04, RUN-41d1f7d2ba): DP-02 and DP-06 55.78 frames/s and 9.628 ms on WL-04 (12.5% under the 11 ms leaf) score 8; DP-04 and DP-05 37.26 frames/s but 13.005 ms on WL-04, over the leaf, score 4.
+- Robustness (peak against 4.4 TOPS; WL-03 and WL-04 at the TDA4VM-calibrated utilisation, RUN-f19db88b74): DP-02 and DP-06 8.192 TOPS, 42.27 frames/s on WL-03 but 11.8 ms on WL-04, 7.3% over the leaf, score 6; DP-04 and DP-05 4.915 TOPS and 27.48 frames/s, below REQ-PERF-001, score 2.
+- Die area (cell area against the 21.25 mm² the S3 area tree leaves its blocks, RUN-41d1f7d2ba): DP-06 20.06 mm² (5.6% under) scores 6; DP-05 21.99 mm² (3.5% over) scores 3; DP-02 23.33 mm² (9.8% over) scores 2; DP-04 26.91 mm², above the whole 25 mm² die, scores 1. CAND-02's lead rests on the TPU-derived area per systolic MAC; at NVDLA's per-MAC area DP-06 would be 23.84 mm² (RUN-fc641868d7), RISK-021.
+- Worst-case power: the model gives every point the same average power on WL-03 at 30 frames/s, 1.986 W (RUN-41d1f7d2ba), because energy per operation is one constant; the survey decides the rest. Row-stationary is 1.4 to 2.5 times more energy-efficient than other dataflows on AlexNet [S2] and Simba's weight-stationary PEs reach 0.11 to 0.16 pJ/op at 16 nm [S3]; a systolic array moves operands between neighbours only [S7]; NVDLA's direct convolution broadcasts operands through its sequencer and is the model's own energy anchor. CAND-03 and CAND-04 score 8, CAND-02 6, CAND-01 5.
+- Non-GEMM coverage: the networks need SiLU, sigmoid, padded max pooling including YOLOX's SPP, average pooling, upsampling, requantising concatenation, residual adds and arg-max (ADASVISIONSOC-AP-ISA). CAND-02's write-back tables and vector DSP run all of them [S4] and score 9; CAND-01's SDP lookup table and pooling engine cover SiLU, sigmoid and pooling but not arg-max, resize or requantising concatenation [S1] and score 6; Simba documents no non-GEMM unit [S3] (5) and Eyeriss only data gating and compression [S2] (4), each needing a unit to be added.
+- Open toolchain (REQ-SW-001, REQ-SW-002): NVDLA ships open RTL and open headless-mode software [S1] (9). Weight-stationary systolic arrays have open research stacks (Gemmini, VTA in Apache TVM) [S5], but none is a production compiler; the TDA4VM proves a production DSP-plus-matrix flow, closed [S4]; AVS-1 builds its compiler on TVM with its own descriptor back end (6). Multi-core partitioning (Simba) and row-stationary mapping (Eyeriss) are research tools only [S2] [S3] (4 and 3).
 - Lockstep and pilot (REQ-SAF-010, REQ-SAF-017): the pilot's four INT8 MAC lanes with a lockstep shadow (WL-12, WL-13) are one row of a weight-stationary systolic array, so CAND-02's production lockstep is the pilot's mechanism scaled (9); core-pair lockstep fits CAND-04's tiles (8); CAND-01 needs a lockstep wrapper around a third-party engine not developed to ISO 26262, and CAND-03 duplicates every scratchpad (6 each). ABFT checking was considered and ruled out as the main mechanism: it detects 74% to 81% of single faults [S6], below the 90% of REQ-SAF-010.
-- Decision: CAND-02 at DP-03, the best weighted total, recorded with its options and trade-offs in ADR-0006. Fallback: CAND-01 (NVDLA-derived) at DP-01 with a 1.1 GHz clock if the systolic array's utilisation or the vector DSP's area disappoints in S5 [A2].
-- Weight sensitivity [A3]: moving 0.05 from area (0.15) to frame rate (0.20) gives CAND-01 7.25 and CAND-02 7.75; moving 0.05 from the open toolchain to frame rate gives 7.00 and 7.80; moving 0.05 from power to robustness gives 7.35 and 7.85. The winner does not change.
-- What would change the decision: a cycle-level simulation showing the systolic array below 0.29 utilisation on YOLOX-S while the NVDLA-style engine stays above it; a measured lockstep energy well below twice the single-copy energy, which would lift DP-02's power margin; or an ECO raising the area or power budget.
+- Decision: CAND-02 at DP-06, the best weighted total and the only feasible point, recorded with its options and trade-offs in ADR-0006. Fallback: CAND-01 only with an ECO on the area budget, since DP-02 matches DP-06's speed but not its area [A2].
+- Weight sensitivity [A3]: with equal weights CAND-02 totals 7.14 and CAND-01 6.00; moving 0.05 from lockstep to area leaves the order unchanged (CAND-02 7.00, CAND-01 5.75); moving 0.05 from power to the toolchain gives 7.15 and 6.15. The winner does not change.
+- What would change the decision: a cycle-level simulation with DP-06's utilisation below the TDA4VM's derate (RISK-018), which would fail the WL-04 leaf on every candidate and call for an ECO on the S3 latency split; an S6 synthesis of the systolic array near NVDLA's per-MAC area, which would break the area leaves (RISK-021); or an ECO raising the area budget, which would reopen CAND-01.
 
 ## Sources
 
@@ -64,17 +64,19 @@ Generated by `selection_matrix.py totals`: each candidate's weighted total is th
 - [S2] Y.-H. Chen et al., Eyeriss, IEEE JSSC, https://eems.mit.edu/wp-content/uploads/2016/11/eyeriss_jssc_2017.pdf (read 2026-12-16): row stationary 1.4 to 2.5 times more energy-efficient than earlier dataflows in AlexNet; data gating and run-length compression.
 - [S3] Y. S. Shao et al., Simba, MICRO 2019, https://research.nvidia.com/sites/default/files/pubs/2019-10_Simba%3A-Scaling-Deep-Learning/shao2019-micro.pdf (read 2026-12-16): weight-stationary PEs, 0.11 pJ/op at 0.42 V and 0.16 pJ/op at 0.52 V on 16 nm.
 - [S4] Texas Instruments, SPRY344A white paper, https://www.ti.com/document-viewer/lit/html/SPRY344/GUID-A605292E-E4B2-4F65-8F64-F1C3D01D09C3 (read 2026-12-16): MMA with a programmable C71 DSP that accelerates vector and scalar operations and manages the MMA.
-- [S5] T. Moreau et al., VTA, arXiv:1807.04188, https://arxiv.org/abs/1807.04188 (read 2026-12-16): JIT compiler and runtime in Apache TVM; Gemmini full-stack generator, arXiv:1911.09925, https://arxiv.org/abs/1911.09925.
+- [S5] T. Moreau et al., VTA, arXiv:1807.04188, https://arxiv.org/abs/1807.04188 (read 2026-12-16): JIT compiler and runtime in Apache TVM; Gemmini full-stack generator, arXiv:1911.09925, https://arxiv.org/abs/1911.09925, and its pinned configuration (source pack `gemmini-configs`).
 - [S6] C. Peltekis et al., "Error checking for sparse systolic tensor arrays", arXiv:2402.10850, https://arxiv.org/html/2402.10850v1 (read 2026-12-16): ABFT single-fault detection 74.15% to 81.11% (Table I).
+- [S7] N. P. Jouppi et al., "In-datacenter performance analysis of a tensor processing unit", ISCA 2017, https://arxiv.org/pdf/1704.04760 (read 2026-12-17 with the web reader): systolic execution of the matrix unit, weights preloaded, the matrix unit a quarter of the die.
 
 ## Assumptions
 
-- [A1] Weights set by the chief architect from the MRD's Must needs (MR-001, MR-003 to MR-005 for frame rate; MR-007, MR-010, MR-014 for toolchain, power and cost); the user confirms them at G3.
-- [A2] Fallback clock: DP-01's 2048 useful MACs at 1.1 GHz would give 4.5 TOPS, about 12.6% above REQ-PERF-005; the TDA4VM's 16 nm matrix accelerator is published at 1.0 GHz, so 1.1 GHz at the 125 °C worst case is a timing risk and needs a re-run of the sweep.
-- [A3] Sensitivity arithmetic on the totals of the matrix above: for example CAND-01 7.00 + 0.05 x 9 − 0.05 x 4 = 7.25 and CAND-02 7.75 + 0.05 x 8 − 0.05 x 8 = 7.75; CAND-01 7.00 + 0.05 x 10 − 0.05 x 3 = 7.35 and CAND-02 7.75 + 0.05 x 8 − 0.05 x 6 = 7.85.
+- [A1] Weights set by the chief architect from the MRD's Must needs (MR-001, MR-003 to MR-005 for frame rate; MR-007, MR-010, MR-014 for toolchain, power and cost; MR-008 and MR-012 for safety); the safety weight was raised from the first draft's 0.10 and the toolchain's lowered from 0.15 after the G3 pre-review; the user confirms them at G3.
+- [A2] Fallback cost: DP-02 needs 23.33 mm² of cell area (RUN-41d1f7d2ba), 2.08 mm² above the area leaves; a fallback to CAND-01 needs an ECO on the S3 area budget first.
+- [A3] Sensitivity arithmetic on the matrix above: equal weights (8 + 6 + 6 + 6 + 9 + 6 + 9) ÷ 7 = 7.14 and (8 + 6 + 2 + 5 + 6 + 9 + 6) ÷ 7 = 6.00; lockstep to area: CAND-02 7.15 − 0.05 x 9 + 0.05 x 6 = 7.00 and CAND-01 5.95 − 0.05 x 6 + 0.05 x 2 = 5.75; power to toolchain: CAND-02 7.15 − 0.05 x 6 + 0.05 x 6 = 7.15 and CAND-01 5.95 − 0.05 x 5 + 0.05 x 9 = 6.15.
 
 ## Revision history
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-16 | chief-architect | First comparison of four candidates on RUN-9e0ecdda0d; CAND-02 at DP-03 selected, CAND-01 fallback |
+| 0.1 | 2026-12-16 | chief-architect | First comparison of four candidates on the first sweep (engine version 1, superseded); CAND-02 at DP-03 selected, CAND-01 fallback |
+| 0.2 | 2026-12-17 | chief-architect | Rescored on engine version 3 (RUN-41d1f7d2ba, RUN-f19db88b74): CAND-02 at the new DP-06 (64 x 64); cell area against the area leaves; the WL-04 leaf in the frame-rate criterion; safety weight raised to 0.15, toolchain lowered to 0.10 and CAND-02's toolchain score to 6; rejection reasons tied to modelled criteria |

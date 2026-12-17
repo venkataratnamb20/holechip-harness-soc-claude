@@ -1,0 +1,1480 @@
+{
+  "schema_version": 1,
+  "id": "RUN-0baf327a19",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:33:55Z",
+  "inputs": {
+    "perf/model.toml": "04bc8f01d8d93ba35fd7b76528aa579442fb9d1137dd461cab7890b32217889b",
+    "perf/sensitivity/arch-u054.toml": "25d90eeffa5e381f7151af5d61d476434a229a5ba80608fe8ab352a69c52c977"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "utilization": 0.52,
+    "points": [
+      {
+        "id": "DP-01",
+        "dataflow": "other",
+        "macs": 4096,
+        "clock_mhz": 1000.0,
+        "sram_kb": 2048.0,
+        "dram_gbps": 7.31,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "utilization": 0.54,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 4.096,
+        "area_mm2": 19.109728,
+        "power_w": 2.4171381158208955,
+        "feasible": false,
+        "objective": 41.043803573774056,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 4096,
+            "clock_mhz": 1000.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.54,
+            "peak_tops": 4.096,
+            "area_mm2": 4.21888,
+            "runs": []
+          }
+        ]
+      },
+      {
+        "id": "DP-02",
+        "dataflow": "other",
+        "macs": 8192,
+        "clock_mhz": 1000.0,
+        "sram_kb": 2048.0,
+        "dram_gbps": 7.31,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "utilization": 0.53,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 8.192,
+        "area_mm2": 23.328608000000003,
+        "power_w": 3.5015674125373133,
+        "feasible": false,
+        "objective": 67.93790567833246,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 8192,
+            "clock_mhz": 1000.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.53,
+            "peak_tops": 8.192,
+            "area_mm2": 8.43776,
+            "runs": []
+          }
+        ]
+      },
+      {
+        "id": "DP-03",
+        "dataflow": "weight-stationary",
+        "macs": 5120,
+        "clock_mhz": 1000.0,
+        "sram_kb": 1952.0,
+        "dram_gbps": 7.31,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "utilization": 0.47,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 5.12,
+        "area_mm2": 18.131312,
+        "power_w": 2.51619656119403,
+        "feasible": false,
+        "objective": 43.93063356540247,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 5120,
+            "clock_mhz": 1000.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.47,
+            "peak_tops": 5.12,
+            "area_mm2": 2.90816,
+            "runs": []
+          }
+        ]
+      },
+      {
+        "id": "DP-04",
+        "dataflow": "row-stationary",
+        "macs": 6144,
+        "clock_mhz": 800.0,
+        "sram_kb": 5120.0,
+        "dram_gbps": 7.31,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "utilization": 0.52,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 4.9152,
+        "area_mm2": 26.90544,
+        "power_w": 2.5923151560597013,
+        "feasible": false,
+        "objective": 46.08615585048442,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 6144,
+            "clock_mhz": 800.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.52,
+            "peak_tops": 4.9152,
+            "area_mm2": 6.32832,
+            "runs": []
+          }
+        ]
+      },
+      {
+        "id": "DP-05",
+        "dataflow": "weight-stationary",
+        "macs": 6144,
+        "clock_mhz": 800.0,
+        "sram_kb": 2464.0,
+        "dram_gbps": 7.31,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "utilization": 0.52,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 4.9152,
+        "area_mm2": 21.989184,
+        "power_w": 2.5923151560597013,
+        "feasible": false,
+        "objective": 46.08615585048442,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 6144,
+            "clock_mhz": 800.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.52,
+            "peak_tops": 4.9152,
+            "area_mm2": 6.32832,
+            "runs": []
+          }
+        ]
+      },
+      {
+        "id": "DP-06",
+        "dataflow": "weight-stationary",
+        "macs": 8192,
+        "clock_mhz": 1000.0,
+        "sram_kb": 1952.0,
+        "dram_gbps": 7.31,
+        "precision": "INT8",
+        "ops_per_mac": 1.0,
+        "utilization": 0.53,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 8.192,
+        "area_mm2": 20.056207999999998,
+        "power_w": 3.5015674125373133,
+        "feasible": true,
+        "objective": 67.93790567833246,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 8192,
+            "clock_mhz": 1000.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.53,
+            "peak_tops": 8.192,
+            "area_mm2": 4.653056,
+            "runs": []
+          }
+        ]
+      }
+    ],
+    "roofline": [
+      {
+        "point": "DP-01",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 7.31,
+        "intensity": 600.371872129752,
+        "attainable_gops": 2211.84,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 12.116608796296296,
+          "power_w": 2.4171381158208955,
+          "tops_per_w": 0.9150656247248936,
+          "utilization": 0.54,
+          "inferences_per_s": 82.53134328358209,
+          "energy_mj_per_inference": 29.287516956018518
+        },
+        "effective_gops": 2211.84,
+        "operators": [
+          {
+            "operator": "YOLOX-S network, 640 x 640",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 12.116608796296296,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 7.31,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1971.5331278416904,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 12.066759963836954,
+          "power_w": 2.064827780032417,
+          "tops_per_w": 0.668993272738251,
+          "utilization": 0.3372450913585801,
+          "inferences_per_s": 82.87228742404045,
+          "energy_mj_per_inference": 24.91578118831351
+        },
+        "effective_gops": 1381.3558942047441,
+        "operators": [
+          {
+            "operator": "ResNet-18 backbone, 288 x 800",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 7.505063657407407,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (1x1 conv, two FC layers)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 7.31,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 2211.84,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.01808449074074074,
+          "power_w": 2.3292819328,
+          "tops_per_w": 0.94958019845248,
+          "utilization": 0.54,
+          "inferences_per_s": 55296.0,
+          "energy_mj_per_inference": 0.04212387754629629
+        },
+        "effective_gops": 2211.84,
+        "operators": [
+          {
+            "operator": "sign CNN, one 32 x 32 crop",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.04,
+            "mb": 0.003072,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 0.01808449074074074,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 7.31,
+        "intensity": 412.0162422825302,
+        "attainable_gops": 2211.84,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 24.364213667540657,
+          "power_w": 2.2419987636444345,
+          "tops_per_w": 0.8030912932847732,
+          "utilization": 0.43958244302687294,
+          "avg_power_w": 1.98611011225,
+          "duty_cycle": 0.7309264100262197,
+          "inferences_per_s": 41.043803573774056,
+          "energy_mj_per_inference": 54.624536919794984
+        },
+        "effective_gops": 1800.5296866380716,
+        "operators": [
+          {
+            "operator": "YOLOX-S network (WL-01)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 12.116608796296296,
+            "bound": "compute"
+          },
+          {
+            "operator": "ResNet-18 lane backbone (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 7.505063657407407,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          },
+          {
+            "operator": "sign CNN, 10 crops (WL-06)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.4,
+            "mb": 0.03072,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 0.18084490740740738,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 4096.0,
+        "dram_gbps": 7.31,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1771.9242397296819,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 4.61532147742818,
+          "power_w": 2.3021245820736262,
+          "tops_per_w": 0.7696908557979216,
+          "utilization": 0.43259869134025436,
+          "inferences_per_s": 216.66963068350228,
+          "energy_mj_per_inference": 10.62504502735978
+        },
+        "effective_gops": 1771.9242397296819,
+        "operators": [
+          {
+            "operator": "ResNet50-v1.5, 224 x 224",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.178,
+            "mb": 33.738,
+            "peak_gops": 4096.0,
+            "utilization": 0.54,
+            "time_ms": 4.61532147742818,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 600.371872129752,
+        "attainable_gops": 4341.76,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 6.172612028301887,
+          "power_w": 3.5015674125373133,
+          "tops_per_w": 1.239947568752893,
+          "utilization": 0.53,
+          "inferences_per_s": 162.00597014925373,
+          "energy_mj_per_inference": 21.613817128537736
+        },
+        "effective_gops": 4341.76,
+        "operators": [
+          {
+            "operator": "YOLOX-S network, 640 x 640",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 6.172612028301887,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1971.5331278416904,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 8.454582763337893,
+          "power_w": 2.3954417372659904,
+          "tops_per_w": 0.823035307922737,
+          "utilization": 0.24066566501973763,
+          "inferences_per_s": 118.2790479426565,
+          "energy_mj_per_inference": 20.25246042246922
+        },
+        "effective_gops": 1971.5331278416907,
+        "operators": [
+          {
+            "operator": "ResNet-18 backbone, 288 x 800",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 3.892886456908345,
+            "bound": "memory"
+          },
+          {
+            "operator": "lane classification head (1x1 conv, two FC layers)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 4341.76,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.009212853773584904,
+          "power_w": 3.3291089791999995,
+          "tops_per_w": 1.3041807964614438,
+          "utilization": 0.53,
+          "inferences_per_s": 108544.0,
+          "energy_mj_per_inference": 0.030670594221698107
+        },
+        "effective_gops": 4341.76,
+        "operators": [
+          {
+            "operator": "sign CNN, one 32 x 32 crop",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.04,
+            "mb": 0.003072,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 0.009212853773584904,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 412.0162422825302,
+        "attainable_gops": 3011.8387310852954,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 14.719323329375628,
+          "power_w": 2.8651441747365194,
+          "tops_per_w": 1.0402036177271758,
+          "utilization": 0.3638102216639247,
+          "avg_power_w": 1.98611011225,
+          "duty_cycle": 0.4415796998812689,
+          "inferences_per_s": 67.93790567833246,
+          "energy_mj_per_inference": 42.17298349322393
+        },
+        "effective_gops": 2980.333335870871,
+        "operators": [
+          {
+            "operator": "YOLOX-S network (WL-01)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 6.172612028301887,
+            "bound": "compute"
+          },
+          {
+            "operator": "ResNet-18 lane backbone (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 3.892886456908345,
+            "bound": "memory"
+          },
+          {
+            "operator": "lane classification head (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          },
+          {
+            "operator": "sign CNN, 10 crops (WL-06)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.4,
+            "mb": 0.03072,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 0.09212853773584906,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1771.9242397296819,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 4.61532147742818,
+          "power_w": 2.3021245820736262,
+          "tops_per_w": 0.7696908557979216,
+          "utilization": 0.21629934567012718,
+          "inferences_per_s": 216.66963068350228,
+          "energy_mj_per_inference": 10.62504502735978
+        },
+        "effective_gops": 1771.9242397296819,
+        "operators": [
+          {
+            "operator": "ResNet50-v1.5, 224 x 224",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.178,
+            "mb": 33.738,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 4.61532147742818,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 7.31,
+        "intensity": 600.371872129752,
+        "attainable_gops": 2406.3999999999996,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 11.136968085106384,
+          "power_w": 2.51619656119403,
+          "tops_per_w": 0.9563640762858655,
+          "utilization": 0.47,
+          "inferences_per_s": 89.79104477611939,
+          "energy_mj_per_inference": 28.022800797872343
+        },
+        "effective_gops": 2406.3999999999996,
+        "operators": [
+          {
+            "operator": "YOLOX-S network, 640 x 640",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 11.136968085106384,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 7.31,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1971.5331278416904,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 11.459967583025295,
+          "power_w": 2.105801089737026,
+          "tops_per_w": 0.6907096499432983,
+          "utilization": 0.2840814713950151,
+          "inferences_per_s": 87.26028173772652,
+          "energy_mj_per_inference": 24.132412224685655
+        },
+        "effective_gops": 1454.4971335424773,
+        "operators": [
+          {
+            "operator": "ResNet-18 backbone, 288 x 800",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 6.898271276595747,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (1x1 conv, two FC layers)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 7.31,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 2406.3999999999996,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.016622340425531918,
+          "power_w": 2.420612288,
+          "tops_per_w": 0.9941286392412132,
+          "utilization": 0.4699999999999999,
+          "inferences_per_s": 60159.999999999985,
+          "energy_mj_per_inference": 0.04023624148936171
+        },
+        "effective_gops": 2406.3999999999996,
+        "operators": [
+          {
+            "operator": "sign CNN, one 32 x 32 crop",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.04,
+            "mb": 0.003072,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 0.016622340425531918,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 7.31,
+        "intensity": 412.0162422825302,
+        "attainable_gops": 2406.3999999999996,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 22.763159072386998,
+          "power_w": 2.3088875876286843,
+          "tops_per_w": 0.8346749185987007,
+          "utilization": 0.37640049985498497,
+          "avg_power_w": 1.98611011225,
+          "duty_cycle": 0.6828947721716099,
+          "inferences_per_s": 43.93063356540247,
+          "energy_mj_per_inference": 52.55757543745161
+        },
+        "effective_gops": 1927.1705592575227,
+        "operators": [
+          {
+            "operator": "YOLOX-S network (WL-01)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 11.136968085106384,
+            "bound": "compute"
+          },
+          {
+            "operator": "ResNet-18 lane backbone (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 6.898271276595747,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          },
+          {
+            "operator": "sign CNN, 10 crops (WL-06)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.4,
+            "mb": 0.03072,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 0.16622340425531917,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 5120.0,
+        "dram_gbps": 7.31,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1771.9242397296819,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 4.61532147742818,
+          "power_w": 2.3021245820736262,
+          "tops_per_w": 0.7696908557979216,
+          "utilization": 0.3460789530722035,
+          "inferences_per_s": 216.66963068350228,
+          "energy_mj_per_inference": 10.62504502735978
+        },
+        "effective_gops": 1771.9242397296819,
+        "operators": [
+          {
+            "operator": "ResNet50-v1.5, 224 x 224",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.178,
+            "mb": 33.738,
+            "peak_gops": 5120.0,
+            "utilization": 0.47,
+            "time_ms": 4.61532147742818,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 600.371872129752,
+        "attainable_gops": 2555.904,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 10.485526842948717,
+          "power_w": 2.5923151560597013,
+          "tops_per_w": 0.9859541938893549,
+          "utilization": 0.52,
+          "inferences_per_s": 95.36955223880597,
+          "energy_mj_per_inference": 27.181790154246794
+        },
+        "effective_gops": 2555.904,
+        "operators": [
+          {
+            "operator": "YOLOX-S network, 640 x 640",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 10.485526842948717,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1971.5331278416904,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 11.056462933032114,
+          "power_w": 2.1355371844103193,
+          "tops_per_w": 0.7059483161999457,
+          "utilization": 0.3067177082350337,
+          "inferences_per_s": 90.44483810572149,
+          "energy_mj_per_inference": 23.611487721544457
+        },
+        "effective_gops": 1507.5788795168378,
+        "operators": [
+          {
+            "operator": "ResNet-18 backbone, 288 x 800",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 6.494766626602565,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (1x1 conv, two FC layers)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 2555.904,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.015650040064102567,
+          "power_w": 2.49079245568,
+          "tops_per_w": 1.0261408951081088,
+          "utilization": 0.5199999999999999,
+          "inferences_per_s": 63897.59999999999,
+          "energy_mj_per_inference": 0.03898100172275641
+        },
+        "effective_gops": 2555.9039999999995,
+        "operators": [
+          {
+            "operator": "sign CNN, one 32 x 32 crop",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.04,
+            "mb": 0.003072,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 0.015650040064102567,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 412.0162422825302,
+        "attainable_gops": 2555.904,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 21.698490176621856,
+          "power_w": 2.3588317655467073,
+          "tops_per_w": 0.857089554496838,
+          "utilization": 0.41132203512886906,
+          "avg_power_w": 1.98611011225,
+          "duty_cycle": 0.6509547052986557,
+          "inferences_per_s": 46.08615585048442,
+          "energy_mj_per_inference": 51.183087893018815
+        },
+        "effective_gops": 2021.7300670654172,
+        "operators": [
+          {
+            "operator": "YOLOX-S network (WL-01)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 10.485526842948717,
+            "bound": "compute"
+          },
+          {
+            "operator": "ResNet-18 lane backbone (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 6.494766626602565,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          },
+          {
+            "operator": "sign CNN, 10 crops (WL-06)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.4,
+            "mb": 0.03072,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 0.15650040064102566,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1771.9242397296819,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 4.61532147742818,
+          "power_w": 2.3021245820736262,
+          "tops_per_w": 0.7696908557979216,
+          "utilization": 0.360498909450212,
+          "inferences_per_s": 216.66963068350228,
+          "energy_mj_per_inference": 10.62504502735978
+        },
+        "effective_gops": 1771.9242397296819,
+        "operators": [
+          {
+            "operator": "ResNet50-v1.5, 224 x 224",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.178,
+            "mb": 33.738,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 4.61532147742818,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 600.371872129752,
+        "attainable_gops": 2555.904,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 10.485526842948717,
+          "power_w": 2.5923151560597013,
+          "tops_per_w": 0.9859541938893549,
+          "utilization": 0.52,
+          "inferences_per_s": 95.36955223880597,
+          "energy_mj_per_inference": 27.181790154246794
+        },
+        "effective_gops": 2555.904,
+        "operators": [
+          {
+            "operator": "YOLOX-S network, 640 x 640",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 10.485526842948717,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1971.5331278416904,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 11.056462933032114,
+          "power_w": 2.1355371844103193,
+          "tops_per_w": 0.7059483161999457,
+          "utilization": 0.3067177082350337,
+          "inferences_per_s": 90.44483810572149,
+          "energy_mj_per_inference": 23.611487721544457
+        },
+        "effective_gops": 1507.5788795168378,
+        "operators": [
+          {
+            "operator": "ResNet-18 backbone, 288 x 800",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 6.494766626602565,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (1x1 conv, two FC layers)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 2555.904,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.015650040064102567,
+          "power_w": 2.49079245568,
+          "tops_per_w": 1.0261408951081088,
+          "utilization": 0.5199999999999999,
+          "inferences_per_s": 63897.59999999999,
+          "energy_mj_per_inference": 0.03898100172275641
+        },
+        "effective_gops": 2555.9039999999995,
+        "operators": [
+          {
+            "operator": "sign CNN, one 32 x 32 crop",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.04,
+            "mb": 0.003072,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 0.015650040064102567,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 412.0162422825302,
+        "attainable_gops": 2555.904,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 21.698490176621856,
+          "power_w": 2.3588317655467073,
+          "tops_per_w": 0.857089554496838,
+          "utilization": 0.41132203512886906,
+          "avg_power_w": 1.98611011225,
+          "duty_cycle": 0.6509547052986557,
+          "inferences_per_s": 46.08615585048442,
+          "energy_mj_per_inference": 51.183087893018815
+        },
+        "effective_gops": 2021.7300670654172,
+        "operators": [
+          {
+            "operator": "YOLOX-S network (WL-01)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 10.485526842948717,
+            "bound": "compute"
+          },
+          {
+            "operator": "ResNet-18 lane backbone (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 6.494766626602565,
+            "bound": "compute"
+          },
+          {
+            "operator": "lane classification head (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          },
+          {
+            "operator": "sign CNN, 10 crops (WL-06)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.4,
+            "mb": 0.03072,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 0.15650040064102566,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-05",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 4915.2,
+        "dram_gbps": 7.31,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1771.9242397296819,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 4.61532147742818,
+          "power_w": 2.3021245820736262,
+          "tops_per_w": 0.7696908557979216,
+          "utilization": 0.360498909450212,
+          "inferences_per_s": 216.66963068350228,
+          "energy_mj_per_inference": 10.62504502735978
+        },
+        "effective_gops": 1771.9242397296819,
+        "operators": [
+          {
+            "operator": "ResNet50-v1.5, 224 x 224",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.178,
+            "mb": 33.738,
+            "peak_gops": 4915.2,
+            "utilization": 0.52,
+            "time_ms": 4.61532147742818,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 600.371872129752,
+        "attainable_gops": 4341.76,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 6.172612028301887,
+          "power_w": 3.5015674125373133,
+          "tops_per_w": 1.239947568752893,
+          "utilization": 0.53,
+          "inferences_per_s": 162.00597014925373,
+          "energy_mj_per_inference": 21.613817128537736
+        },
+        "effective_gops": 4341.76,
+        "operators": [
+          {
+            "operator": "YOLOX-S network, 640 x 640",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 6.172612028301887,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 269.7035742601492,
+        "attainable_gops": 1971.5331278416904,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 8.454582763337893,
+          "power_w": 2.3954417372659904,
+          "tops_per_w": 0.823035307922737,
+          "utilization": 0.24066566501973763,
+          "inferences_per_s": 118.2790479426565,
+          "energy_mj_per_inference": 20.25246042246922
+        },
+        "effective_gops": 1971.5331278416907,
+        "operators": [
+          {
+            "operator": "ResNet-18 backbone, 288 x 800",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 3.892886456908345,
+            "bound": "memory"
+          },
+          {
+            "operator": "lane classification head (1x1 conv, two FC layers)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 13020.833333333332,
+        "attainable_gops": 4341.76,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.009212853773584904,
+          "power_w": 3.3291089791999995,
+          "tops_per_w": 1.3041807964614438,
+          "utilization": 0.53,
+          "inferences_per_s": 108544.0,
+          "energy_mj_per_inference": 0.030670594221698107
+        },
+        "effective_gops": 4341.76,
+        "operators": [
+          {
+            "operator": "sign CNN, one 32 x 32 crop",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.04,
+            "mb": 0.003072,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 0.009212853773584904,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-03",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 412.0162422825302,
+        "attainable_gops": 3011.8387310852954,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 14.719323329375628,
+          "power_w": 2.8651441747365194,
+          "tops_per_w": 1.0402036177271758,
+          "utilization": 0.3638102216639247,
+          "avg_power_w": 1.98611011225,
+          "duty_cycle": 0.4415796998812689,
+          "inferences_per_s": 67.93790567833246,
+          "energy_mj_per_inference": 42.17298349322393
+        },
+        "effective_gops": 2980.333335870871,
+        "operators": [
+          {
+            "operator": "YOLOX-S network (WL-01)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 26.8,
+            "mb": 44.639,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 6.172612028301887,
+            "bound": "compute"
+          },
+          {
+            "operator": "ResNet-18 lane backbone (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 16.6,
+            "mb": 28.457,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 3.892886456908345,
+            "bound": "memory"
+          },
+          {
+            "operator": "lane classification head (WL-04)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.06849,
+            "mb": 33.346,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 4.561696306429548,
+            "bound": "memory"
+          },
+          {
+            "operator": "sign CNN, 10 crops (WL-06)",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.4,
+            "mb": 0.03072,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 0.09212853773584906,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-06",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 8192.0,
+        "dram_gbps": 7.31,
+        "intensity": 242.39729681664596,
+        "attainable_gops": 1771.9242397296819,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 4.61532147742818,
+          "power_w": 2.3021245820736262,
+          "tops_per_w": 0.7696908557979216,
+          "utilization": 0.21629934567012718,
+          "inferences_per_s": 216.66963068350228,
+          "energy_mj_per_inference": 10.62504502735978
+        },
+        "effective_gops": 1771.9242397296819,
+        "operators": [
+          {
+            "operator": "ResNet50-v1.5, 224 x 224",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8.178,
+            "mb": 33.738,
+            "peak_gops": 8192.0,
+            "utilization": 0.53,
+            "time_ms": 4.61532147742818,
+            "bound": "memory"
+          }
+        ]
+      }
+    ],
+    "objective": {
+      "metric": "inferences_per_s",
+      "workload": "WL-03",
+      "phase": "single",
+      "goal": "max",
+      "constraints": [
+        {
+          "metric": "area_mm2",
+          "op": "<=",
+          "value": 21.25,
+          "workload": null,
+          "phase": null
+        },
+        {
+          "metric": "avg_power_w",
+          "op": "<=",
+          "value": 2.25,
+          "workload": "WL-03",
+          "phase": null
+        },
+        {
+          "metric": "peak_tops",
+          "op": ">=",
+          "value": 4.4,
+          "workload": null,
+          "phase": null
+        },
+        {
+          "metric": "latency_ms",
+          "op": "<=",
+          "value": 9.9,
+          "workload": "WL-04",
+          "phase": null
+        }
+      ]
+    },
+    "best": "DP-06"
+  }
+}

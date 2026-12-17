@@ -49,4 +49,43 @@ addrmap csi_rx {
             hw = w;
         } COUNT[15:0] = 0x0;
     } ERR_COUNT @ 0x8;
+
+    reg {
+        name = "IRQ_STATUS";
+        desc = "Interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } FRAME_START[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ECC_ERR[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } CRC_ERR[2:2] = 0x0;
+    } IRQ_STATUS @ 0xc;
+
+    reg {
+        name = "IRQ_ENABLE";
+        desc = "Interrupt enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } FRAME_START[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } ECC_ERR[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } CRC_ERR[2:2] = 0x0;
+    } IRQ_ENABLE @ 0x10;
 };

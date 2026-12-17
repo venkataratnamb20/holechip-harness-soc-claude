@@ -5,12 +5,12 @@ addrmap cnn_array {
 
     reg {
         name = "ENGINE_VERSION";
-        desc = "Descriptor format 1, engine 1.0";
+        desc = "Descriptor format 2, engine 2.0";
         regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } DESC_VER[3:0] = 0x1;
+        } DESC_VER[3:0] = 0x2;
         field {
             sw = r;
             hw = w;
@@ -18,12 +18,12 @@ addrmap cnn_array {
         field {
             sw = r;
             hw = w;
-        } MAJOR[31:16] = 0x1;
+        } MAJOR[31:16] = 0x2;
     } ENGINE_VERSION @ 0x0;
 
     reg {
         name = "ARRAY_CFG";
-        desc = "64 rows and 40 columns (DP-03)";
+        desc = "64 rows and 64 columns per lockstep copy (DP-06)";
         regwidth = 32;
         field {
             sw = r;
@@ -32,7 +32,7 @@ addrmap cnn_array {
         field {
             sw = r;
             hw = w;
-        } COLS[31:16] = 0x28;
+        } COLS[31:16] = 0x40;
     } ARRAY_CFG @ 0x4;
 
     reg {
@@ -45,4 +45,90 @@ addrmap cnn_array {
             hw = w;
         } DATA[31:0] = 0x0;
     } PERF_MACS @ 0x8;
+
+    reg {
+        name = "ACC_CFG";
+        desc = "Accumulator buffer of 2 banks of 256 positions";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } POSITIONS[15:0] = 0x100;
+        field {
+            sw = r;
+            hw = w;
+        } BANKS[19:16] = 0x2;
+    } ACC_CFG @ 0xc;
+
+    reg {
+        name = "ACC_ECC_STATUS";
+        desc = "Accumulator-buffer SECDED events";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } CORRECTED[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } UNCORRECTABLE[1:1] = 0x0;
+    } ACC_ECC_STATUS @ 0x10;
+
+    reg {
+        name = "ACC_ECC_ENABLE";
+        desc = "Report enables to the safety monitor";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } CORRECTED[0:0] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } UNCORRECTABLE[1:1] = 0x1;
+    } ACC_ECC_ENABLE @ 0x14;
+
+    reg {
+        name = "ACC_ECC_ADDR";
+        desc = "Position, bank and column of the last event";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } POSITION[7:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } BANK[8:8] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } COLUMN[14:9] = 0x0;
+    } ACC_ECC_ADDR @ 0x18;
+
+    reg {
+        name = "ACT_TABLE_SEL";
+        desc = "Write-back activation table being loaded (SiLU, sigmoid or two user tables); loads both copies";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } TABLE[1:0] = 0x0;
+    } ACT_TABLE_SEL @ 0x1c;
+
+    reg {
+        name = "ACT_TABLE_DATA";
+        desc = "Writes one entry of the selected table";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } ENTRY[7:0] = 0x0;
+        field {
+            sw = w;
+            hw = r;
+        } VALUE[15:8] = 0x0;
+    } ACT_TABLE_DATA @ 0x20;
 };

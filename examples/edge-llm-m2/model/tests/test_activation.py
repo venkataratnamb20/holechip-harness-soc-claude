@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from npu_golden import activation
+from npu_golden import activation, vectors
 
 ALL_INT8 = list(range(-128, 128))
 
@@ -61,3 +61,14 @@ class TableTest(unittest.TestCase):
             activation.gelu_i8([128])
         with self.assertRaisesRegex(ValueError, "x holds -129"):
             activation.silu_ref([-129])
+
+
+class VectorCaseTest(unittest.TestCase):
+    """The activation vector cases of npu_golden.vectors."""
+
+    def test_activation_vectors_start_exhaustive(self) -> None:
+        """The first GELU and SiLU vectors cover all 256 INT8 inputs."""
+        for name in ("gelu_i8", "silu_i8"):
+            case = next(c for c in vectors.CASES if c.name == name)
+            records, _ = vectors.generate(case, 2, 1)
+            self.assertEqual(records[0]["in"]["x"], ALL_INT8, name)

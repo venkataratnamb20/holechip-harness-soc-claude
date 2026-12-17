@@ -138,3 +138,28 @@ class RequantizeTest(unittest.TestCase):
         self.assertEqual(quant.requantize(10, multiplier, shift, zero_point=100), 103)
         self.assertEqual(quant.requantize(10_000, multiplier, shift), 127)
         self.assertEqual(quant.requantize(-10, multiplier, shift, bits=8, signed=False), 0)
+
+
+class RequantizeChannelsTest(unittest.TestCase):
+    """Per-channel read-out of 48-bit accumulators to INT8 or INT16."""
+
+    def test_each_channel_has_its_own_scale(self) -> None:
+        """Channel scales of 1/4 and 1/2 round each value with its own pair."""
+        (m1, s1), (m2, s2) = quant.quantize_multiplier(0.25), quant.quantize_multiplier(0.5)
+        self.assertEqual(quant.requantize_channels([10, 10], [m1, m2], [s1, s2], bits=8), [3, 5])
+        self.assertEqual(quant.requantize_channels([2**46, -(2**46)], [m1, m1], [s1 + 30, s1 + 30]), [16384, -16384])
+        self.assertEqual(quant.requantize_channels([2**40], [m1], [s1]), [32767])
+
+    def test_rejects_bad_tables(self) -> None:
+        """Lengths, the INT48 range, mantissas, shifts and widths are checked."""
+        m, s = quant.quantize_multiplier(0.5)
+        with self.assertRaisesRegex(ValueError, "one entry per channel"):
+            quant.requantize_channels([1, 2], [m], [s])
+        with self.assertRaisesRegex(ValueError, "bits must be 8 or 16"):
+            quant.requantize_channels([1], [m], [s], bits=32)
+        with self.assertRaisesRegex(ValueError, "outside INT48"):
+            quant.requantize_channels([2**47], [m], [s])
+        with self.assertRaisesRegex(ValueError, "every multiplier"):
+            quant.requantize_channels([1], [1], [s])
+        with self.assertRaisesRegex(ValueError, "every shift"):
+            quant.requantize_channels([1], [m], [80])

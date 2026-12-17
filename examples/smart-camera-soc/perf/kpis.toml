@@ -1,8 +1,12 @@
 # perf/kpis.toml — KPIs the selected design point must meet (Phase 2 contract §5.4).
 # Targets are the SRS acceptance criteria (SMARTCAMERASOC-PR-SRS), same number and
 # direction; G3 needs every KPI to pass with at least 10 % margin.
+# Point-level restatements of design inputs (peak TOPS from MACs x clock, the
+# clock itself) are not KPIs: REQ-PERF-005 is carried by the ISA rows of the
+# array commands and verified by the analysis row VP-002; REQ-CLK-002 by the
+# Block and Clock tables and VP-039 (performance-model.md, section 3).
 
-point = "DP-03"
+point = "DP-02"
 
 [[kpi]]
 id = "KPI-01"
@@ -25,17 +29,9 @@ target = ">= 30"
 unit = "frames/s"
 
 [[kpi]]
-id = "KPI-03"
-name = "NPU peak compute, dense INT8"
-req = "REQ-PERF-005"
-metric = "peak_tops"
-target = ">= 1.0"
-unit = "TOPS"
-
-[[kpi]]
 id = "KPI-04"
-name = "Concurrent pipeline in real time on the DRAM cap, WL-12"
-req = "REQ-PERF-012, REQ-PERF-006, REQ-PERF-007, REQ-PERF-008, REQ-PERF-010, REQ-MEM-003"
+name = "Concurrent pipeline in real time on the shared DRAM, WL-12"
+req = "REQ-PERF-012"
 workload = "WL-12"
 phase = "single"
 metric = "inferences_per_s"
@@ -44,13 +40,14 @@ unit = "pipeline-seconds/s"
 
 [[kpi]]
 id = "KPI-05"
-name = "Package energy per pipeline-second, WL-12"
+name = "Package power on the WL-12 pipeline at its real-time rate"
 req = "REQ-PWR-001"
 workload = "WL-12"
 phase = "single"
-metric = "energy_mj_per_inference"
-target = "<= 1000"
-unit = "mJ per pipeline-second"
+metric = "avg_power_w"
+target = "<= 1.0"
+unit = "W"
+plane = "supply"
 
 [[kpi]]
 id = "KPI-06"
@@ -71,11 +68,3 @@ phase = "single"
 metric = "latency_ms"
 target = "<= 2"
 unit = "ms"
-
-[[kpi]]
-id = "KPI-08"
-name = "NPU clock"
-req = "REQ-CLK-002"
-metric = "clock_mhz"
-target = ">= 500"
-unit = "MHz"

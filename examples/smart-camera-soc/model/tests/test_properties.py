@@ -16,7 +16,7 @@ try:
 except ImportError as exc:
     raise unittest.SkipTest("hypothesis is not installed") from exc
 
-from npu_golden import conv, gemm, quant, softmax
+from npu_golden import conv, eltwise, gemm, quant, softmax
 
 INT8 = st.integers(min_value=-128, max_value=127)
 INT32 = st.integers(min_value=-(2**31), max_value=2**31 - 1)
@@ -87,6 +87,42 @@ class SoftmaxProperties(unittest.TestCase):
         pairs = sorted(zip(logits, probs, strict=True))
         self.assertTrue(all(a[1] <= b[1] for a, b in zip(pairs, pairs[1:], strict=False)))
         self.assertLessEqual(abs(sum(probs) - 256), len(logits) / 2 + 1)
+
+    @FAST
+    @given(logits=st.lists(INT8, min_size=128, max_size=400), frac_bits=st.integers(0, 7))
+    def test_wide_rows_keep_their_mass(self, logits: list[int], frac_bits: int) -> None:
+        """UINT16 rows of 128 to 400 logits sum to one within the stated tolerance."""
+        probs = softmax.softmax_i8_u16(logits, frac_bits)
+        self.assertTrue(all(0 <= p <= 65535 for p in probs))
+        tolerance = softmax.row_sum_tolerance(len(logits), 16)
+        self.assertLessEqual(softmax.row_sum_error(probs, 16), tolerance)
+
+
+class MixedProductProperties(unittest.TestCase):
+    """UINT16 x INT8 attention-value products and UINT8 first-layer convolutions."""
+
+    @FAST
+    @given(data=st.data(), k=st.integers(1, 12), n=st.integers(1, 3))
+    def test_u16_product_is_exact(self, data: st.DataObject, k: int, n: int) -> None:
+        """The two-pass UINT16 x INT8 product equals the exact integer product."""
+        p = data.draw(st.lists(st.lists(st.integers(0, 65535), min_size=k, max_size=k), min_size=1, max_size=2))
+        v = data.draw(st.lists(st.lists(INT8, min_size=n, max_size=n), min_size=k, max_size=k))
+        exact = [[sum(row[i] * v[i][j] for i in range(k)) for j in range(n)] for row in p]
+        self.assertEqual(gemm.gemm_u16i8(p, v), exact)
+
+
+class EltwiseProperties(unittest.TestCase):
+    """The element-wise add rounds the exact scaled sum once."""
+
+    @FAST
+    @given(a=INT8, b=INT8, ra=FACTORS, rb=FACTORS)
+    def test_add_is_one_exact_rounding(self, a: int, b: int, ra: float, rb: float) -> None:
+        """``add_i8`` equals ``saturate(round_half_away(a Ma/2^sa + b Mb/2^sb))``."""
+        ma, sa = quant.quantize_multiplier(ra)
+        mb, sb = quant.quantize_multiplier(rb)
+        exact = Fraction(a * ma, 1 << sa) + Fraction(b * mb, 1 << sb)
+        want = quant.saturate(quant.round_half_away(exact), 8)
+        self.assertEqual(eltwise.add_i8([a], [b], ma, sa, mb, sb), [want])
 
 
 class ConvProperties(unittest.TestCase):

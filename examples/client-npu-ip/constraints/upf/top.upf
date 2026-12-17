@@ -4,38 +4,35 @@ upf_version 2.1
 
 # Power domains
 create_power_domain PD_AON -include_scope
-create_power_domain PD_CORE -elements {u_mac_array u_nonlinear u_dma u_ctrl u_debug}
-create_power_domain PD_RET -elements {u_sram}
-create_power_domain PD_PILOT -elements {u_pilot_io}
+create_power_domain PD_CORE -elements {u_mac_array u_nonlinear u_sram u_dma u_ctrl u_debug}
+create_power_domain PD_RET -elements {u_ret_sram}
 
 # Supplies
 create_supply_port VDD_AON
-create_supply_port VDD_PILOT
 create_supply_port VSS
 create_supply_net VDD_AON
-create_supply_net VDD_PILOT
 create_supply_net VSS
 connect_supply_net VDD_AON -ports VDD_AON
-connect_supply_net VDD_PILOT -ports VDD_PILOT
 connect_supply_net VSS -ports VSS
 create_supply_net VDD_CORE
 create_supply_net VDD_RET
 set_domain_supply_net PD_AON -primary_power_net VDD_AON -primary_ground_net VSS
 set_domain_supply_net PD_CORE -primary_power_net VDD_CORE -primary_ground_net VSS
 set_domain_supply_net PD_RET -primary_power_net VDD_RET -primary_ground_net VSS
-set_domain_supply_net PD_PILOT -primary_power_net VDD_PILOT -primary_ground_net VSS
 
 # Power states (from the Power-domain table)
 # PD_AON is on in: D0-active, D0-idle, Retention, Off (VDD_AON at 0.75 V)
 # PD_CORE is on in: D0-active, D0-idle (VDD_CORE at 0.75 V)
 # PD_RET is on in: D0-active, D0-idle, Retention (VDD_RET at 0.75 V)
-# PD_PILOT is on in: Active (pilot), Clock-stopped (pilot) (VDD_PILOT at 1.8 V)
 
 # Switchable domain PD_CORE
 create_power_switch sw_PD_CORE -domain PD_CORE -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_CORE} -control_port {en pd_core_en} -on_state {on vin {en}}
 set_isolation iso_PD_CORE -domain PD_CORE -isolation_power_net VDD_AON -isolation_ground_net VSS -clamp_value 0 -applies_to outputs
 set_isolation_control iso_PD_CORE -domain PD_CORE -isolation_signal pd_core_iso -isolation_sense high -location parent
-# Retention: none
+# Isolation exceptions of PD_CORE (from its Isolation cell)
+set_isolation iso_PD_CORE_clamp1 -domain PD_CORE -elements {u_mac_array/idle u_nonlinear/idle u_sram/idle u_dma/idle u_ctrl/idle u_debug/idle} -isolation_power_net VDD_AON -isolation_ground_net VSS -clamp_value 1 -applies_to outputs
+set_isolation_control iso_PD_CORE_clamp1 -domain PD_CORE -isolation_signal pd_core_iso -isolation_sense high -location parent
+# Retention: none (context saved to BLK-ret-sram by firmware before Retention)
 
 # Switchable domain PD_RET
 create_power_switch sw_PD_RET -domain PD_RET -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_RET} -control_port {en pd_ret_en} -on_state {on vin {en}}

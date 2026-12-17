@@ -6,30 +6,40 @@
 # WL-13 proves the mechanism): `macs` counts the physical MACs of both copies
 # and `ops_per_mac = 1`, so peak TOPS counts only useful (non-redundant)
 # operations, 2 per useful MAC (REQ-PERF-005), while the area pays for both.
+#
+# Area is cell area (standard cells and macro outlines, contract §4.1), not
+# die area: the die-area requirement REQ-AREA-001 is closed by the production
+# die fit of pd-plan.md. Energy is at the worst-case corner of REQ-PWR-001.
+# `dram_gbps` is the LPDDR4X bandwidth left to the CNN engine after the image
+# pipeline's and the CPUs' concurrent traffic. `utilization` per point is the
+# lowest weight-stationary mapping utilisation of its array shape over the
+# modelled networks (RUN-376a8c24c0, perf/mapping/ws_mapping.py) times a 0.45
+# derate for every other loss [A6].
 
 [tech]
 node = "16 nm FinFET automotive (production, ADR-0002)"
-source = "[S1] [S2] [A1] [A2] [A3] [A4] [A5] [A6]"
-area_per_mac_um2 = 1030.0       # least-squares fit of the NVDLA 16 nm sizing table [S1] [A1]
-area_per_kb_sram_um2 = 1851.0   # same fit, convolution-buffer SRAM per KB [S1] [A1]
-area_fixed_mm2 = 11.0           # non-CNN, non-SRAM PPA area leaves 10.4 [S2] + 0.6 engine control [A2]
-energy_per_op_pj = 0.374        # NVDLA 16 nm peak 766 mW / 4.096 TOPS = 0.187 [S1], x2 lockstep [A3]
+source = "[S1] [S2] [S8] [S9] [A1] [A2] [A3] [A4] [A5] [A6] [A7] [A13]"
+area_per_mac_um2 = 1030.0       # NVDLA 16 nm sizing-table fit, whole-engine logic per MAC, cell [S1] [A1]
+area_per_kb_sram_um2 = 1851.0   # same fit, SRAM per KB, cell [S1] [A1]
+area_fixed_mm2 = 11.1           # S3 non-CNN area leaves 10.4 [S2] + S5 safety and always-on logic 0.1 + engine control 0.6 [A2]
+energy_per_op_pj = 0.4675       # NVDLA 0.187 [S1] x2 lockstep x1.25 worst-case corner [A3]
 energy_per_byte_dram_pj = 25.0  # SoC-side LPDDR4X controller and PHY per byte [A4]
-static_power_mw = 1250.0        # non-CNN worst-case leaves 900 [S2] + PHY 150 + CNN leakage 200 [A5]
-utilization = 0.40              # sustained fraction of peak on the CNNs [A6]
+static_power_mw = 1291.0        # worst-case non-CNN leaves 900 [S2] + PHY 150 + CNN leakage 200 + background DRAM 41 [A5]
+utilization = 0.40              # dataflows without a mapping model (DP-04, DP-05) [A6]
+regulator_efficiency = 1.0      # REQ-PWR-001 is SoC power at its own supply pins; no on-die regulator [A13]
 
 [objective]
 metric = "inferences_per_s"     # concurrent pipeline frames per second (REQ-PERF-001 to -003)
 workload = "WL-03"
 goal = "max"
 
-[[objective.constraint]]        # REQ-AREA-001: 25 mm2 less the 10 % G3 margin
+[[objective.constraint]]        # REQ-AREA-001: the S3 area tree's leaves, 25 mm2 less its 15 % margin
 metric = "area_mm2"
 op = "<="
-value = 22.5
+value = 21.25
 
-[[objective.constraint]]        # REQ-PWR-001: 2.5 W on WL-03 less the 10 % G3 margin
-metric = "power_w"
+[[objective.constraint]]        # REQ-PWR-001: 2.5 W on WL-03 at 30 frames/s less the 10 % G3 margin
+metric = "avg_power_w"
 workload = "WL-03"
 op = "<="
 value = 2.25
@@ -39,6 +49,12 @@ metric = "peak_tops"
 op = ">="
 value = 4.4
 
+[[objective.constraint]]        # REQ-PERF-004 WL-04 leaf of the S3 latency tree, 11 ms less 10 %
+metric = "latency_ms"
+workload = "WL-04"
+op = "<="
+value = 9.9
+
 # CAND-01 NVDLA-derived direct-convolution engine (atomic-C 64 x atomic-K 32), S3 sizing
 [[point]]
 id = "DP-01"
@@ -46,9 +62,10 @@ dataflow = "other"
 macs = 4096                     # 2 x 2048 (lockstep)
 clock_mhz = 1000
 sram_kb = 2048
-dram_gbps = 8.96                # LPDDR4X-3200 x32, 12.8 GB/s x 0.70 sustained [A7]
+dram_gbps = 7.31                # LPDDR4X-3200 x32, 12.8 GB/s x 0.70 sustained, less 1.65 GB/s background [A7]
 precision = "INT8"
 ops_per_mac = 1
+utilization = 0.40              # 64 x 32 mapping 0.8993 (WL-10) x 0.45 [A6]
 
 # CAND-01 next NVDLA atomic size (atomic-C 64 x atomic-K 64)
 [[point]]
@@ -57,20 +74,25 @@ dataflow = "other"
 macs = 8192                     # 2 x 4096 (lockstep)
 clock_mhz = 1000
 sram_kb = 2048
-dram_gbps = 8.96
+dram_gbps = 7.31
 precision = "INT8"
 ops_per_mac = 1
+utilization = 0.40              # 64 x 64 mapping 0.8958 (WL-10) x 0.45 [A6]
 
-# CAND-02 weight-stationary 64 x 40 systolic array with a vector DSP
+# CAND-02 first sizing: weight-stationary 64 x 40 systolic array with a vector DSP
 [[point]]
 id = "DP-03"
 dataflow = "weight-stationary"
 macs = 5120                     # 2 x 2560 (lockstep)
 clock_mhz = 1000
-sram_kb = 2048
-dram_gbps = 8.96
+sram_kb = 1952                  # shared SRAM; the 96 KiB safety-island TCM sits in the island leaf [A10]
+dram_gbps = 7.31
 precision = "INT8"
 ops_per_mac = 1
+utilization = 0.36              # 64 x 40 mapping 0.81 (WL-01) x 0.45 [A6]
+area_per_mac_um2 = 568.0        # TPU matrix-unit die share scaled to 16 nm, cell [S8] [A1]
+area_fixed_mm2 = 10.5           # S3 non-CNN leaves and S5 additions; the engine's parts are below [A2]
+extra_area_mm2 = 1.11           # 80 KiB accumulator, write-back, vector DSP and memories, DMA, safety [A9]
 
 # CAND-03 row-stationary spatial array, 3072 PEs with per-PE scratchpads
 [[point]]
@@ -79,7 +101,7 @@ dataflow = "row-stationary"
 macs = 6144                     # 2 x 3072 PEs (lockstep)
 clock_mhz = 800
 sram_kb = 5120                  # 2048 shared + 6144 PEs x 0.5 KB scratchpads [A8]
-dram_gbps = 8.96
+dram_gbps = 7.31
 precision = "INT8"
 ops_per_mac = 1
 
@@ -89,7 +111,22 @@ id = "DP-05"
 dataflow = "weight-stationary"
 macs = 6144                     # 2 x 48 PEs x 64 MACs (lockstep pairs)
 clock_mhz = 800
-sram_kb = 2464                  # 1024 shared + 96 PEs x 15 KB PE buffers [A9]
-dram_gbps = 8.96
+sram_kb = 2464                  # 1024 shared + 96 PEs x 15 KB PE buffers [A8]
+dram_gbps = 7.31
 precision = "INT8"
 ops_per_mac = 1
+
+# CAND-02 resized: weight-stationary 64 x 64 systolic array (channel-count fit) with a vector DSP
+[[point]]
+id = "DP-06"
+dataflow = "weight-stationary"
+macs = 8192                     # 2 x 4096 (lockstep)
+clock_mhz = 1000
+sram_kb = 1952                  # shared SRAM; the 96 KiB safety-island TCM sits in the island leaf [A10]
+dram_gbps = 7.31
+precision = "INT8"
+ops_per_mac = 1
+utilization = 0.40              # 64 x 64 mapping 0.8958 (WL-10) x 0.45 [A6]
+area_per_mac_um2 = 568.0        # TPU matrix-unit die share scaled to 16 nm, cell [S8] [A1]
+area_fixed_mm2 = 10.5           # S3 non-CNN leaves and S5 additions; the engine's parts are below [A2]
+extra_area_mm2 = 1.29           # 128 KiB accumulator, write-back, vector DSP and memories, DMA, safety [A9]

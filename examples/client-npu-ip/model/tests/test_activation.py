@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from npu_golden import activation
+from npu_golden import activation, vectors
 
 ALL_INT8 = list(range(-128, 128))
 
@@ -61,3 +61,53 @@ class TableTest(unittest.TestCase):
             activation.gelu_i8([128])
         with self.assertRaisesRegex(ValueError, "x holds -129"):
             activation.silu_ref([-129])
+
+
+class VectorCaseTest(unittest.TestCase):
+    """The activation vector cases of npu_golden.vectors."""
+
+    def test_activation_vectors_start_exhaustive(self) -> None:
+        """The first GELU and SiLU vectors cover all 256 INT8 inputs."""
+        for name in ("gelu_i8", "silu_i8", "sigmoid_i8", "tanh_i8"):
+            case = next(c for c in vectors.CASES if c.name == name)
+            records, _ = vectors.generate(case, 2, 1)
+            self.assertEqual(records[0]["in"]["x"], ALL_INT8, name)
+
+
+class GateTablesTest(unittest.TestCase):
+    """Sigmoid and tanh tables (Q3.4 in, Q0.7 out)."""
+
+    def test_known_points(self) -> None:
+        """sigmoid(0) = 0.5, tanh(0) = 0; +1.0 saturates to 127, -1.0 fits as -128."""
+        self.assertEqual(activation.sigmoid_i8([0, 127, -128]), [64, 127, 0])
+        self.assertEqual(activation.tanh_i8([0, 127, -128]), [0, 127, -128])
+        self.assertAlmostEqual(activation.sigmoid(-800.0), 0.0)
+        self.assertAlmostEqual(activation.sigmoid_ref([0])[0], 64.0)
+        self.assertAlmostEqual(activation.tanh_ref([0])[0], 0.0)
+
+    def test_rejects_bad_formats(self) -> None:
+        """Fractional bits are 0..7."""
+        with self.assertRaisesRegex(ValueError, "out_frac_bits must be 0..7"):
+            activation.tanh_i8([0], 4, 8)
+        with self.assertRaisesRegex(ValueError, "in_frac_bits must be 0..7"):
+            activation.sigmoid_i8([0], 9, 7)
+
+
+class Silu16Test(unittest.TestCase):
+    """16-bit SiLU by an interpolated 513-entry table (Q5.10)."""
+
+    def test_whole_range_within_the_bound(self) -> None:
+        """Every INT16 input in steps of 7 is within 0.8 LSB of the real SiLU."""
+        x = list(range(-32768, 32768, 7))
+        got, ref = activation.silu_i16(x), activation.silu_i16_ref(x)
+        self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.8)
+
+    def test_edges(self) -> None:
+        """Below -16 the output is 0, from 16 on it is the input, and silu(0) = 0."""
+        self.assertEqual(activation.silu_i16([-32768, -16385, 0, 16384, 32767]), [0, 0, 0, 16384, 32767])
+        self.assertEqual(len(activation.silu_i16_table()), 513)
+
+    def test_rejects_values_outside_int16(self) -> None:
+        """Inputs are INT16."""
+        with self.assertRaisesRegex(ValueError, "outside INT16"):
+            activation.silu_i16([32768])

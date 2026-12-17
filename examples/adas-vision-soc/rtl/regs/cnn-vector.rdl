@@ -5,7 +5,7 @@ addrmap cnn_vector {
 
     reg {
         name = "VECTOR_VERSION";
-        desc = "Vector DSP firmware interface 1.0";
+        desc = "Vector DSP firmware interface 2.0";
         regwidth = 32;
         field {
             sw = r;
@@ -14,7 +14,7 @@ addrmap cnn_vector {
         field {
             sw = r;
             hw = w;
-        } MAJOR[31:16] = 0x1;
+        } MAJOR[31:16] = 0x2;
     } VECTOR_VERSION @ 0x0;
 
     reg {
@@ -44,4 +44,150 @@ addrmap cnn_vector {
             hw = r;
         } VALUE[15:8] = 0x0;
     } LUT_DATA @ 0x8;
+
+    reg {
+        name = "PROG_CTRL";
+        desc = "LOAD opens the instruction memory to the DMA; RUN releases both copies once the CRC matched; CORE_RESET holds them (set at reset)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } LOAD[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } RUN[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } CORE_RESET[2:2] = 0x1;
+    } PROG_CTRL @ 0xc;
+
+    reg {
+        name = "PROG_SIZE";
+        desc = "Program length in 64-bit words, at most 4096 (32 KiB)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } WORDS[12:0] = 0x0;
+    } PROG_SIZE @ 0x10;
+
+    reg {
+        name = "PROG_CRC_EXP";
+        desc = "Expected CRC-32 of the program, from the signed boot image";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } CRC[31:0] = 0x0;
+    } PROG_CRC_EXP @ 0x14;
+
+    reg {
+        name = "PROG_CRC_CALC";
+        desc = "CRC-32 computed over the loaded words";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } CRC[31:0] = 0x0;
+    } PROG_CRC_CALC @ 0x18;
+
+    reg {
+        name = "PROG_STATUS";
+        desc = "Program-load and core state";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } LOADED[0:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } CRC_OK[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } RUNNING[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } HALTED[3:3] = 0x0;
+    } PROG_STATUS @ 0x1c;
+
+    reg {
+        name = "PC";
+        desc = "Program counter of copy A, byte address in the instruction memory";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } PC[14:0] = 0x0;
+    } PC @ 0x20;
+
+    reg {
+        name = "ERR_STATUS";
+        desc = "Memory ECC, program CRC and illegal-instruction causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } IMEM_CORR[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } IMEM_UNCORR[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DMEM_CORR[2:2] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DMEM_UNCORR[3:3] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } CRC_FAIL[4:4] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ILLEGAL[5:5] = 0x0;
+    } ERR_STATUS @ 0x24;
+
+    reg {
+        name = "ERR_ENABLE";
+        desc = "Report enables to the safety monitor";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } IMEM_CORR[0:0] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } IMEM_UNCORR[1:1] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } DMEM_CORR[2:2] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } DMEM_UNCORR[3:3] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } CRC_FAIL[4:4] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } ILLEGAL[5:5] = 0x1;
+    } ERR_ENABLE @ 0x28;
 };

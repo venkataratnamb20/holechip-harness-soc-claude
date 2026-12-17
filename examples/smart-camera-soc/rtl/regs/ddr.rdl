@@ -5,7 +5,7 @@ addrmap ddr {
 
     reg {
         name = "CTRL";
-        desc = "Initialisation and low-power requests";
+        desc = "Initialisation, self-refresh and power-down requests, ZQ calibration";
         regwidth = 32;
         field {
             sw = rw;
@@ -19,6 +19,10 @@ addrmap ddr {
             sw = rw;
             hw = r;
         } POWER_DOWN[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } ZQ_CAL[3:3] = 0x0;
     } CTRL @ 0x0;
 
     reg {
@@ -41,7 +45,7 @@ addrmap ddr {
 
     reg {
         name = "STATUS";
-        desc = "Controller state";
+        desc = "Controller state; the power sequencer waits for IN_SELF_REFRESH before it latches the IO retention";
         regwidth = 32;
         field {
             sw = r;
@@ -51,6 +55,10 @@ addrmap ddr {
             sw = r;
             hw = w;
         } IN_SELF_REFRESH[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } ZQ_DONE[2:2] = 0x0;
     } STATUS @ 0x8;
 
     reg {
@@ -63,4 +71,61 @@ addrmap ddr {
             hw = w;
         } KBYTES[31:0] = 0x0;
     } BW_COUNT @ 0xc;
+
+    reg {
+        name = "IRQ_STATUS";
+        desc = "Interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } INIT_DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } SR_EXIT[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ERROR[2:2] = 0x0;
+    } IRQ_STATUS @ 0x10;
+
+    reg {
+        name = "IRQ_ENABLE";
+        desc = "Interrupt enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } INIT_DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } SR_EXIT[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } ERROR[2:2] = 0x0;
+    } IRQ_ENABLE @ 0x14;
+
+    reg {
+        name = "PHY_CFG";
+        desc = "Drive strength, termination and ZQ codes sent to the IO ring of BLK-ddr-io; saved to the always-on SRAM before Standby";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DRIVE[3:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } ODT[7:4] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } ZQ_CODE[15:8] = 0x0;
+    } PHY_CFG @ 0x18;
 };

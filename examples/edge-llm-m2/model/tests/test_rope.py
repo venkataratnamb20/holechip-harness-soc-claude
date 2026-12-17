@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from npu_golden import rope
+from npu_golden import rope, vectors
 
 
 class TableTest(unittest.TestCase):
@@ -65,3 +65,25 @@ class RotateTest(unittest.TestCase):
             rope.rope_i8([128, 0, 0, 0], 0, table)
         with self.assertRaisesRegex(ValueError, "head_dim must be even and >= 2"):
             rope.rope_ref([1, 2, 3], 0)
+
+
+class ProductionSizeTest(unittest.TestCase):
+    """RoPE vectors reach the production head dimensions (template version 3)."""
+
+    def test_vectors_include_production_head_dims(self) -> None:
+        """The first vectors use each of ROPE_DIMS, the rest the 3B head (ROPE_DIMS[0])."""
+        case = next(c for c in vectors.CASES if c.name == "rope_i8")
+        count = len(vectors.ROPE_DIMS) + 2
+        records, worst = vectors.generate(case, count, 1)
+        dims = [r["in"]["head_dim"] for r in records]
+        self.assertEqual(dims[: len(vectors.ROPE_DIMS)], list(vectors.ROPE_DIMS))
+        self.assertEqual(set(dims[len(vectors.ROPE_DIMS) :]), {vectors.ROPE_DIMS[0]})
+        self.assertTrue(all(len(r["in"]["x"]) == r["in"]["head_dim"] for r in records))
+        self.assertLessEqual(worst, case.bound)
+
+    def test_vectors_span_the_production_context(self) -> None:
+        """Positions reach into the 4,096-token context at the Llama 3.2 base of 500000."""
+        case = next(c for c in vectors.CASES if c.name == "rope_i8")
+        records, _ = vectors.generate(case, 32, 1)
+        self.assertTrue(all(r["in"]["base"] == 500000.0 for r in records))
+        self.assertGreater(max(r["in"]["pos"] for r in records), 2048)

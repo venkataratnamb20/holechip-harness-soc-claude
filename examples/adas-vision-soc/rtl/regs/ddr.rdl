@@ -20,6 +20,20 @@ addrmap ddr {
     } DDR_ECC_STATUS @ 0x0;
 
     reg {
+        name = "DDR_ECC_ENABLE";
+        desc = "Corrected-event interrupt and uncorrectable-error report enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } CORRECTED[0:0] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } UNCORRECTABLE[1:1] = 0x1;
+    } DDR_ECC_ENABLE @ 0x4;
+
+    reg {
         name = "DDR_ECC_ADDR";
         desc = "Address of the last event";
         regwidth = 32;
@@ -27,19 +41,19 @@ addrmap ddr {
             sw = r;
             hw = w;
         } ADDR[30:0] = 0x0;
-    } DDR_ECC_ADDR @ 0x4;
+    } DDR_ECC_ADDR @ 0x8;
 
     reg {
         name = "DDR_SELF_REFRESH";
-        desc = "Self-refresh request for D-Standby";
+        desc = "Self-refresh request from the power controller and the controller's state";
         regwidth = 32;
         field {
-            sw = rw;
-            hw = r;
+            sw = r;
+            hw = w;
         } REQ[0:0] = 0x0;
         field {
-            sw = rw;
-            hw = r;
+            sw = r;
+            hw = w;
         } ACTIVE[1:1] = 0x0;
-    } DDR_SELF_REFRESH @ 0x8;
+    } DDR_SELF_REFRESH @ 0xc;
 };

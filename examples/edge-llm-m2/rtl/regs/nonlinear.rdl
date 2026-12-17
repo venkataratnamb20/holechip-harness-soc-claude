@@ -23,25 +23,29 @@ addrmap nonlinear {
             sw = r;
             hw = w;
         } ROPE_BUSY[3:3] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } ELTWISE_POOL_BUSY[4:4] = 0x0;
     } NL_STATUS @ 0x0;
 
     reg {
         name = "TABLE_SEL";
-        desc = "Table (SiLU, GELU, RoPE cos, RoPE sin) and entry index";
+        desc = "Activation table (0 SiLU, 1 GELU) and entry index of its 256 entries; RoPE uses ROPE_BASE instead";
         regwidth = 32;
         field {
             sw = rw;
             hw = r;
-        } TABLE[2:0] = 0x0;
+        } TABLE[0:0] = 0x0;
         field {
             sw = rw;
             hw = r;
-        } INDEX[19:8] = 0x0;
+        } INDEX[15:8] = 0x0;
     } TABLE_SEL @ 0x4;
 
     reg {
         name = "TABLE_DATA";
-        desc = "Table entry write, auto-incrementing the index";
+        desc = "Four INT8 table entries per write, auto-incrementing the index by four";
         regwidth = 32;
         field {
             sw = w;
@@ -59,4 +63,28 @@ addrmap nonlinear {
             hw = w;
         } COUNT[31:0] = 0x0;
     } NL_SAT_COUNT @ 0xc;
+
+    reg {
+        name = "ROPE_BASE";
+        desc = "DRAM address of the RoPE cos and sin table (4,096 positions x head_dim / 2 pairs x 2 values x 2 bytes; 1 MiB for head 128), 256-byte aligned";
+        regwidth = 64;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[63:8] = 0x0;
+    } ROPE_BASE @ 0x10;
+
+    reg {
+        name = "ROPE_CFG";
+        desc = "Table geometry: head 128 and 4,096 positions at reset";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } HEAD_DIM[7:0] = 0x80;
+        field {
+            sw = rw;
+            hw = r;
+        } POSITIONS[23:8] = 0x1000;
+    } ROPE_CFG @ 0x18;
 };

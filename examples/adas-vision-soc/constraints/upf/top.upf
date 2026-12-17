@@ -6,30 +6,24 @@ upf_version 2.1
 create_power_domain PD_AON -include_scope
 create_power_domain PD_MAIN -elements {u_cpu u_noc u_isp u_csi2 u_eth u_ospi u_security u_debug u_sram}
 create_power_domain PD_CNN -elements {u_cnn_array u_cnn_vector u_cnn_dma u_cnn_safety}
-create_power_domain PD_PILOT -elements {u_pilot_io}
 
 # Supplies
 create_supply_port VDD_AON
-create_supply_port VDD_PILOT
 create_supply_port VSS
 create_supply_net VDD_AON
-create_supply_net VDD_PILOT
 create_supply_net VSS
 connect_supply_net VDD_AON -ports VDD_AON
-connect_supply_net VDD_PILOT -ports VDD_PILOT
 connect_supply_net VSS -ports VSS
 create_supply_net VDD_MAIN
 create_supply_net VDD_CNN
 set_domain_supply_net PD_AON -primary_power_net VDD_AON -primary_ground_net VSS
 set_domain_supply_net PD_MAIN -primary_power_net VDD_MAIN -primary_ground_net VSS
 set_domain_supply_net PD_CNN -primary_power_net VDD_CNN -primary_ground_net VSS
-set_domain_supply_net PD_PILOT -primary_power_net VDD_PILOT -primary_ground_net VSS
 
 # Power states (from the Power-domain table)
 # PD_AON is on in: D-Active, D-Idle, D-Standby, D-Safe (VDD_AON at 0.8 V)
 # PD_MAIN is on in: D-Active, D-Idle, D-Safe (VDD_MAIN at 0.8 V)
 # PD_CNN is on in: D-Active, D-Idle (VDD_CNN at 0.8 V)
-# PD_PILOT is on in: Active (pilot), Clock stopped (pilot) (VDD_PILOT at 5 V)
 
 # Switchable domain PD_MAIN
 create_power_switch sw_PD_MAIN -domain PD_MAIN -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_MAIN} -control_port {en pd_main_en} -on_state {on vin {en}}
@@ -41,4 +35,4 @@ set_isolation_control iso_PD_MAIN -domain PD_MAIN -isolation_signal pd_main_iso 
 create_power_switch sw_PD_CNN -domain PD_CNN -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_CNN} -control_port {en pd_cnn_en} -on_state {on vin {en}}
 set_isolation iso_PD_CNN -domain PD_CNN -isolation_power_net VDD_AON -isolation_ground_net VSS -clamp_value 0 -applies_to outputs
 set_isolation_control iso_PD_CNN -domain PD_CNN -isolation_signal pd_cnn_iso -isolation_sense high -location parent
-# Retention: none: weights and activations are reloaded from LPDDR4X for every frame
+# Retention: none: weights and activations are reloaded from LPDDR4X for every frame and the vector-DSP program from the boot image

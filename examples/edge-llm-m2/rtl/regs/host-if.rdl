@@ -55,15 +55,19 @@ addrmap host_if {
 
     reg {
         name = "P_PINMODE";
-        desc = "Pilot test mode and data-port direction";
+        desc = "Pilot data-port direction; scan test mode, set only after P.MODE has seen the key nibbles 0xA then 0x5 (KEY counts them) and cleared only by rst_n; not on the scan chain";
         regwidth = 8;
         field {
             sw = rw;
             hw = r;
-        } TEST_MODE[0:0] = 0x0;
+        } UIO_OE[0:0] = 0x0;
         field {
             sw = rw;
             hw = r;
-        } UIO_OE[1:1] = 0x0;
+        } TEST_MODE[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } KEY[3:2] = 0x0;
     } P_PINMODE @ 0x100;
 };

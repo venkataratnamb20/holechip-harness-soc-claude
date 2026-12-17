@@ -2,36 +2,36 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| EDGELLMM2-AP-ARCHITECTURE-SELECTION | 0.1 | Draft | 2026-12-16 | chief-architect |
+| EDGELLMM2-AP-ARCHITECTURE-SELECTION | 0.2 | Draft | 2026-12-17 | chief-architect |
 
-> Three candidate architectures, each built from the surveyed references (`EDGELLMM2-AP-SOTA-SURVEY`) and modelled as design points (`EDGELLMM2-AP-DESIGN-SPACE`, sweep RUN-ef4038c86f), scored against criteria that cite the frozen requirements. `selection_matrix.py totals --write` generated `## Weighted totals`.
+> Three candidate architectures, each built from the surveyed references (`EDGELLMM2-AP-SOTA-SURVEY`) and modelled as design points at the frozen operating point of 5,120 MACs and 1.0 GHz (`EDGELLMM2-AP-DESIGN-SPACE`, sweep RUN-3055ae71f6), scored against criteria that cite the frozen requirements. `selection_matrix.py totals --write` generated `## Weighted totals`.
 
 ## 1. Criteria
 
-- The criteria are the `Must` requirements on which the candidates differ: decode at batch 1 (REQ-PERF-003, REQ-MEM-003), time to first token (REQ-PERF-004, REQ-PERF-006), peak compute (REQ-PERF-001, REQ-PERF-002), nonlinear operators in hardware (REQ-NUM-004), module power (REQ-PWR-001, REQ-PWR-002), die area (REQ-AREA-001, a `Should` that carries the unit cost), the Sky130 pilot fit and bit-exact proof (REQ-AREA-002, REQ-PERF-014, REQ-NUM-008), vision throughput (REQ-PERF-010, REQ-PERF-011) and model coverage (REQ-SW-004). The DRAM interface (REQ-IF-003, REQ-MEM-002) and the host link (REQ-IF-001) are equal for every candidate (ADR-0003) and are not criteria.
-- Weights follow the MRD priorities [A1]: decode is the lead need, so it weighs most (0.20 [A1]); the nonlinear units and the pilot are the openness differentiator and the first silicon, 0.15 each [A1]; time to first token, power, area and coverage 0.10 each [A1]; peak compute and vision, which every feasible candidate meets with large margins, 0.05 each [A1].
-- Scores are 0 to 10. Performance, power and area scores are set from each candidate's modelled values at its design point (RUN-ef4038c86f); the dataflow, nonlinear, pilot and coverage scores are set from the survey's evidence, because the analytical engine uses one utilisation for every dataflow [A2]. The basis of every score is in section 4.
+- The criteria are the `Must` requirements on which the candidates could differ: decode at batch 1 (REQ-PERF-003, REQ-MEM-003), time to first token (REQ-PERF-004, REQ-PERF-006), peak compute at both rates (REQ-PERF-001, REQ-PERF-002), nonlinear operators in hardware (REQ-NUM-004), module power (REQ-PWR-001, REQ-PWR-002), die area (REQ-AREA-001, a `Should` that carries the unit cost), the Sky130 pilot fit and bit-exact proof (REQ-AREA-002, REQ-PERF-014, REQ-NUM-008), vision throughput (REQ-PERF-010, REQ-PERF-011) and model coverage (REQ-SW-004). The DRAM interface (REQ-IF-003, REQ-MEM-002) and the host link (REQ-IF-001) are equal for every candidate (ADR-0003) and are not criteria.
+- Weights follow the MRD priorities [A1]: decode is the lead need, so it weighs most (0.20 [A1]); the nonlinear units and the pilot are the openness differentiator and the first silicon, 0.15 each [A1]; time to first token, power, area and coverage 0.10 each [A1]; peak compute and vision, which every feasible candidate meets, 0.05 each [A1].
+- Scores are 0 to 10. Every score that a modelled quantity can decide is set from the run (RUN-3055ae71f6, and the pessimistic RUN-7b13b712a3 where it separates the candidates): equal modelled values get equal scores. Only the nonlinear-operator, pilot and coverage criteria, which the engine does not model, are scored from the survey's evidence [A2]. The basis of every score is in section 4.
 
 ## 2. Candidates
 
 | ID | Candidate | Based on | Techniques | Design points | Score | Decision | Rationale |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CAND-01 | Weight-stationary systolic array, 128 x 64 MACs, with fixed-function post-processing extended by softmax, norm and RoPE units | REF-tpu-v1, REF-gemmini, REF-nvdla-small | TECH-01, TECH-05, TECH-11 | DP-01 | 6.75 | Fallback | Fastest prefill and vision and the most compute margin, but batch-1 decode leaves a weight-stationary array under-used and the larger array costs power and area; kept as fallback if the hybrid GEMV mode misses its timing |
-| CAND-02 | Hybrid GEMM/GEMV array, 96 x 64 MACs in 8 clusters, W4A8 group-scaled weights dequantised in the datapath, dedicated softmax, RMSNorm, RoPE and SiLU engines, on-chip activations | REF-hsa-edge-llm, REF-flightllm, REF-gemmini | TECH-02, TECH-03, TECH-04, TECH-06, TECH-07, TECH-10, TECH-11 | DP-02, DP-04 | 8.25 | Selected | Designed for batch-1 decode, carries every REQ-NUM-004 operator in hardware, scales down to the 8-MAC pilot slice; DP-02 meets every KPI with at least 20 % margin, DP-04 (the S3 sizing) misses the peak-compute margin |
-| CAND-03 | Programmable cluster: 8 RISC-V vector cores, each with a 768-MAC matrix engine and 128 KB of local memory, nonlinear operators in vector code | REF-coral-npu, REF-intel-npu4, REF-vta | TECH-08, TECH-09, TECH-11 | DP-03 | 6.55 | Rejected | Best model coverage, but a RISC-V vector core does not fit the 8x2 Sky130 pilot tile, so it misses criterion 7 (REQ-AREA-002); also the largest die area of the three |
+| CAND-01 | Weight-stationary systolic array, 80 x 64 W4A8-capable MACs, with fixed-function post-processing extended by softmax, norm and RoPE units | REF-tpu-v1, REF-gemmini, REF-nvdla-small | TECH-01, TECH-05, TECH-11 | DP-01 | 7.40 | Fallback | Same modelled throughput, power and area as CAND-02 at the specified operating point, but its post-processing references have no softmax, so its four nonlinear units are new designs; kept as fallback if the hybrid GEMV mode misses its timing |
+| CAND-02 | Hybrid GEMM/GEMV array, 80 x 64 W4A8-capable MACs in 8 clusters, W4A8 group-scaled weights dequantised in the datapath, dedicated softmax, RMSNorm, RoPE and SiLU engines, on-chip activations | REF-hsa-edge-llm, REF-flightllm, REF-gemmini | TECH-02, TECH-03, TECH-04, TECH-06, TECH-07, TECH-10, TECH-11 | DP-02, DP-04 | 7.95 | Selected | Carries every REQ-NUM-004 operator on engines built from surveyed designs and scales down to the 8-MAC pilot slice; DP-02 meets every KPI at the specified operating point; DP-04 shows the W4A8 rate is needed for REQ-PERF-002 and the time-to-first-token margin |
+| CAND-03 | Programmable cluster: 8 RISC-V vector cores, each with a 640-MAC matrix engine and 128 KB of local memory, nonlinear operators in vector code | REF-coral-npu, REF-intel-npu4, REF-vta, REF-kinara-ara2 | TECH-08, TECH-09, TECH-11 | DP-03 | 6.75 | Rejected | Best model coverage, but a RISC-V vector core does not fit the 8x2 Sky130 pilot tile, so it misses criterion 7 (REQ-AREA-002); also the largest die and the slowest prefill and vision, and it misses REQ-PERF-010 at the pessimistic corner |
 
 ## 3. Selection matrix
 
 | Selection criterion | Weight | Req | CAND-01 | CAND-02 | CAND-03 |
 | --- | --- | --- | --- | --- | --- |
-| 1. Decode at batch 1, WL-01 | 0.20 | REQ-PERF-003, REQ-MEM-003 | 6 | 9 | 7 |
-| 2. Time to first token, WL-02 and WL-05 | 0.10 | REQ-PERF-004, REQ-PERF-006 | 9 | 8 | 7 |
-| 3. Peak compute margin | 0.05 | REQ-PERF-001, REQ-PERF-002 | 9 | 7 | 7 |
+| 1. Decode at batch 1, WL-01 | 0.20 | REQ-PERF-003, REQ-MEM-003 | 8 | 8 | 8 |
+| 2. Time to first token, WL-02 and WL-05 | 0.10 | REQ-PERF-004, REQ-PERF-006 | 9 | 9 | 7 |
+| 3. Peak compute at the INT8 and W4A8 rates | 0.05 | REQ-PERF-001, REQ-PERF-002 | 8 | 8 | 8 |
 | 4. Nonlinear operators in hardware | 0.15 | REQ-NUM-004 | 6 | 9 | 7 |
-| 5. Module power | 0.10 | REQ-PWR-001, REQ-PWR-002 | 6 | 8 | 7 |
-| 6. Die area | 0.10 | REQ-AREA-001 | 7 | 8 | 6 |
-| 7. Pilot fit and bit-exact proof | 0.15 | REQ-AREA-002, REQ-PERF-014, REQ-NUM-008 | 7 | 9 | 3 |
-| 8. Vision throughput | 0.05 | REQ-PERF-010, REQ-PERF-011 | 9 | 8 | 8 |
+| 5. Module power | 0.10 | REQ-PWR-001, REQ-PWR-002 | 7 | 7 | 7 |
+| 6. Die area | 0.10 | REQ-AREA-001 | 8 | 8 | 6 |
+| 7. Pilot fit and bit-exact proof | 0.15 | REQ-AREA-002, REQ-PERF-014, REQ-NUM-008 | 8 | 8 | 3 |
+| 8. Vision throughput | 0.05 | REQ-PERF-010, REQ-PERF-011 | 8 | 8 | 7 |
 | 9. Model coverage and programmability | 0.10 | REQ-SW-004 | 5 | 6 | 9 |
 
 ## Weighted totals
@@ -40,46 +40,46 @@ Generated by `selection_matrix.py totals`: each candidate's weighted total is th
 
 | Rank | Candidate | Weighted total | Decision |
 | --- | --- | --- | --- |
-| 1 | CAND-02 | 8.25 | Selected |
-| 2 | CAND-01 | 6.75 | Fallback |
-| 3 | CAND-03 | 6.55 | Rejected |
+| 1 | CAND-02 | 7.95 | Selected |
+| 2 | CAND-01 | 7.40 | Fallback |
+| 3 | CAND-03 | 6.75 | Rejected |
 
 ## 4. Score basis and decision
 
-- **Criterion 1.** Every design point is memory-bound on WL-01 decode at 9.642 tokens/s (RUN-ef4038c86f), so the model cannot separate the candidates [A2]. The survey can: the hybrid array reaches 37.6 tokens/s against an estimated 11.8 for a conventional systolic array on long-output work [S1], and the TPU's batch-1 MLP and LSTM workloads sit far below its ridge [S2]. CAND-02 scores 9, CAND-03 7 (vector cores stream matrix-vector work, with per-core scheduling overhead [S3]), CAND-01 6.
-- **Criterion 2.** Modelled WL-02 prefill: 606.1 ms at DP-01, 808.2 ms at DP-02 and DP-03 (RUN-ef4038c86f), against 1500 ms (REQ-PERF-004); WL-05: 210.1 and 280.1 ms against 600 ms (RUN-ef4038c86f). CAND-03 loses a point because a programmable cluster rarely reaches the systolic arrays' utilisation that the model assumes for it [A2].
-- **Criterion 3.** Peak INT8: 16.38 TOPS at DP-01 and 12.29 TOPS at DP-02 and DP-03 (RUN-ef4038c86f), 60 % and 20 % above the 10.24 TOPS of REQ-PERF-001 [A3].
-- **Criterion 4.** CAND-02 combines the surveyed RMSNorm and RoPE units [S1] with a special function unit for softmax and SiLU [S4], so all four REQ-NUM-004 operators run in fixed-function hardware. CAND-01's post-processing references have no softmax [S2] [S5], so its four units are new designs. CAND-03 runs them as vector code [S3]: no host fallback, but at lower throughput per area.
-- **Criterion 5.** Highest modelled module power over all workloads: 4.156 W at DP-01, 3.755 W at DP-02 and DP-03 (RUN-ef4038c86f), against the 5.0 W of REQ-PWR-001; WL-01 decode power is 1.977 W at all three (RUN-ef4038c86f), against 3.0 W (REQ-PWR-002). CAND-03 loses a point for the instruction-fetch energy of eight cores, which the model does not count [A2].
-- **Criterion 6.** Modelled die area: 14.54 mm² at DP-01, 14.03 mm² at DP-02 and 15.06 mm² at DP-03 (RUN-ef4038c86f), against 20 mm² (REQ-AREA-001).
-- **Criterion 7.** The S3 pilot budget was sized for exactly CAND-02's slice: 8 W4A8 MACs, nonlinear units and control in an 8x2 Sky130 outline of 288,576 µm² (ADR-0004) [S6]. CAND-01's slice is similar but needs its four nonlinear units designed from scratch. CAND-03's slice needs a RISC-V core with a vector backend; a 4-wide superscalar core with RVV and a matrix engine [S3] is far beyond the pilot's logic budget of about 16,400 NAND2 equivalents [S6] [A4].
-- **Criterion 8.** WL-11: 144.4 frames/s at DP-01 and 108.3 at DP-02 and DP-03, against 50 (REQ-PERF-010); WL-13: 113.8 and 85.33 four-stream rounds/s against 30 (REQ-PERF-011) (RUN-ef4038c86f).
+- **Criterion 1 (re-based on the run).** Every design point is bound by DRAM bandwidth on WL-01 decode: 12.19 tokens/s at DP-01 and DP-02 and 12.18 at DP-03 (RUN-3055ae71f6), at a decode utilisation of about 0.005 of the array. The run cannot separate the candidates, so all three score 8. Revision 0.1 scored this criterion 6/9/7 from REF-hsa-edge-llm's 37.6 against 11.8 tokens/s; that comparison is between a compute-limited 256-PE array and its conventional variant [S1], it does not transfer to a memory-bound design, and the same paper's Table I gives a vector unit the same 37.6 tokens/s [S1]. The evidence that would separate the candidates on decode is the sustained DRAM efficiency each reaches, which is RTL and silicon work (RISK-016, RISK-018).
+- **Criterion 2.** Modelled WL-02 prefill: 535.2 ms at DP-01 and DP-02, 661.3 ms at DP-03 (RUN-3055ae71f6), against 1500 ms (REQ-PERF-004); WL-05: 196.1 and 246.5 ms against 600 ms (RUN-3055ae71f6). CAND-03 scores 7: a programmable cluster reaches a lower utilisation, 0.5 against 0.6 [A2].
+- **Criterion 3.** All three points provide 10.24 TOPS INT8 and 20.48 TOPS W4A8, exactly the spec's values at 5,120 MACs and 1.0 GHz (RUN-3055ae71f6, engines `main`; SPEC-001 to SPEC-003 [S6]).
+- **Criterion 4.** CAND-02 combines the surveyed RMSNorm and RoPE units [S1] with a special function unit for softmax and SiLU [S4], so all four REQ-NUM-004 operators run on fixed-function engines with a surveyed precedent. CAND-01's post-processing references have no softmax [S2] [S5], so its four units are new designs (the model gives both the same engine, so the difference is design risk, not throughput). CAND-03 runs them as vector code [S3]: no host fallback, at 0.35 utilisation of 128 lanes [A2].
+- **Criterion 5.** Highest modelled module power at the 3.3 V supply: 4.003 W at DP-01 and DP-02 and 3.432 W at DP-03, against 5.0 W (REQ-PWR-001); WL-01 average power at 8 tokens/s is 1.918 W at all three (RUN-3055ae71f6), against 3.0 W (REQ-PWR-002). DP-03's lower peak comes from its slower prefill spreading the same energy, and the model does not count the instruction-fetch energy of eight cores [A2], so all three score 7.
+- **Criterion 6.** Modelled die area: 15.33 mm² at DP-01 and DP-02 and 17.49 mm² at DP-03 (RUN-3055ae71f6), against 20 mm² (REQ-AREA-001).
+- **Criterion 7 (no longer circular).** The pilot's logic budget is about 16,400 NAND2 equivalents [S6]. An 8-MAC slice with the four nonlinear units and command control fits it for both array organisations: an 8-MAC weight-stationary slice and an 8-MAC output-stationary slice differ only in which operand a PE holds, and both have about 4,400 NAND2 equivalents of MAC logic [S6] [A4]. CAND-01 and CAND-02 therefore score 8 each. CAND-03's slice needs a RISC-V core with a vector backend; a 4-wide superscalar core with RVV and a matrix engine [S3] is far beyond the budget [A4]. Revision 0.1 scored CAND-02 above CAND-01 because the S3 pilot budget was sized for CAND-02's slice, which assumed the answer.
+- **Criterion 8.** WL-11: 90.22 frames/s at DP-01 and DP-02 and 75.18 at DP-03, against 50 (REQ-PERF-010); WL-13: 71.11 and 59.26 four-stream rounds/s against 30 (REQ-PERF-011) (RUN-3055ae71f6). At the pessimistic corner DP-03 drops to 49.62 frames/s on WL-11, below REQ-PERF-010 (RUN-7b13b712a3).
 - **Criterion 9.** CAND-03 runs any new operator as vector code [S3]; CAND-02's fixed engines are driven by descriptors from a control core, so a new model family needs firmware; CAND-01 has the least flexible post-processing [S5].
-- **Decision.** CAND-02 at DP-02, recorded with its options in ADR-0005. Fallback: CAND-01 at DP-01, if the hybrid GEMV mode of CAND-02 cannot keep the weight stream at the DRAM rate in the S6 RTL.
-- **Weight test.** Moving 0.05 from criterion 1 or criterion 7 (the two heaviest with 4) to criterion 9 lowers CAND-02 to 8.10 in both cases and raises CAND-03 to 6.65 or 6.85 [A5]; moving 0.10 from both to criterion 9 still leaves CAND-02 at 7.65 against 7.35 [A5]. The winner holds; it would change only if model coverage outweighed decode and the pilot together.
-- **Sensitivity.** At the pessimistic corner (utilisation 0.4, 65.9 % DRAM efficiency, higher energies; RUN-e1bc2dc09e) DP-02 still meets every KPI with at least 13 % margin (see `EDGELLMM2-AP-DESIGN-SPACE`), so the decision does not rest on the optimistic constants.
-- **What would change the decision.** A measured LPDDR4X efficiency below about 64 % (the G3 margin) or 58 % (the requirement itself) [A6], which would hit REQ-PERF-003 for every candidate (an ECO, not a re-selection); or a pilot tile that cannot hold the four nonlinear engines, which would favour CAND-01's simpler slice.
+- **Decision.** CAND-02 at DP-02, recorded with its options in ADR-0005. It leads by 0.55 over CAND-01, and the lead rests on criteria 4 and 9 (the provenance of the nonlinear engines and the descriptor-driven control), because the model gives the two the same throughput, power and area. Fallback: CAND-01 at DP-01, if the hybrid GEMV mode of CAND-02 cannot keep the weight stream at the DRAM rate in the S6 RTL.
+- **Weight test.** Moving 0.05 from criterion 4 to criterion 9 gives CAND-02 7.80, CAND-01 7.35 and CAND-03 6.85 [A5]; scoring criterion 4 equal (8) for all three gives 7.80, 7.70 and 6.90 [A5]: CAND-02 still leads, by 0.10. Only weighting model coverage above the pilot fit would let CAND-03 win, and CAND-03 also misses REQ-AREA-002 outright.
+- **Sensitivity.** At the pessimistic corner (RUN-7b13b712a3) DP-02 still meets every KPI target (`EDGELLMM2-AP-DESIGN-SPACE`), so the decision does not rest on the nominal constants.
+- **What would change the decision.** A measured LPDDR4X efficiency below about 51 % (the G3 margin) or 46 % (the requirement itself) [A6] would hit REQ-PERF-003 for every candidate (an ECO, not a re-selection); a pilot tile that cannot hold the four nonlinear engines would favour CAND-01's simpler post-processing.
 
 ## Sources
 
-- [S1] C.-T. Chen et al., "Hybrid systolic array accelerator with optimized dataflow for edge large language model inference", arXiv 2507.09010v1, 2025-07-11, https://arxiv.org/abs/2507.09010 (Table I: 37.6 against 11.8 tokens/s; section IV: RMSNorm and RoPE units) (REF-hsa-edge-llm).
-- [S2] N. P. Jouppi et al., ISCA 2017, arXiv 1704.04760, https://arxiv.org/pdf/1704.04760 (four of six workloads memory-bound; activation pipeline without softmax) (REF-tpu-v1).
+- [S1] C.-T. Chen et al., "Hybrid systolic array accelerator with optimized dataflow for edge large language model inference", arXiv 2507.09010v1, 2025-07-11, https://arxiv.org/abs/2507.09010 (Table I: 37.6 against 11.8 tokens/s, and 37.6 for a vector unit; section IV: RMSNorm and RoPE units) (REF-hsa-edge-llm). Not pinned (arxiv.org refused by the session's network policy).
+- [S2] N. P. Jouppi et al., ISCA 2017, arXiv 1704.04760, https://arxiv.org/pdf/1704.04760 (activation pipeline without softmax) (REF-tpu-v1). Not pinned.
 - [S3] Google, Coral NPU repository `doc/overview.md`, source pack `coralnpu-overview`, https://raw.githubusercontent.com/google-coral/coralnpu/main/doc/overview.md, retrieved 2026-12-16 (REF-coral-npu).
-- [S4] S. Zeng et al., FlightLLM, FPGA 2024, arXiv 2401.03868, https://arxiv.org/abs/2401.03868 (special function unit for softmax, layer norm and SiLU) (REF-flightllm).
+- [S4] S. Zeng et al., FlightLLM, FPGA 2024, arXiv 2401.03868, https://arxiv.org/abs/2401.03868 (special function unit for softmax, layer norm and SiLU) (REF-flightllm). Not pinned.
 - [S5] NVIDIA, NVDLA `nv_small.spec`, source pack `nvdla-nv-small-spec`, https://raw.githubusercontent.com/nvdla/hw/master/spec/defs/nv_small.spec, retrieved 2026-12-16 (SDP lookup table disabled) (REF-nvdla-small).
-- [S6] Project files `docs/product-research/requirements/ppa-budget.md` (EDGELLMM2-PR-PPA-BUDGET, Area (pilot) tree: 288,576 µm² outline) and `docs/decisions/ADR-0004-pilot-tile-configuration.md` (about 16,400 NAND2 equivalents of logic, 8 W4A8 MACs).
+- [S6] Project files `docs/product-research/requirements/ppa-budget.md` (EDGELLMM2-PR-PPA-BUDGET, Area (pilot) tree: 288,576 µm² outline, MAC slice 4,400 NAND2 equivalents), `docs/product-research/requirements/target-spec-sheet.md` (EDGELLMM2-PR-TARGET-SPEC: SPEC-001 to SPEC-003) and `docs/decisions/ADR-0004-pilot-tile-configuration.md` (about 16,400 NAND2 equivalents of logic, 8 W4A8 MACs).
 
 ## Assumptions
 
 - [A1] Weights set by the chief architect from the MRD order of needs (MR-001 decode first, openness and pilot next); the user confirms them at G3.
-- [A2] The builtin engine applies one utilisation (0.6) to every design point and does not model instruction overhead, so differences between dataflows on the same MAC count come from survey evidence, not from the run.
-- [A3] Margins: 16.38 ÷ 10.24 − 1 = 60 %; 12.29 ÷ 10.24 − 1 = 20 % (RUN-ef4038c86f values against REQ-PERF-001).
-- [A4] A RISC-V vector core with a matrix engine is assumed to need well over 50,000 NAND2 equivalents; the pilot's whole logic budget is about 16,400 [S6]. Medium confidence; no synthesis was run.
-- [A5] Recomputed with the scores of section 3: weights (0.15, 0.10, 0.05, 0.15, 0.10, 0.10, 0.15, 0.05, 0.15) give CAND-02 8.10 and CAND-03 6.65; weights (0.20, 0.10, 0.05, 0.15, 0.10, 0.10, 0.10, 0.05, 0.15) give 8.10 and 6.85; weights (0.10, 0.10, 0.05, 0.15, 0.10, 0.10, 0.05, 0.05, 0.30) give 7.65 and 7.35.
-- [A6] 8 tokens/s × 2476 MB per token ÷ 34.1 GB/s ≈ 58 % of peak is the efficiency at which WL-01 decode just meets REQ-PERF-003; with the 10 % G3 margin the floor is about 64 % (RUN-a8a9ff5eb3 traffic).
+- [A2] The builtin engine models the candidates' dataflows through their utilisation (0.6 for the arrays, 0.5 for the programmable cluster) and their engines (`EDGELLMM2-AP-DESIGN-SPACE`, assumptions A10 and A11); it does not model instruction fetch, operand-feed control or the design risk of a new unit, so those differences are scored from the survey.
+- [A4] A RISC-V vector core with a matrix engine is assumed to need well over 50,000 NAND2 equivalents; the pilot's whole logic budget is about 16,400 [S6]. An 8-MAC slice of either array organisation is about 4,400 NAND2 equivalents [S6]. Medium confidence; no synthesis was run.
+- [A5] Recomputed with the scores of section 3: weights (0.20, 0.10, 0.05, 0.10, 0.10, 0.10, 0.15, 0.05, 0.15) give CAND-02 7.80, CAND-01 7.35 and CAND-03 6.85; with criterion 4 scored 8 for every candidate and the weights of section 3, 7.80, 7.70 and 6.90.
+- [A6] 8 tokens/s × 1958 MB per token ÷ 34.1 GB/s ≈ 46 % of peak is the efficiency at which WL-01 decode just meets REQ-PERF-003; with the 10 % G3 margin the floor is about 51 % (RUN-eba433fee0 traffic).
 
 ## Revision history
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | chief-architect | First comparison of three candidates from the survey; CAND-02 at DP-02 selected, CAND-01 fallback (ADR-0005) |
+| 0.2 | 2026-12-17 | chief-architect | Every candidate at the frozen 5,120 MACs (RUN-3055ae71f6); criterion 1 re-based on the run (equal scores); criterion 7 scored on the slice's logic, not on the S3 budget's sizing; criteria 3, 5, 6 and 8 rescored from the run; the disclosed Kinara Ara-2 architecture added to CAND-03's bases (REF-kinara-ara2) |

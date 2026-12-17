@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "RUN-376a8c24c0",
+  "kind": "import",
+  "engine": "avs1-ws-mapping",
+  "engine_version": "external",
+  "created": "2026-12-17T08:32:29Z",
+  "inputs": {
+    "perf/mapping/ws-mapping.json": "5cbc7a5bb1141604522da0314536d19a9da2efd9da2304450d17f67c95fab2f8",
+    "perf/mapping/ws_mapping.py": "573295d24e73dc0034e2ed479151874b59be0679777782410bb5c8a41ae81fec",
+    "docs/research/sources/yolox-darknet-0-3-0.py": "368c9db45166e863691cf7460b314d047928f90e8744c492a673b6eff9b809f3",
+    "docs/research/sources/yolox-network-blocks-0-3-0.py": "f490240a674799f1b548ac4ca571c7f3e59d4e75efee8ebeb1e24e6e4e10d2a4",
+    "docs/research/sources/yolox-yolo-head-0-3-0.py": "9fcdcf859b91c587d11926c0a8e3e423abdaa53504eb8ad2a17379ee405378bd",
+    "docs/research/sources/yolox-pafpn.py": "8571af557f6caacda61e54813be4be2d73c4a0889e1f876ec5586057eb2eebde",
+    "docs/research/sources/torchvision-resnet.py": "9faf2f321fdaf7edbd791aedc6e3610c7edf9c892112cbd75861beae1e9518d1",
+    "docs/research/sources/ufld-model-py.py": "f8afe43b885bc85bb3eb7594bc232c17bf4915893c2076c4add67e2d3c546261"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "tool": "avs1-ws-mapping",
+    "files": {
+      "perf/mapping/ws-mapping.json": "5cbc7a5bb1141604522da0314536d19a9da2efd9da2304450d17f67c95fab2f8"
+    },
+    "note": "Analytical weight-stationary mapping (SCALE-Sim WS style) of YOLOX-S 640, UFLD ResNet-18 288x800 and ResNet50-v1.5 224 on arrays 64x32 to 128x64 with a 256-position accumulator; MAC totals checked against the published 13.4 G and 4.089 G"
+  }
+}

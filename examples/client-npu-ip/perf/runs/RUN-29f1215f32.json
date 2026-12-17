@@ -1,0 +1,992 @@
+{
+  "schema_version": 1,
+  "id": "RUN-29f1215f32",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:53:38Z",
+  "inputs": {
+    "perf/model.toml": "776441228c0fd90375d68684592f5c143f465d02d9559ddd3050ce7dd101e1ae",
+    "perf/sensitivity/arch-peak-pessimistic.toml": "b2f4ee5bd6b8f0956900a26fd3bffc176cfd577badd62d8be0e24eca81f80aa1"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "utilization": 1.0,
+    "points": [
+      {
+        "id": "DP-01",
+        "dataflow": "weight-stationary",
+        "macs": 4096,
+        "clock_mhz": 1250.0,
+        "sram_kb": 2048.0,
+        "dram_gbps": 64.0,
+        "precision": "INT8",
+        "ops_per_mac": 2.0,
+        "utilization": 1.0,
+        "regulator_efficiency": 1.0,
+        "peak_tops": 10.24,
+        "area_mm2": 1.2391377152,
+        "power_w": 2.9848890143654154,
+        "feasible": true,
+        "objective": 1.775183882640587,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 4096,
+            "clock_mhz": 1250.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {
+              "W4A8": 4.0,
+              "W4A16": 2.0,
+              "FP16": 1.0
+            },
+            "utilization": 1.0,
+            "peak_tops": 10.24,
+            "area_mm2": 0.40771584000000005,
+            "runs": []
+          },
+          {
+            "name": "attn16",
+            "macs": 4096,
+            "clock_mhz": 1250.0,
+            "ops_per_mac": 0.5,
+            "precision": "INT16",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 2.56,
+            "area_mm2": 4.096e-07,
+            "runs": [
+              "attention"
+            ]
+          },
+          {
+            "name": "gemv",
+            "macs": 4096,
+            "clock_mhz": 1250.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {
+              "W4A16": 4.0
+            },
+            "utilization": 1.0,
+            "peak_tops": 10.24,
+            "area_mm2": 4.096e-07,
+            "runs": [
+              "WL-01",
+              "WL-02:LM head",
+              "WL-03:LM head",
+              "WL-06",
+              "WL-07",
+              "WL-08"
+            ]
+          },
+          {
+            "name": "conv",
+            "macs": 4096,
+            "clock_mhz": 1250.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 10.24,
+            "area_mm2": 4.096e-07,
+            "runs": [
+              "WL-11"
+            ]
+          },
+          {
+            "name": "nonlinear",
+            "macs": 64,
+            "clock_mhz": 1250.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 0.16,
+            "area_mm2": 6.4e-09,
+            "runs": [
+              "softmax",
+              "norm",
+              "activation",
+              "RoPE"
+            ]
+          }
+        ]
+      }
+    ],
+    "roofline": [
+      {
+        "point": "DP-01",
+        "workload": "WL-01",
+        "phase": "prefill",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 415.8991556948755,
+        "attainable_gops": 10240.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 49.3144384,
+          "power_w": 2.9848890143654154,
+          "tops_per_w": 5.63568326176715,
+          "utilization": 0.9008086686433804,
+          "ttft_ms": 49.3144384,
+          "prefill_tokens_per_s": 2595.5887191042207,
+          "energy_mj_per_token": 1.1499853549199999
+        },
+        "effective_gops": 16821.88905649182,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 128.84901888,
+            "mb": 259.52256,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 6.291455999999999,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention",
+            "engine": "attn16",
+            "precision": "W4A16",
+            "gop": 3.246391296,
+            "mb": 16.777216,
+            "peak_gops": 2560.0,
+            "utilization": 1.0,
+            "time_ms": 1.2681216000000002,
+            "bound": "compute"
+          },
+          {
+            "operator": "softmax",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.03170304,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.19814400000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 77.309411328,
+            "mb": 155.713536,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 3.7748736,
+            "bound": "compute"
+          },
+          {
+            "operator": "FFN",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 618.475290624,
+            "mb": 1245.708288,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 30.1989888,
+            "bound": "compute"
+          },
+          {
+            "operator": "norm",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.10223616,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.6389760000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.268435456,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 1.6777216000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.050331648,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.3145728,
+            "bound": "compute"
+          },
+          {
+            "operator": "LM head",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 1.229193216,
+            "mb": 316.901376,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 4.951584,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-01",
+        "phase": "decode",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 3.865999859498082,
+        "attainable_gops": 247.42399100787725,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 31.456876800000007,
+          "power_w": 0.39687296138439265,
+          "tops_per_w": 0.6229045563232329,
+          "utilization": 0.01400693408952792,
+          "tpot_ms": 31.456876800000007,
+          "decode_tokens_per_s": 31.78955133905728,
+          "energy_mj_per_token": 12.484383851519999
+        },
+        "effective_gops": 247.21397592783268,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 1.00663296,
+            "mb": 259.52256,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 4.05504,
+            "bound": "memory"
+          },
+          {
+            "operator": "attention",
+            "engine": "attn16",
+            "precision": "W4A16",
+            "gop": 0.100663296,
+            "mb": 33.685504,
+            "peak_gops": 2560.0,
+            "utilization": 1.0,
+            "time_ms": 0.526336,
+            "bound": "memory"
+          },
+          {
+            "operator": "softmax",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.00098304,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.006143999999999999,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 0.603979776,
+            "mb": 155.713536,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 2.433024,
+            "bound": "memory"
+          },
+          {
+            "operator": "FFN",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 4.831838208,
+            "mb": 1245.708288,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 19.464192,
+            "bound": "memory"
+          },
+          {
+            "operator": "norm",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.00079872,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.004992000000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.002097152,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.013107200000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.000393216,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.0024576,
+            "bound": "compute"
+          },
+          {
+            "operator": "LM head",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 1.229193216,
+            "mb": 316.901376,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 4.951584,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-02",
+        "phase": "prefill",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 415.8991556948755,
+        "attainable_gops": 10240.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 89.5797568,
+          "power_w": 1.6881565955508377,
+          "tops_per_w": 5.485626660526645,
+          "utilization": 0.9453943058706764,
+          "ttft_ms": 89.5797568,
+          "prefill_tokens_per_s": 1428.894256609547,
+          "energy_mj_per_token": 1.18144263492
+        },
+        "effective_gops": 9260.596827697573,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 128.84901888,
+            "mb": 259.52256,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 12.582911999999999,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention",
+            "engine": "attn16",
+            "precision": "W4A16",
+            "gop": 3.246391296,
+            "mb": 16.777216,
+            "peak_gops": 2560.0,
+            "utilization": 1.0,
+            "time_ms": 1.2681216000000002,
+            "bound": "compute"
+          },
+          {
+            "operator": "softmax",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.03170304,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.19814400000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 77.309411328,
+            "mb": 155.713536,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 7.5497472,
+            "bound": "compute"
+          },
+          {
+            "operator": "FFN",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 618.475290624,
+            "mb": 1245.708288,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 60.3979776,
+            "bound": "compute"
+          },
+          {
+            "operator": "norm",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.10223616,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.6389760000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.268435456,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 1.6777216000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.050331648,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.3145728,
+            "bound": "compute"
+          },
+          {
+            "operator": "LM head",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 1.229193216,
+            "mb": 316.901376,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 4.951584,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-02",
+        "phase": "decode",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 3.865999859498082,
+        "attainable_gops": 247.42399100787725,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 31.456876800000007,
+          "power_w": 0.39687296138439265,
+          "tops_per_w": 0.6229045563232329,
+          "utilization": 0.024007062264998918,
+          "tpot_ms": 31.456876800000007,
+          "decode_tokens_per_s": 31.78955133905728,
+          "energy_mj_per_token": 12.484383851519999
+        },
+        "effective_gops": 247.21397592783268,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 1.00663296,
+            "mb": 259.52256,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 4.05504,
+            "bound": "memory"
+          },
+          {
+            "operator": "attention",
+            "engine": "attn16",
+            "precision": "W4A16",
+            "gop": 0.100663296,
+            "mb": 33.685504,
+            "peak_gops": 2560.0,
+            "utilization": 1.0,
+            "time_ms": 0.526336,
+            "bound": "memory"
+          },
+          {
+            "operator": "softmax",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.00098304,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.006143999999999999,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 0.603979776,
+            "mb": 155.713536,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 2.433024,
+            "bound": "memory"
+          },
+          {
+            "operator": "FFN",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 4.831838208,
+            "mb": 1245.708288,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 19.464192,
+            "bound": "memory"
+          },
+          {
+            "operator": "norm",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.00079872,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.004992000000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.002097152,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.013107200000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.000393216,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.0024576,
+            "bound": "compute"
+          },
+          {
+            "operator": "LM head",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 1.229193216,
+            "mb": 316.901376,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 4.951584,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-03",
+        "phase": "prefill",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 2630.1306982524666,
+        "attainable_gops": 10240.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 605.4526,
+          "power_w": 1.671613522243954,
+          "tops_per_w": 5.422604149373072,
+          "utilization": 0.9919208129587684,
+          "ttft_ms": 605.4526,
+          "prefill_tokens_per_s": 1370.8752757854206,
+          "energy_mj_per_token": 1.2193768111298313
+        },
+        "effective_gops": 9064.498421868202,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 835.5053568,
+            "mb": 259.52256,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 81.59232,
+            "bound": "compute"
+          },
+          {
+            "operator": "attention",
+            "engine": "attn16",
+            "precision": "W4A16",
+            "gop": 135.60643584,
+            "mb": 108.78976,
+            "peak_gops": 2560.0,
+            "utilization": 1.0,
+            "time_ms": 52.971264,
+            "bound": "compute"
+          },
+          {
+            "operator": "softmax",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 1.3242816,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 8.27676,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 501.30321408,
+            "mb": 155.713536,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 48.955392,
+            "bound": "compute"
+          },
+          {
+            "operator": "FFN",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 4010.42571264,
+            "mb": 1245.708288,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 391.643136,
+            "bound": "compute"
+          },
+          {
+            "operator": "norm",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.6629376,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 4.14336,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 1.74063616,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 10.878976,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.32636928,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 2.039808,
+            "bound": "compute"
+          },
+          {
+            "operator": "LM head",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 1.229193216,
+            "mb": 316.901376,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 4.951584,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-03",
+        "phase": "decode",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 3.8294010637500357,
+        "attainable_gops": 245.0816680800023,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 32.9114208,
+          "power_w": 0.4003164707128049,
+          "tops_per_w": 0.6114096992880309,
+          "utilization": 0.02673425754988979,
+          "tpot_ms": 32.9114208,
+          "decode_tokens_per_s": 30.38458916972676,
+          "energy_mj_per_token": 13.174983820799998
+        },
+        "effective_gops": 244.7573729785619,
+        "operators": [
+          {
+            "operator": "QKV projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 1.00663296,
+            "mb": 259.52256,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 4.05504,
+            "bound": "memory"
+          },
+          {
+            "operator": "attention",
+            "engine": "attn16",
+            "precision": "W4A16",
+            "gop": 0.376700928,
+            "mb": 125.698048,
+            "peak_gops": 2560.0,
+            "utilization": 1.0,
+            "time_ms": 1.964032,
+            "bound": "memory"
+          },
+          {
+            "operator": "softmax",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.00367872,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.022992,
+            "bound": "compute"
+          },
+          {
+            "operator": "output projection",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 0.603979776,
+            "mb": 155.713536,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 2.433024,
+            "bound": "memory"
+          },
+          {
+            "operator": "FFN",
+            "engine": "main",
+            "precision": "W4A16",
+            "gop": 4.831838208,
+            "mb": 1245.708288,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 19.464192,
+            "bound": "memory"
+          },
+          {
+            "operator": "norm",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.00079872,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.004992000000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "activation",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.002097152,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.013107200000000001,
+            "bound": "compute"
+          },
+          {
+            "operator": "RoPE",
+            "engine": "nonlinear",
+            "precision": "W4A16",
+            "gop": 0.000393216,
+            "mb": 0.0,
+            "peak_gops": 160.0,
+            "utilization": 1.0,
+            "time_ms": 0.0024576,
+            "bound": "compute"
+          },
+          {
+            "operator": "LM head",
+            "engine": "gemv",
+            "precision": "W4A16",
+            "gop": 1.229193216,
+            "mb": 316.901376,
+            "peak_gops": 20480.0,
+            "utilization": 1.0,
+            "time_ms": 4.951584,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-06",
+        "phase": "single",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 543.4782608695652,
+        "attainable_gops": 10240.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.01953125,
+          "power_w": 1.8137664,
+          "tops_per_w": 5.6457104950229535,
+          "utilization": 1.0,
+          "inferences_per_s": 51200.0,
+          "energy_mj_per_inference": 0.035425125
+        },
+        "effective_gops": 10240.0,
+        "operators": [
+          {
+            "operator": "segmentation network",
+            "engine": "gemv",
+            "precision": "INT8",
+            "gop": 0.2,
+            "mb": 0.368,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 0.01953125,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-07",
+        "phase": "single",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 543.4782608695652,
+        "attainable_gops": 10240.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.01953125,
+          "power_w": 1.8137664,
+          "tops_per_w": 5.6457104950229535,
+          "utilization": 1.0,
+          "inferences_per_s": 51200.0,
+          "energy_mj_per_inference": 0.035425125
+        },
+        "effective_gops": 10240.0,
+        "operators": [
+          {
+            "operator": "segmentation network",
+            "engine": "gemv",
+            "precision": "INT8",
+            "gop": 0.2,
+            "mb": 0.368,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 0.01953125,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-08",
+        "phase": "single",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 3.114186851211073,
+        "attainable_gops": 199.30795847750866,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 0.036125,
+          "power_w": 0.38788927335640144,
+          "tops_per_w": 0.5138269402319356,
+          "utilization": 0.019463667820069204,
+          "inferences_per_s": 27681.66089965398,
+          "energy_mj_per_inference": 0.0140125
+        },
+        "effective_gops": 199.30795847750866,
+        "operators": [
+          {
+            "operator": "speech enhancement hop",
+            "engine": "gemv",
+            "precision": "INT8",
+            "gop": 0.0072,
+            "mb": 2.312,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 0.036125,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-11",
+        "phase": "single",
+        "peak_gops": 10240.0,
+        "dram_gbps": 64.0,
+        "intensity": 1113.5311734277157,
+        "attainable_gops": 10240.0,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.798828125,
+          "power_w": 1.775183882640587,
+          "tops_per_w": 5.768416500474303,
+          "utilization": 1.0,
+          "inferences_per_s": 1251.833740831296,
+          "energy_mj_per_inference": 1.4180668125000002
+        },
+        "effective_gops": 10240.0,
+        "operators": [
+          {
+            "operator": "ResNet50-v1.5 inference",
+            "engine": "conv",
+            "precision": "INT8",
+            "gop": 8.18,
+            "mb": 7.346,
+            "peak_gops": 10240.0,
+            "utilization": 1.0,
+            "time_ms": 0.798828125,
+            "bound": "compute"
+          }
+        ]
+      }
+    ],
+    "objective": {
+      "metric": "power_w",
+      "workload": "WL-11",
+      "phase": "single",
+      "goal": "min",
+      "constraints": [
+        {
+          "metric": "area_mm2",
+          "op": "<=",
+          "value": 1.5,
+          "workload": null,
+          "phase": null
+        }
+      ]
+    },
+    "best": "DP-01"
+  }
+}

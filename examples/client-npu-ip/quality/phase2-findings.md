@@ -64,3 +64,78 @@ Severity: **High** blocks a gate or loses evidence, **Medium** forces a workarou
 - `regmap.py`, `upf_draft.py` and `budget_rollup.py` gave immediate, specific feedback; G4's checks (ports versus clocks, CDC coverage, UPF versus power states, budget roots versus S3, area fit) are concrete and caught a non-measurable coverage goal.
 - `npu-trace allocation` made the REQ → BLK/KPI/VP chain visible and its G3/G4 switch on the verification plan worked as specified.
 - `frozen_intact` and the guard kept every frozen product-research file untouched through the whole run.
+
+## Round 2 rework (plugin 0.6.0)
+
+Run date 2026-12-17. Rework of S4 and S5 after the independent architecture review (`evals/reports/phase2/architecture-review/client-npu-ip.md`, 20/40, G3 and G4 failed), and migration to plugin 0.6.0. Frozen S0–S3 files, `.npu/**` and `config/gates.toml` were not touched; no gate was recorded and no ECO opened. Every run is engine version 3.
+
+### Outcome
+
+| Check | Result |
+| --- | --- |
+| `npu-gate check G3` | 19/19 pass. The one warning is that six REF rows rest on unpinned URLs (RISK-025) |
+| `npu-gate check G4` | 14/14 pass. Warning: G4 cannot be recorded until G3 is passed (expected) |
+| `npu-gate ci` | ok: 35 files, 0 errors, 3 warnings (KPI-02 retired in prose twice; a historical revision row of the risk register cites a deleted run) |
+| `npu-perf check` | 12 runs, all fresh and ok |
+| `npu-lint` | 18 files (10 perf TOMLs, `top.upf`, `pilot.upf`, 5 RDL), 0 problems |
+| `upf_draft.py --check` / `--pilot --check` | 3 domains, 0 errors, 0 warnings / 1 domain, 0 errors, 0 warnings |
+| `regmap.py --check` | 58 registers, 0 errors, 0 warnings, no drift in 5 RDL files |
+| `npu-trace validate` | 0 errors |
+| `npu-trace evidence --strict` | `docs/architecture-and-plan/` and `docs/program/`: 0 untagged lines. The default scope still exits 1 on 10 pre-existing lines in 8 frozen S0–S3 documents (fixing them needs an ECO). ADR-0001, ADR-0002 and ADR-0004 keep 4 pre-existing untagged lines |
+| Golden tests from a temp dir | 148 passed (RUN-4d67b85c11), template version 4; no `__pycache__`, `.pytest_cache` or `.hypothesis` left in the project |
+| Runs | workload RUN-9db2c733be (production) and RUN-229150d4da (pilot); sweeps RUN-08a454b4ed (production), RUN-1f1006e717 (pilot), RUN-9a73fdb595 (pessimistic), RUN-7f9fd6d777 (client utilisation), RUN-29f1215f32 (peak, pessimistic); kpi RUN-88287e66a5, RUN-ff56ea4679 (peak activity), RUN-694b72f96f (pilot); import RUN-8584d6d199 (array mapping); golden RUN-4d67b85c11. The nine version-1 runs and the stale intermediates were deleted |
+
+### Review findings
+
+| Finding | What changed (file, version) or why it stays open |
+| --- | --- |
+| G3-H1 Survey: Hexagon called a gap, Ethos-U85 dismissed, no low-bit or decode research, "no W4A16 reference" | `sota-survey.md` 0.3: REF-qualcomm-hexagon (Chips and Cheese, from the V73 references) and REF-arm-ethos-u85 (Arm's pinned Vela 5.3.0 model: 4 cores, output micro-blocks, Acc48); TECH-14 group-scaled INT4 (pinned AWQ README), TECH-15 wide accumulators; decode and W4A16 gap rows rewritten with BM-03 and BM-04; a REQ-PERF-011 gap row; competitors not yet surveyed are no longer called undisclosed |
+| G3-H4 Selection weights against the SRS and MRD | `architecture-selection.md` 0.2: all-Must criteria 0.15 each, non-GEMM and area 0.075 each, latency and contexts 0.05 each; rescored from RUN-08a454b4ed at 1.25 GHz with die areas from the density model. CAND-01 8.20, CAND-03 8.05, CAND-04 7.30, CAND-02 6.92. Sensitivity stated: a tie when non-GEMM takes area's weight, and CAND-03 first if 0.05 moves from the pilot to contexts. `ADR-0005` revised |
+| G3-H9 KPI credibility | `performance-model.md` 0.3 and ADR-0006. DP-01 at 1.25 GHz, KPI-01 the exact `= 10.24`. KPI-09 at full activity (RUN-ff56ea4679, 1.195 W). W4A16 at the INT8 rate everywhere. KPI-02 retired; REQ-PERF-011 is carried by DP-07, the EVT commands and VP-039. KPI-52 is in the table (14.09%, ADR-0007). GEMV weight reload is modelled with an array mapping (RUN-8584d6d199) and a 1024-bit load path. Decode is still at 100% of 64 GB/s (DP-06 shows 34 GB/s) |
+| G3-H10 Numerics: UINT8 softmax on long rows, no row sum, no 16-bit method, no W4A16 accuracy result | `numerics.md` 0.2: UINT16 long-row and masked INT16 softmax with row-sum checks, INT16 RMSNorm, SiLU and RoPE methods and bounds, group-scaled INT4 (AWQ INT4-g128). **Open:** no source states the WL-04 score at INT4-g128; it is measured in S7 (RISK-020, VP-022) |
+| G3-H11 Golden coverage at production sizes | Golden template v4; 27 functions, vectors at K 8192, rows of 3072, head dimension 128, conv reduction 4608; ELTWISE, POOL, mask, sigmoid and tanh, FP16, INT16 requantisation and attention operands added (RUN-4d67b85c11). `golden-model.md` 0.2 |
+| G3-H12 ISA against compiler needs | `isa.md` 0.2: Numerics column; GEMM.I16 for attention operands; per-channel REQUANT table; group scales; CONV; FP16 with a golden function; pilot host fallbacks named; EVT.SIGNAL and EVT.WAIT; FW.BOOT; GEMM.ACC retired |
+| G3-H13 (weak pass) No dated sign-off on the architecture | ADR-0005 to ADR-0008 dated 2026-12-17 by the chief architect; contract Sign-off scopes do not include `architecture`, so no Sign-off table was added to `architecture-spec.md` |
+| G3-H16 (advisory) Risks missing | `risk-register.md` 0.7: RISK-020 (WL-04 accuracy), RISK-021 (energy per operation), and RISK-015, -016 and -017 restated |
+| G4-H1 Features final | ADR-0008: FP16 kept with a golden function; 16-bit non-GEMM path final; firmware load and authentication path final (FW_BASE, FW_LEN, FW_AUTH, FW_BOOT); four-core configuration architected (DP-07, cluster events, CORE_ID and CORE_COUNT); FP8, MX, sparsity, KV compression, more contexts and a vector unit recorded as MVP non-goals |
+| G4-H2 Ports frozen | `microarch-spec.md` 0.2: 114 ports with Peer, 53 connections all checked; idle, clock-gate, events, doorbell, register forward, firmware, retained-bank and pilot non-GEMM paths complete; ret_ctrl widths match; Sign-off rows for rtl-designer and chief-architect |
+| G4-H3 Registers for firmware | `register-map.md` 0.2: RINGn_HEAD and RINGn_DONE, WIN_LOCK (RW1S), secure-only firmware handshake registers, CORE_ID, CORE_COUNT, EVT_STATUS, 64-bit counter snapshots (SNAP, SNAP_SEQ), pilot NL_LEN and NL_PARAM; compiler-engineer Sign-off; RDL regenerated |
+| G4-H5 Power intent | `power-intent.md` 0.2: BLK-sram (1984 KiB) in PD_CORE, new BLK-ret-sram (64 KiB) in PD_RET; the AXI4-Lite subordinate and doorbell decode in BLK-pmu (PD_AON), with SLVERR while PD_CORE is off; idle flags clamp to 1; Path table; PD_PILOT in `## 4. Pilot die`; `top.upf` and `pilot.upf` regenerated |
+| G4-H6 (note) Only area and power roots carried down | `block-budget.md` 0.3: idle and retention power trees added; production area leaves from the die model, not the S3 leaves |
+| G4-H7 Verification plan | `verification-plan.md` 0.3: `analysis` rows VP-034 to VP-040 (REQ-PERF-001, REQ-CLK-001, REQ-CLK-002, REQ-PWR-001, REQ-PWR-002, REQ-PERF-011, REQ-PROC-002); production-size and 16-bit non-GEMM rows (VP-041 to VP-043); concurrent contexts (VP-044); doorbell wake from Retention (VP-045); shared multiplier (VP-046); Should performance rows (VP-047 to VP-050); 51 rows |
+| G4-H12 (advisory) No S5 risks | RISK-022 (CDC), RISK-023 (power gating and retention), RISK-024 (licensee integration), RISK-025 (unpinned sources) |
+| Rubric 4: area constants circular, single utilisation, pilot energy | Area from Sky130 cells (pinned), the Ibex README and N5 densities (die model in `design-space.md` 0.3); per-engine utilisation from the array mapping times a 0.8 system factor. **Open:** the 0.8 system factor and 0.11 pJ per operation are estimates until S6 (RISK-017, RISK-021). The pilot energy constant is unchanged (KPI-53 has 35.24% margin) |
+| Rubric 2: CAND-02 rejected on an assumed clock; CAND-03 models like CAND-01 | DP-03 runs at the specified clock with its own utilisation, energy and area (A10); DP-04 carries its DSP area. The model still cannot tell CAND-03's throughput from CAND-01's, and the selection says so |
+| Stale cache (`.hypothesis/`, 2026-12-16 01:22) and stale uncited run RUN-0351cd64f0 | Deleted, together with all version-1 runs |
+
+### Migration items (0.6.0)
+
+| Item | What changed (file, version) or why it stays open |
+| --- | --- |
+| Golden template v4, production-size vectors | `model/npu_golden/` 2.0.0 (template 4), 27 cases with LONG_ROWS, LONG_K, ROPE_DIMS and `reduction`; `model/vectors/` regenerated; golden RUN-4d67b85c11 |
+| `plane` on power and energy KPIs | `perf/kpis.toml` KPI-10, `perf/peak/kpis.toml` KPI-09, `perf/pilot/kpis.toml` KPI-53: `plane = "core"` |
+| `Yes` point at or below SPEC-070 | DP-01 at 1250 MHz with 4096 MACs; DP-02 keeps 1400 MHz as "needs an ECO" (ADR-0006) |
+| Every run at engine version 3 | All 12 cited runs re-recorded (list above) |
+| ISA `Numerics` column | `isa.md` 0.2, 12 data-transforming commands mapped |
+| Partition `States` column | `architecture-spec.md` 0.2 |
+| Port `Peer` column, Sign-off tables | `microarch-spec.md` 0.2, `register-map.md` 0.2 |
+| CDC rows between connected blocks on different clocks | Every inter-block connection is on one clock; `clock-reset.md` 0.2 has 19 crossings, including BLK-pmu's idle_in (clk_core to clk_aon) and each block's cg_en |
+| `analysis` VP rows | VP-034 to VP-040 |
+| PD rows `Die area (production)` and `Utilisation (production)` | `pd-plan.md` 0.2: 1.239 mm2, 87% (1.078 ≥ 1.0749 mm2 of leaves) |
+| KPI-11 in `mm2 die`, modelled honestly | Sourced die model (99.54 µm² per MAC, 317.93 µm² per KiB, 0.1803 mm² fixed); 1.239 mm² die, 17.39% margin; pessimistic corner 1.417 mm² |
+| PD_PILOT in a pilot table | `power-intent.md` 0.2 `## 4. Pilot die`; `pilot.upf` |
+| `u_sram` split into two blocks | BLK-sram (PD_CORE) and BLK-ret-sram (PD_RET) |
+| Doorbell Path row for Retention | `power-intent.md` 0.2 Path table |
+| `top.upf` and `pilot.upf` regenerated | `upf_draft.py` and `upf_draft.py --pilot`, 0 errors, 0 warnings |
+| `allocation.md` and RDL regenerated | `npu-trace allocation --write`; `regmap.py` |
+
+### Harness defects found in round 2
+
+- **R2-1. The template's vector test rejects its own `reduction` key.** `skills/python-golden-model/templates/model/tests/test_vectors.py` (WriteTest) checks the manifest keys without `reduction`, which template v4 writes for convolution cases. Fixed in this project's copy of the test.
+- **R2-2. Mode engines cannot have zero area.** Engine v3 refuses `area_per_mac_um2 = 0`, so engines that are another mode of the same array or unit (attn16, gemv, conv, nonlinear) carry a nominal 0.0001 µm² per lane (`perf/arch.toml`).
+- **R2-3. Engine selectors cannot select by phase.** `runs` matches `WL-NN:operator`, an operator or `WL-NN`, but not a phase, so the WL-01 prompt (prefill) is forced onto the gemv engine with its decode. Its first token is not a KPI, so no verdict depends on it.
+- **R2-4. `npu-source add` names the stored file after the URL's extension.** The pinned Vela source is stored as `vela-ethos-u85.gz` but holds the extracted `.cpp` text.
+- **R2-5. Caches in the plugin tree.** Git-ignored `__pycache__/` folders sit in `skills/python-golden-model/templates/model/` (review defect 8, still present) and under ten `skills/*/scripts/` folders, written by whoever runs the scripts. Only the template ones reach a project, because `/npu:init` and the golden skill copy the template under `model/**`, which G3 freezes. This project's `model/` has none.
+- **R2-6. Evidence lint scope.** `npu-trace evidence --strict` with no path covers frozen S0–S3 documents but not `docs/decisions/`, so a project fails strict mode on lines it may not edit without an ECO, and ADRs are never checked.
+- **R2-7. The Sign-off scopes have no `architecture` value.** G3-H13 asks for an accountable sign-off on the architecture, but the Sign-off table allows only `micro-architecture`, `ports` and `registers`.
+- **R2-8. Retired IDs warn as dangling.** A KPI retired in prose (KPI-02), as the ID rules require, is reported as a dangling reference by `npu-trace validate`.

@@ -58,7 +58,7 @@ addrmap aon {
 
     reg {
         name = "PWR_STATUS";
-        desc = "Current power state and PMIC power-good";
+        desc = "Current power state, PMIC power-good, sequencer busy, PD_MEDIA and PD_NPU switch acknowledges";
         regwidth = 32;
         field {
             sw = r;
@@ -68,6 +68,14 @@ addrmap aon {
             sw = r;
             hw = w;
         } PGOOD[4:4] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } SEQ_BUSY[5:5] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } SW_ACK[9:8] = 0x0;
     } PWR_STATUS @ 0xc;
 
     reg {
@@ -89,4 +97,57 @@ addrmap aon {
             hw = r;
         } SECONDS[31:0] = 0x0;
     } RTC_ALARM @ 0x14;
+
+    reg {
+        name = "PD_REQ";
+        desc = "Powers PD_NPU or PD_MEDIA off in Active or Idle (recording without detection)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } NPU_OFF[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } MEDIA_OFF[1:1] = 0x0;
+    } PD_REQ @ 0x18;
+
+    reg {
+        name = "IRQ_STATUS";
+        desc = "Interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } WAKE[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ALARM[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } PD_DONE[2:2] = 0x0;
+    } IRQ_STATUS @ 0x1c;
+
+    reg {
+        name = "IRQ_ENABLE";
+        desc = "Interrupt enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } WAKE[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } ALARM[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } PD_DONE[2:2] = 0x0;
+    } IRQ_ENABLE @ 0x20;
 };

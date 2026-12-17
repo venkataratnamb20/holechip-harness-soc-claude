@@ -7,12 +7,16 @@
 # the Could row WL-05, WL-09 and the pilot rows are listed under
 # "## Not modelled" in workload-analysis.md; the pilot (WL-13) has its own
 # model in perf/pilot/model.toml.
+#
+# Language models run W4A16 with one 16-bit scale per group of 128 weights
+# along K (ADR-0006): 4 + 16 / 128 = 4.125 bits per weight [A7]. The KV cache
+# stays at 16 bits [A1].
 
 # --- WL-01: assistant decode, Phi-4-mini-instruct, W4 A16 -----------------
 [[workload]]
 id = "WL-01"
 kind = "decoder"
-source = "[S1], [S2], [A1]"
+source = "[S1], [S2], [A1], [A7]"
 layers = 32
 hidden = 3072
 heads = 24
@@ -24,15 +28,16 @@ vocab = 200064
 seq_in = 128
 seq_out = 256
 batch = 1
-weight_bits = 4
+weight_bits = 4.125
 act_bits = 16
 kv_bits = 16
+precision = "W4A16"
 
 # --- WL-02: time to first token, short prompt (same shape as WL-01) --------
 [[workload]]
 id = "WL-02"
 kind = "decoder"
-source = "[S1], [S2], [A1], [A5]"
+source = "[S1], [S2], [A1], [A5], [A7]"
 layers = 32
 hidden = 3072
 heads = 24
@@ -44,15 +49,16 @@ vocab = 200064
 seq_in = 128
 seq_out = 256
 batch = 1
-weight_bits = 4
+weight_bits = 4.125
 act_bits = 16
 kv_bits = 16
+precision = "W4A16"
 
 # --- WL-03: time to first token, 830-token document prompt -----------------
 [[workload]]
 id = "WL-03"
 kind = "decoder"
-source = "[S1], [S2], [A1], [A5]"
+source = "[S1], [S2], [A1], [A5], [A7]"
 layers = 32
 hidden = 3072
 heads = 24
@@ -64,9 +70,10 @@ vocab = 200064
 seq_in = 830
 seq_out = 256
 batch = 1
-weight_bits = 4
+weight_bits = 4.125
 act_bits = 16
 kv_bits = 16
+precision = "W4A16"
 
 # --- WL-06: camera background effect, MediaPipe selfie segmentation --------
 [[workload]]
@@ -74,6 +81,7 @@ id = "WL-06"
 kind = "ops"
 phase = "single"
 source = "[S1], [S6], [A2]"
+precision = "INT8"
 
 [[workload.op]]
 name = "segmentation network"
@@ -86,6 +94,7 @@ id = "WL-07"
 kind = "ops"
 phase = "single"
 source = "[S1], [S6], [A2]"
+precision = "INT8"
 
 [[workload.op]]
 name = "segmentation network"
@@ -98,6 +107,7 @@ id = "WL-08"
 kind = "ops"
 phase = "single"
 source = "[S1], [S3], [S4], [A3]"
+precision = "INT8"
 
 [[workload.op]]
 name = "speech enhancement hop"
@@ -105,13 +115,18 @@ gop = 0.0072
 mb = 2.312
 
 # --- WL-11: ResNet50-v1.5, MLPerf Offline, per inference --------------------
+# Production dimensions for the golden-model size check: the longest
+# convolution reduction is Cin x kh x kw = 512 x 3 x 3 = 4608, the classifier
+# a 2048-long GEMM [S5][S9].
 [[workload]]
 id = "WL-11"
 kind = "ops"
 phase = "single"
-source = "[S1], [S5], [A4]"
+source = "[S1], [S5], [S9], [A4]"
+precision = "INT8"
 
 [[workload.op]]
 name = "ResNet50-v1.5 inference"
 gop = 8.18
 mb = 7.346
+dims = { conv = 4608, gemm = 2048 }

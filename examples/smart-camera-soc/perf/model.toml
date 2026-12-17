@@ -4,60 +4,83 @@
 # `single` phase. Tags in `source` are listed in
 # docs/architecture-and-plan/architecture/workload-analysis.md (## Sources, ## Assumptions).
 # GOP counts two operations per multiply-accumulate; MB is external (DRAM) traffic.
+# Operator GOP of WL-01 and WL-05 come from the layer-by-layer count of
+# perf/mapping/array_mapping.py (import run cited in workload-analysis.md).
+# `dims` states the production reduction (conv: Cin x kh x kw; gemm: K) and the
+# longest softmax row each operator needs, so `npu-perf golden` checks that the
+# golden vectors reach them. `rate` is the real-time rate (frames or pipeline-
+# seconds per second) for duty-cycle power.
 
-# --- WL-01: YOLO11n 640 x 640, INT8, one frame ------------------------------
+# --- WL-01: YOLO11n 640 x 640, INT8, one frame, 20 frames/s in the product ----
 [[workload]]
 id = "WL-01"
 kind = "ops"
 phase = "single"
-source = "[S1], [S3], [S4], [A2], [A3]"
+source = "[S1], [S3], [S4], [S6], [A2], [A3]"
+rate = 20
 
 [[workload.op]]
-name = "convolution"
-gop = 6.42
+name = "convolution"            # array: standard and pointwise convolutions, 3.227 GMAC
+gop = 6.454
 mb = 22.5
+dims = { conv = 2304 }          # 3 x 3 x 256 at P5 (Detect box branch, layer 7 input side)
 
 [[workload.op]]
-name = "attention (C2PSA)"
-gop = 0.06
+name = "attention (C2PSA)"      # array: query-key and attention-value products, 2 heads
+gop = 0.0614
 mb = 0.0
+dims = { gemm = 400, softmax = 400 }   # 20 x 20 = 400 tokens
 
 [[workload.op]]
-name = "activation (SiLU, sigmoid, softmax)"
-gop = 0.02
+name = "vector-unit operators"  # depthwise 3 x 3, softmax, element-wise add, upsample, concat
+gop = 0.04
 mb = 0.0
+dims = { softmax = 400 }
 
-# --- WL-03: SSDLite320 MobileNetV3-Large, INT8, one frame -------------------
+# --- WL-03: SSDLite320 MobileNetV3-Large, INT8, one frame, 30 frames/s -------
 [[workload]]
 id = "WL-03"
 kind = "ops"
 phase = "single"
 source = "[S1], [A1], [A4]"
+rate = 30
 
 [[workload.op]]
-name = "convolution"
-gop = 1.14
+name = "convolution"            # array: standard and pointwise convolutions
+gop = 1.06
 mb = 7.75
 
 [[workload.op]]
-name = "activation (hardswish, sigmoid)"
+name = "depthwise convolution"  # vector unit
+gop = 0.08
+mb = 0.0
+
+[[workload.op]]
+name = "squeeze-and-excitation and activations"   # vector unit and post-processing tables
 gop = 0.02
 mb = 0.0
 
-# --- WL-05: ResNet50-v1.5 224 x 224, INT8, one image -------------------------
+# --- WL-05: ResNet50-v1.5 224 x 224, INT8, one image --------------------------
 [[workload]]
 id = "WL-05"
 kind = "ops"
 phase = "single"
-source = "[S1], [S2], [A5]"
+source = "[S2], [S6], [A5]"
 
 [[workload.op]]
-name = "convolution"
-gop = 8.19
+name = "convolution"            # array, 4.087 GMAC
+gop = 8.174
 mb = 33.75
+dims = { conv = 4608 }          # 3 x 3 x 512 in layer4
 
 [[workload.op]]
-name = "activation and pooling"
+name = "classifier"             # array: 2048 x 1000 fully connected layer
+gop = 0.0041
+mb = 0.0
+dims = { gemm = 2048 }
+
+[[workload.op]]
+name = "activation and pooling" # vector unit: global average pooling, residual adds
 gop = 0.01
 mb = 0.0
 
@@ -74,45 +97,28 @@ gop = 0.015
 mb = 0.353
 
 # --- WL-12: one second of the concurrent camera pipeline ---------------------
-# NPU work is WL-01 at 20 frames/s; the ISP, encoder, scaler and CPU operators
-# carry only their DRAM traffic (their arithmetic runs in fixed-function blocks).
+# The NPU runs WL-01 at 20 frames/s while the ISP, encoders, CPU and DMA masters
+# stream through the same DRAM. Those blocks are separate hardware that run at
+# the same time as the NPU array, so the array work and every master's DRAM
+# traffic are one operator: its time is max(array compute, total DRAM time),
+# the two-resource bound of concurrent hardware ("add the bandwidths by hand",
+# design-space-exploration skill). The per-master traffic is listed in
+# workload-analysis.md [A7]; it includes the ADR-0009 changes (ISP scaled
+# outputs written in the ISP pass, YUV-domain noise-reduction reference).
 [[workload]]
 id = "WL-12"
 kind = "ops"
 phase = "single"
-source = "[S1], [S3], [A7]"
+source = "[S3], [S6], [A7], [A8]"
+rate = 1
 
 [[workload.op]]
-name = "NPU detection (WL-01 at 20 frames/s)"
-gop = 130.0
-mb = 450.0
+name = "NPU array work at 20 frames/s with every master's DRAM traffic"
+gop = 130.31
+mb = 1925.0
+dims = { conv = 2304, gemm = 400 }
 
 [[workload.op]]
-name = "ISP 3D noise reduction reference"
-gop = 0.0
-mb = 368.0
-
-[[workload.op]]
-name = "ISP output write"
-gop = 0.0
-mb = 184.0
-
-[[workload.op]]
-name = "main encoder"
-gop = 0.0
-mb = 827.0
-
-[[workload.op]]
-name = "scaler (sub-stream and NPU input)"
-gop = 0.0
-mb = 220.0
-
-[[workload.op]]
-name = "sub-stream and JPEG encoders"
-gop = 0.0
-mb = 45.0
-
-[[workload.op]]
-name = "application core, network and storage"
-gop = 0.0
-mb = 200.0
+name = "NPU vector-unit operators at 20 frames/s"
+gop = 0.8
+mb = 0.0

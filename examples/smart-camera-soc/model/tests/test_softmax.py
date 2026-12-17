@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
+import random
 import unittest
 
-from npu_golden import softmax
+from npu_golden import softmax, vectors
 
 
 class TableTest(unittest.TestCase):
@@ -57,6 +58,24 @@ class SoftmaxTest(unittest.TestCase):
         """The float reference is a probability distribution."""
         self.assertAlmostEqual(sum(softmax.softmax_ref([5, -5, 0, 100])), 1.0)
 
+    def test_row_sum_stays_within_its_tolerance(self) -> None:
+        """Probabilities of a row sum to one within (n / 2 + 1) output LSBs."""
+        rng = random.Random(3)
+        for n in (1, 5, 100, softmax.max_row_length(8)):
+            logits = [rng.randint(-128, 127) for _ in range(n)]
+            probs = softmax.softmax_i8(logits, 4)
+            self.assertLessEqual(
+                softmax.row_sum_error(probs, 8), softmax.row_sum_tolerance(n, 8), n
+            )
+
+    def test_rejects_rows_longer_than_the_output_allows(self) -> None:
+        """A UINT8 row stops at 127 logits; longer rows need the UINT16 variant."""
+        limit = softmax.max_row_length(8)
+        self.assertEqual(len(softmax.softmax_i8([0] * limit)), limit)
+        with self.assertRaisesRegex(ValueError, "128 logits .*127.*softmax_i8_u16"):
+            softmax.softmax_i8([0] * (limit + 1))
+        self.assertEqual(len(softmax.softmax_ref([0] * 4096)), 4096)
+
     def test_rejects_bad_arguments(self) -> None:
         """Logits must be a non-empty INT8 vector and frac_bits 0..7."""
         with self.assertRaisesRegex(ValueError, "at least one logit"):
@@ -67,3 +86,85 @@ class SoftmaxTest(unittest.TestCase):
             softmax.softmax_i8([1], frac_bits=8)
         with self.assertRaisesRegex(ValueError, "frac_bits must be 0..7"):
             softmax.softmax_ref([1], frac_bits=-1)
+
+
+class LimitTest(unittest.TestCase):
+    """Row-length limits and the row-sum tolerance."""
+
+    def test_output_lsb_stays_below_half_of_one_over_the_row_length(self) -> None:
+        """The longest row is the largest n with 2**-bits < 1 / (2 n)."""
+        self.assertEqual(softmax.max_row_length(8), 127)
+        self.assertEqual(softmax.max_row_length(16), 32767)
+        for bits in (8, 16):
+            n = softmax.max_row_length(bits)
+            self.assertLess(2.0**-bits, 1 / (2 * n))
+            self.assertGreaterEqual(2.0**-bits, 1 / (2 * (n + 1)))
+
+    def test_row_sum_tolerance_and_error(self) -> None:
+        """The tolerance is (n / 2 + 1) LSB; the error is |sum - 1| in probability units."""
+        self.assertEqual(softmax.row_sum_tolerance(4096, 16), 2049 / 65536)
+        self.assertEqual(softmax.row_sum_tolerance(127, 8), 64.5 / 256)
+        self.assertEqual(softmax.row_sum_error([128, 128], 8), 0.0)
+        self.assertEqual(softmax.row_sum_error([0] * 3, 16), 1.0)
+
+
+class WideSoftmaxTest(unittest.TestCase):
+    """softmax_i8_u16: UINT16 probabilities in 1/65536 steps for long rows."""
+
+    def test_uniform_production_row_keeps_its_mass(self) -> None:
+        """A uniform 4096-long row gives 16/65536 each, summing to exactly one."""
+        probs = softmax.softmax_i8_u16([5] * 4096)
+        self.assertEqual(set(probs), {16})
+        self.assertEqual(softmax.row_sum_error(probs, 16), 0.0)
+
+    def test_single_logit_saturates(self) -> None:
+        """Probability one is 65536, which UINT16 saturates to 65535."""
+        self.assertEqual(softmax.softmax_i8_u16([-7]), [65535])
+
+    def test_two_logits_one_nat_apart(self) -> None:
+        """A difference of 1.0 gives e/(e+1) within one LSB."""
+        got = softmax.softmax_i8_u16([16, 0])
+        ref = softmax.softmax_ref([16, 0])
+        for g, r in zip(got, ref, strict=True):
+            self.assertLessEqual(abs(g / 65536 - r), 1 / 65536)
+
+    def test_long_random_rows_match_the_reference(self) -> None:
+        """Production-length rows stay within the bound and keep the row sum."""
+        bound = next(c.bound for c in vectors.CASES if c.name == "softmax_i8_u16")
+        rng = random.Random(7)
+        for n in (1152, 4096):
+            for frac_bits in (0, 4, 7):
+                logits = [rng.randint(-128, 127) for _ in range(n)]
+                got = softmax.softmax_i8_u16(logits, frac_bits)
+                ref = softmax.softmax_ref(logits, frac_bits)
+                worst = max(abs(g / 65536 - r) for g, r in zip(got, ref, strict=True))
+                self.assertLessEqual(worst, bound, (n, frac_bits))
+                self.assertLessEqual(
+                    softmax.row_sum_error(got, 16), softmax.row_sum_tolerance(n, 16)
+                )
+
+    def test_a_long_tail_of_small_probabilities_is_not_flushed(self) -> None:
+        """4095 logits 11 nats below the maximum still carry their 6.8 % of the mass."""
+        logits = [127] + [127 - 176] * 4095
+        got = softmax.softmax_i8_u16(logits, 4)
+        ref = softmax.softmax_ref(logits, 4)
+        self.assertLess(abs(got[0] / 65536 - ref[0]), 2 / 65536)
+        self.assertGreater(sum(got[1:]), 4000)
+
+    def test_rejects_rows_longer_than_the_output_allows(self) -> None:
+        """UINT16 stops at 32767 logits."""
+        with self.assertRaisesRegex(ValueError, "32768 logits .*32767"):
+            softmax.softmax_i8_u16([0] * 32768)
+
+    def test_vectors_include_production_rows(self) -> None:
+        """The first vectors use the production row lengths, the very first a uniform row."""
+        case = next(c for c in vectors.CASES if c.name == "softmax_i8_u16")
+        count = len(vectors.LONG_ROWS) + 2
+        records, _ = vectors.generate(case, count, 1)
+        lengths = [len(r["in"]["logits"]) for r in records]
+        self.assertEqual(lengths[: count - 1], [vectors.LONG_ROWS[0], *vectors.LONG_ROWS])
+        self.assertEqual(len(set(records[0]["in"]["logits"])), 1)
+        self.assertEqual(max(lengths), max(vectors.LONG_ROWS))
+        narrow = next(c for c in vectors.CASES if c.name == "softmax_i8")
+        short = [len(r["in"]["logits"]) for r in vectors.generate(narrow, 3, 1)[0]]
+        self.assertEqual(short[:2], [softmax.max_row_length(8)] * 2)

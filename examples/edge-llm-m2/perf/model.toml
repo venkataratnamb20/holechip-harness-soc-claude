@@ -6,8 +6,12 @@
 #   [S1] Meta llama-stack sku_list.py (Llama 3.2 1B and 3B architecture arguments), source pack llama-stack-sku-list
 #   [S2] workload catalogue (sequence lengths, batch, precision, SpinQuant file sizes, vision GOP)
 #   [A1] FFN width from the Llama FeedForward sizing rule
-#   [A2] effective stored bits per weight calibrated to the SpinQuant file size
+#   [A2] bits per weight the datapath reads: 4-bit weights with one UINT8 scale per
+#        group of 32 on every linear layer (4.25 bits) and the 8-bit LM head
 #   [A3] vision external traffic: INT8 weights plus feature-map spill
+#   [A4] longest convolution and fully connected reductions of YOLO11 and ResNet50
+# Language models run at precision "W4A8", the W4A8 rate of the array (perf/arch.toml);
+# their attention products and the 8-bit LM head run at the INT8 rate (engine "int8").
 # Workloads not listed here are under "## Not modelled" in workload-analysis.md.
 
 # --- Llama 3.2 3B Instruct, W4A8, KV8 -------------------------------------------
@@ -26,9 +30,11 @@ vocab = 128256
 seq_in = 1024
 seq_out = 256
 batch = 1
-weight_bits = 6         # effective: 4-bit group-wise body, group scales, 8-bit embedding [A2]
+weight_bits = 4.71      # (2,818,572,288 x 4.25 + 394,002,432 x 8) / 3,212,574,720 bits [A2]
 act_bits = 8
 kv_bits = 8
+precision = "W4A8"
+rate = 8                # SPEC-051 and the D0-active (decode) state: WL-01 at 8 tokens/s [S2]
 
 [[workload]]
 id = "WL-02"            # chat first token, same shape as WL-01
@@ -45,9 +51,10 @@ vocab = 128256
 seq_in = 1024
 seq_out = 256
 batch = 1
-weight_bits = 6
+weight_bits = 4.71
 act_bits = 8
 kv_bits = 8
+precision = "W4A8"
 
 [[workload]]
 id = "WL-08"            # long-prompt summarisation, MLPerf Client intermediate shape
@@ -64,9 +71,10 @@ vocab = 128256
 seq_in = 3906
 seq_out = 128
 batch = 1
-weight_bits = 6
+weight_bits = 4.71
 act_bits = 8
 kv_bits = 8
+precision = "W4A8"
 
 [[workload]]
 id = "WL-10"            # energy of 3B chat decode, same shape as WL-01
@@ -83,9 +91,10 @@ vocab = 128256
 seq_in = 1024
 seq_out = 256
 batch = 1
-weight_bits = 6
+weight_bits = 4.71
 act_bits = 8
 kv_bits = 8
+precision = "W4A8"
 
 # --- Llama 3.2 1B Instruct, W4A8, KV8 -------------------------------------------
 [[workload]]
@@ -103,9 +112,10 @@ vocab = 128256
 seq_in = 1024
 seq_out = 256
 batch = 1
-weight_bits = 7         # effective for the 1B file, where the 8-bit embedding weighs more [A2]
+weight_bits = 5.05      # (973,078,528 x 4.25 + 262,668,288 x 8) / 1,235,746,816 bits [A2]
 act_bits = 8
 kv_bits = 8
+precision = "W4A8"
 
 [[workload]]
 id = "WL-05"            # chat first token, small assistant, same shape as WL-04
@@ -122,47 +132,52 @@ vocab = 128256
 seq_in = 1024
 seq_out = 256
 batch = 1
-weight_bits = 7
+weight_bits = 5.05
 act_bits = 8
 kv_bits = 8
+precision = "W4A8"
 
 # --- Vision, INT8, explicit operators ----------------------------------------------
 [[workload]]
 id = "WL-11"            # YOLO11m, one camera, one 640 x 640 frame per inference
 kind = "ops"
 phase = "single"
-source = "[S2] [A3]"
+source = "[S2] [A3] [A4]"
 [[workload.op]]
 name = "YOLO11m frame"
 gop = 68.1
 mb = 100.1
+dims = { conv = 4608 }  # 3 x 3 convolution over 512 channels [A4]
 
 [[workload]]
 id = "WL-13"            # YOLO11s, four streams, one frame of each stream per inference
 kind = "ops"
 phase = "single"
-source = "[S2] [A3]"
+source = "[S2] [A3] [A4]"
 [[workload.op]]
 name = "YOLO11s frames, 4 streams"
 gop = 86.4
 mb = 169.4
+dims = { conv = 4608 }  # 3 x 3 convolution over 512 channels [A4]
 
 [[workload]]
 id = "WL-14"            # ResNet50-v1.5, one 224 x 224 image per inference
 kind = "ops"
 phase = "single"
-source = "[S2] [A3]"
+source = "[S2] [A3] [A4]"
 [[workload.op]]
 name = "ResNet50-v1.5 image"
 gop = 8.2
 mb = 25.6
+dims = { conv = 4608, gemm = 2048 }  # 3 x 3 x 512 convolution; 2048-input classifier [A4]
 
 [[workload]]
 id = "WL-16"            # energy of YOLO11m detection, same shape as WL-11
 kind = "ops"
 phase = "single"
-source = "[S2] [A3]"
+source = "[S2] [A3] [A4]"
 [[workload.op]]
 name = "YOLO11m frame"
 gop = 68.1
 mb = 100.1
+dims = { conv = 4608 }  # 3 x 3 convolution over 512 channels [A4]

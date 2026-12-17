@@ -1,0 +1,17 @@
+# perf/peak/kpis.toml — KPI-09 at full array activity (perf/peak/arch.toml).
+#
+# REQ-PWR-001: at most 1500 mW at peak INT8 throughput on WL-11, typical
+# corner, at the NPU (core) rail. Its row sits in the KPI table of
+# CLIENTNPUIP-AP-PERFORMANCE-MODEL beside the production run's rows.
+
+point = "DP-01"
+
+[[kpi]]
+id = "KPI-09"
+name = "Peak active power on WL-11 at full array activity"
+req = "REQ-PWR-001"
+workload = "WL-11"
+metric = "power_w"
+target = "<= 1.5"
+unit = "W"
+plane = "core"
