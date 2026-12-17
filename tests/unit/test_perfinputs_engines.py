@@ -188,6 +188,39 @@ def test_engine_problems_name_the_key(old, new, message):
     assert any(problem.startswith(message) for problem in found), found
 
 
+def test_an_engine_may_have_no_area_of_its_own():
+    """A mode of the main array, or a block costed in extra_area_mm2, states 0 per MAC (R2-2)."""
+    text = ENGINE_ARCH.replace("area_per_mac_um2 = 900", "area_per_mac_um2 = 0", 1)
+    vector = pi.parse_arch(data(text)).points[0].engines[0]
+    assert vector.area_per_mac_um2 == 0.0 and vector.extra_area_mm2 == 0.05
+    text = ENGINE_ARCH.replace("area_per_mac_um2 = 900", "area_per_mac_um2 = -1", 1)
+    assert "point[0].engine[0].area_per_mac_um2 must be a number >= 0" in problems_of(
+        pi.parse_arch, data(text)
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        (
+            "area_per_mac_um2 = 1500.0",
+            "area_per_mac_um2 = 0",
+            "tech.area_per_mac_um2 must be a number > 0",
+        ),
+        (
+            'precision = "INT8"\n\n[sweep]',
+            'precision = "INT8"\narea_per_mac_um2 = 0\n\n[sweep]',
+            "point[0].area_per_mac_um2 must be a number > 0",
+        ),
+    ],
+)
+def test_the_point_and_tech_area_per_mac_stay_above_zero(old, new, message):
+    """The main array always has MACs of its own: only engines may state 0."""
+    text = ARCH.replace(old, new, 1)
+    assert text != ARCH
+    assert message in problems_of(pi.parse_arch, data(text))
+
+
 def test_engines_must_be_tables():
     bad = data(ENGINE_ARCH)
     bad["point"][0]["engine"] = {"name": "x"}

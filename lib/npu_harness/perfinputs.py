@@ -751,7 +751,8 @@ class Engine:
         utilization: Achievable fraction of the engine's peak (None: the
             point's).
         energy_per_op_pj: Energy per operation (None: the point's).
-        area_per_mac_um2: Area per MAC (None: the point's).
+        area_per_mac_um2: Area per MAC (None: the point's; 0 for an engine
+            that reuses the main array or is costed in ``extra_area_mm2``).
         extra_area_mm2: Fixed area of the engine, added to the point's.
         runs: Operator selectors: an operator name (``softmax``), a workload
             (``WL-10``: every operator of it) or both (``WL-03:MFCC``).
@@ -1101,7 +1102,11 @@ _ENGINE = (
     Field("precision", "text", required=False),
     Field("utilization", "number", required=False, above=0, high=1),
     Field("energy_per_op_pj", "number", required=False, above=0),
-    Field("area_per_mac_um2", "number", required=False, above=0),
+    # 0 is allowed: an engine that is another mode of the main array (an INT8
+    # attention view of a W4A8 array, a GEMV mode) or a block costed entirely
+    # in extra_area_mm2 (an AES core) has no MAC area of its own. The point's
+    # and [tech]'s area per MAC stay > 0: the main array always has MACs.
+    Field("area_per_mac_um2", "number", required=False, low=0),
     Field("extra_area_mm2", "number", required=False, default=0.0, low=0),
 )
 

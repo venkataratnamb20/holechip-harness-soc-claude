@@ -386,9 +386,11 @@ def engine_area_mm2(engine: pi.Engine, tech: pi.Tech) -> float:
 
     Returns:
         ``macs × area_per_mac_um2 / 1e6 + extra_area_mm2`` with the engine's
-        area per MAC, else the point's.
+        area per MAC when it states one (0 included: an engine that reuses
+        the main array adds only its fixed area), else the point's.
     """
-    per_mac = engine.area_per_mac_um2 or tech.area_per_mac_um2
+    own = engine.area_per_mac_um2
+    per_mac = tech.area_per_mac_um2 if own is None else own
     return engine.macs * per_mac / 1e6 + engine.extra_area_mm2
 
 
