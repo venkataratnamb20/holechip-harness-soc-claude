@@ -65,3 +65,9 @@ def test_skill_teaches_the_fit_rules(needle):
 def test_reference_names_the_generic_cells_and_the_commands():
     for needle in ("$_DLATCH_", "$_DFF_", "stat", "check", "found logic loop", "synth -top"):
         assert needle in REFERENCE, needle
+
+
+def test_latches_pass_only_through_waived_dftcheck_findings():
+    text = SPEC.skill_text
+    assert "`dft` waiver" in text and "dftcheck" in text
+    assert "`yosys` waiver" not in text

@@ -74,6 +74,12 @@ def test_harness_uses_the_open_source_subset():
         "formal/<name>.sby",
         "DONE (PASS",
         "induction",
+        "G5-H13",
+        "`formal/*.sby`",
+        "`formal/*.sv`",
+        "never in a subfolder",
+        "`sim_build/`",
+        "`results.xml`",
     ],
 )
 def test_skill_teaches_the_formal_flow(needle):

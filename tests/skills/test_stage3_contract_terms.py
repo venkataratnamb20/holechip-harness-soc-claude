@@ -69,8 +69,18 @@ def test_g5_checks_are_the_contract_checks():
 def test_frozen_paths_are_the_contract_paths():
     row = next(line for line in section(6).splitlines() if line.startswith("| G5 RTL freeze"))
     frozen = row.split("|")[6]
-    for path in chk.G5_FROZEN:
+    # Freeze globs have no exclusion, so the contract spells "docs/design/**
+    # except waivers.md" as the frozen documents plus the versioned folders.
+    design = (
+        "docs/design/rtl-design.md",
+        "docs/design/tile-integration.md",
+        "docs/design/cdc-review.md",
+        "docs/design/dft-implementation.md",
+        "docs/design/*/**",
+    )
+    for path in (*(p for p in chk.G5_FROZEN if p != "docs/design/**"), *design):
         assert f"`{path}`" in frozen, path
+    assert "`docs/design/waivers.md`" not in frozen
 
 
 def test_permissive_licences_are_the_contract_list():

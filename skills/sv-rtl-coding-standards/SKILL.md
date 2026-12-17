@@ -77,7 +77,7 @@ npu-gate check G5
 
 - `rtl_plan_valid`: Module table rules; every judged block has an `Implemented` module; every File declares its Module; Sign-off rows of `rtl-designer` and `chief-architect` covering `rtl`.
 - `lint_clean`: a fresh lint run per judged target, 0 errors, every warning waived by an Approved waiver.
-- `synth_fits`: 0 latches (or each waived), no unexpected blackbox, the tile fits.
+- `synth_fits`: 0 latches (or each one a waived `latch` finding of the target's dftcheck run), no unexpected blackbox, the tile fits.
 - `registers_implemented`: every register of a judged block is in the generated RTL, and the generated files are not stale.
 
 ## Pitfalls

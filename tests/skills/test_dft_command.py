@@ -124,5 +124,13 @@ def test_cli_calls_are_contract_commands():
     assert tools <= allowed | {"eda_tt_check", "eda_runs", "eda_show"}
 
 
+def test_closes_its_own_stage_and_names_the_stop_hook():
+    """Several design stages may run together: `npu-state end S8` ends this one."""
+    close = TEXT[TEXT.index("5. **Close.**") : TEXT.index("## Quality checks")]
+    assert "`npu-state end S8`" in close
+    assert "Running together" in TEXT
+    assert "npu-gate exit-check" in TEXT and "the whole of G5" in TEXT
+
+
 def test_references_the_contract():
     assert chk.CONTRACT in TEXT

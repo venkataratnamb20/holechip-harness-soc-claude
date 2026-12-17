@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -102,3 +103,31 @@ def test_reference_explains_each_dftcheck_rule_with_a_fix(rule):
 )
 def test_skill_teaches_the_scan_ready_flow(needle):
     assert needle in SPEC.skill_text, needle
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "latch",
+        "comb-loop",
+        "undeclared-clock",
+        "async-reset",
+        "gated-clock",
+        "undriven",
+        "multi-driven",
+    ],
+)
+def test_reference_names_the_dftcheck_rules(rule):
+    assert f"`{rule}`" in RULES, rule
+    assert "copy the rule name from the finding" in RULES.lower()
+
+
+def test_scan_insertion_example_names_only_a_module():
+    """The validator wants `<module>` or `<module>.<instance>` in Implementation."""
+    row = next(row for row in ROWS if row["Item"] == "Scan insertion")
+    assert row["Implementation"] == "nx1_reset_sync"
+    for row in ROWS:
+        cell = row["Implementation"]
+        assert cell == "—" or all(
+            re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)?", item) for item in chk.refs(cell)
+        ), row

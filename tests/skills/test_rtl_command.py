@@ -187,5 +187,13 @@ def test_eda_mcp_tools_named_are_the_contract_tools():
     assert tools and tools <= allowed, tools - allowed
 
 
+def test_closes_its_own_stage_and_names_the_stop_hook():
+    """Several design stages may run together: `npu-state end S6` ends this one."""
+    close = TEXT[TEXT.index("5. **Close.**") : TEXT.index("## Quality checks")]
+    assert "`npu-state end S6`" in close
+    assert "Running together" in TEXT
+    assert "npu-gate exit-check" in TEXT and "npu-gate check G5 --partial S6" in TEXT
+
+
 def test_references_the_contract():
     assert chk.CONTRACT in TEXT and chk.CONTRACT_PATH.is_file()

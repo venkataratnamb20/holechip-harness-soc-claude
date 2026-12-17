@@ -12,7 +12,7 @@ The codes `npu-eda lint` reports most often under `verilator --lint-only -Wall`,
 | `WIDTHCONCAT` | An unsized constant inside a concatenation | `{a, 0}` | Fix: size the constant (`1'b0`) |
 | `CASEINCOMPLETE` | A `case` does not cover every value and has no `default` | A missing state | Fix: add `default:` (it also prevents a latch) |
 | `CASEOVERLAP` | Two items of a `case` match the same value | A copy-paste error | Fix |
-| `LATCH` | An `always_comb` block infers a latch | A path that leaves an output unassigned | Fix: assign every output at the top of the block; a latch memory by design is waived for `yosys` and `dft` instead |
+| `LATCH` | An `always_comb` block infers a latch | A path that leaves an output unassigned | Fix: assign every output at the top of the block; a latch memory by design is waived as a `dft` `latch` finding instead |
 | `COMBDLY` | A non-blocking `<=` in combinational logic | `<=` inside `always @(*)` | Fix: use `=` |
 | `BLKSEQ` | A blocking `=` in sequential logic | `=` inside `always @(posedge clk)` | Fix: use `<=` |
 | `BLKANDNBLK` | One variable assigned both blocking and non-blocking | Mixed styles in one block | Fix |
