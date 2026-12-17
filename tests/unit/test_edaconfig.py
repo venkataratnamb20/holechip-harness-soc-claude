@@ -29,6 +29,7 @@ pdk = "sky130A"
 
 [[target]]
 name = "production"
+macros = ["sram_1kb"]
 top = "npu_top"
 sources = ["rtl/**/*.sv"]
 language = "systemverilog"
@@ -51,7 +52,7 @@ def test_a_full_config_parses():
         liberty="",
         pdk="sky130A",
     )
-    assert production.language == "systemverilog"
+    assert production.language == "systemverilog" and production.macros == ("sram_1kb",)
     assert (production.include_dirs, production.defines, production.sim_dirs) == ((), (), ())
     assert (production.sdc, production.liberty, production.pdk) == ("", "", "")
 
@@ -79,6 +80,7 @@ def test_a_config_without_tools_has_no_home():
         ("[[target]]\nname='a'\ntop='t'\nsources=['']", "target[0].sources: '' is empty"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\ndefines='X'", "defines must be a list"),
         ("target = [1]", "target[0] must be a table"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nmacros=['1m']", "macros must be"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\ninclude_dirs='x'", "include_dirs must"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\ndefines=['1A']", "defines: '1A'"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nlanguage='vhdl'", "language 'vhdl'"),
@@ -179,3 +181,22 @@ def test_add_target_appends_or_creates():
 def test_toml_strings_round_trip(globs, text):
     rendered = ec.toml_value([*globs, text])
     assert tomllib.loads(f"x = {rendered}")["x"] == [*globs, text]
+
+
+def test_includes_are_found_recursively_in_source_and_include_folders(tmp_path):
+    top = '`include "defs.svh"\n`include "missing.svh"\nmodule top; endmodule\n'
+    write(tmp_path, "rtl/top.sv", top)
+    write(tmp_path, "rtl/defs.svh", '`include "inc/deep.svh" // nested\n')
+    write(tmp_path, "inc/inc/deep.svh", '`include "defs.svh"\n')
+    write(tmp_path, "inc/other.svh", "")
+    target = ec.Target("t", "top", ("rtl/*.sv",), include_dirs=("inc",))
+    sources = ec.expand_sources(tmp_path, target)
+    assert ec.included_files(tmp_path, target, sources) == ("rtl/defs.svh", "inc/inc/deep.svh")
+
+
+def test_includes_of_unreadable_files_are_skipped(tmp_path):
+    write(tmp_path, "rtl/top.v", '`include "bad.vh"\n')
+    (tmp_path / "rtl" / "bad.vh").write_bytes(b"\xff`include")
+    target = ec.Target("t", "top", ("rtl/top.v",))
+    assert ec.included_files(tmp_path, target, ("rtl/top.v",)) == ("rtl/bad.vh",)
+    assert ec.included_files(tmp_path, target, ("rtl/gone.v",)) == ()

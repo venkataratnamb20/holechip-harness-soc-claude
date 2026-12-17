@@ -1,0 +1,494 @@
+"""Quick synthesis runs: Yosys cell counts, area (liberty or estimate) and the tile fit (§5.4).
+
+``npu-eda synth`` reads the target's sources into Yosys and runs
+
+```text
+read_verilog [-sv] -D<def>… -I<dir>… <sources>
+synth -flatten -top <top>
+tee -q -o <generic.json> stat -json
+# with a liberty file (--liberty, or liberty in the target):
+dfflibmap -liberty <lib>; abc -liberty <lib>; opt_clean
+tee -q -o <mapped.json> stat -json -liberty <lib>
+```
+
+The generic netlist gives the cell counts (``$scopeinfo`` left out), the
+flops, the latches and the blackboxes (cells of a module type rather than a
+Yosys gate: hard macros, which the target declares in ``macros``). The area
+is the liberty ``stat`` area (``area_method = "liberty"``), else the
+**estimate**: each generic gate counted as the smallest typical standard cell
+of the PDK that implements it (:data:`CELL_AREAS`, :func:`cell_classes`;
+blackboxes count 0; any other Yosys cell counts as a 2-input mux, on the
+pessimistic side). Quick synthesis is untimed, so the SDC is not read.
+
+Typical cell areas (µm², the cell's footprint, read 2026-12-17):
+
+* ``sky130A``: ``sky130_fd_sc_hd`` drive-1 cells, LEF ``SIZE`` (width ×
+  2.72 µm row) of ``google/skywater-pdk-libs-sky130_fd_sc_hd``
+  ``cells/<name>/sky130_fd_sc_hd__<name>_1.lef``: inv 1.38 → 3.7536, buf
+  3.7536, nand2 3.7536, nor2 3.7536, and2 2.30 → 6.256, or2 6.256, xor2
+  3.22 → 8.7584, xnor2 8.7584, mux2 4.14 → 11.2608, a21oi 1.84 → 5.0048,
+  o21ai 5.0048, a22oi 2.76 → 7.5072, o22ai 2.30 → 6.256, dfxtp 7.36 →
+  20.0192, dfrtp 9.20 → 25.024, dfbbp 11.96 → 32.5312, dlxtp 5.52 → 15.0144.
+* ``ihp-sg13g2`` and ``ihp-sg13cmos5l``: the ``area`` of
+  ``sg13g2_stdcell_typ_1p20V_25C.lib`` and ``sg13cmos5l_stdcell_typ_1p20V_25C.lib``
+  (``IHP-GmbH/IHP-Open-PDK``, identical for these cells): inv_1 5.4432,
+  buf_1 7.2576, nand2_1 7.2576, nor2_1 7.2576, and2_1 9.072, or2_1 9.072,
+  xor2_1 14.5152, xnor2_1 14.5152, mux2_1 18.144, a21oi_1 9.072, o21ai_1
+  9.072, a22oi_1 10.8486 (also for OAI22: the library has no o22ai),
+  dfrbpq_1 48.9888 (every flop: the library has no flop without reset),
+  sdfbbp_1 63.504 (its only set-and-reset flop), dlhq_1 30.8448.
+* ``gf180mcuD``: ``gf180mcu_fd_sc_mcu7t5v0`` (the library Tiny Tapeout's
+  ``tech.py`` synthesises with) LEF ``SIZE`` (width × 3.92 µm row) of
+  ``google/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0``: inv_1 2.24 →
+  8.7808, buf_1 3.36 → 13.1712, nand2_1 2.80 → 10.976, nor2_1 13.1712,
+  and2_1 4.48 → 17.5616, or2_1 17.5616, xor2_1 6.72 → 26.3424, xnor2_1 7.28
+  → 28.5376, mux2_1 7.28 → 28.5376, aoi21_1 17.5616, oai21_1 17.5616,
+  aoi22_1 5.04 → 19.7568, oai22_1 5.60 → 21.952, dffq_1 16.24 → 63.6608,
+  dffrnq_1 19.04 → 74.6368, dffrsnq_1 21.84 → 85.6128, latq_1 11.20 → 43.904.
+
+The estimate is a cell-area sum, before placement: the tile fit keeps
+``tile_area_headroom_pct`` (40 % by default, the Tiny Tapeout default
+placement density being 60 %) free for that. Pin a real liberty file in the
+project (``liberty`` in the target) to replace it.
+
+The ``synth`` results (contract §5.1): ``top``, ``cells`` (by type),
+``total_cells``, ``flops``, ``latches``, ``blackboxes`` (sorted module names),
+``area_um2``, ``area_method``, ``tile_area_um2`` (the ``pilot`` target: the
+die box of ``info.yaml``'s ``tiles`` on the target's PDK, :mod:`tttile`),
+``fill_pct`` and ``fits`` (``area_um2 ≤ tile_area_um2 × (1 − headroom / 100)``;
+null without a tile). The run is ok when Yosys succeeded, there is no latch
+and no undeclared blackbox, and the pilot's area is known and fits.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from npu_harness import edaconfig as ec
+from npu_harness import edatools as et
+from npu_harness import gates
+from npu_harness import tttile as tt
+from npu_harness import ttyaml as ty
+
+#: Seconds Yosys may run.
+TIMEOUT = 1800.0
+#: The G5 default of ``tile_area_headroom_pct`` (contract §6).
+DEFAULT_HEADROOM = 40.0
+TT_INFO = "pilot/tt/info.yaml"
+
+#: The standard-cell classes the estimate counts.
+CLASSES: tuple[str, ...] = (
+    "inv",
+    "buf",
+    "nand2",
+    "nor2",
+    "and2",
+    "or2",
+    "xor2",
+    "xnor2",
+    "mux2",
+    "aoi21",
+    "oai21",
+    "aoi22",
+    "oai22",
+    "dff",
+    "dffr",
+    "dffsr",
+    "latch",
+)
+
+
+def _areas(values: Sequence[float]) -> Mapping[str, float]:
+    """Pair :data:`CLASSES` with one PDK's areas."""
+    return dict(zip(CLASSES, values, strict=True))
+
+
+_IHP = _areas(
+    (5.4432, 7.2576, 7.2576, 7.2576, 9.072, 9.072, 14.5152, 14.5152, 18.144, 9.072, 9.072)
+    + (10.8486, 10.8486, 48.9888, 48.9888, 63.504, 30.8448)
+)
+#: Typical cell area per class and PDK, µm² (sources in the module docstring).
+CELL_AREAS: Mapping[str, Mapping[str, float]] = {
+    "sky130A": _areas(
+        (3.7536, 3.7536, 3.7536, 3.7536, 6.256, 6.256, 8.7584, 8.7584, 11.2608, 5.0048)
+        + (5.0048, 7.5072, 6.256, 20.0192, 25.024, 32.5312, 15.0144)
+    ),
+    "ihp-sg13g2": _IHP,
+    "ihp-sg13cmos5l": _IHP,
+    "gf180mcuD": _areas(
+        (8.7808, 13.1712, 10.976, 13.1712, 17.5616, 17.5616, 26.3424, 28.5376, 28.5376)
+        + (17.5616, 17.5616, 19.7568, 21.952, 63.6608, 74.6368, 85.6128, 43.904)
+    ),
+}
+
+_CLASS_RULES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
+    (re.compile(pattern), classes)
+    for pattern, classes in (
+        (r"\$_NOT_", ("inv",)),
+        (r"\$_T?BUF_", ("buf",)),
+        (r"\$_NAND_", ("nand2",)),
+        (r"\$_NOR_", ("nor2",)),
+        (r"\$_(?:AND|ANDNOT)_", ("and2",)),
+        (r"\$_(?:OR|ORNOT)_", ("or2",)),
+        (r"\$_XOR_", ("xor2",)),
+        (r"\$_XNOR_", ("xnor2",)),
+        (r"\$_N?MUX_", ("mux2",)),
+        (r"\$_MUX4_", ("mux2",) * 3),
+        (r"\$_MUX8_", ("mux2",) * 7),
+        (r"\$_MUX16_", ("mux2",) * 15),
+        (r"\$_AOI3_", ("aoi21",)),
+        (r"\$_OAI3_", ("oai21",)),
+        (r"\$_AOI4_", ("aoi22",)),
+        (r"\$_OAI4_", ("oai22",)),
+        (r"\$_DFF_[NP]_", ("dff",)),
+        (r"\$_DFF_[NP]{2}[01]_", ("dffr",)),
+        (r"\$_DFFE_[NP]{2}_", ("dff", "mux2")),
+        (r"\$_DFFE_[NP]{2}[01][NP]_", ("dffr", "mux2")),
+        (r"\$_SDFF_[NP]{2}[01]_", ("dff", "and2")),
+        (r"\$_SDFFC?E_[NP]{2}[01][NP]_", ("dff", "mux2", "and2")),
+        (r"\$_DFFSR_[NP]{3}_", ("dffsr",)),
+        (r"\$_DFFSRE_[NP]{4}_", ("dffsr", "mux2")),
+        (r"\$_ALDFF_[NP]{2}_", ("dffsr",)),
+        (r"\$_ALDFFE_[NP]{3}_", ("dffsr", "mux2")),
+        (r"\$_DLATCH_[NP]_", ("latch",)),
+        (r"\$_DLATCH_[NP]{2}[01]_", ("latch", "and2")),
+        (r"\$_DLATCHSR_[NP]{3}_", ("latch", "and2", "or2")),
+        (r"\$_SR_[NP]{2}_", ("latch",)),
+    )
+)
+_FLOP = re.compile(r"^\$_(?:DFF|DFFE|SDFF|SDFFE|SDFFCE|DFFSR|DFFSRE|ALDFF|ALDFFE)_")
+_COARSE_FLOPS = frozenset(
+    {"$dff", "$dffe", "$adff", "$adffe", "$sdff", "$sdffe", "$sdffce", "$dffsr", "$dffsre"}
+    | {"$aldff", "$aldffe"}
+)
+_LATCH = re.compile(r"^\$_(?:DLATCH|DLATCHSR|SR)_")
+_COARSE_LATCHES = frozenset({"$dlatch", "$adlatch", "$dlatchsr", "$sr"})
+_WARNING = re.compile(r"^Warning:")
+
+
+class SynthError(ValueError):
+    """A synthesis run cannot be set up (no cell areas, a missing liberty)."""
+
+
+# --------------------------------------------------------------------------
+# Cells and area
+# --------------------------------------------------------------------------
+
+
+def cell_classes(cell_type: str) -> tuple[str, ...]:
+    """Return the standard cells the estimate counts for one Yosys cell type.
+
+    Args:
+        cell_type: A Yosys cell type (``$_AND_`` …) or a module name.
+
+    Returns:
+        The classes of :data:`CLASSES`; empty for a module (blackbox), one
+        ``mux2`` for a Yosys cell the table does not know.
+    """
+    if not cell_type.startswith("$"):
+        return ()
+    return next(
+        (classes for pattern, classes in _CLASS_RULES if pattern.fullmatch(cell_type)),
+        ("mux2",),
+    )
+
+
+def generic_cells(stat: Mapping[str, Any]) -> dict[str, int]:
+    """Return the cells by type of a ``stat -json`` document.
+
+    Args:
+        stat: The parsed JSON.
+
+    Returns:
+        Cell type to count, ``$scopeinfo`` left out.
+    """
+    design = stat.get("design", {})
+    by_type = design.get("num_cells_by_type", {}) if isinstance(design, dict) else {}
+    return {kind: int(n) for kind, n in sorted(by_type.items()) if kind != "$scopeinfo"}
+
+
+def flop_count(cells: Mapping[str, int]) -> int:
+    """Count the flops among cells (one per cell of a flop type)."""
+    return sum(n for kind, n in cells.items() if _FLOP.match(kind) or kind in _COARSE_FLOPS)
+
+
+def latch_count(cells: Mapping[str, int]) -> int:
+    """Count the latches among cells."""
+    return sum(n for kind, n in cells.items() if _LATCH.match(kind) or kind in _COARSE_LATCHES)
+
+
+def blackboxes(cells: Mapping[str, int]) -> list[str]:
+    """List the module types left as cells (blackboxes), sorted."""
+    return sorted(kind for kind in cells if not kind.startswith("$"))
+
+
+def estimate_area(cells: Mapping[str, int], pdk: str) -> float | None:
+    """Estimate the cell area of a generic netlist on a PDK.
+
+    Args:
+        cells: Cell type to count.
+        pdk: A PDK :func:`tttile.normalise_pdk` knows.
+
+    Returns:
+        Square micrometres, or None when the PDK has no area table.
+    """
+    name = tt.normalise_pdk(pdk)
+    table = CELL_AREAS.get(name or "")
+    if table is None:
+        return None
+    return sum(n * sum(table[c] for c in cell_classes(kind)) for kind, n in cells.items())
+
+
+def synth_results(
+    top: str,
+    cells: Mapping[str, int],
+    area: float | None,
+    method: str,
+    tile: float | None,
+    headroom: float,
+) -> dict[str, Any]:
+    """Build the ``synth`` results of contract §5.1.
+
+    Args:
+        top: The top module.
+        cells: Generic cells by type.
+        area: Area in µm², or None when unknown.
+        method: ``liberty`` or ``estimate``.
+        tile: The tile's die area in µm², or None without a tile.
+        headroom: Share of the tile kept free, in percent.
+
+    Returns:
+        ``{top, cells, total_cells, flops, latches, blackboxes, area_um2,
+        area_method, tile_area_um2, fill_pct, fits}``.
+    """
+    known = area is not None and tile is not None
+    fill = round(area / tile * 100, 4) if known else None
+    fits = (area <= tile * (1 - headroom / 100)) if known else None
+    return {
+        "top": top,
+        "cells": dict(cells),
+        "total_cells": sum(cells.values()),
+        "flops": flop_count(cells),
+        "latches": latch_count(cells),
+        "blackboxes": blackboxes(cells),
+        "area_um2": round(area, 4) if area is not None else None,
+        "area_method": method,
+        "tile_area_um2": tile,
+        "fill_pct": fill,
+        "fits": fits,
+    }
+
+
+def _arg(text: str) -> str:
+    """Quote a Yosys argument that holds a space."""
+    return f'"{text}"' if any(char.isspace() for char in text) else text
+
+
+def yosys_script(
+    target: ec.Target,
+    sources: Sequence[str],
+    generic: str,
+    mapped: str | None,
+    liberty: str | None,
+) -> str:
+    """Write the Yosys script of a quick synthesis.
+
+    Args:
+        target: The target.
+        sources: Its sources, project-relative (Yosys runs in the root).
+        generic: Where ``stat -json`` of the generic netlist goes.
+        mapped: Where ``stat -json -liberty`` goes (liberty mode), or None.
+        liberty: The liberty file (project-relative), or None.
+
+    Returns:
+        The script.
+    """
+    read = ["read_verilog", *(["-sv"] if target.language == "systemverilog" else [])]
+    read += [f"-D{define}" for define in target.defines]
+    read += [f"-I{folder}" for folder in target.include_dirs]
+    lines = [
+        " ".join(_arg(part) for part in (*read, *sources)),
+        f"synth -flatten -top {target.top}",
+        f"tee -q -o {_arg(generic)} stat -json",
+    ]
+    if mapped and liberty:
+        lib = _arg(liberty)
+        lines += [
+            f"dfflibmap -liberty {lib}",
+            f"abc -liberty {lib}",
+            "opt_clean",
+            f"tee -q -o {_arg(mapped)} stat -json -liberty {lib}",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------
+# Edge
+# --------------------------------------------------------------------------
+
+
+def gate_headroom(root: Path, plugin_root: Path) -> float:
+    """Return G5's ``tile_area_headroom_pct`` (project over plugin, raised only).
+
+    Args:
+        root: Project root.
+        plugin_root: Plugin root (``config/gates.toml``).
+
+    Returns:
+        The param, or :data:`DEFAULT_HEADROOM` when G5 does not define it or
+        the gate configuration cannot be read.
+    """
+    try:
+        defs = gates.read_gates(root, plugin_root)
+    except (gates.GateError, OSError):
+        return DEFAULT_HEADROOM
+    g5 = gates.gate_by_id(defs, "G5")
+    value = g5.params.get("tile_area_headroom_pct") if g5 else None
+    return float(value) if value is not None else DEFAULT_HEADROOM
+
+
+def _tile(root: Path, target: ec.Target) -> tuple[float | None, list[str], tuple[str, ...]]:
+    """The pilot tile's die area, problems, and the inputs read."""
+    if target.name != ec.PILOT:
+        return None, [], ()
+    path = root / TT_INFO
+    if not path.is_file():
+        return None, [f"{TT_INFO} is missing; the tile area is unknown"], ()
+    try:
+        info = ty.load(path.read_text(encoding="utf-8"))
+    except (ty.YamlError, UnicodeDecodeError) as exc:
+        return None, [f"{TT_INFO}: {exc}"], (TT_INFO,)
+    project = info.get("project") if isinstance(info, dict) else None
+    tiles = project.get("tiles") if isinstance(project, dict) else None
+    area = tt.tile_area_um2(target.pdk, str(tiles))
+    if area is None:
+        return None, [f"tiles '{tiles}' is not a {target.pdk} tile"], (TT_INFO,)
+    return area, [], (TT_INFO,)
+
+
+def _liberty(root: Path, target: ec.Target, liberty: str | None) -> str | None:
+    """The liberty file to map with (option over target), checked."""
+    chosen = liberty if liberty is not None else (target.liberty or None)
+    if chosen is None:
+        if tt.normalise_pdk(target.pdk) not in CELL_AREAS:
+            known = ", ".join(CELL_AREAS)
+            raise SynthError(
+                f"no cell areas for PDK '{target.pdk}': give --liberty or set pdk to one of "
+                f"{known} in {ec.CONFIG_PATH}"
+            )
+        return None
+    if ec.path_problem(chosen) or not (root / chosen).is_file():
+        raise SynthError(f"liberty {chosen} is missing (a project-relative file)")
+    return chosen
+
+
+def _read_json(path: Path) -> tuple[dict[str, Any] | None, str | None]:
+    """Read a stat JSON file: ``(document, None)`` or ``(None, problem)``."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, f"yosys stat output is not valid JSON: {exc}"
+    return (data, None) if isinstance(data, dict) else (None, "yosys stat output is not an object")
+
+
+def _yosys(
+    root: Path, exe: str, script: str, scratch: Path, env: Mapping[str, str], timeout: float
+) -> tuple[bool, list[str]]:
+    """Run a Yosys script; return whether it succeeded and the messages."""
+    (scratch / "synth.ys").write_text(script, encoding="utf-8")
+    done = et.run([exe, "-q", "-s", str(scratch / "synth.ys")], root, env, timeout)
+    if done is None:
+        return False, ["yosys could not start"]
+    if done.timed_out:
+        return False, [f"yosys timed out after {timeout:g} s"]
+    warnings = [line for line in done.output.splitlines() if _WARNING.match(line)][:20]
+    if done.code != 0:
+        return False, [*warnings, f"yosys exited {done.code}: {et.excerpt(done.output, 12)}"]
+    return True, warnings
+
+
+def run_synth(
+    root: Path,
+    target: ec.Target,
+    box: et.Toolbox,
+    headroom: float = DEFAULT_HEADROOM,
+    liberty: str | None = None,
+    timeout: float = TIMEOUT,
+) -> et.Outcome:
+    """Run quick synthesis on a target.
+
+    Args:
+        root: Project root.
+        target: The target.
+        box: The toolbox.
+        headroom: ``tile_area_headroom_pct``.
+        liberty: A liberty file to map with, overriding the target's.
+        timeout: Seconds Yosys may run.
+
+    Returns:
+        The outcome of a ``synth`` run.
+
+    Raises:
+        MissingTool: When Yosys is missing.
+        SynthError: Without a liberty file for a PDK without cell areas, or
+            with a liberty file that does not exist.
+        ConfigError: When a source pattern matches nothing.
+    """
+    exe = box.require("yosys")
+    lib = _liberty(root, target, liberty)
+    sources = ec.expand_sources(root, target)
+    includes = ec.included_files(root, target, sources)
+    tile, messages, tile_inputs = _tile(root, target)
+    with tempfile.TemporaryDirectory(prefix="npu-eda-synth-") as folder:
+        scratch = Path(folder)
+        generic, mapped = scratch / "generic.json", scratch / "mapped.json"
+        script = yosys_script(target, sources, str(generic), str(mapped) if lib else None, lib)
+        ran, notes = _yosys(root, exe, script, scratch, box.env, timeout)
+        messages += notes
+        stat, problem = _read_json(generic) if ran else (None, None)
+        mapped_stat, mapped_problem = _read_json(mapped) if ran and lib else (None, None)
+    messages += [p for p in (problem, mapped_problem) if p]
+    cells = generic_cells(stat or {})
+    if lib:
+        area = (mapped_stat or {}).get("design", {}).get("area") if mapped_stat else None
+    else:
+        area = estimate_area(cells, target.pdk) if stat else None
+    results = synth_results(
+        target.top, cells, area, "liberty" if lib else "estimate", tile, headroom
+    )
+    undeclared = [name for name in results["blackboxes"] if name not in target.macros]
+    messages += [f"{results['latches']} latch(es) inferred"] if results["latches"] else []
+    messages += [f"undeclared blackbox {name}" for name in undeclared]
+    if results["fits"] is False:
+        messages.append(
+            f"the design does not fit: {results['area_um2']} µm² is {results['fill_pct']} % of "
+            f"the {tile} µm² tile; at most {100 - headroom:g} % may be used"
+        )
+    pilot_ok = target.name != ec.PILOT or results["fits"] is True
+    ok = bool(stat) and area is not None and not results["latches"] and not undeclared
+    ok = ok and pilot_ok and not mapped_problem
+    messages.append(
+        f"synth: {results['total_cells']} cells, {results['flops']} flops, area "
+        f"{results['area_um2']} µm² ({results['area_method']}), fill {results['fill_pct']} % "
+        f"(target {target.name})"
+    )
+    params = {
+        "target": target.name,
+        "tool": "yosys",
+        "tool_version": box.version("yosys"),
+        "top": target.top,
+        "language": target.language,
+        "defines": list(target.defines),
+        "include_dirs": list(target.include_dirs),
+        "pdk": target.pdk,
+        "liberty": lib,
+        "macros": list(target.macros),
+        "tile_area_headroom_pct": headroom,
+    }
+    inputs = (ec.CONFIG_PATH, *sources, *includes, *((lib,) if lib else ()), *tile_inputs)
+    return et.Outcome("synth", ok, params, tuple(dict.fromkeys(inputs)), results, tuple(messages))

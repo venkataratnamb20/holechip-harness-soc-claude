@@ -15,12 +15,15 @@ sdc = "constraints/sdc/pilot.sdc"
 sim_dirs = ["pilot/tt/test"]       # cocotb make folders
 liberty = ""                       # optional: a pinned liberty file for synth --liberty
 pdk = "sky130A"                    # optional: sky130A, ihp-sg13g2, ihp-sg13cmos5l, gf180mcuD
+macros = []                        # optional: declared hard macros (blackbox modules)
 ```
 
 ``pdk`` names the process of the target with the Tiny Tapeout GDS action's
 names; ``npu-eda tt init`` sets it on the ``pilot`` target. ``synth`` uses it
 for the area estimate and the tile size, ``tt check`` for the valid tiles and
-``tt workflows`` for the action's ``pdk`` input. Every path is project-relative
+``tt workflows`` for the action's ``pdk`` input. ``macros`` declares the hard
+macros (SRAM, analog) the RTL instantiates as blackboxes: quick synthesis
+lists every blackbox and fails only on undeclared ones. Every path is project-relative
 (no absolute path, no ``..``, forward slashes), so a pinned liberty file is
 copied into the project.
 
@@ -46,6 +49,7 @@ PILOT = "pilot"
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
 _DEFINE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:=.*)?$")
+_INCLUDE = re.compile(r'`include\s+"([^"]+)"')
 _TARGET_KEYS: tuple[str, ...] = (
     "name",
     "top",
@@ -57,6 +61,7 @@ _TARGET_KEYS: tuple[str, ...] = (
     "sim_dirs",
     "liberty",
     "pdk",
+    "macros",
 )
 _LISTS = ("include_dirs", "sim_dirs")
 _PATHS = ("sdc", "liberty")
@@ -94,6 +99,7 @@ class Target:
         sim_dirs: cocotb make folders.
         liberty: A pinned liberty file, or an empty string.
         pdk: The process, Tiny Tapeout action name (``sky130A`` …) or empty.
+        macros: Declared hard macros (module names synthesis may leave as blackboxes).
     """
 
     name: str
@@ -106,6 +112,7 @@ class Target:
     sim_dirs: tuple[str, ...] = ()
     liberty: str = ""
     pdk: str = ""
+    macros: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -181,8 +188,11 @@ def _name_problems(where: str, table: Mapping[str, Any]) -> list[str]:
 
 
 def _scalar_problems(where: str, table: Mapping[str, Any]) -> list[str]:
-    """Problems of ``defines``, ``language``, ``sdc``, ``liberty`` and ``pdk``."""
+    """Problems of ``macros``, ``defines``, ``language``, ``sdc``, ``liberty`` and ``pdk``."""
     found = []
+    macros = table.get("macros", [])
+    if not _strings(macros) or not all(_IDENT.match(name) for name in macros):
+        found.append(f"{where}.macros must be a list of Verilog module names")
     defines = table.get("defines", [])
     if not _strings(defines):
         found.append(f"{where}.defines must be a list of strings")
@@ -230,6 +240,7 @@ def _target(table: Mapping[str, Any]) -> Target:
         sim_dirs=tuple(table.get("sim_dirs", ())),
         liberty=table.get("liberty", ""),
         pdk=table.get("pdk", ""),
+        macros=tuple(table.get("macros", ())),
     )
 
 
@@ -368,6 +379,46 @@ def expand_sources(root: Path, target: Target) -> tuple[str, ...]:
     if problems:
         raise ConfigError(problems)
     return tuple(dict.fromkeys(found))
+
+
+def _read_text(path: Path) -> str:
+    """Read a source file leniently; an unreadable file has no includes."""
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def included_files(root: Path, target: Target, sources: Sequence[str]) -> tuple[str, ...]:
+    """Find the files the sources pull in with `` `include "name" ``, recursively.
+
+    A name is looked up next to the including file, then in each include
+    folder, then at the project root; the first existing file wins.
+
+    Args:
+        root: Project root.
+        target: The target (its include folders).
+        sources: Its expanded sources.
+
+    Returns:
+        The included files, project-relative, in discovery order, without the
+        sources themselves; names found nowhere are left out (the tool
+        reports them).
+    """
+    seen = set(sources)
+    found: list[str] = []
+    queue = list(sources)
+    while queue:
+        rel = queue.pop(0)
+        folders = (PurePosixPath(rel).parent.as_posix(), *target.include_dirs, "")
+        for name in _INCLUDE.findall(_read_text(root / rel)):
+            candidates = (PurePosixPath(folder, name).as_posix() for folder in folders)
+            hit = next((c for c in candidates if (root / c).is_file()), None)
+            if hit is not None and hit not in seen:
+                seen.add(hit)
+                found.append(hit)
+                queue.append(hit)
+    return tuple(found)
 
 
 # --------------------------------------------------------------------------

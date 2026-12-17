@@ -22,6 +22,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 #: Engine name of every EDA run record (contract §5.1).
 ENGINE = "npu-eda"
@@ -71,6 +72,61 @@ class Completed:
     def output(self) -> str:
         """Standard output followed by standard error."""
         return self.stdout + self.stderr
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What one EDA run produced, before it is recorded.
+
+    Attributes:
+        kind: The run kind (``lint``, ``sim``, ``synth``, ``dftcheck``, ``ttcheck``).
+        ok: Whether the run passed.
+        params: Result-changing options (``target``, ``tool``, ``tool_version`` …).
+        inputs: Project-relative files the run read, in order.
+        results: The kind's results (contract §5.1).
+        messages: Human-readable lines for standard error.
+    """
+
+    kind: str
+    ok: bool
+    params: Mapping[str, Any]
+    inputs: tuple[str, ...]
+    results: Mapping[str, Any]
+    messages: tuple[str, ...] = ()
+
+
+def project_file(path: str, root: str | Path) -> str:
+    """Return a tool-reported path relative to the project when it lies inside.
+
+    Args:
+        path: The path the tool printed (relative to the project or absolute).
+        root: Project root.
+
+    Returns:
+        The project-relative POSIX path, or the path unchanged.
+    """
+    if not os.path.isabs(path):
+        return path
+    base = os.path.normpath(str(root))
+    normal = os.path.normpath(path)
+    if normal.startswith(base + os.sep):
+        return Path(os.path.relpath(normal, base)).as_posix()
+    return path
+
+
+def excerpt(text: str, lines: int = 8, tail: bool = False) -> str:
+    """Return the first non-blank lines of a tool's output.
+
+    Args:
+        text: The output.
+        lines: How many lines to keep.
+        tail: Keep the last lines instead (make's error is at the end).
+
+    Returns:
+        The lines joined with newlines.
+    """
+    kept = [line.rstrip() for line in text.splitlines() if line.strip()]
+    return "\n".join(kept[-lines:] if tail else kept[:lines])
 
 
 #: Runs ``argv`` in ``cwd`` with ``env`` and a timeout; None when it cannot start.

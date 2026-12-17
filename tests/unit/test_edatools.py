@@ -110,3 +110,15 @@ def test_doctor_problems_name_each_missing_requirement():
         "yosys is missing",
         "cocotb-config is missing",
     )
+
+
+def test_excerpt_keeps_the_first_non_blank_lines():
+    assert et.excerpt("\n a \n\nb\nc\n", lines=2) == " a\nb"
+    assert et.excerpt("") == ""
+    assert et.excerpt("a\nb\nc\n", lines=2, tail=True) == "b\nc"
+
+
+def test_project_file_relative_inside_unchanged_outside():
+    assert et.project_file("rtl/a.v", "/p") == "rtl/a.v"
+    assert et.project_file("/p/rtl/a.v", "/p") == "rtl/a.v"
+    assert et.project_file("/q/a.v", "/p") == "/q/a.v"
