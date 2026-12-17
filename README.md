@@ -8,10 +8,11 @@ This is a plugin (`npu`) for Claude Code, the Claude app, Codex, Cursor and Anti
 
 ## Status
 
-**Main stages 1 and 2 are built.** Phase 1, product research (S0–S3, gates G0–G2), covers harness setup, ideation, market sizing, workloads, cost and business case, competitor analysis, requirements and the target spec sheet. Phase 2, architecture and plan (S4–S5, gates G3–G4), surveys the state of the art, selects an architecture against the frozen specification, proves it with a performance model and a bit-exact golden model, and plans the micro-architecture. Main stages 3–7 are planned in [PLAN.md](docs/PLAN.md) and not built yet.
+**Main stages 1 to 3 are built.** Phase 1, product research (S0–S3, gates G0–G2), covers harness setup, ideation, market sizing, workloads, cost and business case, competitor analysis, requirements and the target spec sheet. Phase 2, architecture and plan (S4–S5, gates G3–G4), surveys the state of the art, selects an architecture against the frozen specification, proves it with a performance model and a bit-exact golden model, and plans the micro-architecture. Phase 3, design (S6–S8, gate G5), writes the RTL from the frozen micro-architecture on open-source EDA tools, builds an open-shuttle pilot as a Tiny Tapeout tile, tests the RTL bit-exactly against the golden model, makes it scan-ready and freezes it; S7 verification starts here and closes at G6. Main stages 4–7 are planned in [PLAN.md](docs/PLAN.md) and not built yet.
 
 - Phase 1 interfaces: [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md)
 - Phase 2 interfaces: [docs/dev/phase2-contract.md](docs/dev/phase2-contract.md)
+- Phase 3 interfaces: [docs/dev/phase3-contract.md](docs/dev/phase3-contract.md)
 - Evaluation reports: [Phase 1](evals/reports/phase1/report.md), [Phase 2](evals/reports/phase2/report.md)
 - Five example projects and their quality scores: [examples/](examples/README.md), [examples-quality.md](evals/reports/phase1/examples-quality.md)
 
@@ -28,7 +29,7 @@ From a shell: `claude plugin marketplace add venkataratnamb20/holechip-harness-s
 
 **Claude app and claude.ai (chat and Cowork)**: Customize > Plugins > Personal plugins > + > Add marketplace > Add from a repository, enter `venkataratnamb20/holechip-harness-soc-claude`, then install `npu`. Chat loads the skills and command skills; agents and hooks load in Cowork and Claude Code only.
 
-**The CLIs anywhere** (`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf`, `npu-lint`): Claude Code puts the plugin's `scripts/cli/` on PATH through a SessionStart hook. Any other tool or shell can install them with
+**The CLIs anywhere** (`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf`, `npu-lint`, `npu-eda`): Claude Code puts the plugin's `scripts/cli/` on PATH through a SessionStart hook. Any other tool or shell can install them with
 
 ```bash
 pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude
@@ -58,11 +59,11 @@ cd holechip-harness-soc-claude
 | Claude app, claude.ai | `.claude-plugin/` | yes | `/npu:*` | Cowork only | Cowork only | Cowork on your computer | `CLAUDE.md` in the project |
 | Codex | `.codex-plugin/`, `.agents/plugins/` | yes | `/skills` or a `$` mention | — | `hooks/codex-hooks.json` | `.codex-plugin/mcp.json` (CLIs on PATH) | `AGENTS.md` in the project |
 | Cursor | `.cursor-plugin/` or the installer | yes (`npu-<skill>`) | `/npu-<skill>` | plugin only | `hooks/cursor-hooks.json` (lint reports as context; Cursor cannot block after a write) | `.cursor-plugin/mcp.json` (CLIs on PATH) | `rules/npu-harness.mdc`, `AGENTS.md` |
-| Antigravity | `.antigravity-plugin/` or the installer | yes | ask for the skill | — | experimental | add `npu-source mcp` and `npu-perf mcp` by hand | `AGENTS.md` in the project |
+| Antigravity | `.antigravity-plugin/` or the installer | yes | ask for the skill | — | experimental | add `npu-source mcp`, `npu-perf mcp` and `npu-eda mcp` by hand | `AGENTS.md` in the project |
 
 Outside Claude Code the command skills keep `disable-model-invocation: true`, so the agent runs them only when you invoke them: `/npu-init` in Cursor, `/skills` or `$` in Codex, or by name where the tool has no skill menu. `/npu:init` writes an `AGENTS.md` next to `CLAUDE.md` so Codex, Cursor and Antigravity read the project rules. The freeze guard answers each tool in its own hook format; Codex cannot ask the user yet, so a command that needs approval is denied there with instructions to ask. The gate checks (`npu-gate check`, `npu-gate ci`) catch a frozen file changed by any tool.
 
-The hooks and CLIs need Python 3.11 or later; they use the standard library only. The plugin has no top-level `bin/` folder on purpose: claude.ai and Cowork refuse a plugin that has one.
+The hooks and CLIs need Python 3.11 or later; they use the standard library only. Main stage 3 also needs the open-source EDA tools on PATH, in `$NPU_EDA_HOME/bin` or under `[tools] home` of the project's `eda/config.toml`: Yosys, cocotb and Icarus Verilog or Verilator are required, SymbiYosys and EQY recommended, Verible and nextpnr optional. The [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) provides all but Verible, and `npu-eda doctor` reports what is found. The plugin has no top-level `bin/` folder on purpose: claude.ai and Cowork refuse a plugin that has one.
 
 ## Quick start
 
@@ -77,9 +78,13 @@ The hooks and CLIs need Python 3.11 or later; they use the standard library only
 /npu:gate G3                                                     # architecture review
 /npu:uarch                                                       # S5: micro-architecture, registers, clocks and CDC, power intent, block budgets, DV/DFT/PD plans
 /npu:gate G4                                                     # micro-architecture review
+/npu:rtl                                                         # S6: Tiny Tapeout tile, register RTL, RTL, IP, CDC review, SDC, lint, S6 tests, quick synthesis
+/npu:verify                                                      # S7 (starts here, closes at G6): cocotb tests, bit-exact golden compare, formal with --formal
+/npu:dft                                                         # S8: scan-ready RTL, test access, the DFT plan implemented or deferred
+/npu:gate G5                                                     # RTL freeze
 ```
 
-`/npu:stage 1` and `/npu:stage 2` run the same sequences and stop at each gate. `/npu:arch-research` runs or refreshes the state-of-the-art survey on its own. `/npu:status`, `/npu:next`, `/npu:trace`, `/npu:risk`, `/npu:research`, `/npu:sources`, `/npu:review` and `/npu:doctor` are utilities. For a retrospective or non-commercial project, `/npu:init` also takes `--as-of YYYY-MM-DD`, `--pilot fpga|none|commercial-shuttle` and `--business-model open-source|academic|internal`.
+`/npu:stage 1`, `/npu:stage 2` and `/npu:stage 3` run the same sequences and stop at each gate. `/npu:arch-research` runs or refreshes the state-of-the-art survey on its own. `/npu:status`, `/npu:next`, `/npu:trace`, `/npu:risk`, `/npu:research`, `/npu:sources`, `/npu:review` and `/npu:doctor` are utilities. For a retrospective or non-commercial project, `/npu:init` also takes `--as-of YYYY-MM-DD`, `--pilot fpga|none|commercial-shuttle` and `--business-model open-source|academic|internal`.
 
 ## What Phase 1 contains
 
@@ -91,7 +96,7 @@ The hooks and CLIs need Python 3.11 or later; they use the standard library only
 | Hooks | 6 | `hooks/hooks.json`: state context, freeze guard for Write/Edit and Bash, table validation, stage exit check, state-change notice |
 | CLIs | 5 | `scripts/cli/npu-state`, `npu-gate`, `npu-guard`, `npu-trace`, `npu-source` (library in `lib/npu_harness/`; also `pip install`-able) |
 | MCP server | 1 | `sources` (`npu-source mcp`): fetch, add, read, find, list and check the source pack |
-| Gate definitions | G0–G2 | `config/gates.toml` (G3–G4 come with Phase 2; G5–G12 are stubs and are refused) |
+| Gate definitions | G0–G2 | `config/gates.toml` (G3–G4 come with Phase 2 and G5 with Phase 3; G6–G12 are stubs and are refused) |
 
 ## What Phase 2 adds
 
@@ -114,10 +119,46 @@ How S4 picks an architecture:
 3. **Candidates and selection.** At least three candidates built from the surveyed references and techniques are mapped to design points, modelled with `npu-perf sweep` (roofline, area, power) and scored in a weighted matrix whose criteria cite requirement IDs. The winner is recorded in an ADR.
 4. **Proof.** At the selected design point, every KPI must pass with the G3 margin (10 % by default) at prefill and decode (`npu-perf kpi`), and golden model v1, a bit-exact integer package copied from the template, must pass its tests and stay inside its error bounds (`npu-perf golden`). Every number the documents take from the model cites a content-addressed run (`RUN-…`), and a run whose inputs changed is stale and fails G3.
 
+## What Phase 3 adds
+
+Main stage 3 writes the RTL from the frozen micro-architecture and freezes it at G5, on open-source EDA tools only. A project whose pilot is an open shuttle builds the pilot as a Tiny Tapeout tile from the official template of its PDK, and G5 judges that tile; any other project is judged on its production target.
+
+| Part | Count | Where |
+| --- | --- | --- |
+| Command skills | 3 | `/npu:rtl` (S6), `/npu:verify` (S7, which starts beside the RTL and closes at G6), `/npu:dft` (S8) |
+| Capability skills | 14 | RTL: `sv-rtl-coding-standards`, `rtl-lint`, `waiver-management`, `ip-integration`, `cdc-implementation`, `sdc-constraints`, `synthesis-check`, `tiny-tapeout-tile`. Verification: `cocotb-testbench`, `bit-exact-compare`, `formal-sva`, `regression-triage`, `fpga-prototyping`. DFT: `dft-implementation` |
+| Subagents | 2 new, 7 extended | `formal-engineer` and `security-architect`; `rtl-designer` leads S6, `dv-engineer` S7 and `dft-engineer` S8, with `compiler-engineer` (register RTL), `physical-design-engineer` (quick synthesis and tile fit), `chief-architect` (accountable for S6, approves design waivers) and `gate-reviewer` (G5 checklist) |
+| Hooks | 3 new checks | The `npu-lint --hook` entry of Phase 2 gains hooks 13–15 (table below); no new hook entry |
+| CLIs | 1 new | `npu-eda` (doctor, lint, sim, synth, dftcheck, tt init/check/workflows/pinout, import, runs, show, check, mcp); `regmap.py --emit-sv` writes the register RTL; `npu-state end [STAGE]` ends one of the design stages running together |
+| MCP server | 1 new | `eda` (`npu-eda mcp`): tool check, lint, simulation, quick synthesis, DFT rules, the tile check and the run store as tools |
+| Templates | 3 vendored | The Tiny Tapeout Verilog templates for sky130, IHP SG13G2 and GF180MCU in `skills/tiny-tapeout-tile/templates/`, each with its Apache-2.0 licence and a `NOTICE` naming the source commit |
+| Gate definition | G5 | 19 checks at the RTL freeze (modules traced to blocks with sign-offs, IP licences, lint with every finding fixed or waived, valid waivers, the CDC review against the S5 crossings, SDC for every clock and port, generated registers, the Tiny Tapeout tile, quick synthesis that fits the tile with 40 % headroom, tests passing and bit-exact against the golden vectors, DFT rules and the DFT plan, fresh EDA runs) |
+| Scorer and CI | 2 | `evals/score_phase3.py` scores a project out of 100; `.github/workflows/tt-examples.yaml` runs the cocotb tests of every example tile and, on demand, the Tiny Tapeout GDS action |
+
+The hooks `npu-lint --hook` runs after a write:
+
+| # | Files | Check |
+| --- | --- | --- |
+| 7 | `*.sv`, `*.svh`, `*.v` outside `rtl/` and `pilot/tt/src/` | `verilator --lint-only -Wall` and Verible on the file, when installed |
+| 8 | `model/**/*.py` | ruff, then the matching golden-model tests |
+| 10 | `*.upf`, `*.rdl`, `perf/**/*.toml` outside `perf/runs/` | UPF against the Power-domain table, SystemRDL structure, performance inputs |
+| 13 | `rtl/**/*.{v,sv,svh}`, `pilot/tt/src/**/*.{v,sv}` | Verilator lint of the whole target that holds the file, as `npu-eda lint`, with the waivers applied; an Icarus parse when Verilator is missing |
+| 14 | `constraints/sdc/*.sdc` | The file parses; `create_clock` names and periods match the Clock table; every timing exception carries a reason or a waiver |
+| 15 | `pilot/tt/info.yaml`, `pilot/tt/docs/info.md` | The Tiny Tapeout precheck rules that need no other file |
+
+How S6 to S8 reach G5:
+
+1. **Tools, tile and targets.** `npu-eda doctor` reports the tools. For an open-shuttle pilot, `npu-eda tt init --pdk sky130|ihp|gf180 --name <name>` copies the vendored template into `pilot/tt/` and adds the `pilot` target to `eda/config.toml`; a copy of `pilot/tt/` at the root of a repository is a valid Tiny Tapeout project.
+2. **RTL.** `regmap.py --emit-sv` generates the register blocks from the register map, and `rtl-designer` writes each block from the frozen micro-architecture. Every lint finding is fixed or waived in `docs/design/waivers.md`, where a waiver names its tool, rule, location, an approver other than its owner and an expiry. The crossings of the S5 CDC table are reviewed against the RTL, and the SDC creates every clock, gives every port an I/O delay and every timing exception a reason.
+3. **Tests.** `dv-engineer` writes cocotb tests beside the RTL that compare it bit-exactly with the golden vectors of S4 (`npu-eda sim`); `formal-engineer` adds SymbiYosys proofs where the verification plan asks for formal. S6, S7 and S8 may be active together.
+4. **Synthesis and DFT.** `npu-eda synth` checks that the design has no latch and fits the tile with the G5 headroom; `npu-eda dftcheck` checks the scan rules (latches, loops, clocks, gated clocks, asynchronous resets); the S5 DFT plan is implemented or deferred with a reason.
+
+Every tool run is a content-addressed record in `eda/runs/` (`RUN-…`), like the performance runs: a run whose inputs changed is stale and is not evidence at G5. The real layout test is the Tiny Tapeout GDS action in CI; `npu-eda tt workflows --write` writes the project's workflows and `npu-eda import` records the action's result.
+
 The design principles are:
 
 - **Gate-driven.** No stage starts until its entry gate passes. Gate records, project state and gate settings change only through the CLIs, and recording a gate decision asks the user.
-- **Frozen means frozen.** G1 to G4 freeze their documents (G3 also freezes `perf/` and the golden model in `model/`). Edits need an approved ECO; frozen files are hashed so changes made outside the tools are caught.
+- **Frozen means frozen.** G1 to G4 freeze their documents (G3 also freezes `perf/` and the golden model in `model/`), and G5 freezes the RTL, the tile sources, the SDC, `eda/config.toml` and the design documents except `waivers.md`. Edits need an approved ECO; frozen files are hashed so changes made outside the tools are caught.
 - **Traceable.** Every requirement has an ID that links market need → product requirement → system requirement → spec-sheet row.
 - **Evidence first.** Every number carries a source `[S#]` or assumption `[A#]` tag, and datasheets are downloaded into the project's source pack and cited by page.
 - **Open-source first, commercial later.** Every stage runs on open tools and an open PDK.
@@ -128,7 +169,7 @@ The design principles are:
 | --- | --- | --- |
 | 1. Product research (built) | S0 setup (G0), S1 concept, S2 competitors (G1), S3 requirements (G2) | Claude Code, this plugin's CLIs, MLPerf workloads, requirements in markdown tables |
 | 2. Architecture and plan (built) | S4 architecture (G3), S5 micro-architecture (G4) | The plugin's analytical model (`npu-perf`) and golden-model template; external results from Timeloop/Accelergy, ZigZag, SCALE-Sim v3, LLMCompass or ONNXim recorded with `npu-perf import`; PeakRDL for the SystemRDL the register-map script writes |
-| 3. Design | S6 RTL (G5), S8 DFT; S7 verification starts | Verilator lint, Verible, svlint, pyslang, Yosys, Fault, cocotb |
+| 3. Design (built) | S6 RTL (G5), S8 DFT; S7 verification starts | The plugin's `npu-eda` on Icarus Verilog, Verilator, Yosys, SymbiYosys and cocotb (Verible when present); the Tiny Tapeout templates for sky130, IHP SG13G2 and GF180MCU; LibreLane through the Tiny Tapeout GDS action in CI |
 | 4. Layout, PnR etc. | S9 synthesis and LEC (G7), S10 PnR, S11 signoff | Yosys and ABC, EQY, LibreLane 3 or OpenROAD-flow-scripts, OpenSTA, OpenROAD PSM, KLayout, Magic, Netgen |
 | 5. Test and verification | S7 closes (G6) | cocotb, pyuvm and cocotb-coverage on Verilator or Icarus, SymbiYosys, EQY, nextpnr on Lattice ECP5 or iCE40 |
 | 6. Release with GDS | G8 tapeout readiness (approve), S12 tapeout | KLayout checks and export, shuttle precheck, SHA-256 checksum, Tiny Tapeout or Europractice IHP |
@@ -196,8 +237,10 @@ holechip-harness-soc-claude/
 ├── .antigravity-plugin/   # Antigravity manifest and hooks (experimental)
 ├── AGENTS.md              # instructions for agents working on this repository
 ├── install.sh install.ps1 # installers for every tool (scripts/install.py)
-├── agents/                # 16 subagents (8 Phase 1, 8 Phase 2)
-├── skills/                # 17 command skills + 46 capability skills (one source for every tool)
+├── .github/workflows/     # ci.yaml (tests, plugin validation), tt-examples.yaml (the example Tiny Tapeout tiles)
+├── agents/                # 18 subagents (8 Phase 1, 8 Phase 2, 2 Phase 3)
+├── skills/                # 20 command skills + 60 capability skills (one source for every tool)
+│   └── tiny-tapeout-tile/templates/  # vendored Tiny Tapeout templates: sky130, ihp, gf180
 ├── rules/npu-harness.mdc  # always-on rule for Cursor and Antigravity
 ├── hooks/                 # hooks.json (Claude Code), codex-hooks.json, cursor-hooks.json
 ├── lib/npu_harness/       # shared library (stdlib only); setup.py + pyproject.toml make it pip-installable
@@ -212,22 +255,24 @@ holechip-harness-soc-claude/
 │   ├── pdf_extraction.py  # that comparison
 │   ├── score_phase1.py
 │   ├── aggregate_phase1.py
+│   ├── score_phase2.py
+│   ├── score_phase3.py
 │   └── score_quality.py   # example quality scorer
 ├── examples/              # five example projects; see examples/README.md
-├── .mcp.json             # the sources and perfmodel MCP servers for Claude Code (Codex and Cursor: .codex-plugin/, .cursor-plugin/)
-├── scripts/cli/           # npu-state, npu-gate, npu-guard, npu-trace, npu-source, npu-perf, npu-lint (put on PATH by a SessionStart hook)
+├── .mcp.json             # the sources, perfmodel and eda MCP servers for Claude Code (Codex and Cursor: .codex-plugin/, .cursor-plugin/)
+├── scripts/cli/           # npu-state, npu-gate, npu-guard, npu-trace, npu-source, npu-perf, npu-lint, npu-eda (put on PATH by a SessionStart hook)
 ├── scripts/plugin_health.py  # plugin self-check, incl. every tool's manifest and version
 ├── scripts/install.py     # multi-tool installer
 ├── tests/                 # see tests/README.md
 │   ├── unit/              # library modules
 │   ├── guard/             # freeze guard and Bash guard, incl. the bypass table
-│   ├── cli/               # the seven CLIs and both MCP servers in process
+│   ├── cli/               # the eight CLIs and the three MCP servers in process
 │   ├── integration/       # CLI launchers, hook JSON, MCP sessions, full Phase 1 flow
 │   ├── plugin/            # plugin self-check, packaging, installer
 │   ├── skills/            # skill scripts and skill files
 │   ├── evals/             # scorer and aggregator
 │   └── fixtures/          # a valid and a defective Phase 1 project
-└── docs/                  # PLAN.md, Phase 1 and Phase 2 contracts, research, images
+└── docs/                  # PLAN.md, Phase 1, Phase 2 and Phase 3 contracts, research, images
 ```
 
 ## Project decisions
@@ -250,6 +295,7 @@ These used to be open decisions; they are now settled. `/npu:init` asks each one
 - [docs/PLAN.md](docs/PLAN.md): the full harness plan for all seven stages
 - [docs/dev/phase1-contract.md](docs/dev/phase1-contract.md): Phase 1 paths, IDs, tables, CLIs and gates
 - [docs/dev/phase2-contract.md](docs/dev/phase2-contract.md): Phase 2 paths, IDs, tables, run records, perf inputs, CLIs, MCP server, hooks and gates
+- [docs/dev/phase3-contract.md](docs/dev/phase3-contract.md): Phase 3 paths, IDs, tables, EDA runs and `eda/config.toml`, the Tiny Tapeout tile, CLIs, MCP server, hooks, the G5 gate, CI and evals
 - [AGENTS.md](AGENTS.md): working on this repository with any agent
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [docs/research/README.md](docs/research/README.md): the evidence behind the plan
