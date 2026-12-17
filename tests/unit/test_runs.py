@@ -229,6 +229,76 @@ def test_record_paths_without_a_run_folder(tmp_path: Path):
     assert runs.record_paths(tmp_path) == ()
 
 
+# --------------------------------------------------------------------------
+# Run stores: perf/runs (performance kinds) and eda/runs (EDA kinds)
+# --------------------------------------------------------------------------
+
+
+def test_each_kind_has_a_home_store():
+    assert runs.RUN_DIRS == (runs.RUN_DIR, runs.EDA_RUN_DIR) == ("perf/runs", "eda/runs")
+    assert runs.KINDS == runs.PERF_KINDS + runs.EDA_KINDS
+    assert runs.EDA_KINDS == ("lint", "sim", "synth", "dftcheck", "ttcheck")
+    assert {k: runs.store_of(k) for k in ("sweep", "import", "lint", "ttcheck")} == {
+        "sweep": "perf/runs",
+        "import": "perf/runs",
+        "lint": "eda/runs",
+        "ttcheck": "eda/runs",
+    }
+    with pytest.raises(runs.RunError, match="kind 'bogus' must be one of"):
+        runs.store_of("bogus")
+
+
+@given(kind=st.sampled_from(runs.EDA_KINDS), inputs=_inputs, params=_params)
+def test_an_eda_record_round_trips_through_its_store(kind, inputs, params):
+    record = _record(kind=kind, engine="npu-eda", inputs=inputs, params=params)
+    rel = runs.run_path(record.id, runs.EDA_RUN_DIR)
+    assert rel == f"eda/runs/{record.id}.json"
+    files = {rel: json.dumps(runs.record_to_dict(record))}
+    assert runs.parse_records(files, runs.EDA_RUN_DIR) == ({record.id: record}, {})
+    # The performance store does not read files of the EDA store.
+    assert runs.parse_records(files) == ({}, {})
+
+
+def test_write_record_uses_the_home_store_of_its_kind(tmp_path: Path):
+    lint = _record(kind="lint", engine="npu-eda", inputs={"rtl/a.sv": DIGEST})
+    path = runs.write_record(tmp_path, lint)
+    assert path == tmp_path / "eda" / "runs" / f"{lint.id}.json"
+    imported = _record(kind="import", params={"tool": "tt-gds"})
+    assert runs.write_record(tmp_path, imported, runs.EDA_RUN_DIR).parent == path.parent
+    assert runs.record_paths(tmp_path) == ()
+    assert runs.record_paths(tmp_path, runs.EDA_RUN_DIR) == tuple(
+        sorted((f"eda/runs/{lint.id}.json", f"eda/runs/{imported.id}.json"))
+    )
+    records, problems = runs.read_records(tmp_path, runs.EDA_RUN_DIR)
+    assert (records, problems) == ({lint.id: lint, imported.id: imported}, {})
+    with pytest.raises(runs.RunError, match="kind 'lint' belongs in eda/runs/"):
+        runs.write_record(tmp_path, lint, runs.RUN_DIR)
+
+
+def test_a_record_in_the_wrong_store_is_a_problem():
+    lint = _record(kind="lint")
+    sweep = _record()
+    files = {
+        f"perf/runs/{lint.id}.json": json.dumps(runs.record_to_dict(lint)),
+        f"eda/runs/{sweep.id}.json": json.dumps(runs.record_to_dict(sweep)),
+    }
+    assert runs.parse_records(files) == (
+        {},
+        {f"perf/runs/{lint.id}.json": "kind 'lint' belongs in eda/runs/"},
+    )
+    assert runs.parse_records(files, runs.EDA_RUN_DIR) == (
+        {},
+        {f"eda/runs/{sweep.id}.json": "kind 'sweep' belongs in perf/runs/"},
+    )
+
+
+def test_an_unknown_store_is_refused(tmp_path: Path):
+    with pytest.raises(runs.RunError, match="'tmp/runs' is not a run store"):
+        runs.run_path("RUN-0123456789", "tmp/runs")
+    with pytest.raises(runs.RunError, match="not a run store"):
+        runs.record_paths(tmp_path, "tmp/runs")
+
+
 def test_input_digests_hash_existing_files_only(tmp_path: Path):
     (tmp_path / "perf").mkdir()
     (tmp_path / "perf" / "arch.toml").write_text("x = 1\n", encoding="utf-8")

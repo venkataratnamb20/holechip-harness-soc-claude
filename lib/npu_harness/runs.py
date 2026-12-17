@@ -29,12 +29,25 @@ from typing import Any
 from npu_harness import integrity
 
 SCHEMA_VERSION = 1
+#: The performance-model store (phase 2 contract §5.1).
 RUN_DIR = "perf/runs"
-#: Run kinds (contract §5.1).
-KINDS: tuple[str, ...] = ("workload", "sweep", "kpi", "golden", "import")
+#: The EDA store: lint, simulation, synthesis, DFT and tile checks (phase 3 contract §5.1).
+EDA_RUN_DIR = "eda/runs"
+#: Every run store, performance first.
+RUN_DIRS: tuple[str, ...] = (RUN_DIR, EDA_RUN_DIR)
+#: Kinds of the performance model and golden model (``npu-perf``).
+PERF_KINDS: tuple[str, ...] = ("workload", "sweep", "kpi", "golden", "import")
+#: Kinds of the EDA runs (``npu-eda``).
+EDA_KINDS: tuple[str, ...] = ("lint", "sim", "synth", "dftcheck", "ttcheck")
+#: Every run kind.
+KINDS: tuple[str, ...] = PERF_KINDS + EDA_KINDS
+# The kinds a store holds; ``import`` (results of an outside tool) fits both.
+_STORE_KINDS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {RUN_DIR: PERF_KINDS, EDA_RUN_DIR: (*EDA_KINDS, "import")}
+)
 
 _RUN_ID = re.compile(r"^RUN-[0-9a-f]{10}$")
-_RECORD_PATH = re.compile(r"^perf/runs/(RUN-[0-9a-f]{10})\.json$")
+_RECORD_NAME = re.compile(r"^(RUN-[0-9a-f]{10})\.json$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _FIELDS: tuple[str, ...] = (
     "schema_version",
@@ -140,21 +153,57 @@ def is_run_id(text: str) -> bool:
     return bool(_RUN_ID.match(text))
 
 
-def run_path(rid: str) -> str:
+def store_of(kind: str) -> str:
+    """Return the home store of a run kind.
+
+    Args:
+        kind: A run kind (:data:`KINDS`).
+
+    Returns:
+        :data:`EDA_RUN_DIR` for the EDA kinds, else :data:`RUN_DIR`
+        (``import`` lives in the performance store unless written elsewhere).
+
+    Raises:
+        RunError: For an unknown kind.
+    """
+    if kind not in KINDS:
+        raise RunError(f"kind '{kind}' must be one of: {', '.join(KINDS)}")
+    return EDA_RUN_DIR if kind in EDA_KINDS else RUN_DIR
+
+
+def _store(run_dir: str) -> str:
+    """Check that ``run_dir`` names a run store.
+
+    Args:
+        run_dir: A project-relative folder.
+
+    Returns:
+        ``run_dir``, unchanged.
+
+    Raises:
+        RunError: When it is not one of :data:`RUN_DIRS`.
+    """
+    if run_dir not in RUN_DIRS:
+        raise RunError(f"'{run_dir}' is not a run store ({', '.join(RUN_DIRS)})")
+    return run_dir
+
+
+def run_path(rid: str, run_dir: str = RUN_DIR) -> str:
     """Return the project-relative path of a run record.
 
     Args:
         rid: A run ID.
+        run_dir: The store (:data:`RUN_DIRS`); the performance store by default.
 
     Returns:
-        ``perf/runs/<rid>.json``.
+        ``<run_dir>/<rid>.json``.
 
     Raises:
-        RunError: When ``rid`` is not a run ID.
+        RunError: When ``rid`` is not a run ID or ``run_dir`` is not a store.
     """
     if not is_run_id(rid):
         raise RunError(f"'{rid}' is not a run ID (RUN- and 10 lower-case hex digits)")
-    return f"{RUN_DIR}/{rid}.json"
+    return f"{_store(run_dir)}/{rid}.json"
 
 
 def new_record(
@@ -300,22 +349,41 @@ def record_from_dict(data: Any) -> RunRecord:
     return record
 
 
-def parse_records(files: Mapping[str, str]) -> tuple[dict[str, RunRecord], dict[str, str]]:
-    """Parse the run records among snapshot files.
+def _record_name(rel: str, run_dir: str) -> str | None:
+    """Return the run ID a store path names, if it is a record file of that store.
 
     Args:
-        files: Project-relative path to text; only ``perf/runs/RUN-*.json``
+        rel: A project-relative POSIX path.
+        run_dir: The store.
+
+    Returns:
+        ``RUN-...`` when ``rel`` is ``<run_dir>/RUN-<10 hex>.json``, else None.
+    """
+    folder, _, name = rel.rpartition("/")
+    match = _RECORD_NAME.match(name) if folder == run_dir else None
+    return match.group(1) if match else None
+
+
+def parse_records(
+    files: Mapping[str, str], run_dir: str = RUN_DIR
+) -> tuple[dict[str, RunRecord], dict[str, str]]:
+    """Parse the run records of one store among snapshot files.
+
+    Args:
+        files: Project-relative path to text; only ``<run_dir>/RUN-*.json``
             paths are read.
+        run_dir: The store (:data:`RUN_DIRS`); the performance store by default.
 
     Returns:
         ``(records by ID, problem by path)``. A record whose file name differs
-        from its ID is a problem.
+        from its ID, or whose kind belongs in the other store, is a problem.
     """
+    kinds = _STORE_KINDS[_store(run_dir)]
     records: dict[str, RunRecord] = {}
     problems: dict[str, str] = {}
     for path, text in sorted(files.items()):
-        match = _RECORD_PATH.match(path)
-        if not match:
+        name = _record_name(path, run_dir)
+        if name is None:
             continue
         try:
             record = record_from_dict(json.loads(text))
@@ -325,8 +393,11 @@ def parse_records(files: Mapping[str, str]) -> tuple[dict[str, RunRecord], dict[
         except RunError as exc:
             problems[path] = str(exc)
             continue
-        if record.id != match.group(1):
+        if record.id != name:
             problems[path] = f"file name does not match its id {record.id}"
+            continue
+        if record.kind not in kinds:
+            problems[path] = f"kind '{record.kind}' belongs in {store_of(record.kind)}/"
             continue
         records[record.id] = record
     return records, problems
@@ -364,53 +435,65 @@ def input_digests(project_dir: Path, rels: Iterable[str]) -> dict[str, str]:
     return {rel: digest for rel, digest in found.items() if digest is not None}
 
 
-def record_paths(project_dir: Path) -> tuple[str, ...]:
-    """List the run-record files of a project.
+def record_paths(project_dir: Path, run_dir: str = RUN_DIR) -> tuple[str, ...]:
+    """List the run-record files of one store of a project.
 
     Args:
         project_dir: Project root.
+        run_dir: The store (:data:`RUN_DIRS`); the performance store by default.
 
     Returns:
-        Sorted project-relative paths of ``perf/runs/RUN-*.json``.
+        Sorted project-relative paths of ``<run_dir>/RUN-*.json``.
     """
-    folder = project_dir / RUN_DIR
+    folder = project_dir / _store(run_dir)
     if not folder.is_dir():
         return ()
-    rels = (f"{RUN_DIR}/{path.name}" for path in folder.glob("RUN-*.json") if path.is_file())
-    return tuple(sorted(rel for rel in rels if _RECORD_PATH.match(rel)))
+    rels = (f"{run_dir}/{path.name}" for path in folder.glob("RUN-*.json") if path.is_file())
+    return tuple(sorted(rel for rel in rels if _record_name(rel, run_dir)))
 
 
-def read_records(project_dir: Path) -> tuple[dict[str, RunRecord], dict[str, str]]:
-    """Read and parse every run record of a project.
+def read_records(
+    project_dir: Path, run_dir: str = RUN_DIR
+) -> tuple[dict[str, RunRecord], dict[str, str]]:
+    """Read and parse every run record of one store of a project.
 
     Args:
         project_dir: Project root.
+        run_dir: The store (:data:`RUN_DIRS`); the performance store by default.
 
     Returns:
         ``(records by ID, problem by path)``; an unreadable file is a problem.
     """
     files: dict[str, str] = {}
     unreadable: dict[str, str] = {}
-    for rel in record_paths(project_dir):
+    for rel in record_paths(project_dir, run_dir):
         try:
             files[rel] = (project_dir / rel).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             unreadable[rel] = f"unreadable: {exc}"
-    records, problems = parse_records(files)
+    records, problems = parse_records(files, run_dir)
     return records, {**unreadable, **problems}
 
 
-def write_record(project_dir: Path, record: RunRecord) -> Path:
-    """Write a record to ``perf/runs/<id>.json`` (overwriting the same ID).
+def write_record(project_dir: Path, record: RunRecord, run_dir: str | None = None) -> Path:
+    """Write a record to ``<store>/<id>.json`` (overwriting the same ID).
 
     Args:
         project_dir: Project root.
         record: The record.
+        run_dir: The store; the home store of the record's kind by default
+            (:func:`store_of`). An ``import`` may name either store.
 
     Returns:
         The written path.
+
+    Raises:
+        RunError: When ``run_dir`` is not a store or does not hold the kind.
     """
-    path = project_dir / run_path(record.id)
+    store = store_of(record.kind) if run_dir is None else _store(run_dir)
+    if record.kind not in _STORE_KINDS[store]:
+        raise RunError(f"kind '{record.kind}' belongs in {store_of(record.kind)}/")
+    path = project_dir / run_path(record.id, store)
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(record_to_dict(record), indent=2, ensure_ascii=False) + "\n"
     path.write_text(text, encoding="utf-8")
