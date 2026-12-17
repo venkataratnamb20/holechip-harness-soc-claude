@@ -8,23 +8,19 @@ create_power_domain PD_IO -elements {u_io}
 create_power_domain PD_SYS -elements {u_sys_bus u_periph u_nvm u_debug}
 create_power_domain PD_SRAM -elements {u_sram}
 create_power_domain PD_CORE -elements {u_app_core}
-create_power_domain PD_NPU -elements {u_npu}
+create_power_domain PD_NPU -elements {u_npu u_afe}
 create_power_domain PD_RADIO -elements {u_radio}
 create_power_domain PD_SEC -elements {u_sec_core u_crypto u_otp_lc}
-create_power_domain PD_PILOT -elements {u_pilot_mac u_pilot_aes u_pilot_hostif}
 
 # Supplies
 create_supply_port VDD_AON
 create_supply_port VDDIO
-create_supply_port VDD_PILOT
 create_supply_port VSS
 create_supply_net VDD_AON
 create_supply_net VDDIO
-create_supply_net VDD_PILOT
 create_supply_net VSS
 connect_supply_net VDD_AON -ports VDD_AON
 connect_supply_net VDDIO -ports VDDIO
-connect_supply_net VDD_PILOT -ports VDD_PILOT
 connect_supply_net VSS -ports VSS
 create_supply_net VDD_SYS
 create_supply_net VDD_SRAM
@@ -40,7 +36,6 @@ set_domain_supply_net PD_CORE -primary_power_net VDD_CORE -primary_ground_net VS
 set_domain_supply_net PD_NPU -primary_power_net VDD_NPU -primary_ground_net VSS
 set_domain_supply_net PD_RADIO -primary_power_net VDD_RADIO -primary_ground_net VSS
 set_domain_supply_net PD_SEC -primary_power_net VDD_SEC -primary_ground_net VSS
-set_domain_supply_net PD_PILOT -primary_power_net VDD_PILOT -primary_ground_net VSS
 
 # Power states (from the Power-domain table)
 # PD_AON is on in: Run, Radio RX, Radio TX, Listening, Sleep, Off (VDD_AON at 1.1 V)
@@ -51,13 +46,15 @@ set_domain_supply_net PD_PILOT -primary_power_net VDD_PILOT -primary_ground_net 
 # PD_NPU is on in: Run, Radio RX, Radio TX, Listening (VDD_NPU at 1.1 V)
 # PD_RADIO is on in: Radio RX, Radio TX (VDD_RADIO at 1.1 V)
 # PD_SEC is on in: Run, Radio RX, Radio TX (VDD_SEC at 1.1 V)
-# PD_PILOT is on in: Active (pilot) (VDD_PILOT at 1.8 V)
 
 # Switchable domain PD_SYS
 create_power_switch sw_PD_SYS -domain PD_SYS -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_SYS} -control_port {en pd_sys_en} -on_state {on vin {en}}
 set_isolation iso_PD_SYS -domain PD_SYS -isolation_power_net VDD_AON -isolation_ground_net VSS -clamp_value 0 -applies_to outputs
 set_isolation_control iso_PD_SYS -domain PD_SYS -isolation_signal pd_sys_iso -isolation_sense high -location parent
-# Retention: none: the bus, peripherals and NVM controller are re-initialised by firmware after wake
+# Isolation exceptions of PD_SYS (from its Isolation cell)
+set_isolation iso_PD_SYS_ioret_VDDIO -domain PD_SYS -elements {u_periph/pin_o u_periph/pin_oe_o u_periph/pad_ctl_o} -isolation_power_net VDDIO -isolation_ground_net VSS -clamp_value latch -applies_to outputs
+set_isolation_control iso_PD_SYS_ioret_VDDIO -domain PD_SYS -isolation_signal pd_sys_ioret -isolation_sense high -location parent
+# Retention: none: the bus, peripherals and NVM controller are re-initialised by firmware after wake; the GPIO pads keep their levels in BLK-io's retention latches until firmware releases them (`IO_RET`)
 
 # Switchable domain PD_SRAM
 create_power_switch sw_PD_SRAM -domain PD_SRAM -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_SRAM} -control_port {en pd_sram_en} -on_state {on vin {en}}
@@ -76,16 +73,18 @@ set_isolation_control iso_PD_CORE -domain PD_CORE -isolation_signal pd_core_iso 
 create_power_switch sw_PD_NPU -domain PD_NPU -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_NPU} -control_port {en pd_npu_en} -on_state {on vin {en}}
 set_isolation iso_PD_NPU -domain PD_NPU -isolation_power_net VDD_AON -isolation_ground_net VSS -clamp_value 0 -applies_to outputs
 set_isolation_control iso_PD_NPU -domain PD_NPU -isolation_signal pd_npu_iso -isolation_sense high -location parent
-# Retention: none: the driver re-arms the command queue after power-up
+# Retention: none: the listen chain lives in the retention bank and the weights and parameters in NVM; the driver re-arms the engine and the front end after power-up
 
 # Switchable domain PD_RADIO
 create_power_switch sw_PD_RADIO -domain PD_RADIO -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_RADIO} -control_port {en pd_radio_en} -on_state {on vin {en}}
 set_isolation iso_PD_RADIO -domain PD_RADIO -isolation_power_net VDD_AON -isolation_ground_net VSS -clamp_value 0 -applies_to outputs
 set_isolation_control iso_PD_RADIO -domain PD_RADIO -isolation_signal pd_radio_iso -isolation_sense high -location parent
+# Isolation exceptions of PD_RADIO (from its Isolation cell)
+set_isolation iso_PD_RADIO_none -domain PD_RADIO -elements {u_radio/rf_io} -no_isolation
 # Retention: none: the link layer restarts from the host stack; its wake timer is the RTC in PD_AON
 
 # Switchable domain PD_SEC
 create_power_switch sw_PD_SEC -domain PD_SEC -input_supply_port {vin VDD_AON} -output_supply_port {vout VDD_SEC} -control_port {en pd_sec_en} -on_state {on vin {en}}
 set_isolation iso_PD_SEC -domain PD_SEC -isolation_power_net VDD_AON -isolation_ground_net VSS -clamp_value 0 -applies_to outputs
 set_isolation_control iso_PD_SEC -domain PD_SEC -isolation_signal pd_sec_iso -isolation_sense high -location parent
-# Retention: none: the secure core restarts from its boot ROM; keys are never retained in switchable logic
+# Retention: none in the domain: MBX.SUSPEND wraps the session keys with AES-GCM into the retention bank and the warm flag, blob address and counter stay in BLK-aon's secure registers (ADR-0012); the boot ROM restores them after power-up

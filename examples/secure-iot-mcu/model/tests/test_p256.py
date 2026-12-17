@@ -81,5 +81,41 @@ class EcdsaTest(unittest.TestCase):
             p256.ecdsa_sign(1, bytes(32), 0)
 
 
+class StandardVectorTest(unittest.TestCase):
+    """Known answers from outside this project: NIST CAVS ECC CDH and RFC 6979."""
+
+    def test_cavs_cdh_p256_count0(self) -> None:
+        """NIST CAVS ECC CDH primitive, P-256 COUNT 0: QIUT and Z."""
+        private = 0x7D7DC5F71EB29DDAF80D6214632EEAE03D9058AF1FB6D22ED80BADB62BC1A534
+        peer = (
+            0x700C48F77F56584C5CC632CA65640DB91B6BACCE3A4DF6B42CE7CC838833D287,
+            0xDB71E509E3FD9B060DDB20BA5C51DCC5948D46FBF640DFE0441782CAB85FA4AC,
+        )
+        self.assertEqual(
+            p256.public_key(private),
+            (
+                0xEAD218590119E8876B29146FF89CA61770C4EDBBF97D38CE385ED281D8A6B230,
+                0x28AF61281FD35E2FA7002523ACC85A429CB06EE6648325389F59EDFCE1405141,
+            ),
+        )
+        self.assertEqual(
+            p256.ecdh(private, peer).hex(),
+            "46fc62106420ff012e54a434fbdd2d25ccc5852060561e68040dd7778997bd7b",
+        )
+
+    def test_rfc6979_p256_sha256_sample(self) -> None:
+        """RFC 6979 A.2.5: the deterministic signature of "sample" signs and verifies."""
+        private = 0xC9AFA9D845BA75166B5C215767B1D6934E50C3DB36E89B127B8A622B120F6721
+        nonce = 0xA6E3C57DD01ABE90086538398355DD4C3B17AA873382B0F24D6129493D8AAD60
+        digest = sha256.sha256(b"sample")
+        r, s = p256.ecdsa_sign(private, digest, nonce)
+        self.assertEqual(r, 0xEFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716)
+        self.assertEqual(s, 0xF7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8)
+        public = p256.public_key(private)
+        assert public is not None
+        self.assertTrue(p256.ecdsa_verify(public, digest, r, s))
+        self.assertTrue(p256.ecdsa_verify_ref(public, digest, r, s))
+
+
 if __name__ == "__main__":
     unittest.main()

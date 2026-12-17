@@ -54,6 +54,77 @@ addrmap periph {
     } GPIO_FUNC1 @ 0x10;
 
     reg {
+        name = "GPIO_IRQ_EN";
+        desc = "GPIO interrupt enables";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } EN[23:0] = 0x0;
+    } GPIO_IRQ_EN @ 0x14;
+
+    reg {
+        name = "GPIO_IRQ_TYPE";
+        desc = "Edge (1) or level (0) interrupt per pin";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } EDGE[23:0] = 0x0;
+    } GPIO_IRQ_TYPE @ 0x18;
+
+    reg {
+        name = "GPIO_IRQ_POL";
+        desc = "Rising or high (1), falling or low (0)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } HIGH[23:0] = 0x0;
+    } GPIO_IRQ_POL @ 0x1c;
+
+    reg {
+        name = "GPIO_IRQ";
+        desc = "GPIO interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } PEND[23:0] = 0x0;
+    } GPIO_IRQ @ 0x20;
+
+    reg {
+        name = "GPIO_PU";
+        desc = "Pull-up enables (pad_ctl_o)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } PU[23:0] = 0x0;
+    } GPIO_PU @ 0x24;
+
+    reg {
+        name = "GPIO_PD";
+        desc = "Pull-down enables (pad_ctl_o)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } PD[23:0] = 0x0;
+    } GPIO_PD @ 0x28;
+
+    reg {
+        name = "GPIO_IE";
+        desc = "Input-buffer enables (pad_ctl_o)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } IE[23:0] = 0x0;
+    } GPIO_IE @ 0x2c;
+
+    reg {
         name = "UART0_DATA";
         desc = "UART 0 transmit and receive byte";
         regwidth = 32;
@@ -65,7 +136,7 @@ addrmap periph {
 
     reg {
         name = "UART0_CTRL";
-        desc = "UART 0 baud divider and enables";
+        desc = "UART 0 baud divider, enable and interrupt enables";
         regwidth = 32;
         field {
             sw = rw;
@@ -78,7 +149,7 @@ addrmap periph {
         field {
             sw = rw;
             hw = r;
-        } IRQ_EN[17:17] = 0x0;
+        } IRQ_EN[19:17] = 0x0;
     } UART0_CTRL @ 0x104;
 
     reg {
@@ -100,6 +171,27 @@ addrmap periph {
     } UART0_STATUS @ 0x108;
 
     reg {
+        name = "UART0_IRQ";
+        desc = "UART 0 interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } TX_EMPTY[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } RX_VALID[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ERR[2:2] = 0x0;
+    } UART0_IRQ @ 0x10c;
+
+    reg {
         name = "UART1_DATA";
         desc = "UART 1 transmit and receive byte";
         regwidth = 32;
@@ -111,7 +203,7 @@ addrmap periph {
 
     reg {
         name = "UART1_CTRL";
-        desc = "UART 1 baud divider and enables";
+        desc = "UART 1 baud divider, enable and interrupt enables";
         regwidth = 32;
         field {
             sw = rw;
@@ -124,7 +216,7 @@ addrmap periph {
         field {
             sw = rw;
             hw = r;
-        } IRQ_EN[17:17] = 0x0;
+        } IRQ_EN[19:17] = 0x0;
     } UART1_CTRL @ 0x114;
 
     reg {
@@ -146,6 +238,27 @@ addrmap periph {
     } UART1_STATUS @ 0x118;
 
     reg {
+        name = "UART1_IRQ";
+        desc = "UART 1 interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } TX_EMPTY[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } RX_VALID[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ERR[2:2] = 0x0;
+    } UART1_IRQ @ 0x11c;
+
+    reg {
         name = "SPI0_DATA";
         desc = "SPI 0 data";
         regwidth = 32;
@@ -157,7 +270,7 @@ addrmap periph {
 
     reg {
         name = "SPI0_CTRL";
-        desc = "SPI 0 clock divider, mode and chip select";
+        desc = "SPI 0 clock divider, mode, chip select and interrupt enable";
         regwidth = 32;
         field {
             sw = rw;
@@ -175,6 +288,10 @@ addrmap periph {
             sw = rw;
             hw = r;
         } EN[12:12] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[13:13] = 0x0;
     } SPI0_CTRL @ 0x204;
 
     reg {
@@ -192,6 +309,17 @@ addrmap periph {
     } SPI0_STATUS @ 0x208;
 
     reg {
+        name = "SPI0_IRQ";
+        desc = "SPI 0 interrupt cause";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DONE[0:0] = 0x0;
+    } SPI0_IRQ @ 0x20c;
+
+    reg {
         name = "SPI1_DATA";
         desc = "SPI 1 data";
         regwidth = 32;
@@ -203,7 +331,7 @@ addrmap periph {
 
     reg {
         name = "SPI1_CTRL";
-        desc = "SPI 1 clock divider, mode and chip select";
+        desc = "SPI 1 clock divider, mode, chip select and interrupt enable";
         regwidth = 32;
         field {
             sw = rw;
@@ -221,6 +349,10 @@ addrmap periph {
             sw = rw;
             hw = r;
         } EN[12:12] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[13:13] = 0x0;
     } SPI1_CTRL @ 0x214;
 
     reg {
@@ -236,6 +368,17 @@ addrmap periph {
             hw = w;
         } RX_VALID[1:1] = 0x0;
     } SPI1_STATUS @ 0x218;
+
+    reg {
+        name = "SPI1_IRQ";
+        desc = "SPI 1 interrupt cause";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DONE[0:0] = 0x0;
+    } SPI1_IRQ @ 0x21c;
 
     reg {
         name = "I2C0_DATA";
@@ -271,6 +414,10 @@ addrmap periph {
             sw = rw;
             hw = r;
         } EN[19:19] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[20:20] = 0x0;
     } I2C0_CTRL @ 0x304;
 
     reg {
@@ -290,6 +437,27 @@ addrmap periph {
             hw = w;
         } ARB_LOST[2:2] = 0x0;
     } I2C0_STATUS @ 0x308;
+
+    reg {
+        name = "I2C0_IRQ";
+        desc = "I2C 0 interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } NACK[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ARB_LOST[2:2] = 0x0;
+    } I2C0_IRQ @ 0x30c;
 
     reg {
         name = "I2C1_DATA";
@@ -325,6 +493,10 @@ addrmap periph {
             sw = rw;
             hw = r;
         } EN[19:19] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[20:20] = 0x0;
     } I2C1_CTRL @ 0x314;
 
     reg {
@@ -346,8 +518,29 @@ addrmap periph {
     } I2C1_STATUS @ 0x318;
 
     reg {
-        name = "PDM_CTRL";
-        desc = "PDM microphone enable and clock divider";
+        name = "I2C1_IRQ";
+        desc = "I2C 1 interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } NACK[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } ARB_LOST[2:2] = 0x0;
+    } I2C1_IRQ @ 0x31c;
+
+    reg {
+        name = "TIMER0_CTRL";
+        desc = "Timer 0 control and prescaler";
         regwidth = 32;
         field {
             sw = rw;
@@ -356,22 +549,172 @@ addrmap periph {
         field {
             sw = rw;
             hw = r;
-        } CLK_DIV[15:8] = 0x0;
-    } PDM_CTRL @ 0x400;
+        } ONESHOT[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } CAPT_EN[3:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } PRESCALE[15:8] = 0x0;
+    } TIMER0_CTRL @ 0x400;
 
     reg {
-        name = "PDM_DATA";
-        desc = "16 kHz PCM sample";
+        name = "TIMER0_LOAD";
+        desc = "Timer 0 reload value";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } TIMER0_LOAD @ 0x404;
+
+    reg {
+        name = "TIMER0_COUNT";
+        desc = "Timer 0 counter";
         regwidth = 32;
         field {
             sw = r;
             hw = w;
-        } SAMPLE[15:0] = 0x0;
-    } PDM_DATA @ 0x404;
+        } DATA[31:0] = 0x0;
+    } TIMER0_COUNT @ 0x408;
+
+    reg {
+        name = "TIMER0_CMP";
+        desc = "Timer 0 compare value";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } TIMER0_CMP @ 0x40c;
+
+    reg {
+        name = "TIMER0_CAPT";
+        desc = "Timer 0 capture value";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } TIMER0_CAPT @ 0x410;
+
+    reg {
+        name = "TIMER0_IRQ";
+        desc = "Timer 0 interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } MATCH[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } CAPT[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } WRAP[2:2] = 0x0;
+    } TIMER0_IRQ @ 0x414;
+
+    reg {
+        name = "TIMER1_CTRL";
+        desc = "Timer 1 control and prescaler";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } EN[0:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } ONESHOT[1:1] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } CAPT_EN[3:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } PRESCALE[15:8] = 0x0;
+    } TIMER1_CTRL @ 0x420;
+
+    reg {
+        name = "TIMER1_LOAD";
+        desc = "Timer 1 reload value";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } TIMER1_LOAD @ 0x424;
+
+    reg {
+        name = "TIMER1_COUNT";
+        desc = "Timer 1 counter";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } TIMER1_COUNT @ 0x428;
+
+    reg {
+        name = "TIMER1_CMP";
+        desc = "Timer 1 compare value";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } TIMER1_CMP @ 0x42c;
+
+    reg {
+        name = "TIMER1_CAPT";
+        desc = "Timer 1 capture value";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } TIMER1_CAPT @ 0x430;
+
+    reg {
+        name = "TIMER1_IRQ";
+        desc = "Timer 1 interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } MATCH[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } CAPT[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } WRAP[2:2] = 0x0;
+    } TIMER1_IRQ @ 0x434;
 
     reg {
         name = "ADC_CTRL";
-        desc = "ADC enable, channel and start";
+        desc = "ADC enable, channel, start, continuous mode, DMA and interrupt enables";
         regwidth = 32;
         field {
             sw = rw;
@@ -385,6 +728,18 @@ addrmap periph {
             sw = rw;
             hw = r;
         } START[4:4] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } CONT[5:5] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } DMA_EN[6:6] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } IRQ_EN[7:7] = 0x0;
     } ADC_CTRL @ 0x500;
 
     reg {
@@ -396,4 +751,30 @@ addrmap periph {
             hw = w;
         } CODE[11:0] = 0x0;
     } ADC_DATA @ 0x504;
+
+    reg {
+        name = "ADC_IRQ";
+        desc = "ADC interrupt causes";
+        regwidth = 32;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } DONE[0:0] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } OVR[1:1] = 0x0;
+    } ADC_IRQ @ 0x508;
+
+    reg {
+        name = "ADC_RATE";
+        desc = "Sample-rate divider of clk_sys in continuous mode";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DIV[15:0] = 0x140;
+    } ADC_RATE @ 0x50c;
 };

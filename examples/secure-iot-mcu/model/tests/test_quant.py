@@ -130,6 +130,49 @@ class RequantizeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "shift must be >= 0"):
             quant.rounding_shift(1, -1)
 
+    def test_gemmlowp_high_multiply(self) -> None:
+        """SaturatingRoundingDoublingHighMul: ties towards plus infinity, one overflow case."""
+        srdhm = quant.saturating_rounding_doubling_high_mul
+        self.assertEqual(srdhm(1, 1 << 30), 1)  # +0.5 -> 1
+        self.assertEqual(srdhm(-1, 1 << 30), 0)  # -0.5 -> 0
+        self.assertEqual(srdhm(-3, 1 << 30), -1)  # -1.5 -> -1
+        self.assertEqual(srdhm(1 << 30, 1 << 30), 1 << 29)
+        self.assertEqual(srdhm(-(2**31), -(2**31)), 2**31 - 1)
+        with self.assertRaisesRegex(ValueError, "INT32"):
+            srdhm(2**31, 1)
+
+    def test_gemmlowp_divide_by_power_of_two(self) -> None:
+        """RoundingDivideByPOT: ties away from zero."""
+        rdbpot = quant.rounding_divide_by_pot
+        self.assertEqual(rdbpot(3, 1), 2)
+        self.assertEqual(rdbpot(-3, 1), -2)
+        self.assertEqual(rdbpot(-2, 1), -1)
+        self.assertEqual(rdbpot(5, 2), 1)
+        self.assertEqual(rdbpot(-6, 2), -2)
+        self.assertEqual(rdbpot(7, 0), 7)
+        with self.assertRaisesRegex(ValueError, "exponent"):
+            rdbpot(1, 32)
+
+    def test_two_roundings_differ_from_one(self) -> None:
+        """A factor of 1/4 rounds 1 to 1 (TFLM) where one rounding gives 0.
+
+        1/4 is 1/2 after the high multiply's rounding to halves, and the shift
+        rounds that away from zero: the 0.75 LSB worst case at a right shift of 1.
+        """
+        multiplier, shift = quant.quantize_multiplier(0.25)
+        self.assertEqual(quant.requantize(1, multiplier, shift), 1)
+        self.assertEqual(quant.rounding_shift(multiplier, shift), 0)
+        self.assertEqual(quant.requantize_error_bound(shift), 0.75)
+        self.assertEqual(quant.requantize_error_bound(31), 0.5)
+        self.assertAlmostEqual(quant.requantize_error_bound(40), 0.5 + 2**-10)
+
+    def test_requantize_rejects_unsupported_factors(self) -> None:
+        """Factors of one or more, and bad mantissas, are refused (CPU fallback)."""
+        with self.assertRaisesRegex(ValueError, "shift"):
+            quant.requantize(1, *quant.quantize_multiplier(1.0))
+        with self.assertRaisesRegex(ValueError, "multiplier"):
+            quant.requantize(1, 5, 31)
+
     def test_requantize_scales_offsets_and_saturates(self) -> None:
         """Acc * m / 2**shift, rounded, plus the zero point, saturated."""
         multiplier, shift = quant.quantize_multiplier(0.25)

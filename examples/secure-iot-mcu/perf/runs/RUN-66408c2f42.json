@@ -1,0 +1,1589 @@
+{
+  "schema_version": 1,
+  "id": "RUN-66408c2f42",
+  "kind": "sweep",
+  "engine": "builtin",
+  "engine_version": "3",
+  "created": "2026-12-17T08:55:32Z",
+  "inputs": {
+    "perf/model.toml": "c3b8b40b134d4558c1149a4ab8f6c094608e3d70a8aac94f5114dcb99d0fced7",
+    "perf/arch.toml": "6b5755565871c2211626d1e1eaf6918f725ca41895b4850d7f7c5505c7b18fda"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "utilization": 0.9,
+    "points": [
+      {
+        "id": "DP-01",
+        "dataflow": "weight-stationary",
+        "macs": 16,
+        "clock_mhz": 64.0,
+        "sram_kb": 2.0,
+        "dram_gbps": 0.064,
+        "precision": "INT8",
+        "ops_per_mac": 2.0,
+        "utilization": 0.9,
+        "regulator_efficiency": 0.85,
+        "peak_tops": 0.002048,
+        "area_mm2": 4.193724,
+        "power_w": 0.005495840039035758,
+        "feasible": false,
+        "objective": 4.363125000000001,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 16,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.9,
+            "peak_tops": 0.002048,
+            "area_mm2": 0.00672,
+            "runs": []
+          },
+          {
+            "name": "aes",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 0.2478,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 1.58592e-05,
+            "area_mm2": 0.002001,
+            "runs": [
+              "WL-09:AES-128 blocks"
+            ]
+          },
+          {
+            "name": "hash",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.021001000000000002,
+            "runs": [
+              "WL-08:SHA-256 of the 512 KB image"
+            ]
+          },
+          {
+            "name": "pke",
+            "macs": 1,
+            "clock_mhz": 32.0,
+            "ops_per_mac": 0.1,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 3.2000000000000003e-06,
+            "area_mm2": 1e-06,
+            "runs": [
+              "WL-08:ECDSA P-256 verify",
+              "WL-10:P-256 scalar multiplication"
+            ]
+          },
+          {
+            "name": "seccore",
+            "macs": 1,
+            "clock_mhz": 32.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 3.2e-05,
+            "area_mm2": 0.100001,
+            "runs": [
+              "WL-08:boot ROM and lifecycle checks",
+              "WL-09:CCM sequencing and data transfers",
+              "WL-10:point checks and transfers"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-02",
+        "dataflow": "weight-stationary",
+        "macs": 16,
+        "clock_mhz": 64.0,
+        "sram_kb": 4.0,
+        "dram_gbps": 0.128,
+        "precision": "INT8",
+        "ops_per_mac": 2.0,
+        "utilization": 0.9,
+        "regulator_efficiency": 0.85,
+        "peak_tops": 0.002048,
+        "area_mm2": 4.445724,
+        "power_w": 0.005985325898025733,
+        "feasible": true,
+        "objective": 2.1815625000000005,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 16,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.9,
+            "peak_tops": 0.002048,
+            "area_mm2": 0.00672,
+            "runs": []
+          },
+          {
+            "name": "aes",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.100001,
+            "runs": [
+              "WL-09:AES-128 blocks"
+            ]
+          },
+          {
+            "name": "hash",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.021001000000000002,
+            "runs": [
+              "WL-08:SHA-256 of the 512 KB image"
+            ]
+          },
+          {
+            "name": "pke",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.124001,
+            "runs": [
+              "WL-08:ECDSA P-256 verify",
+              "WL-10:P-256 scalar multiplication"
+            ]
+          },
+          {
+            "name": "seccore",
+            "macs": 1,
+            "clock_mhz": 32.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 3.2e-05,
+            "area_mm2": 0.100001,
+            "runs": [
+              "WL-08:boot ROM and lifecycle checks",
+              "WL-09:CCM sequencing and data transfers",
+              "WL-10:point checks and transfers"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-03",
+        "dataflow": "vector",
+        "macs": 16,
+        "clock_mhz": 64.0,
+        "sram_kb": 32.0,
+        "dram_gbps": 0.128,
+        "precision": "INT8",
+        "ops_per_mac": 2.0,
+        "utilization": 0.6,
+        "regulator_efficiency": 0.85,
+        "peak_tops": 0.002048,
+        "area_mm2": 4.4356160000000004,
+        "power_w": 0.007418248186253443,
+        "feasible": true,
+        "objective": 2.1815625000000005,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 16,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.6,
+            "peak_tops": 0.002048,
+            "area_mm2": 0.0096,
+            "runs": []
+          },
+          {
+            "name": "aes",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.100001,
+            "runs": [
+              "WL-09:AES-128 blocks"
+            ]
+          },
+          {
+            "name": "hash",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.021001000000000002,
+            "runs": [
+              "WL-08:SHA-256 of the 512 KB image"
+            ]
+          },
+          {
+            "name": "pke",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.124001,
+            "runs": [
+              "WL-08:ECDSA P-256 verify",
+              "WL-10:P-256 scalar multiplication"
+            ]
+          },
+          {
+            "name": "seccore",
+            "macs": 1,
+            "clock_mhz": 32.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 3.2e-05,
+            "area_mm2": 0.100001,
+            "runs": [
+              "WL-08:boot ROM and lifecycle checks",
+              "WL-09:CCM sequencing and data transfers",
+              "WL-10:point checks and transfers"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DP-04",
+        "dataflow": "weight-stationary",
+        "macs": 16,
+        "clock_mhz": 64.0,
+        "sram_kb": 4.0,
+        "dram_gbps": 0.256,
+        "precision": "INT8",
+        "ops_per_mac": 2.0,
+        "utilization": 0.9,
+        "regulator_efficiency": 0.85,
+        "peak_tops": 0.002048,
+        "area_mm2": 4.441724,
+        "power_w": 0.010205945913698526,
+        "feasible": true,
+        "objective": 1.0907812500000003,
+        "engines": [
+          {
+            "name": "main",
+            "macs": 16,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 2.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 0.9,
+            "peak_tops": 0.002048,
+            "area_mm2": 0.00672,
+            "runs": []
+          },
+          {
+            "name": "aes",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.100001,
+            "runs": [
+              "WL-09:AES-128 blocks"
+            ]
+          },
+          {
+            "name": "hash",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.1006,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 7.043839999999999e-05,
+            "area_mm2": 0.021001000000000002,
+            "runs": [
+              "WL-08:SHA-256 of the 512 KB image"
+            ]
+          },
+          {
+            "name": "pke",
+            "macs": 1,
+            "clock_mhz": 64.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 6.4e-05,
+            "area_mm2": 0.090001,
+            "runs": [
+              "WL-08:ECDSA P-256 verify",
+              "WL-10:P-256 scalar multiplication"
+            ]
+          },
+          {
+            "name": "seccore",
+            "macs": 1,
+            "clock_mhz": 32.0,
+            "ops_per_mac": 1.0,
+            "precision": "INT8",
+            "rates": {},
+            "utilization": 1.0,
+            "peak_tops": 3.2e-05,
+            "area_mm2": 0.100001,
+            "runs": [
+              "WL-08:boot ROM and lifecycle checks",
+              "WL-09:CCM sequencing and data transfers",
+              "WL-10:point checks and transfers"
+            ]
+          }
+        ]
+      }
+    ],
+    "roofline": [
+      {
+        "point": "DP-01",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.064,
+        "intensity": 194.87095356672037,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 2.899972222222222,
+          "power_w": 0.005495840039035758,
+          "tops_per_w": 0.3338943596747547,
+          "utilization": 0.8960107376507439,
+          "inferences_per_s": 344.8308891847624,
+          "energy_mj_per_inference": 0.01593778345098039
+        },
+        "effective_gops": 1.8350299907087235,
+        "operators": [
+          {
+            "operator": "first convolution 10x4, 64 ch",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.00064,
+            "mb": 0.003136,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.3472222222222222,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000576,
+            "mb": 0.004608,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.31249999999999994,
+            "bound": "compute"
+          },
+          {
+            "operator": "pointwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.004096,
+            "mb": 0.018688,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 2.222222222222222,
+            "bound": "compute"
+          },
+          {
+            "operator": "average pool 25x5",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8e-06,
+            "mb": 0.0,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.004340277777777777,
+            "bound": "compute"
+          },
+          {
+            "operator": "fully connected and keyword decision",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.536e-06,
+            "mb": 0.000876,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.0136875,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.064,
+        "intensity": 1.8922217447357108,
+        "attainable_gops": 0.1211021916630855,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 4.363125000000001,
+          "power_w": 0.003875015890189337,
+          "tops_per_w": 0.03125205033860347,
+          "utilization": 0.05913192952299096,
+          "inferences_per_s": 229.1935252829107,
+          "energy_mj_per_inference": 0.016907178705882354
+        },
+        "effective_gops": 0.1211021916630855,
+        "operators": [
+          {
+            "operator": "encoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.136776,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 2.137125,
+            "bound": "memory"
+          },
+          {
+            "operator": "decoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.142464,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 2.226,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-15",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.064,
+        "intensity": 219.17808219178082,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.5555555555555555,
+          "power_w": 0.005481600000000001,
+          "tops_per_w": 0.33625218914185634,
+          "utilization": 0.9000000000000002,
+          "inferences_per_s": 1800.0000000000005,
+          "energy_mj_per_inference": 0.0030453333333333335
+        },
+        "effective_gops": 1.8432000000000002,
+        "operators": [
+          {
+            "operator": "pointwise layer 64x64 over 125 positions",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.001024,
+            "mb": 0.004672,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.5555555555555555,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-08",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.064,
+        "intensity": 2.295646667480469,
+        "attainable_gops": 0.14692138671875002,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 145.55874999999997,
+          "power_w": 0.00197948376413607,
+          "tops_per_w": 0.004177194534001169,
+          "utilization": 1.0,
+          "inferences_per_s": 6.870078233015879,
+          "energy_mj_per_inference": 0.28813118235294116
+        },
+        "effective_gops": 0.008268688759693252,
+        "operators": [
+          {
+            "operator": "SHA-256 of the 512 KB image",
+            "engine": "hash",
+            "precision": "INT8",
+            "gop": 0.00065536,
+            "mb": 0.524288,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 10.24,
+            "bound": "compute"
+          },
+          {
+            "operator": "ECDSA P-256 verify",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.00042022,
+            "mb": 0.0,
+            "peak_gops": 0.0032,
+            "utilization": 1.0,
+            "time_ms": 131.31875,
+            "bound": "compute"
+          },
+          {
+            "operator": "boot ROM and lifecycle checks",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 0.000128,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 4.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-09",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.064,
+        "intensity": null,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.1860875706214689,
+          "power_w": 0.002003935439223128,
+          "tops_per_w": 0.010619256084199445,
+          "utilization": 1.0,
+          "inferences_per_s": 5373.814041745731,
+          "energy_mj_per_inference": 0.00037290747756729817
+        },
+        "effective_gops": 0.02128030360531309,
+        "operators": [
+          {
+            "operator": "AES-128 blocks",
+            "engine": "aes",
+            "precision": "INT8",
+            "gop": 1.96e-06,
+            "mb": 0.0,
+            "peak_gops": 0.0158592,
+            "utilization": 1.0,
+            "time_ms": 0.12358757062146893,
+            "bound": "compute"
+          },
+          {
+            "operator": "CCM sequencing and data transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 2e-06,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.0625,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-01",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.064,
+        "intensity": null,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 209.9028125,
+          "power_w": 0.0018223871149051563,
+          "tops_per_w": 0.0017935833452866333,
+          "utilization": 1.0,
+          "inferences_per_s": 4.764109580475488,
+          "energy_mj_per_inference": 0.382524180882353
+        },
+        "effective_gops": 0.0032686031779588466,
+        "operators": [
+          {
+            "operator": "P-256 scalar multiplication",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.000670089,
+            "mb": 0.0,
+            "peak_gops": 0.0032,
+            "utilization": 1.0,
+            "time_ms": 209.4028125,
+            "bound": "compute"
+          },
+          {
+            "operator": "point checks and transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 1.6e-05,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.5,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 194.87095356672037,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 2.8931284722222217,
+          "power_w": 0.005504666107297146,
+          "tops_per_w": 0.33414756734182377,
+          "utilization": 0.8981302679601212,
+          "inferences_per_s": 345.64659316075813,
+          "energy_mj_per_inference": 0.015925706245098037
+        },
+        "effective_gops": 1.839370788782328,
+        "operators": [
+          {
+            "operator": "first convolution 10x4, 64 ch",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.00064,
+            "mb": 0.003136,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.3472222222222222,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000576,
+            "mb": 0.004608,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.31249999999999994,
+            "bound": "compute"
+          },
+          {
+            "operator": "pointwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.004096,
+            "mb": 0.018688,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 2.222222222222222,
+            "bound": "compute"
+          },
+          {
+            "operator": "average pool 25x5",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8e-06,
+            "mb": 0.0,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.004340277777777777,
+            "bound": "compute"
+          },
+          {
+            "operator": "fully connected and keyword decision",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.536e-06,
+            "mb": 0.000876,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.00684375,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 1.8922217447357108,
+        "attainable_gops": 0.242204383326171,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 2.1815625000000005,
+          "power_w": 0.005985325898025733,
+          "tops_per_w": 0.04046636514914959,
+          "utilization": 0.11826385904598193,
+          "inferences_per_s": 458.3870505658214,
+          "energy_mj_per_inference": 0.013057362529411766
+        },
+        "effective_gops": 0.242204383326171,
+        "operators": [
+          {
+            "operator": "encoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.136776,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 1.0685625,
+            "bound": "memory"
+          },
+          {
+            "operator": "decoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.142464,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 1.113,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-15",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 219.17808219178082,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.5555555555555555,
+          "power_w": 0.005481600000000001,
+          "tops_per_w": 0.33625218914185634,
+          "utilization": 0.9000000000000002,
+          "inferences_per_s": 1800.0000000000005,
+          "energy_mj_per_inference": 0.0030453333333333335
+        },
+        "effective_gops": 1.8432000000000002,
+        "operators": [
+          {
+            "operator": "pointwise layer 64x64 over 125 positions",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.001024,
+            "mb": 0.004672,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.5555555555555555,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-08",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 2.295646667480469,
+        "attainable_gops": 0.29384277343750004,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 20.8059375,
+          "power_w": 0.00362371593940149,
+          "tops_per_w": 0.015963698857479048,
+          "utilization": 1.0,
+          "inferences_per_s": 48.0632031120924,
+          "energy_mj_per_inference": 0.0753948073529412
+        },
+        "effective_gops": 0.05784791000165218,
+        "operators": [
+          {
+            "operator": "SHA-256 of the 512 KB image",
+            "engine": "hash",
+            "precision": "INT8",
+            "gop": 0.00065536,
+            "mb": 0.524288,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 10.24,
+            "bound": "compute"
+          },
+          {
+            "operator": "ECDSA P-256 verify",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.00042022,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 6.5659374999999995,
+            "bound": "compute"
+          },
+          {
+            "operator": "boot ROM and lifecycle checks",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 0.000128,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 4.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-09",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": null,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.093125,
+          "power_w": 0.0028865377023292536,
+          "tops_per_w": 0.014731659281142293,
+          "utilization": 1.0,
+          "inferences_per_s": 10738.255033557047,
+          "energy_mj_per_inference": 0.00026880882352941176
+        },
+        "effective_gops": 0.0425234899328859,
+        "operators": [
+          {
+            "operator": "AES-128 blocks",
+            "engine": "aes",
+            "precision": "INT8",
+            "gop": 1.96e-06,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 0.030625,
+            "bound": "compute"
+          },
+          {
+            "operator": "CCM sequencing and data transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 2e-06,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.0625,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-02",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": null,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 10.970140625,
+          "power_w": 0.0039463144650757785,
+          "tops_per_w": 0.015848076985479267,
+          "utilization": 1.0,
+          "inferences_per_s": 91.1565342855393,
+          "energy_mj_per_inference": 0.04329162463235294
+        },
+        "effective_gops": 0.06254149545143137,
+        "operators": [
+          {
+            "operator": "P-256 scalar multiplication",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.000670089,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 10.470140625,
+            "bound": "compute"
+          },
+          {
+            "operator": "point checks and transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 1.6e-05,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.5,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 194.87095356672037,
+        "attainable_gops": 1.2288,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 4.336270833333334,
+          "power_w": 0.006735854795264636,
+          "tops_per_w": 0.18219140650429655,
+          "utilization": 0.5992260054482298,
+          "inferences_per_s": 230.61290183097034,
+          "energy_mj_per_inference": 0.029208490686274513
+        },
+        "effective_gops": 1.2272148591579746,
+        "operators": [
+          {
+            "operator": "first convolution 10x4, 64 ch",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.00064,
+            "mb": 0.003136,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 0.5208333333333335,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000576,
+            "mb": 0.004608,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 0.46875000000000006,
+            "bound": "compute"
+          },
+          {
+            "operator": "pointwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.004096,
+            "mb": 0.018688,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 3.3333333333333335,
+            "bound": "compute"
+          },
+          {
+            "operator": "average pool 25x5",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8e-06,
+            "mb": 0.0,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 0.006510416666666667,
+            "bound": "compute"
+          },
+          {
+            "operator": "fully connected and keyword decision",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.536e-06,
+            "mb": 0.000876,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 0.00684375,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 1.8922217447357108,
+        "attainable_gops": 0.242204383326171,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 2.1815625000000005,
+          "power_w": 0.007418248186253443,
+          "tops_per_w": 0.03264980858620954,
+          "utilization": 0.11826385904598193,
+          "inferences_per_s": 458.3870505658214,
+          "energy_mj_per_inference": 0.01618337205882353
+        },
+        "effective_gops": 0.242204383326171,
+        "operators": [
+          {
+            "operator": "encoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.136776,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 1.0685625,
+            "bound": "memory"
+          },
+          {
+            "operator": "decoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.142464,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 1.113,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-15",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 219.17808219178082,
+        "attainable_gops": 1.2288,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.8333333333333334,
+          "power_w": 0.006720188235294119,
+          "tops_per_w": 0.18285202095179404,
+          "utilization": 0.6,
+          "inferences_per_s": 1200.0,
+          "energy_mj_per_inference": 0.005600156862745099
+        },
+        "effective_gops": 1.2288,
+        "operators": [
+          {
+            "operator": "pointwise layer 64x64 over 125 positions",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.001024,
+            "mb": 0.004672,
+            "peak_gops": 2.048,
+            "utilization": 0.6,
+            "time_ms": 0.8333333333333334,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-08",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": 2.295646667480469,
+        "attainable_gops": 0.29384277343750004,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 20.8059375,
+          "power_w": 0.004800186527636785,
+          "tops_per_w": 0.012051179609083173,
+          "utilization": 1.0,
+          "inferences_per_s": 48.0632031120924,
+          "energy_mj_per_inference": 0.09987238088235295
+        },
+        "effective_gops": 0.05784791000165218,
+        "operators": [
+          {
+            "operator": "SHA-256 of the 512 KB image",
+            "engine": "hash",
+            "precision": "INT8",
+            "gop": 0.00065536,
+            "mb": 0.524288,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 10.24,
+            "bound": "compute"
+          },
+          {
+            "operator": "ECDSA P-256 verify",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.00042022,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 6.5659374999999995,
+            "bound": "compute"
+          },
+          {
+            "operator": "boot ROM and lifecycle checks",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 0.000128,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 4.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-09",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": null,
+        "attainable_gops": 1.2288,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.093125,
+          "power_w": 0.004063008290564548,
+          "tops_per_w": 0.010466011115861477,
+          "utilization": 1.0,
+          "inferences_per_s": 10738.255033557047,
+          "energy_mj_per_inference": 0.0003783676470588235
+        },
+        "effective_gops": 0.0425234899328859,
+        "operators": [
+          {
+            "operator": "AES-128 blocks",
+            "engine": "aes",
+            "precision": "INT8",
+            "gop": 1.96e-06,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 0.030625,
+            "bound": "compute"
+          },
+          {
+            "operator": "CCM sequencing and data transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 2e-06,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.0625,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-03",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.128,
+        "intensity": null,
+        "attainable_gops": 1.2288,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 10.970140625,
+          "power_w": 0.005122785053311073,
+          "tops_per_w": 0.01220849494963841,
+          "utilization": 1.0,
+          "inferences_per_s": 91.1565342855393,
+          "energy_mj_per_inference": 0.05619767242647059
+        },
+        "effective_gops": 0.06254149545143137,
+        "operators": [
+          {
+            "operator": "P-256 scalar multiplication",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.000670089,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 10.470140625,
+            "bound": "compute"
+          },
+          {
+            "operator": "point checks and transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 1.6e-05,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.5,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-01",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.256,
+        "intensity": 194.87095356672037,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 2.889706597222222,
+          "power_w": 0.005509094818643493,
+          "tops_per_w": 0.33427431524437384,
+          "utilization": 0.8991937979093659,
+          "inferences_per_s": 346.0558940348015,
+          "energy_mj_per_inference": 0.01591966764215686
+        },
+        "effective_gops": 1.8415488981183814,
+        "operators": [
+          {
+            "operator": "first convolution 10x4, 64 ch",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.00064,
+            "mb": 0.003136,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.3472222222222222,
+            "bound": "compute"
+          },
+          {
+            "operator": "depthwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000576,
+            "mb": 0.004608,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.31249999999999994,
+            "bound": "compute"
+          },
+          {
+            "operator": "pointwise convolutions, 4 layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.004096,
+            "mb": 0.018688,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 2.222222222222222,
+            "bound": "compute"
+          },
+          {
+            "operator": "average pool 25x5",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 8e-06,
+            "mb": 0.0,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.004340277777777777,
+            "bound": "compute"
+          },
+          {
+            "operator": "fully connected and keyword decision",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 1.536e-06,
+            "mb": 0.000876,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.003421875,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-04",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.256,
+        "intensity": 1.8922217447357108,
+        "attainable_gops": 0.484408766652342,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 1.0907812500000003,
+          "power_w": 0.010205945913698526,
+          "tops_per_w": 0.047463387592732935,
+          "utilization": 0.23652771809196385,
+          "inferences_per_s": 916.7741011316429,
+          "energy_mj_per_inference": 0.011132454441176472
+        },
+        "effective_gops": 0.484408766652342,
+        "operators": [
+          {
+            "operator": "encoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.136776,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.53428125,
+            "bound": "memory"
+          },
+          {
+            "operator": "decoder dense layers",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.000264192,
+            "mb": 0.142464,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.5565,
+            "bound": "memory"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-15",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.256,
+        "intensity": 219.17808219178082,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.5555555555555555,
+          "power_w": 0.005481600000000001,
+          "tops_per_w": 0.33625218914185634,
+          "utilization": 0.9000000000000002,
+          "inferences_per_s": 1800.0000000000005,
+          "energy_mj_per_inference": 0.0030453333333333335
+        },
+        "effective_gops": 1.8432000000000002,
+        "operators": [
+          {
+            "operator": "pointwise layer 64x64 over 125 positions",
+            "engine": "main",
+            "precision": "INT8",
+            "gop": 0.001024,
+            "mb": 0.004672,
+            "peak_gops": 2.048,
+            "utilization": 0.9,
+            "time_ms": 0.5555555555555555,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-08",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.256,
+        "intensity": 2.295646667480469,
+        "attainable_gops": 0.5876855468750001,
+        "bound": "memory",
+        "metrics": {
+          "latency_ms": 19.869953491277485,
+          "power_w": 0.0037112855296481703,
+          "tops_per_w": 0.01632126226708644,
+          "utilization": 1.0,
+          "inferences_per_s": 50.327244119568775,
+          "energy_mj_per_inference": 0.07374307086696028
+        },
+        "effective_gops": 0.06057286447743059,
+        "operators": [
+          {
+            "operator": "SHA-256 of the 512 KB image",
+            "engine": "hash",
+            "precision": "INT8",
+            "gop": 0.00065536,
+            "mb": 0.524288,
+            "peak_gops": 0.0704384,
+            "utilization": 1.0,
+            "time_ms": 9.304015991277486,
+            "bound": "compute"
+          },
+          {
+            "operator": "ECDSA P-256 verify",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.00042022,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 6.5659374999999995,
+            "bound": "compute"
+          },
+          {
+            "operator": "boot ROM and lifecycle checks",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 0.000128,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 4.0,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-09",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.256,
+        "intensity": null,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 0.093125,
+          "power_w": 0.0028865377023292536,
+          "tops_per_w": 0.014731659281142293,
+          "utilization": 1.0,
+          "inferences_per_s": 10738.255033557047,
+          "energy_mj_per_inference": 0.00026880882352941176
+        },
+        "effective_gops": 0.0425234899328859,
+        "operators": [
+          {
+            "operator": "AES-128 blocks",
+            "engine": "aes",
+            "precision": "INT8",
+            "gop": 1.96e-06,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 0.030625,
+            "bound": "compute"
+          },
+          {
+            "operator": "CCM sequencing and data transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 2e-06,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.0625,
+            "bound": "compute"
+          }
+        ]
+      },
+      {
+        "point": "DP-04",
+        "workload": "WL-10",
+        "phase": "single",
+        "peak_gops": 2.048,
+        "dram_gbps": 0.256,
+        "intensity": null,
+        "attainable_gops": 1.8432000000000002,
+        "bound": "compute",
+        "metrics": {
+          "latency_ms": 10.970140625,
+          "power_w": 0.0039463144650757785,
+          "tops_per_w": 0.015848076985479267,
+          "utilization": 1.0,
+          "inferences_per_s": 91.1565342855393,
+          "energy_mj_per_inference": 0.04329162463235294
+        },
+        "effective_gops": 0.06254149545143137,
+        "operators": [
+          {
+            "operator": "P-256 scalar multiplication",
+            "engine": "pke",
+            "precision": "INT8",
+            "gop": 0.000670089,
+            "mb": 0.0,
+            "peak_gops": 0.064,
+            "utilization": 1.0,
+            "time_ms": 10.470140625,
+            "bound": "compute"
+          },
+          {
+            "operator": "point checks and transfers",
+            "engine": "seccore",
+            "precision": "INT8",
+            "gop": 1.6e-05,
+            "mb": 0.0,
+            "peak_gops": 0.032,
+            "utilization": 1.0,
+            "time_ms": 0.5,
+            "bound": "compute"
+          }
+        ]
+      }
+    ],
+    "objective": {
+      "metric": "latency_ms",
+      "workload": "WL-04",
+      "phase": "single",
+      "goal": "min",
+      "constraints": [
+        {
+          "metric": "area_mm2",
+          "op": "<=",
+          "value": 4.5,
+          "workload": null,
+          "phase": null
+        },
+        {
+          "metric": "latency_ms",
+          "op": "<=",
+          "value": 10.0,
+          "workload": "WL-01",
+          "phase": null
+        },
+        {
+          "metric": "latency_ms",
+          "op": "<=",
+          "value": 5.0,
+          "workload": "WL-04",
+          "phase": null
+        },
+        {
+          "metric": "energy_mj_per_inference",
+          "op": "<=",
+          "value": 0.06,
+          "workload": "WL-01",
+          "phase": null
+        },
+        {
+          "metric": "latency_ms",
+          "op": "<=",
+          "value": 20.0,
+          "workload": "WL-10",
+          "phase": null
+        }
+      ]
+    },
+    "best": "DP-04"
+  }
+}

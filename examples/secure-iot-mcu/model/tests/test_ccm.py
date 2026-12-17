@@ -62,5 +62,39 @@ class CcmTest(unittest.TestCase):
             ccm.ccm_encrypt(key, bytes(13), b"", bytes(65536))
 
 
+class DecryptStandardTest(unittest.TestCase):
+    """CCM decryption against NIST SP 800-38C appendix C examples 1 and 2."""
+
+    key = bytes.fromhex("404142434445464748494a4b4c4d4e4f")
+
+    def test_example_1_and_2_decrypt(self) -> None:
+        """The published ciphertexts decrypt to the published payloads."""
+        ex1 = ccm.ccm_decrypt(
+            self.key,
+            bytes.fromhex("10111213141516"),
+            bytes.fromhex("0001020304050607"),
+            bytes.fromhex("7162015b4dac255d"),
+            4,
+        )
+        self.assertEqual(ex1, bytes.fromhex("20212223"))
+        ex2 = ccm.ccm_decrypt(
+            self.key,
+            bytes.fromhex("1011121314151617"),
+            bytes.fromhex("000102030405060708090a0b0c0d0e0f"),
+            bytes.fromhex("d2a1f0e051ea5f62081a7792073d593d1fc64fbfaccd"),
+            6,
+        )
+        self.assertEqual(ex2, bytes.fromhex("202122232425262728292a2b2c2d2e2f"))
+
+    def test_tampered_tag_or_data_is_refused(self) -> None:
+        """One flipped bit in the tag, the ciphertext or the AAD returns None."""
+        nonce, aad = bytes.fromhex("10111213141516"), bytes.fromhex("0001020304050607")
+        sealed = bytes.fromhex("7162015b4dac255d")
+        for bad in (sealed[:-1] + b"\x5c", b"\x70" + sealed[1:]):
+            self.assertIsNone(ccm.ccm_decrypt(self.key, nonce, aad, bad, 4))
+        self.assertIsNone(ccm.ccm_decrypt(self.key, nonce, aad[:-1] + b"\x06", sealed, 4))
+        self.assertIsNone(ccm.ccm_decrypt(self.key, nonce, aad, b"\x00", 4))
+
+
 if __name__ == "__main__":
     unittest.main()

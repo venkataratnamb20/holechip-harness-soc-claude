@@ -1,4 +1,4 @@
-"""Unit tests for npu_golden.conv: depthwise convolution and the pointwise layer."""
+"""Unit tests for npu_golden.conv: convolution, depthwise and pointwise layers, average pooling."""
 
 from __future__ import annotations
 
@@ -50,17 +50,22 @@ class PointwiseTest(unittest.TestCase):
     """GEMM, bias, per-channel requantisation and ReLU (the WL-15 datapath)."""
 
     def test_hand_computed_layer(self) -> None:
-        """Bias, a factor of 1/4 per channel, rounding half away and ReLU."""
+        """Bias, a factor of 1/4 per channel, TFLM's two roundings and ReLU.
+
+        With a factor of 1/4 the high multiply rounds to halves (ties up) and
+        the shift by one rounds again (ties away): 10/4 -> 5/2 -> 3, 1/4 ->
+        1/2 -> 1 and 5/4 -> 3/2 -> 2, as TFLM's reference kernels compute.
+        """
         m, s = quant.quantize_multiplier(0.25)
         x = [[2, 3], [-4, 1]]
         w = [[1, -1], [2, 1]]
         out = conv.pointwise_layer_i8(x, w, [2, 0], [m, m], [s, s])
         # accumulators [[8, 1], [-2, 5]] + bias [2, 0] -> [[10, 1], [0, 5]] / 4
-        self.assertEqual(out, [[3, 0], [0, 1]])
+        self.assertEqual(out, [[3, 1], [0, 2]])
 
     def test_without_relu_keeps_negatives_and_saturates(self) -> None:
         """Without ReLU the output saturates at -128 and 127."""
-        m, s = quant.quantize_multiplier(1.0)
+        m, s = quant.quantize_multiplier(0.999)
         out = conv.pointwise_layer_i8([[127], [-128]], [[127]], [0], [m], [s], relu=False)
         self.assertEqual(out, [[127], [-128]])
 
@@ -79,11 +84,74 @@ class PointwiseTest(unittest.TestCase):
 
     def test_rejects_mismatched_channel_lists(self) -> None:
         """Per-channel lists must match the output channels; bias must fit INT32."""
-        m, s = quant.quantize_multiplier(1.0)
+        m, s = quant.quantize_multiplier(0.5)
         with self.assertRaises(ValueError):
             conv.pointwise_layer_i8([[1]], [[1, 1]], [0], [m], [s])
         with self.assertRaises(ValueError):
             conv.pointwise_layer_i8([[1]], [[1]], [2**31], [m], [s])
+
+
+class Conv2dTest(unittest.TestCase):
+    """kh x kw convolution with stride and TensorFlow padding (NPU.CONV2D)."""
+
+    def test_hand_computed_same_and_valid(self) -> None:
+        """A 2 x 2 all-ones filter over a 3 x 3 ramp, stride 1 and 2."""
+        x = [[[1], [2], [3]], [[4], [5], [6]], [[7], [8], [9]]]
+        ones = [[[[1]], [[1]]], [[[1]], [[1]]]]
+        self.assertEqual(conv.conv2d_i8(x, ones, (1, 1), "valid"), [[[12], [16]], [[24], [28]]])
+        # same, stride 2: output 2 x 2, padding 1 at the end (the smaller half first)
+        self.assertEqual(conv.conv2d_i8(x, ones, (2, 2), "same"), [[[12], [9]], [[15], [9]]])
+
+    def test_dscnn_first_layer_shape_and_reference(self) -> None:
+        """49 x 10 x 1 by 10 x 4 x 64 at stride 2 gives 25 x 5 x 64, equal to the reference."""
+        x = [[[(i * 7 + j * 3) % 255 - 127] for j in range(10)] for i in range(49)]
+        w = [[[[((a + b + c) % 13) - 6 for c in range(64)]] for b in range(4)] for a in range(10)]
+        out = conv.conv2d_i8(x, w, (2, 2), "same")
+        self.assertEqual((len(out), len(out[0]), len(out[0][0])), (25, 5, 64))
+        ref = conv.conv2d_ref(x, w, (2, 2), "same")
+        self.assertEqual([[[float(v) for v in px] for px in row] for row in out], ref)
+
+    def test_rejects_bad_inputs(self) -> None:
+        """Channel mismatches, strides, padding modes and oversize kernels raise."""
+        x = [[[1, 2]]]
+        w = [[[[1], [1]]]]
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8(x, [[[[1]]]])
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8(x, w, (0, 1))
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8(x, w, (1, 1), "full")
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8(x, [[[[1], [1]]], [[[1], [1]]]], (1, 1), "valid")
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8(x, [])
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8(x, [[[[1], [1]], [[1]]]])
+        with self.assertRaises(ValueError):
+            conv.conv2d_i8([[[200, 2]]], w)
+
+
+class AvgPoolTest(unittest.TestCase):
+    """Global average pooling with TFLM's rounding (NPU.AVGPOOL)."""
+
+    def test_ties_round_away_from_zero(self) -> None:
+        """3/2 -> 2, -3/2 -> -2, 0 -> 0, -1/2 -> -1."""
+        x = [[[1, -1, 3, 0]], [[2, -2, -3, -1]]]
+        self.assertEqual(conv.avgpool_i8(x), [2, -2, 0, -1])
+
+    def test_dscnn_pool_within_half_an_lsb(self) -> None:
+        """A 25 x 5 x 64 pool is within 0.5 LSB of the exact mean."""
+        x = [
+            [[(i * 31 + j * 17 + c * 5) % 256 - 128 for c in range(64)] for j in range(5)]
+            for i in range(25)
+        ]
+        got, ref = conv.avgpool_i8(x), conv.avgpool_ref(x)
+        self.assertTrue(all(abs(g - r) <= 0.5 for g, r in zip(got, ref, strict=True)))
+
+    def test_rejects_out_of_range(self) -> None:
+        """Values outside INT8 raise."""
+        with self.assertRaises(ValueError):
+            conv.avgpool_i8([[[128]]])
 
 
 if __name__ == "__main__":

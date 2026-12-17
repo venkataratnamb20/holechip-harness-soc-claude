@@ -5,7 +5,7 @@ addrmap npu {
 
     reg {
         name = "CTRL";
-        desc = "Enables the engine and its interrupt";
+        desc = "Enables the engine, its interrupts and the keyword wake towards BLK-aon";
         regwidth = 32;
         field {
             sw = rw;
@@ -19,11 +19,19 @@ addrmap npu {
             sw = rw;
             hw = r;
         } IRQ_EN[2:2] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } KWS_IRQ_EN[3:3] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } KWS_WAKE_EN[4:4] = 0x0;
     } CTRL @ 0x0;
 
     reg {
         name = "STATUS";
-        desc = "Engine state; VERSION_ERR flags a descriptor of an unknown version";
+        desc = "Engine state; VERSION_ERR flags a descriptor of an unknown version; LISTEN shows the armed sequencer";
         regwidth = 32;
         field {
             sw = r;
@@ -41,11 +49,15 @@ addrmap npu {
             sw = r;
             hw = w;
         } VERSION_ERR[3:3] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } LISTEN[4:4] = 0x0;
     } STATUS @ 0x4;
 
     reg {
         name = "IRQ";
-        desc = "Interrupt causes";
+        desc = "Interrupt causes; KWS on a keyword decision";
         regwidth = 32;
         field {
             sw = rw;
@@ -57,6 +69,11 @@ addrmap npu {
             onwrite = woclr;
             hw = w;
         } ERR[1:1] = 0x0;
+        field {
+            sw = rw;
+            onwrite = woclr;
+            hw = w;
+        } KWS[2:2] = 0x0;
     } IRQ @ 0x8;
 
     reg {
@@ -144,4 +161,106 @@ addrmap npu {
             hw = w;
         } MAJOR[31:16] = 0x1;
     } VERSION @ 0x28;
+
+    reg {
+        name = "LISTEN_CTRL";
+        desc = "Arms the listen sequencer: each feat_rdy pulse runs the chain at LISTEN_BASE";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ARM[0:0] = 0x0;
+    } LISTEN_CTRL @ 0x2c;
+
+    reg {
+        name = "LISTEN_BASE";
+        desc = "SRAM address of the listen chain, 32-byte aligned, ending in NPU.END";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } ADDR[31:5] = 0x0;
+    } LISTEN_BASE @ 0x30;
+
+    reg {
+        name = "LISTEN_COUNT";
+        desc = "Listen chains run, and feat_rdy pulses that arrived while a chain was still running";
+        regwidth = 32;
+        field {
+            sw = r;
+            onread = rclr;
+            hw = w;
+        } RUNS[15:0] = 0x0;
+        field {
+            sw = r;
+            onread = rclr;
+            hw = w;
+        } MISSED[31:16] = 0x0;
+    } LISTEN_COUNT @ 0x34;
+
+    reg {
+        name = "DET_THRESH";
+        desc = "NPU.DETECT: lowest INT8 logit that counts as a hit (two's complement)";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } SCORE[7:0] = 0x7f;
+    } DET_THRESH @ 0x38;
+
+    reg {
+        name = "DET_CLASS_MASK";
+        desc = "NPU.DETECT: classes that count as keywords";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } MASK[15:0] = 0x0;
+    } DET_CLASS_MASK @ 0x3c;
+
+    reg {
+        name = "DET_VOTE";
+        desc = "NPU.DETECT: HITS of the last WINDOW decisions (at most 16) raise a keyword";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } HITS[4:0] = 0x1;
+        field {
+            sw = rw;
+            hw = r;
+        } WINDOW[12:8] = 0x1;
+    } DET_VOTE @ 0x40;
+
+    reg {
+        name = "DET_RESULT";
+        desc = "Result of the last NPU.DETECT";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } CLASS[3:0] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } SCORE[15:8] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } HIT[16:16] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } DETECT[17:17] = 0x0;
+    } DET_RESULT @ 0x44;
+
+    reg {
+        name = "DET_HISTORY";
+        desc = "Vote history, newest decision in bit 0; write 0 to clear";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } BITS[15:0] = 0x0;
+    } DET_HISTORY @ 0x48;
 };

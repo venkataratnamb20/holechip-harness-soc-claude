@@ -8,7 +8,7 @@
 
 ## Context
 
-REQ-PROC-002 asks for the production node to be recorded in an ADR at G3 with foundry quotes. The S4 model puts the selected architecture at 4.221 mm² on a 40 nm estimate (RUN-82124d5b61), inside the 5.0 mm² cap of REQ-AREA-002, and the die needs embedded NVM (1 MB, REQ-MEM-001) and RF devices (REQ-IF-001) on one node. No foundry or IP quote has been obtained (RISK-013), so the decision can only be proposed.
+REQ-PROC-002 asks for the production node to be recorded in an ADR at G3 with foundry quotes. The S4 model puts the selected architecture at 4.446 mm² of cell and macro area on a 40 nm estimate (RUN-66408c2f42) and the S5 die estimate at 4.82 mm² (`pd-plan.md`), inside the 5.0 mm² cap of REQ-AREA-002, and the die needs embedded NVM (1 MB, REQ-MEM-001) and RF devices (REQ-IF-001) on one node. No foundry or IP quote has been obtained (RISK-013), so the decision can only be proposed.
 
 ## Options
 

@@ -47,3 +47,74 @@ Written on 2026-12-16 after taking this example through `/npu:arch` (S4) and the
 - REQ-PROC-002 asks for the production-node ADR with foundry quotes at G3; ADR-0008 is Proposed without quotes (RISK-013).
 - ADR-0007, ADR-0008 and ADR-0009 are Proposed; the G3 and G4 human-judgement items include the selection weights and the technology constants (Low-confidence estimates; KPI-03 keeps only 0.4 % margin at the pessimistic constants, RISK-017).
 - Several sources are cited by URL only (the Croc and X-HEEP arXiv papers, the Coral datasheet page, the Arm Ethos-U brief, the XpulpNN paper, Atomic-AES, the NIST standards): save them and run `npu-source add` to pin them.
+
+## Round 2 rework (plugin 0.6.0)
+
+Written on 2026-12-17 after reworking S4 and S5 against the independent reviews (`evals/reports/phase2/architecture-review/secure-iot-mcu.md`, round 2, 23/40; `evals/reports/phase2/review-secure-iot-mcu.md`, round 1) and migrating to plugin 0.6.0. Result: `npu-gate check G3` 19/19, `npu-gate check G4` 14/14 (with the expected warning that G4 cannot be recorded before G3), `npu-gate ci` passed, every cited run fresh, golden tests 122 passed from a temporary directory. Nothing under `docs/product-research/`, `.npu/` or `config/gates.toml` was changed; no gate was recorded and no ECO opened.
+
+### Review findings
+
+| Finding | What changed | Files (version) | Status |
+| --- | --- | --- | --- |
+| G3-H1 State of the art (both rounds) | EFR32MG24 MVP surveyed as REF-efr32mg24-mvp from Silicon Labs' page (FP16 internal, INT8 I/O, 5 array controllers); MAX78000 (pinned ai8x-synthesis and MaximAI documentation), Syntiant NDP120 and Vega added; TECH-13 and TECH-14; no disclosed design called undisclosed | `sota-survey.md` 0.3, `sources.toml` | Closed; 6 REF rows rest on unpinned URLs (proxy refused the vendor hosts) |
+| G3-H2 Sources pinned and dated | 10 new pins (MLPerf Tiny KWS and AD, TFLite `common.cc` with its publication year, gemmlowp, CMSIS-NN, CMSIS-DSP MFCC, ai8x, MaximAI); stray duplicate pin removed | `docs/research/sources/` | Open for the user: repository files have no publication date, so `npu-source check` notes "accessed after as_of"; `npu-state as-of S4` needs the user |
+| G3-H3 Candidate labels and DP drift | DP-01 = CAND-04, DP-02 = CAND-01, DP-03 = CAND-02, DP-04 = CAND-03 everywhere; DP-03 modelled as a vector unit (utilisation 0.6, 600 µm² per lane) so the model separates CAND-01 from CAND-02 | `perf/arch.toml`, `design-space.md` 0.2, `architecture-selection.md` 0.2 | Closed |
+| G3-H4 Scores and weights | Scores by a stated rule [A5]; CAND-03's crypto score follows from its missing P-256 engine; totals 8.05, 7.60, 6.90, 5.65; `selection_matrix.py check` 0 problems | `architecture-selection.md` 0.2 | Closed |
+| G3-H5 ADR-0007 false sentence | Rewritten from the new runs; "only option with programmable public-key crypto" removed | `ADR-0007` | Closed |
+| G3-H7 / G4-H6 Area agreement | The model carries the S5 block areas (`area_fixed_mm2` 4.056 plus engines): DP-02 4.446 mm² (RUN-66408c2f42) equals the block budget; secure-domain growth recorded in ADR-0012 | `perf/arch.toml`, `block-budget.md` 0.2, `ADR-0012` | Closed; die headroom 3.6 % (RISK-018) |
+| G3-H9 KPI margins | KPI-03 and KPI-04 at `plane = "supply"` with `regulator_efficiency = 0.85` (buck); LDO corners at 3.6 V and 1.7 V recorded (RUN-ec2ec4d7ec, RUN-43ae7e8e71); KPI-08 and KPI-09 retired; utilisation derived (0.9) instead of the S3 placeholder; pessimistic set recorded (RUN-4e03c9f147) | `perf/kpis.toml`, `perf/sensitivity/*.toml`, `performance-model.md` 0.2, `design-space.md` 0.2 | Closed; at the pessimistic constants KPI-03 fails by 1.877 % (RISK-017 open) |
+| G3-H10 Numerics accuracy | TFLM default requantisation (rounding doubling high multiply, then rounding shift) adopted and tested against a rational two-rounding reference; INT8 reference accuracies cited (KWS 91.6 %, AD AUC 0.86, MLPerf Tiny paper, unpinned); pooling and MFCC bounds measured | `model/npu_golden/quant.py`, `numerics.md` 0.2, `ADR-0011` | Closed; accuracy with SIM-1's own features is planned on the FPGA (VP-007, VP-008, RISK-021) |
+| G3-H11 Golden coverage | New functions: conv2d, average pooling, keyword decision, PDM decimation, MFCC, AES CBC, CTR and GCM, TRNG health tests; vectors for CCM decrypt and ECDSA sign; CAVS CDH and RFC 6979 known answers in the tests; production-size first vectors; template version 4 | `model/` (24 functions, 122 tests), `golden-model.md` 0.2, RUN-ac1cffa268 | Closed |
+| G3-H12 ISA and compiler needs | Numerics column; listen mode; NPU.AVGPOOL, NPU.DETECT, NPU.END, AFE.START, AFE.MELLOAD, MBX.SIGN, MBX.CIPHER, MBX.SUSPEND, OTP.PROGRAM; descriptor layout fixed against the register map | `isa.md` 0.2 | Closed |
+| G3-H13 Accountable sign-off | Unchanged: ADR-0007 names the deciders; ADR-0007, ADR-0010, ADR-0011 and ADR-0012 stay Proposed for the product owner | — | Open for the user at G3 |
+| G3-H15 / G4-H11 Evidence tags | `npu-trace evidence --strict docs/architecture-and-plan` 0 untagged lines; ADR-0007 and ADR-0010 to ADR-0012 and the risk register clean | S4 and S5 documents | Closed; older ADR-0001 and ADR-0003 to ADR-0006 keep untagged numbers outside the default scope |
+| G3-H16 Risks | Mitigations of RISK-009, RISK-013 and RISK-014 re-planned; RISK-017 to RISK-019 rewritten; RISK-020 closed | `risk-register.md` 0.6 | Closed |
+| G3-H17 Security allocation | REQ-SEC-010 on BLK-sec-core, REQ-SEC-011 on BLK-crypto (VP-011 TVLA) | `architecture-spec.md` 0.3 | Closed |
+| G3-H19 Listening partition | BLK-afe (PDM, decimation, MFCC in hardware), the NPU's listen sequencer, average pooling and keyword decision; Partition States column; WL-07 re-derived at the supply: 368.4 µW, 122.8 µA against 300 µA | `architecture-spec.md` 0.3, `ADR-0010`, `performance-model.md` 0.2, `power-intent.md` 0.2 | Closed; VP-058 verifies the loop |
+| G4-H1 Features final | Sub-blocks for timers, watchdog, GHASH, the front end, OTP programming, key sideload, secure always-on registers and the power sequencer | `microarch-spec.md` 0.2 | Closed; PD_SRAM's retention element list narrows in S6 |
+| G4-H2 Ports frozen | Peer column: 122 ports, 62 connections, every counterpart named back with matching direction and width (radio DMA master, 7 crossbar master ports and 9 target ports, 17-bit interrupt concatenation, wake inputs, NVM weight-port requests, pin paths through BLK-io); Sign-off table (rtl-designer and chief-architect for micro-architecture and ports, compiler-engineer for ports) | `microarch-spec.md` 0.2 | Closed; sign-offs by the role agents, to be confirmed by the product owner |
+| G4-H3 Registers for firmware | 239 registers over 11 blocks: interrupt controller and machine timer, NPU listen and decision, front end, NVM program, erase and staging windows, OTP programming, watchdog, FLL, crystal, PMU, IO retention, secure always-on registers, filter record, peripheral interrupts, timers, AES key words, GCM lengths and tag; compiler-engineer sign-off; RDL regenerated | `register-map.md` 0.2, `rtl/regs/*.rdl` | Closed; the RDL is linted but not compiled (no SystemRDL compiler installed) |
+| G4-H4 CDC notes | ret_i driven on clk_sys (no multi-bit two-flop crossing); asynchronous pin inputs and their synchronizers listed; 28 crossings, one for every connected pair on different clocks | `clock-reset.md` 0.2 | Closed |
+| G4-H5 Power intent | BLK-afe in PD_NPU; PD_SEC suspend and warm restore (about 79 µs, ADR-0012, VP-059); Listening entry and exit sequences; Path table; GPIO IO retention | `power-intent.md` 0.2, `constraints/upf/top.upf` | Closed |
+| G4-H6 Power budgets | New trees: keyword-spotting and anomaly-detection energy, listening power, listening and sleep exit latency, RX and TX current; BLK-npu, BLK-afe, BLK-radio and BLK-aon have budgets | `block-budget.md` 0.2 | Closed |
+| G4-H7 Verification coverage | VP-055 (REQ-AREA-002), VP-056 (REQ-MEM-007), VP-057 (REQ-PROC-003) with Method `analysis`; VP-014 with ECDSA sign known answers; VP-058 end-to-end Listening loop; VP-059 to VP-064 | `verification-plan.md` 0.3 | Closed |
+| G4-H9 PD plan (round 1 note) | The 2x2 outline is no longer cited from the harness's tile table | `pd-plan.md` 0.2 | Closed |
+| G4-H12 S5 risks | RISK-022 (crypto timing), RISK-023 (warm restore), RISK-024 (radio-IP ports), RISK-025 (pilot flops with scan); RISK-021 (front-end fidelity, 800 kHz microphones) | `risk-register.md` 0.6 | Closed |
+| Rubric 3: REQ-PROC-002 acceptance | Unchanged: the ADR with foundry quotes needs a user decision | `ADR-0008` | Open for the user |
+| Rubric 3: REQ-PROC-003 not carried | Carried by BLK-io; unit-cost analysis in `pd-plan.md`; VP-057 | `architecture-spec.md` 0.3, `pd-plan.md` 0.2 | Closed |
+| Rubric 4: SRAM traffic energy | Modelled: 0.11 pJ per operation of SRAM activation traffic added to the 1.5 pJ of buffer delivery (`energy_per_op_pj` 1.6), and budgeted on BLK-sram in the energy trees | `perf/arch.toml`, `design-space.md` 0.2, `block-budget.md` 0.2 | Closed |
+| New in this round: PDM clock | 800 kHz (clk_sys ÷ 80) instead of the S3 interface table's 1.024 MHz planning value, which is not an integer division of 64 MHz; REQ-IF-006 fixes only the 16 kHz output | `ADR-0010`, RISK-021 | Recorded; needs an 800 kHz-capable microphone |
+
+### Plugin 0.6.0 migration
+
+| Item | What changed | Files | Status |
+| --- | --- | --- | --- |
+| Golden template version 4 | `__template_version__ = 4`, `reduction` on convolution cases, production-size first vectors | `model/npu_golden/`, `model/vectors/manifest.toml` | Done |
+| `dims` on `[[workload.op]]` | Reduction length on every ML operator (40, 9, 64, 640, 128) | `perf/model.toml` | Done |
+| Golden re-run after `perf/model.toml` | RUN-ac1cffa268 (122 tests, 24 functions) | `golden-model.md` 0.2 | Done |
+| `plane` and `regulator_efficiency` | KPI-03 and KPI-04 at the supply; η 0.85 explicit | `perf/kpis.toml`, `perf/arch.toml` | Done |
+| `[[point.engine]]` for crypto | AES, hash, big-number engine and secure core as engines with their own clocks | `perf/arch.toml` | Done |
+| Engine version 3 re-runs | RUN-7939d46eb3 (workload), RUN-66408c2f42 (sweep), RUN-d7dfb43097 (KPI), RUN-4e03c9f147, RUN-ec2ec4d7ec, RUN-43ae7e8e71 (sensitivity); tables re-pasted | S4 documents | Done |
+| ISA `Numerics`, Partition `States`, Port `Peer` | 21 data-transforming commands mapped; every Partition function has its states; every port its counterparts | `isa.md` 0.2, `architecture-spec.md` 0.3, `microarch-spec.md` 0.2 | Done |
+| Sign-off tables | Micro-architecture and ports (rtl-designer, chief-architect); registers (compiler-engineer) | `microarch-spec.md` 0.2, `register-map.md` 0.2 | Done |
+| CDC rows between connected blocks | 28 crossings | `clock-reset.md` 0.2 | Done |
+| Analysis VP rows | VP-015 (REQ-SEC-007), VP-055, VP-056, VP-057 | `verification-plan.md` 0.3 | Done |
+| PD plan production rows | Die area (production) 4.818 mm², Utilisation (production) 92.28 % | `pd-plan.md` 0.2 | Done |
+| KPI-08 | Retired: die area is not a modelled KPI; VP-055 and the PD plan carry REQ-AREA-002 | `perf/kpis.toml`, `performance-model.md` 0.2 | Done |
+| PD_PILOT | Moved to the pilot-die table under `## 4. Pilot die`; `top.upf` and `pilot.upf` regenerated (8 and 1 domains, 0 errors, 0 warnings) | `power-intent.md` 0.2, `constraints/upf/` | Done |
+| Generated files | `allocation.md` and `rtl/regs/*.rdl` regenerated | — | Done |
+| Zero-area pilot rows | Removed: production blocks have production rows only | `block-budget.md` 0.2 | Done |
+
+### Plugin defects found in this round
+
+| # | Where | What happened | Suggested fix |
+| --- | --- | --- | --- |
+| R2-01 | `lib/npu_harness/perfmodel.py` (one static power per point) | A duty-cycled state whose idle phase has a different static power (Listening: NPU and bus clocked 3 % of the time, front end and oscillator always) cannot be modelled with `rate` and `avg_power_w`; WL-07 was derived by hand | Let a workload state the static power of its idle phase, or a per-engine static power that applies only while the engine runs |
+| R2-02 | `[[point.engine]]` validation | Non-MAC engines (AES, hash, big-number) need `area_per_mac_um2 > 0`, so a placeholder 1.0 µm² sits beside the real `extra_area_mm2` | Allow 0 when `extra_area_mm2` is given |
+| R2-03 | `lib/npu_harness/goldencov.py` (convolution words) | "pointwise" alone is not a convolution word, so a 1x1 layer must say "convolution" in its `op_class` to get a reduction check | Add "pointwise" and "1x1" to the convolution words |
+| R2-04 | CDC table (`From clock` must be a Clock-table name) | Asynchronous pin inputs cannot be listed as crossings; their synchronizers are in prose only | Accept `async` in `From clock` |
+| R2-05 | `upf_draft.py` exception kinds | An analog port (the antenna) needs `no-isolation`, whose documented meaning is "every receiver is off" | Add an `analog:` exception kind that writes `-no_isolation` |
+| R2-06 | Port table (one Direction per port) | A bus port is listed once by its request direction; the response path and its width are not checked | Document the convention, or add a `bus` direction checked as a request and response pair |
+| R2-07 | `npu-trace validate` (`dangling-reference`) | A retired KPI ID mentioned in prose (as the project rules ask) is reported as dangling | Do not warn for an ID the text marks as retired, or accept a `Retired` list |
+| R2-08 | `npu-trace evidence --strict` default scope | After G2 the default scope includes frozen product-research files whose untagged numbers need an ECO, so `--strict` cannot be clean without one | Skip frozen paths by default or report them separately |
+| R2-09 | `npu-source fetch` for repository files | Raw GitHub files have no publication date, so every pin made after `as_of` stays "accessed after as_of" even when the content predates it | Read the last-commit date of the file when the URL is a GitHub raw URL, or document `--published` from the commit history |
