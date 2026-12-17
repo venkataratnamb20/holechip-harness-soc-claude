@@ -1,0 +1,13 @@
+
+5. Executing CHECK pass (checking for obvious problems).
+Checking module d...
+Warning: multiple conflicting drivers for d.\a [1]:
+    module input a[0]
+    module input a[1]
+Warning: Wire d.\nod is used but has no driver.
+Warning: found logic loop in module d:
+    cell $d.v:35$and$25 ($and) source: d.v:35.15-35.24
+      A[0] --> Y[0]
+    cell $d.v:34$xor$24 ($xor) source: d.v:34.15-34.24
+      A[0] --> Y[0]
+Found and reported 3 problems.

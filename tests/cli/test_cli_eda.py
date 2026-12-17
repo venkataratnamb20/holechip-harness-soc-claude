@@ -124,6 +124,20 @@ def test_synth_headroom_rules_and_liberty_path(run_cli, tmp_path):
     assert done.code == 1 and "liberty eda/none.lib is missing" in done.err
 
 
+def test_synth_takes_the_pilot_pdk_from_the_state_when_the_target_names_none(run_cli, tmp_path):
+    root = make_project(tmp_path / "chip", config=CONFIG.replace('pdk = "sky130A"\n', ""))
+    write(root, "pilot/tt/info.yaml", 'project:\n  tiles: "1x1"\n')
+    env = {"PATH": str(synth_yosys(tmp_path)), "YOSYS_LOG": str(tmp_path / "s.ys")}
+    done = eda(run_cli, root, "synth", "--no-record", env=env)
+    assert done.code == 1 and "no cell areas for PDK ''" in done.err
+    write(root, ".npu/state.json", json.dumps({"pdk": "sky130"}))
+    done = eda(run_cli, root, "synth", "--no-record", "--json", env=env)
+    record = json.loads(done.out)
+    assert record["params"]["pdk"] == "sky130"
+    assert record["results"]["area_method"] == "estimate"
+    assert record["results"]["tile_area_um2"] > 0
+
+
 def test_dftcheck_records(run_cli, tmp_path):
     root = make_project(tmp_path / "chip")
     box = dft_yosys(tmp_path)

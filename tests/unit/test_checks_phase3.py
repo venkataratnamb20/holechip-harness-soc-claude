@@ -923,10 +923,10 @@ def test_golden_compared(snap):
 
 def test_golden_compared_needs_a_passing_run(snap):
     failed = results(snap, "sim", lambda d: d.update(ok=False))
-    fails(failed, "golden_compared", "not read by no passing fresh sim run")
+    fails(failed, "golden_compared", "not read by any passing fresh sim run")
     empty = results(snap, "sim", lambda d: d["results"].update(tests=[]))
-    fails(empty, "golden_compared", "no passing fresh sim run")
-    fails(phase3kit.remove_run(snap, "sim"), "golden_compared", "no passing fresh sim run")
+    fails(empty, "golden_compared", "not read by any passing fresh sim run")
+    fails(phase3kit.remove_run(snap, "sim"), "golden_compared", "any passing fresh sim run")
 
 
 def test_golden_compared_reads_the_manifest(snap):

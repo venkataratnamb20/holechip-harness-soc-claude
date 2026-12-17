@@ -18,7 +18,8 @@ from tests.edakit import CONFIG, make_project, stub, write
 
 EDA = FIXTURES / "eda"
 NET = json.loads((EDA / "dft_net.json").read_text())["modules"]["d"]
-CHECK = (EDA / "dft_check.log").read_text()
+# Named .txt, not .log: the repository ignores *.log, so a .log fixture is never committed.
+CHECK = (EDA / "dft_check.txt").read_text()
 SDC = (EDA / "dft_rules.sdc").read_text()
 
 

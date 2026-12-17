@@ -1156,7 +1156,7 @@ def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
         if not wanted:
             problems.append(f"{op}: the vector manifest has no file for {golden[op]}")
         elif not read & set(wanted):
-            runs_named = ", ".join(r.id for r in passing) or "no passing fresh sim run"
+            runs_named = ", ".join(r.id for r in passing) or "any passing fresh sim run"
             problems.append(f"{op}: {', '.join(wanted)} not read by {runs_named}")
     names = ", ".join(r.id for r in passing)
     return _verdict(problems, f"{len(ops)} ops compared with their golden vectors in {names}")

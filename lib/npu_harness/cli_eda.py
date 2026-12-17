@@ -28,6 +28,7 @@ Exit codes: 0 success, 1 findings or failure, 2 usage error or a missing tool
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -344,10 +345,17 @@ def cmd_sim(args: argparse.Namespace, io: Io) -> int:
 
 
 def cmd_synth(args: argparse.Namespace, io: Io) -> int:
-    """Run quick synthesis on a target."""
+    """Run quick synthesis on a target.
+
+    A pilot target that names no ``pdk`` takes the project's pilot PDK from
+    ``.npu/state.json``, as ``tt check`` does, so the area estimate and the
+    tile size use the PDK the project already chose.
+    """
     root = project_dir(args.project_dir, io)
     config = _config(root)
     target = ec.pick_target(config, args.target)
+    if target.name == ec.PILOT and not target.pdk:
+        target = dataclasses.replace(target, pdk=_state_pdk(root) or "")
     floor = sy.gate_headroom(root, io.plugin_root)
     if args.headroom is not None and args.headroom < floor:
         raise UsageError(
