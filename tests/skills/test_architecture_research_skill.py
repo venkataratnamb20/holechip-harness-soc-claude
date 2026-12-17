@@ -53,6 +53,7 @@ DATAFLOWS = {
     "row-stationary",
     "vector",
     "scalar",
+    "configurable",
     "other",
 }
 #: Template row -> (eval SoC folder, values its row must state, as the ground truth gives them).

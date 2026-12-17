@@ -122,13 +122,6 @@ def test_an_sram_domain_never_gets_set_retention(kinds):
     assert lint.upf_problems("constraints/upf/top.upf", upf, text) == ()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "lib/npu_harness/checks.py (gate owner): power_intent_valid must not require "
-        "set_retention when the Retention cell starts with 'sram:'"
-    ),
-)
 def test_g4_accepts_sram_retention_without_set_retention(tmp_path):
     snap = checks.read_snapshot(phase2kit.build(tmp_path / "project"), REPO)
     intent, upf = snap.layout.path("power_intent"), snap.layout.path("upf")

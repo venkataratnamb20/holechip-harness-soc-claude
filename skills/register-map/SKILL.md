@@ -79,7 +79,7 @@ npu-gate check G4
 
 ## Pitfalls
 
-- **Editing the generated SystemRDL.** The table is the source; a hand edit in `rtl/regs/` is lost at the next run, and `regmap.py --check` reports it as `rdl-drift` until then.
+- **Editing the generated SystemRDL.** The table is the source; a hand edit in `rtl/regs/` is lost at the next run, and `regmap.py --check` reports it as `rdl-drift` until then. G4 freezes `rtl/regs/**` with the register map, so regenerate before the gate; after it both change only through an ECO.
 - **Misaligned 64-bit registers** at an offset that is not a multiple of 8.
 - **Reset values wider than the register**, or field resets that disagree with the register reset.
 - **Interrupt bits as `RW`.** Software clearing a cause by writing 0 races with hardware setting it; use `RW1C`.

@@ -11,6 +11,8 @@ from dataclasses import replace
 from types import MappingProxyType
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from npu_harness import allocation, checks, gates, layout, perfmodel, runs
 from tests import phase2kit
@@ -828,6 +830,100 @@ def test_only_spec_rows_the_engine_serves_bind_the_point(snap):
     assert check("kpis_met", with_pilot(unserved))[0]
 
 
+def at_point(snap, point, **cells):
+    """Change cells of a design-point row (Clock (MHz) as clock, MACs as macs)."""
+    rel = path(snap, "design_space")
+    line = next(x for x in snap.files[rel].splitlines() if x.startswith(f"| {point} |"))
+    cells_of = line.split(" | ")
+    for column, value in cells.items():
+        cells_of[{"macs": 2, "clock": 3}[column]] = value
+    return edit(snap, "design_space", line, " | ".join(cells_of))
+
+
+def operating_point(snap):
+    return checks._operating_point_problems(snap)
+
+
+def test_an_interface_clock_never_binds_the_point(snap):
+    # Smart-camera P1: a 10 MHz SPI host link on an ISA block bound the 50 MHz pilot point.
+    spi = spec_row(
+        "SPEC-510", "Slice host link", "—", "SPI mode 0 slave", "10", "MHz", "REQ-IF-001"
+    )
+    pilot_clock = spec_row("SPEC-506", "Pilot clock", "—", "1000", "—", "MHz", "REQ-CLK-001")
+    piloted = with_pilot(add_spec(snap, spi.replace("| Compute |", "| Interfaces |"), pilot_clock))
+    assert operating_point(piloted) == []
+    assert check("kpis_met", piloted)[0]
+    # Alone, or in the Clock category with only interface requirements, it never binds.
+    alone = with_pilot(add_spec(snap, spi.replace("| Compute |", "| Interfaces |")))
+    assert operating_point(alone) == []
+    clocked = with_pilot(add_spec(snap, spi.replace("| Compute |", "| Clock |")))
+    assert operating_point(clocked) == []
+    # The pilot clock itself still binds the pilot point.
+    slow = with_pilot(add_spec(snap, pilot_clock.replace("| 1000 |", "| 50 |")))
+    assert operating_point(slow) == [
+        "DP-03 is clocked at 1000 MHz, above the frozen SPEC-506 (Pilot clock, 50 MHz): judge "
+        "the KPIs at the specified operating point, or raise SPEC-506 by ECO"
+    ]
+
+
+def test_only_the_engine_clock_binds_among_the_clocks_of_its_blocks(snap):
+    # A reference clock on the engine's block is slower than the engine; it does not bind.
+    reference = spec_row("SPEC-017", "Reference clock", "—", "25", "—", "MHz", "REQ-CLK-001")
+    referenced = add_spec(snap, reference.replace("| Compute |", "| Clock |"))
+    assert operating_point(referenced) == []
+    # The engine clock (the fastest) still binds.
+    slower = edit(referenced, "spec", CORE_CLOCK, CORE_CLOCK.replace("| 1.0 |", "| 0.9 |"))
+    assert [p.split(" (")[0] for p in operating_point(slower)] == [
+        "DP-02 is clocked at 1000 MHz, above the frozen SPEC-009"
+    ]
+    # A faster clock of a block without a data-transforming command (DMA only) does not hide it.
+    pcie = spec_row("SPEC-018", "PCIe controller clock", "—", "2.5", "—", "GHz", "REQ-MEM-002")
+    hidden = add_spec(referenced, pcie.replace("| Compute |", "| Clock |"))
+    hidden = edit(hidden, "spec", CORE_CLOCK, CORE_CLOCK.replace("| 1.0 |", "| 0.9 |"))
+    assert [p.split(" (")[0] for p in operating_point(hidden)] == [
+        "DP-02 is clocked at 1000 MHz, above the frozen SPEC-009"
+    ]
+    # Without the engine's own clock row, the fastest clock of any ISA block binds.
+    no_core = drop_lines(add_spec(snap, pcie.replace("| 2.5 |", "| 0.5 |")), "spec", CORE_CLOCK)
+    assert [p.split(" (")[0] for p in operating_point(no_core)] == [
+        "DP-02 is clocked at 1000 MHz, above the frozen SPEC-018"
+    ]
+
+
+def test_the_true_operating_point_catches_of_0_6_0_still_fail(snap):
+    # client-npu-ip: DP-01 at 1400 MHz against SPEC-070 Core clock, Min 1.25 GHz, with a
+    # faster interface clock beside it.
+    link = spec_row("SPEC-016", "Host link clock", "—", "2", "—", "GHz", "REQ-IF-001")
+    client = add_spec(snap, link.replace("| Compute |", "| Interfaces |"))
+    client = edit(
+        client, "spec", CORE_CLOCK, "| SPEC-009 | Clock | Core clock | 1.25 | — | — | GHz |"
+    )
+    failing(
+        "kpis_met",
+        at_point(client, "DP-02", clock="1400"),
+        "DP-02 is clocked at 1400 MHz, above the frozen SPEC-009 (Core clock, 1250 MHz)",
+    )
+    # smart-camera-soc: DP-02 at 600 MHz against SPEC-101 NPU clock, Min 500 MHz, while the
+    # application core's 1 GHz clock sits on a block the ISA does not use.
+    core = spec_row("SPEC-100", "Application core clock", "1.0", "—", "—", "GHz", "REQ-DBG-001")
+    smart = add_spec(snap, core.replace("| Compute |", "| Clock |"))
+    smart = edit(smart, "spec", CORE_CLOCK, "| SPEC-009 | Clock | NPU clock | 500 | — | — | MHz |")
+    failing(
+        "kpis_met",
+        at_point(smart, "DP-02", clock="600"),
+        "DP-02 is clocked at 600 MHz, above the frozen SPEC-009 (NPU clock, 500 MHz)",
+    )
+    # edge-llm-m2: DP-02 with 6144 MACs against SPEC-003, 5120 MACs.
+    array = spec_row(
+        "SPEC-003", "MAC array size", "—", "5120", "—", "MACs", "REQ-PERF-001, REQ-CLK-001"
+    )
+    failing(
+        "kpis_met",
+        at_point(add_spec(snap, array), "DP-02", macs="6144"),
+        "DP-02 has 6144 MACs, above the frozen SPEC-003 (MAC array size, 5120)",
+    )
+
+
 DIE_ROOT = "| NPU die | Area (production) | 30 | mm2 | 10% | — | REQ-PROC-001 |"
 AREA_KPI = {
     "id": "KPI-05",
@@ -1118,6 +1214,59 @@ def test_isa_rows_map_to_numerics_rows_with_measured_golden_functions(snap):
     failing("isa_numerics_mapped", none, "must cite exactly one golden run")
 
 
+OPS = ("GEMM (W4A8, group 32)", "softmax", "GEMM", "RMSNorm, INT16")
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("GEMM (W4A8, group 32)", ("GEMM (W4A8, group 32)",)),
+        ("gemm  (w4a8, GROUP 32)", ("GEMM (W4A8, group 32)",)),
+        ("GEMM (W4A8, group 32); softmax", ("GEMM (W4A8, group 32)", "softmax")),
+        ("softmax, GEMM (W4A8, group 32), GEMM", ("softmax", "GEMM (W4A8, group 32)", "GEMM")),
+        ("RMSNorm, INT16, Softmax", ("RMSNorm, INT16", "softmax")),
+        ("softmax, exp", ("softmax", "exp")),
+        ("GEMM (W4A8, group 64)", ("GEMM (W4A8", "group 64)")),
+        ("—", ()),
+        ("n/a", ()),
+    ],
+)
+def test_numerics_cells_match_whole_ops_before_splitting_on_commas(cell, expected):
+    assert checks.numerics_ops(cell, OPS) == expected
+
+
+_NAME = st.text(alphabet="ABCDEFGHIJ", min_size=1, max_size=4)
+#: A comma part no plain op can equal, so a list of ops reads back one way only.
+_SUFFIX = st.integers(min_value=1, max_value=999).map(str)
+
+
+@given(
+    st.lists(st.tuples(_NAME, st.one_of(st.none(), _SUFFIX)), min_size=1, max_size=5),
+    st.sampled_from([", ", "; ", ","]),
+)
+def test_a_list_of_known_ops_reads_back_whatever_commas_they_hold(parts, separator):
+    ops = tuple(dict.fromkeys(f"{name}, {suffix}" if suffix else name for name, suffix in parts))
+    assert checks.numerics_ops(separator.join(ops), ops) == ops
+
+
+def test_isa_rows_may_name_an_op_with_a_comma_among_several(snap):
+    comma = edit(snap, "numerics", "| GEMM | INT4 |", "| GEMM (W4A8, group 32) | INT4 |")
+    listed = edit(
+        comma,
+        "isa",
+        "| Row softmax | softmax |",
+        "| Row softmax | softmax; gemm (w4a8, group 32) |",
+    )
+    listed = edit(
+        listed,
+        "isa",
+        "| Matrix multiply | GEMM |",
+        "| Matrix multiply | GEMM (W4A8, group 32), softmax |",
+    )
+    ok, detail = check("isa_numerics_mapped", listed)
+    assert ok, detail
+
+
 def test_partition_states_are_s3_power_states(snap):
     turbo = edit(
         snap, "arch_spec", "| BLK-mac-array | Active |", "| BLK-mac-array | Active, Turbo |"
@@ -1129,6 +1278,19 @@ def test_partition_states_are_s3_power_states(snap):
     )
     without = checks.with_files(snap, {path(snap, "power_states"): None})
     assert check("arch_spec_valid", without) == (False, f"{path(snap, 'power_states')} is missing")
+
+
+def test_blocks_named_in_the_history_need_not_exist(snap):
+    merged = FIRST_DRAFT[:-2] + "; BLK-dma merged into BLK-host-if |"
+    history = edit(snap, "arch_spec", FIRST_DRAFT, merged)
+    assert check("arch_spec_valid", history)[0]
+    body = edit(
+        snap,
+        "arch_spec",
+        "The selected design point",
+        "| A | B |\n| --- | --- |\n| BLK-dma | x |\n\nThe selected design point",
+    )
+    failing("arch_spec_valid", body, f"{path(snap, 'arch_spec')} cites undefined blocks: BLK-dma")
 
 
 def test_the_spec_names_the_selected_point(snap):
@@ -1145,6 +1307,66 @@ def test_perf_runs_intact(snap):
     kpi = run_id(snap, "kpi")
     pending = edit(snap, "performance_model", kpi, "pending", count=-1)
     assert check("perf_runs_intact", pending) == (True, "3 cited runs present and fresh")
+
+
+FIRST_DRAFT = "| 0.1 | 2026-12-16 | chief-architect | First draft |"
+
+
+def test_the_revision_history_is_not_evidence(snap):
+    # A history row may name a deleted run and a stale one; neither is a citation.
+    gone = "| 0.1 | 2026-12-16 | chief-architect | First draft with RUN-ffffffffff |"
+    deleted = edit(snap, "roofline", FIRST_DRAFT, gone)
+    assert check("perf_runs_intact", deleted) == (True, "4 cited runs present and fresh")
+    sweep = run_id(snap, "sweep")
+    stale_sweep = stale(snap, "perf/arch.toml")
+    history_only = edit(
+        edit(stale_sweep, "design_space", sweep, "pending", count=-1),
+        "roofline",
+        f"| {sweep} |",
+        "| RUN-0000000000 |",
+        count=-1,
+    )
+    history_only = edit(history_only, "roofline", FIRST_DRAFT, FIRST_DRAFT[:-2] + f", {sweep} |")
+    detail = failing("perf_runs_intact", history_only, "RUN-0000000000")
+    assert sweep not in detail
+    # The control table is history too; the same ID in prose is a citation.
+    control = "| Draft | 2026-12-16 | chief-architect |"
+    in_control = edit(snap, "roofline", control, control[:-2] + " (RUN-ffffffffff) |")
+    assert check("perf_runs_intact", in_control)[0]
+    prose = edit(snap, "roofline", FIRST_DRAFT, FIRST_DRAFT + "\n\nNow RUN-ffffffffff.")
+    failing("perf_runs_intact", prose, "RUN-ffffffffff: perf/runs/RUN-ffffffffff.json is missing")
+
+
+def test_a_superseded_golden_run_in_the_history_is_not_cited(snap):
+    golden = run_id(snap, "golden")
+    data = json.loads(snap.files[runs.run_path(golden)])
+    older = runs.new_record(
+        "golden",
+        perfmodel.ENGINE,
+        perfmodel.ENGINE_VERSION,
+        {"model/x.py": "0" * 64},
+        {},
+        True,
+        data["results"],
+        phase2kit.CREATED,
+    )
+    added = checks.with_files(
+        snap, {runs.run_path(older.id): json.dumps(runs.record_to_dict(older))}
+    )
+    old_row = FIRST_DRAFT[:-2] + f", golden run {older.id} |"
+    history = edit(added, "golden_model", FIRST_DRAFT, old_row)
+    for cid in (
+        "golden_model_verified",
+        "numerics_valid",
+        "golden_coverage",
+        "isa_numerics_mapped",
+    ):
+        ok, detail = check(cid, history)
+        assert ok, (cid, detail)
+    assert check("perf_runs_intact", history)[0]
+    # Cited in prose, the older run is a second golden citation.
+    prose = edit(added, "golden_model", FIRST_DRAFT, FIRST_DRAFT + f"\n\nAlso {older.id}.")
+    failing("numerics_valid", prose, "must cite exactly one golden run", "2 golden")
 
 
 def test_allocation_report_is_written_and_current(snap):
@@ -1286,6 +1508,29 @@ def test_connected_ports_agree_in_width_and_direction(snap):
     assert check("microarch_valid", bus)[0]
 
 
+CMD_OUT = "| BLK-host-if | cmd_out | out | 64 | AXI | core_clk | BLK-mac-array.cmd_in |"
+CMD_IN = "| BLK-mac-array | cmd_in | in | 64 | AXI | core_clk | BLK-host-if.cmd_out |"
+
+
+def test_a_bus_port_is_one_row_in_its_request_direction(snap):
+    # cmd_out (manager, out) and cmd_in (subordinate, in) are one AXI bus: the response
+    # runs back on the same pair, so the pair's direction and width cover it.
+    assert check("microarch_valid", snap)[0]
+    both_managers = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("| in |", "| out |"))
+    failing("microarch_valid", both_managers, "cannot connect to")
+    narrow = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("| 64 |", "| 32 |"))
+    failing("microarch_valid", narrow, "cmd_in is 32 bits wide but BLK-host-if.cmd_out is 64 bits")
+    # A response narrower than the request is its own port pair, checked the same way.
+    rows = (
+        "| BLK-mac-array | cmd_rsp | out | 32 | AXI | core_clk | BLK-host-if.cmd_rsp | Response |\n"
+        "| BLK-host-if | cmd_rsp | in | 64 | AXI | core_clk | BLK-mac-array.cmd_rsp | Response |\n"
+    )
+    response = edit(snap, "microarch_spec", CMD_OUT, rows + CMD_OUT)
+    failing("microarch_valid", response, "BLK-mac-array.cmd_rsp is 32 bits wide")
+    matched = edit(snap, "microarch_spec", CMD_OUT, rows.replace("| 64 |", "| 32 |") + CMD_OUT)
+    assert check("microarch_valid", matched)[0]
+
+
 def test_the_micro_architecture_and_register_map_are_signed_off(snap):
     unsigned = drop_lines(snap, "microarch_spec", "| chief-architect |")
     rel = path(snap, "microarch_spec")
@@ -1308,6 +1553,25 @@ def test_the_micro_architecture_and_register_map_are_signed_off(snap):
         registers,
         f"{path(snap, 'register_map')} has no dated sign-off by compiler-engineer (registers)",
     )
+
+
+def test_s4_and_s5_review_scopes_do_not_replace_the_g4_sign_offs(snap):
+    review = "| chief-architect | architecture, isa, clocks, pd | 2026-12-17 | Reviewed |"
+    signoff = phase2kit.table("signoff", []).splitlines()
+    record = "\n".join([*signoff, review]) + "\n"
+    # A review record in an S4 document validates and changes no G3 check.
+    reviewed = edit(
+        snap, "arch_spec", "The selected design point", record + "\nThe selected design point"
+    )
+    assert check("arch_spec_valid", reviewed)[0]
+    # The G4 requirements stay micro-architecture, ports and registers.
+    other = edit(
+        snap,
+        "microarch_spec",
+        "| chief-architect | micro-architecture, ports |",
+        "| chief-architect | architecture, clocks |",
+    )
+    failing("microarch_valid", other, "sign-off by chief-architect (micro-architecture)")
 
 
 def test_connected_ports_on_different_clocks_need_a_cdc_row(snap):
@@ -1361,6 +1625,24 @@ def test_clock_and_reset_references(snap):
         "| PCIe refclk | 250 | BLK-dma |",
     )
     failing("clocks_valid", blocks, "undefined blocks: BLK-dma")
+
+
+def test_an_asynchronous_pin_input_is_listed_as_a_crossing(snap):
+    # The wake pin (Clock async) is synchronised into core_clk in BLK-host-if.
+    row = "| async | core_clk | wake | 2-flop | BLK-host-if |\n"
+    pinned = edit(
+        snap, "clock_reset", "| pcie_clk | core_clk | cmd |", row + "| pcie_clk | core_clk | cmd |"
+    )
+    ok, detail = check("clocks_valid", pinned)
+    assert ok and detail.endswith("2 crossings cover every port"), detail
+    # The To clock is still a clock of the Clock table.
+    into = edit(pinned, "clock_reset", "| async | core_clk | wake |", "| async | fast_clk | wake |")
+    failing("clocks_valid", into, "CDC wake: fast_clk is not in the Clock table")
+    failing(
+        "clocks_valid",
+        edit(pinned, "clock_reset", "| core_clk | wake |", "| async | wake |"),
+        "cdc",
+    )
 
 
 def test_ports_on_a_foreign_clock_need_a_cdc_row(snap):
@@ -1567,6 +1849,36 @@ def test_only_a_domain_that_retains_state_needs_a_retention_strategy(snap):
     failing("power_intent_valid", nonesuch, "set_retention -domain PD_CORE")
 
 
+@pytest.mark.parametrize(
+    "retention",
+    ["sram: 64 KiB bank in its retention mode", "SRAM: bank 0", "  sram : bank 0 and 1"],
+)
+def test_an_sram_retention_mode_needs_no_retention_strategy(snap, retention):
+    upf = path(snap, "upf")
+    text = snap.files[upf].replace("set_retention ret_core -domain PD_CORE\n", "")
+    no_strategy = checks.with_files(snap, {upf: text})
+    sram = edit(no_strategy, "power_intent", "| clamp 0 | none |", f"| clamp 0 | {retention} |")
+    ok, detail = check("power_intent_valid", sram)
+    assert ok, detail
+
+
+@pytest.mark.parametrize(
+    ("cell", "flops"),
+    [
+        ("none", False),
+        ("None (state reloaded by firmware)", False),
+        ("sram: bank 0 in retention", False),
+        ("SRAM : bank 0", False),
+        ("SRAM bank 0", True),
+        ("sramless flops: CSR file", True),
+        ("CSR file and DMA pointers", True),
+        ("nonessential", True),
+    ],
+)
+def test_which_retention_cells_need_a_retention_strategy(cell, flops):
+    assert checks.needs_retention_strategy(cell) is flops
+
+
 # ---------------------------------------------------------------- G4: block budget
 
 
@@ -1612,6 +1924,62 @@ def test_a_production_area_row_is_enough_in_a_shuttle_project(snap):
     moved = edit(moved, "block_budget", "| Pilot tile |", root + "\n| Pilot tile |")
     ok, detail = check("block_budget_valid", moved)
     assert ok, detail
+
+
+POWER_TREE = (
+    "| NPU chip | Typical decode power (production) | 2.5 | W | 10% | — | REQ-PWR-001 |\n"
+    "| BLK-mac-array | Typical decode power (production) | 1.0 | W | — | NPU chip | REQ-PWR-001 |\n"
+    "| BLK-sram | Typical decode power (production) | 0.3 | W | — | NPU chip | REQ-PWR-001 |\n"
+    "| off-chip: LPDDR4X devices | Typical decode power (production) | 0.5 | W | — | NPU chip "
+    "| REQ-PWR-001 |\n"
+    "| off-chip: regulator losses | Typical decode power (production) | 0.2 | W | — | NPU chip "
+    "| REQ-PWR-001 |\n"
+)
+
+
+def with_power_tree(snap, tree=POWER_TREE):
+    """Add a decode-power tree under the S3 'NPU chip' root to the block budget."""
+    return edit(snap, "block_budget", "| Pilot tile |", tree + "| Pilot tile |")
+
+
+def test_off_chip_leaves_sum_into_their_root(snap):
+    ok, detail = check("block_budget_valid", with_power_tree(snap))
+    assert ok, detail
+    bare = with_power_tree(snap, POWER_TREE.replace("off-chip: regulator losses", "off-chip"))
+    assert check("block_budget_valid", bare)[0]
+    heavy = with_power_tree(snap, POWER_TREE.replace("| 0.5 | W |", "| 1.0 | W |"))
+    failing(
+        "block_budget_valid", heavy, "children of 'NPU chip' (Typical decode power (production))"
+    )
+    # Every block still needs its area row; an off-chip row is not a block.
+    cut = drop_lines(with_power_tree(snap), "block_budget", "| BLK-host-if |")
+    failing("block_budget_valid", cut, "without an 'Area (pilot)' or 'Area (production)' row")
+
+
+@pytest.mark.parametrize("name", ["IO ring", "BLK-dsp", "offchip DRAM", "off-chip:"])
+def test_a_budget_child_names_a_block_or_an_off_chip_item(snap, name):
+    odd = with_power_tree(snap, POWER_TREE.replace("off-chip: regulator losses", name))
+    failing(
+        "block_budget_valid",
+        odd,
+        "rows that name neither a block of the Block table nor an off-chip item "
+        f"('off-chip: <what>'): {name}",
+    )
+
+
+def test_off_chip_area_is_not_placed_on_the_die(snap):
+    tight = edit(snap, "pd_plan", "| Die area | 2.5 |", "| Die area | 2.2 |")
+    assert check("pd_plan_valid", tight)[0]  # 1.3 mm2 of blocks in 2.2 x 60 % = 1.32 mm2
+    pads = (
+        "| off-chip: bond keep-out | Area (pilot) | 0.05 | mm2 | — | Pilot tile | REQ-PROC-001 |\n"
+    )
+    padded = edit(tight, "block_budget", "| BLK-mac-array |", pads + "| BLK-mac-array |")
+    assert check("block_budget_valid", padded)[0]
+    ok, detail = check("pd_plan_valid", padded)
+    assert ok, detail
+    softmax = "| BLK-softmax | Area (pilot) | 0.1 |"
+    larger = edit(tight, "block_budget", softmax, softmax.replace("0.1", "0.15"))
+    failing("pd_plan_valid", larger, "block areas sum to 1.35 mm2 > die 2.2 mm2 x 60 % = 1.32 mm2")
 
 
 # ---------------------------------------------------------------- G4: verification, DFT, PD
@@ -1752,6 +2120,49 @@ def test_the_production_die_fits_its_blocks_and_the_frozen_die_area(snap):
     )
     worded = with_production_area(snap, pd=PRODUCTION_PD.replace("| 80 | % |", "| 80 | pct |"))
     failing("pd_plan_valid", worded, "'Utilisation (production)' must be a number in %")
+
+
+def test_pd_items_match_exactly_whatever_their_order(snap):
+    # An unmarked production row first: matched by substring it would be the pilot die.
+    unmarked = "| Production die area | 25 | mm2 | [A3] |\n| Pilot clock note | 1 | MHz | [A3] |\n"
+    first = edit(snap, "pd_plan", "| Die area | 2.5 |", unmarked + "| Die area | 2.5 |")
+    ok, detail = check("pd_plan_valid", first)
+    assert ok and detail.startswith("die 2.5 mm2 holds"), detail
+    # Case and spacing aside, the Item is the name.
+    spaced = edit(snap, "pd_plan", "| Die area | 2.5 |", "|  DIE   area | 2.5 |")
+    spaced = edit(spaced, "pd_plan", "| Utilisation |", "| utilization |")
+    assert check("pd_plan_valid", spaced)[0]
+    # A suffixed or reworded item is not the required one.
+    pilot = edit(snap, "pd_plan", "| Die area | 2.5 |", "| Die area (pilot) | 2.5 |")
+    failing("pd_plan_valid", pilot, "no 'Die area' row")
+    # Two rows of one required item are ambiguous.
+    twice = edit(snap, "pd_plan", "| Clock |", "| clock | 500 | MHz | [A1] |\n| Clock |")
+    failing("pd_plan_valid", twice, "2 'Clock' rows; keep one")
+    both = edit(
+        snap, "pd_plan", "| Utilisation |", "| Utilization | 50 | % | [A1] |\n| Utilisation |"
+    )
+    failing("pd_plan_valid", both, "2 'Utilisation' rows; keep one")
+
+
+def test_production_pd_items_match_exactly(snap):
+    twice = with_production_area(
+        snap, pd=PRODUCTION_PD + "| die area (Production) | 26 | mm2 | [A3] |\n"
+    )
+    failing("pd_plan_valid", twice, "2 'Die area (production)' rows; keep one")
+    reworded = with_production_area(
+        snap, pd=PRODUCTION_PD.replace("Die area (production)", "Production die area")
+    )
+    failing("pd_plan_valid", reworded, "no 'Die area (production)' row")
+    # Without a shuttle the required rows name the production die, marked or not.
+    marked = edit(
+        state(with_die_root(snap), pilot="none"),
+        "pd_plan",
+        "| Die area | 2.5 |",
+        "| Die area (production) | 2.5 |",
+    )
+    assert check("pd_plan_valid", marked)[0]
+    both = edit(marked, "pd_plan", "| Clock |", "| Die area | 2.5 | mm2 | [A1] |\n| Clock |")
+    failing("pd_plan_valid", both, "2 'Die area' rows; keep one")
 
 
 def test_without_a_shuttle_the_pd_die_is_the_production_die(snap):

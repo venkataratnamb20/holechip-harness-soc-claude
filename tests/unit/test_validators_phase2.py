@@ -389,6 +389,7 @@ BAD = [
     ("reset", "Kind", "soft", "enum"),
     ("reset", "Clock", "—", "reset-clock"),
     ("cdc", "To clock", "core_clk", "cdc"),
+    ("cdc", "To clock", "async", "cdc"),
     ("cdc", "Synchronizer", "hope", "enum"),
     ("power_domain", "Voltage (V)", "0", "positive"),
     ("power_domain", "Switchable", "Maybe", "enum"),
@@ -411,6 +412,23 @@ BAD = [
 def test_bad_cells_are_reported(kind, column, value, rule):
     found = issues_for(kind, mutate(kind, column, value))
     assert rule in rules(found), [i.render() for i in found]
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "architecture",
+        "isa, numerics",
+        "survey, selection, workloads, roofline, design-space",
+        "performance-model, golden-model",
+        "clocks, power-intent, budget",
+        "verification, dft, pd",
+        "micro-architecture, ports, registers",
+    ],
+)
+def test_sign_off_scopes_cover_every_s4_and_s5_document(scope):
+    rows = mutate("signoff", "Scope", scope)
+    assert not validators.errors(issues_for("signoff", rows))
 
 
 def test_register_overlap_and_duplicates():
@@ -483,6 +501,25 @@ def test_one_design_point_may_be_the_pilot():
 def test_references_need_two_dataflows():
     one = mutate("reference", "Dataflow", "weight-stationary", row=1)
     assert "dataflows" in rules(issues_for("reference", one))
+
+
+def test_a_configurable_array_has_its_own_dataflow_value():
+    # Gemmini runs weight- or output-stationary: one REF row, Dataflow configurable.
+    configurable = mutate("reference", "Dataflow", "configurable")
+    assert not validators.errors(issues_for("reference", configurable))
+    # With one fixed-dataflow reference it counts as a second dataflow.
+    two = mutate("reference", "Dataflow", "configurable", row=1)
+    assert "dataflows" not in rules(issues_for("reference", two))
+    point = mutate("design_point", "Dataflow", "configurable")
+    assert not validators.errors(issues_for("design_point", point))
+    assert "enum" in rules(issues_for("design_point", mutate("design_point", "Dataflow", "both")))
+
+
+def test_an_asynchronous_input_is_a_cdc_from_clock():
+    pin = mutate("cdc", "From clock", "async")
+    assert not validators.errors(issues_for("cdc", pin))
+    both = mutate("cdc", "To clock", "async")
+    assert "cdc" in rules(issues_for("cdc", both))
 
 
 def test_candidates_need_exactly_one_selected():

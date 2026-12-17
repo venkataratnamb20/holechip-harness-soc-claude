@@ -15,6 +15,21 @@ gate still passed (review finding R1). This module finds such citations:
   does not exist yet (for example ``REQ-`` before the SRS is written) are not
   reported.
 
+Two kinds of mention are not citations of a missing ID:
+
+* **History.** The rows of the document control table and of the
+  revision-history table (:func:`record_lines`) record what earlier versions
+  used, so an ID there may name a run that was deleted or went stale, or a
+  block, KPI or row that was merged or removed since. They are history, not
+  references: :func:`without_records` blanks those rows for the run-based
+  gate checks (``perf_runs_intact`` and the golden-run lookups) and the
+  block check of ``arch_spec_valid``, and :func:`dangling` reports no ID on
+  them.
+* **Retired IDs.** An ID is retired in prose, on the line that names it, with
+  the word ``retired`` or ``withdrawn`` (any case): "KPI-02 is retired". Every
+  ID on such a line (:func:`retired_lines`) is exempt from :func:`dangling`;
+  the same ID cited on another line still dangles.
+
 ``npu-trace validate`` reports them as ``dangling-reference`` warnings; they
 never fail a gate. Everything here is pure.
 """
@@ -26,9 +41,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from npu_harness import ids
+from npu_harness import ids, versioning
 from npu_harness.layout import HEADERS, Layout
-from npu_harness.tables import find_tables, mask_ignored_lines
+from npu_harness.tables import find_tables, iter_tables, mask_ignored_lines, split_lines
 
 #: Folder of the decision records (``ADR-NNNN-<slug>.md``).
 DECISIONS_DIR = "docs/decisions"
@@ -70,6 +85,13 @@ _SCHEME = re.compile(
     r"|501`?[ \t]*(?:to|through|\u2013|-|\.\.)[ \t]*`?SPEC-999)`?(?![\w-])"
 )
 _FULL = tuple((kind, re.compile(rf"^{pattern}$")) for kind, pattern in PATTERNS.items())
+#: A word that retires every ID on its line (Phase 1 contract §4 "Cited IDs").
+RETIRED = re.compile(r"(?<![\w-])(?:retired|withdrawn)(?![\w-])", re.IGNORECASE)
+#: Headers of the tables that record a document's history, not its evidence.
+RECORD_HEADERS: tuple[tuple[str, ...], ...] = (
+    versioning.CONTROL_HEADER,
+    versioning.REVISION_HEADER,
+)
 _ADR_FILE = re.compile(r"^(ADR-\d{4,})(?:-[^/]*)?\.md$")
 _RUN_FILE = re.compile(r"^(RUN-[0-9a-f]{10})\.json$")
 
@@ -120,6 +142,59 @@ def cited(text: str) -> tuple[Citation, ...]:
         Citation(ref, kind_of(ref), number)
         for number, line in enumerate(mask_ignored_lines(text), start=1)
         for ref in dict.fromkeys(ANY_ID.findall(_SCHEME.sub(" ", line)))
+    )
+
+
+def record_lines(text: str) -> frozenset[int]:
+    """Return the lines of a document's control table and revision-history table.
+
+    Args:
+        text: Markdown document.
+
+    Returns:
+        The 1-based lines (header, delimiter and body rows) of every table whose
+        header is the document control table's or the revision history's;
+        tables inside code blocks or HTML comments do not count.
+    """
+    return frozenset(
+        line
+        for table in iter_tables(text)
+        if table.header in RECORD_HEADERS
+        for line in range(table.start_line, max((table.start_line + 1, *table.row_lines)) + 1)
+    )
+
+
+def without_records(text: str) -> str:
+    """Blank the control-table and revision-history rows of a document.
+
+    Args:
+        text: Markdown document.
+
+    Returns:
+        The document with the lines of :func:`record_lines` emptied, so line
+        numbers are kept; what is left are the document's citations.
+    """
+    history = record_lines(text)
+    return "".join(
+        ("" if number in history else line) + "\n"
+        for number, line in enumerate(split_lines(text), start=1)
+    )
+
+
+def retired_lines(text: str) -> frozenset[int]:
+    """Return the lines that retire the IDs they name.
+
+    Args:
+        text: Markdown document.
+
+    Returns:
+        The 1-based lines, outside code blocks and HTML comments, that hold the
+        word ``retired`` or ``withdrawn`` (any case).
+    """
+    return frozenset(
+        number
+        for number, line in enumerate(mask_ignored_lines(text), start=1)
+        if RETIRED.search(line)
     )
 
 
@@ -202,10 +277,16 @@ def dangling(text: str, known: Known) -> tuple[Citation, ...]:
         known: From :func:`defined`.
 
     Returns:
-        The citations whose kind is in ``known`` and whose ID is not.
+        The citations whose kind is in ``known`` and whose ID is not, except
+        those on a line that retires its IDs (:func:`retired_lines`) and those
+        in the control or revision-history table (:func:`record_lines`), which
+        are history and may name deleted runs or removed rows.
     """
+    exempt = retired_lines(text) | record_lines(text)
     return tuple(
         found
         for found in cited(text)
-        if found.kind in known and found.ref not in known[found.kind][1]
+        if found.kind in known
+        and found.ref not in known[found.kind][1]
+        and found.line not in exempt
     )

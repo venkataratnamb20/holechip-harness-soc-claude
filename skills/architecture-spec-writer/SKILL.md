@@ -49,7 +49,8 @@ Plus a Mermaid block diagram (draw.io for detailed figures), an overview, the in
 6. **Write the partition.** Every function the workloads need appears once: in hardware (which block), firmware, software or on the host, with the reason. A function moved to the host needs its cost in `isa.md`. Fill **States** with every frozen `power-states.md` state in which the function must run (a keyword front end runs in `Run` and `Listening`, a wake decision in every low-power state it wakes from). G3 checks the names against the power-state table; at G4, `power_intent_valid` checks that the block's power domain is on in each of them (G3-H19). A firmware or software fallback on a core that a state turns off is a contradiction: change the partition or name the block that stays on, and say which.
 7. **Draw the block diagram** in Mermaid, using the `BLK-` IDs as node labels.
 8. **Record decisions.** The selection ADR already exists; add an ADR (`decision-record`) for any further architectural choice made here (for example the control core or the interconnect topology), and cite it.
-9. **Generate the allocation report:** `npu-trace allocation --write` (with `/npu:arch`).
+9. **Record the review.** Add a Sign-off table (`| Role | Scope | Date | Note |`) with the dated `chief-architect` review, Scope `architecture` (other reviewers add rows with their scope, such as `performance-model`); G3 does not require it, the reviewer reads it for G3-H13.
+10. **Generate the allocation report:** `npu-trace allocation --write` (with `/npu:arch`).
 
 ## Quality checks
 
@@ -61,7 +62,7 @@ npu-gate check G3
 ```
 
 - G3 `arch_spec_valid`: the three tables, the selected `DP-` named in prose and equal to design-space.md's `Yes` row, every cited `BLK-` defined, every Partition state a state of `power-states.md`.
-- G3 `kpis_met`: the design points model the engine whose commands `isa.md` lists, so the requirements on those blocks tie the `Yes` point to the clock and MAC count the frozen spec sheet states for them; put the clock requirement (`REQ-CLK-`) on the block that runs at it.
+- G3 `kpis_met`: the design points model the engine whose commands `isa.md` lists, so the requirements on those blocks tie the `Yes` point to the clock and MAC count the frozen spec sheet states for them; put the clock requirement (`REQ-CLK-`) on the block that runs at it. Only the engine clock binds (the fastest non-interface frequency row on a block with a data-transforming command); an interface clock (`Interfaces` category or `REQ-IF-` only) never does.
 - G3 `allocation_complete`: every `Must` requirement of the listed areas is allocated and `allocation.md` is current (`npu-trace allocation --write`).
 
 ## Pitfalls

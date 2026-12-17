@@ -40,7 +40,7 @@ Budget table (exact Phase 1 header, phase2-contract §4.2):
 
 | Column | Rule |
 | --- | --- |
-| `Block` | Root: the S3 budget row's Block; children: `BLK-` IDs |
+| `Block` | Root: the S3 budget row's Block; children: `BLK-` IDs, or `off-chip: <what>` for a part of the root no block of the die holds (external DRAM, regulator losses, a module PHY) |
 | `Metric` | `<Quantity> (pilot)` or `<Quantity> (production)`, equal to the S3 root's metric |
 | `Budget` | One number with a tag; a root is at most the S3 row's budget |
 | `Margin` | Absolute or a percentage; reserve held at that level |
@@ -74,6 +74,7 @@ npu-gate check G4
 - **Raising a root** to make the children fit: the S3 budget is frozen; cut the design or open an ECO.
 - **Blocks without area rows** leave the physical-design fit unchecked.
 - **Copying the S3 leaves**: the S3 leaves were functional groups; S5 leaves are the architecture's blocks.
+- **Off-chip parts of a module root.** A module power root holds DRAM devices and regulator losses that no `BLK-` carries: write them as `off-chip: LPDDR4X devices`, `off-chip: regulator losses` under the root (each name once per metric). They count in the roll-up but are not blocks and take no die area in the PD fit; any other non-`BLK-` name fails G4 `block_budget_valid`.
 - **Mixing pilot and production** numbers in one tree.
 - **Placed area as a leaf.** A leaf that already includes whitespace is counted against the utilisation twice by the PD fit; budget cell area.
 - **Zero-area pilot rows** for blocks the pilot does not build: put those blocks in the production tree instead.

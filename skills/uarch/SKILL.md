@@ -69,7 +69,7 @@ Every Markdown file above except the generated `allocation.md` carries the docum
 
    If anything is red, send each failing line to its owner (micro-architecture, registers, clocks, power, budget: rtl-designer; verification plan: dv-engineer; DFT plan: dft-engineer; PD plan: physical-design-engineer; allocation: chief-architect) and re-run, at most three rounds; then report what is still red. `frozen_intact` fails if a frozen S3 or S4 file changed without an open ECO.
 
-5. **Close.** Run `npu-state end`. Tell the user: files written; blocks, ports and registers counted; clocks, crossings and power domains; the block-budget headroom and the area fit; uncovered requirements if any; ADRs created; the `npu-trace allocation` and `npu-gate check G4` results; the assumptions they should confirm. Then suggest `/npu:gate G4` (default `auto`: they answer the human-judgement items, because G4 freezes `docs/architecture-and-plan/**` and `constraints/upf/**`; the documents are then approved, committed and tagged) or `/npu:gate G4 --mode review` for an independent review first.
+5. **Close.** Run `npu-state end`. Tell the user: files written; blocks, ports and registers counted; clocks, crossings and power domains; the block-budget headroom and the area fit; uncovered requirements if any; ADRs created; the `npu-trace allocation` and `npu-gate check G4` results; the assumptions they should confirm. Then suggest `/npu:gate G4` (default `auto`: they answer the human-judgement items, because G4 freezes `docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/**`; the documents are then approved, committed and tagged) or `/npu:gate G4 --mode review` for an independent review first.
 
 ## Quality checks
 

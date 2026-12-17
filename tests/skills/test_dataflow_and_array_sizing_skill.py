@@ -37,6 +37,7 @@ DATAFLOWS = (
     "row-stationary",
     "vector",
     "scalar",
+    "configurable",
     "other",
 )
 

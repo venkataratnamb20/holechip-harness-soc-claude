@@ -74,6 +74,7 @@ from typing import Any
 from npu_harness import (
     allocation,
     budget,
+    citations,
     doctor,
     evidence,
     goldencov,
@@ -693,6 +694,8 @@ _COVERAGE = "Competitor coverage"
 #: Words a coverage line needs besides IDs and tags (what is known, or why a gap).
 _MIN_NOTE_WORDS = 3
 _NONE = re.compile(r"^\s*none(?![\w-])", re.IGNORECASE)
+#: A Retention cell for an SRAM macro's own retention mode (no retention flops).
+_SRAM_RETENTION = re.compile(r"^\s*sram\s*:", re.IGNORECASE)
 _AREA_METRICS = ("area (pilot)", "area (production)")
 _ROOTS = ("—", "–", "-", "", "n/a")
 _AREA_UNITS = MappingProxyType(
@@ -703,6 +706,8 @@ _TO_MHZ = MappingProxyType({"hz": 1e-6, "khz": 1e-3, "mhz": 1.0, "ghz": 1e3})
 #: A spec unit that counts MACs (``MACs``, ``MACs/cycle``, ``MAC/clock``, ``INT8 MACs``).
 _MAC_UNIT = re.compile(r"\bMACs?\b", re.IGNORECASE)
 _SPEC_NUMBER = re.compile(r"^SPEC-(\d+)$")
+#: Spec Category of interface rows: their clocks never bind a design point.
+_INTERFACE_CATEGORY = "Interfaces"
 #: The S3 and block-budget metric of the production die's area.
 _PRODUCTION_AREA = "area (production)"
 #: An area KPI unit that states die (placed) area rather than cell area.
@@ -1292,22 +1297,26 @@ def _frozen_value(row: Mapping[str, str]) -> float | None:
     return next((value for value in values if value is not None), None)
 
 
+def _spec_mhz(row: Mapping[str, str]) -> float | None:
+    """Return the frequency a spec row freezes in MHz, or None (not a frequency or no value)."""
+    factor, frozen = _TO_MHZ.get(row["Unit"].strip().lower()), _frozen_value(row)
+    return None if factor is None or frozen is None else frozen * factor
+
+
 def _knob_problem(point: Mapping[str, str], row: Mapping[str, str]) -> list[str]:
     """Report a design point whose clock or MAC count exceeds a frozen spec row.
 
-    The spec row bounds the clock when its unit is a frequency, and the MAC
-    count when its unit counts MACs (``MACs``, ``MACs/cycle``, ``INT8 MACs``).
+    The spec row (from :func:`_binding_rows`) bounds the clock when its unit is
+    a frequency, else the MAC count (``MACs``, ``MACs/cycle``, ``INT8 MACs``).
     A value within the four-significant-digit rounding of the tables passes.
     """
-    unit, frozen = row["Unit"].strip(), _frozen_value(row)
-    factor = _TO_MHZ.get(unit.lower())
-    if factor is not None:
-        knob, column, shown = "is clocked at {:g} MHz", "Clock (MHz)", "{:g} MHz"
-        limit = None if frozen is None else frozen * factor
-    elif _MAC_UNIT.search(unit):
-        knob, column, shown, limit = "has {:g} MACs", "MACs", "{:g}", frozen
-    else:
-        return []
+    frequency = row["Unit"].strip().lower() in _TO_MHZ
+    knob, column, shown = (
+        ("is clocked at {:g} MHz", "Clock (MHz)", "{:g} MHz")
+        if frequency
+        else ("has {:g} MACs", "MACs", "{:g}")
+    )
+    limit = _spec_mhz(row) if frequency else _frozen_value(row)
     stated = validators.parse_value(point[column])
     if limit is None or stated is None or stated <= limit * (1 + _ROUNDING):
         return []
@@ -1318,31 +1327,81 @@ def _knob_problem(point: Mapping[str, str], row: Mapping[str, str]) -> list[str]
     ]
 
 
+def _is_interface_clock(row: Mapping[str, str]) -> bool:
+    """Tell whether a spec row describes an interface (its Category, or only IF requirements)."""
+    reqs = ids.find_ids(row["Req"], ("REQ",))
+    only_if = bool(reqs) and all(ref.startswith("REQ-IF-") for ref in reqs)
+    return row["Category"] == _INTERFACE_CATEGORY or only_if
+
+
+def _engine_blocks(snap: Snapshot) -> tuple[set[str], set[str]]:
+    """Return the ISA table's blocks and its compute blocks.
+
+    A compute block executes a data-transforming command: an ISA row whose
+    Numerics cell names an op (not ``—``).
+    """
+    rows = _rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa")
+    compute = [row for row in rows if numerics_ops(row["Numerics"], ())]
+    return _ids_in(rows, "Block", "BLK"), _ids_in(compute, "Block", "BLK")
+
+
+def _binding_rows(
+    rows: Iterable[Mapping[str, str]], served: set[str], computed: set[str]
+) -> list[Mapping[str, str]]:
+    """Choose the spec rows that bind one design point (contract §4.1 operating point).
+
+    Args:
+        rows: The spec rows of the point's range (production or pilot).
+        served: Requirements allocated to a block of the ISA table.
+        computed: Requirements allocated to a compute block.
+
+    Returns:
+        Every MAC-count row citing a served requirement, and the engine clock:
+        of the frequency rows citing a served requirement that are not
+        interface rows, the fastest one citing a computed requirement, else
+        the fastest one.
+    """
+    cited = [(row, set(ids.find_ids(row["Req"], ("REQ",)))) for row in rows]
+    macs = [row for row, reqs in cited if served & reqs and _MAC_UNIT.search(row["Unit"])]
+    clocks = [
+        (row, reqs)
+        for row, reqs in cited
+        if served & reqs and _spec_mhz(row) is not None and not _is_interface_clock(row)
+    ]
+    engine = [row for row, reqs in clocks if computed & reqs] or [row for row, _ in clocks]
+    fastest = max(engine, key=lambda row: _spec_mhz(row) or 0.0, default=None)
+    return [*macs, fastest] if fastest is not None else macs
+
+
 def _operating_point_problems(snap: Snapshot) -> list[str]:
     """Check the selected and pilot points against the clock and MAC count the spec freezes.
 
-    The design points model the engine whose commands the ISA table lists. A
-    target-spec-sheet row binds a point when it states a frequency or a MAC
-    count and its Req cell cites a requirement allocated to a block of the ISA
-    table (Block, Memory or ISA rows): production rows (SPEC-001 to SPEC-499)
-    bind the ``Yes`` point, pilot rows (SPEC-501 to SPEC-999) the ``Pilot`` point.
+    The design points model the engine whose commands the ISA table lists.
+    Production rows (SPEC-001 to SPEC-499) bind the ``Yes`` point, pilot rows
+    (SPEC-501 to SPEC-999) the ``Pilot`` point, when their Req cell cites a
+    requirement allocated to a block of the ISA table (Block, Memory or ISA
+    rows): every MAC-count row, and one frequency row, the engine clock
+    (:func:`_binding_rows`). Interface clocks (Category ``Interfaces``, or only
+    ``REQ-IF-`` requirements) never bind, and a slower clock of the engine's
+    blocks (a reference or always-on clock) is not the engine's.
     """
-    engine = _ids_in(_rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa"), "Block", "BLK")
+    blocks, compute = _engine_blocks(snap)
     report = allocation.build(snap.files, snap.layout)
-    served = {row.req for row in report.rows if engine & set(row.blocks)}
+    served = {row.req for row in report.rows if blocks & set(row.blocks)}
+    computed = {row.req for row in report.rows if compute & set(row.blocks)}
     spec = _rows_of(snap.files.get(snap.layout.path("spec"), ""), "spec")
     points = _rows_of(snap.files.get(snap.layout.path("design_space"), ""), "design_point")
     problems: list[str] = []
     for mark, low, high in (("Yes", 1, 499), ("Pilot", 501, 999)):
         point = next((p for p in points if p["Selected"] == mark), None)
-        bound = [
+        ranged = [
             row
             for row in spec
             if (number := _SPEC_NUMBER.match(row["ID"])) is not None
             and low <= int(number.group(1)) <= high
-            and served & set(ids.find_ids(row["Req"], ("REQ",)))
         ]
-        problems += [p for row in bound if point is not None for p in _knob_problem(point, row)]
+        bound = _binding_rows(ranged, served, computed) if point is not None else []
+        problems += [p for row in bound for p in _knob_problem(point, row)]
     return problems
 
 
@@ -1461,9 +1520,13 @@ def kpis_met(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
 
 
 def _golden_run(snap: Snapshot) -> tuple[runs.RunRecord | None, str]:
-    """Return the one golden run golden-model.md cites, or the reason there is none."""
+    """Return the one golden run golden-model.md cites, or the reason there is none.
+
+    Runs named in the control table or the revision history are history, not
+    citations (:func:`citations.without_records`).
+    """
     text = snap.files.get(snap.layout.path("golden_model"), "")
-    cited = ids.find_ids(text, ("RUN",))
+    cited = ids.find_ids(citations.without_records(text), ("RUN",))
     records = runs.parse_records(snap.files)[0]
     golden = [rid for rid in cited if rid in records and records[rid].kind == "golden"]
     if len(golden) != 1:
@@ -1657,23 +1720,56 @@ def isa_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     return _verdict(problems, f"{len(rows)} instructions on {used} blocks")
 
 
+def op_key(name: str) -> str:
+    """Normalise a Numerics op name for matching: case and spacing aside.
+
+    Args:
+        name: An op name, for example ``GEMM (W4A8,group 32)``.
+
+    Returns:
+        The lower-cased name with single spaces and ``, `` after every comma.
+    """
+    return re.sub(r"\s*,\s*", ", ", " ".join(name.split()).casefold())
+
+
 def numerics_ops(cell: str, known: Iterable[str]) -> tuple[str, ...]:
     """Split an ISA Numerics cell into Numerics-table ops.
+
+    A Numerics op's name may hold a comma (``GEMM (W4A8, group 32)``), so the
+    cell is read in this order, comparing names case and spacing aside
+    (:func:`op_key`): the whole cell as one op; else each ``;``-separated
+    part as one op; else the part's comma-separated pieces, taking at each
+    piece the longest run of consecutive pieces that is an op, and a piece no
+    run matches as an op name of its own (reported as unknown).
 
     Args:
         cell: The cell: ``—`` (a control, DMA or synchronisation command), one
             Numerics ``Op``, or several separated by ``;`` or ``,``.
-        known: The Numerics table's ops; a cell equal to one of them is that
-            one op, even when the op's name holds a comma.
+        known: The Numerics table's ops.
 
     Returns:
-        The ops the cell names (empty for ``—`` or ``n/a``).
+        The ops the cell names, spelt as the Numerics table spells them (an
+        unknown name as written); empty for ``—`` or ``n/a``.
     """
+    names = {op_key(op): op for op in known}
     text = cell.strip()
-    if text in known:
-        return (text,)
-    parts = (part.strip() for part in re.split(r"[;,]", text))
-    return tuple(part for part in parts if part not in ("", "—", "–", "-", "n/a"))
+    if op_key(text) in names:
+        return (names[op_key(text)],)
+    found: list[str] = []
+    for part in text.split(";"):
+        pieces = [piece.strip() for piece in part.split(",")]
+        start = 0
+        while start < len(pieces):
+            for end in range(len(pieces), start, -1):
+                key = op_key(", ".join(pieces[start:end]))
+                if key in names:
+                    found.append(names[key])
+                    start = end
+                    break
+            else:
+                found.append(pieces[start])
+                start += 1
+    return tuple(op for op in found if op not in ("", "—", "–", "-", "n/a"))
 
 
 def isa_numerics_mapped(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
@@ -1732,7 +1828,8 @@ def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
     """Check the architecture spec: its tables, the selected point, every BLK- defined.
 
     Every power state a Partition row names must be a state of the S3
-    power-state table.
+    power-state table. A block a revision-history row names (merged or
+    removed since) need not exist.
     """
     texts, missing = _require(snap, "arch_spec", "design_space", "power_states")
     if missing:
@@ -1754,7 +1851,8 @@ def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
         )
     blocks = _defined_blocks(snap)
     for path in _stage2_documents(snap):
-        tables = iter_tables(snap.files[path])
+        # The control table and the revision history are history, not references.
+        tables = iter_tables(citations.without_records(snap.files[path]))
         cells = (cell for table in tables for row in table.rows for cell in row)
         unknown = sorted({ref for cell in cells for ref in ids.find_ids(cell, ("BLK",))} - blocks)
         if unknown:
@@ -1763,7 +1861,11 @@ def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
 
 
 def perf_runs_intact(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check every run cited in a stage-2 document: present, right kind, not stale."""
+    """Check every run cited in a stage-2 document: present, right kind, not stale.
+
+    The rows of the control table and the revision history are history: they
+    may name runs that were deleted or went stale, and are not citations.
+    """
     needed: dict[str, str | None] = {}
     for path in _stage2_documents(snap):
         text = snap.files[path]
@@ -1771,7 +1873,7 @@ def perf_runs_intact(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool,
             for row in _rows_of(text, kind):
                 if runs.is_run_id(row["Run"]):
                     needed[row["Run"]] = run_kind
-        for rid in ids.find_ids(text, ("RUN",)):
+        for rid in ids.find_ids(citations.without_records(text), ("RUN",)):
             needed.setdefault(rid, None)
     problems = [p for rid, kind in needed.items() if (p := _run_problem(snap, rid, kind))]
     return _verdict(problems, f"{len(needed)} cited runs present and fresh")
@@ -2043,11 +2145,13 @@ def clocks_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str
         if row["Clock"] not in clocks and row["Kind"] != "por"
     ]
     crossings = _rows_of(text, "cdc")
+    # An asynchronous input (From clock async) is synchronised into a clock.
     problems += [
         f"CDC {row['Signal']}: {row[column]} is not in the Clock table"
         for row in crossings
         for column in ("From clock", "To clock")
         if row[column] not in clocks
+        and not (column == "From clock" and row[column] == layout.ASYNC_CLOCK)
     ]
     unknown = sorted(
         _ids_in((*_rows_of(text, "clock"), *resets), "Blocks", "BLK") - _defined_blocks(snap)
@@ -2086,6 +2190,22 @@ def retains_nothing(cell: str) -> bool:
     return _NONE.match(cell) is not None
 
 
+def needs_retention_strategy(cell: str) -> bool:
+    """Tell whether a switchable domain's Retention cell needs a ``set_retention`` strategy.
+
+    Args:
+        cell: Retention text, such as ``CSR file``, ``none (reloaded)`` or
+            ``sram: 64 KiB bank in its retention mode``.
+
+    Returns:
+        False when nothing is retained (:func:`retains_nothing`) or when the
+        cell starts with ``sram:`` (any case, spaces allowed before the colon):
+        an SRAM macro keeps its contents in its own retention mode, so there
+        are no flops to save and restore; True otherwise.
+    """
+    return not (retains_nothing(cell) or _SRAM_RETENTION.match(cell))
+
+
 def _domain_of(command: tuple[str, ...]) -> str | None:
     """Return the value after ``-domain`` in a UPF command."""
     if "-domain" in command[:-1]:
@@ -2115,7 +2235,9 @@ def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
     ``constraints/upf/top.upf``; the optional pilot-die table is not (its UPF is
     ``pilot.upf``), but its states and blocks are checked like the production
     ones. A ``set_isolation ... -no_isolation`` strategy is a per-port
-    exception, not the isolation of a domain.
+    exception, not the isolation of a domain. A switchable domain needs a
+    ``set_retention`` strategy unless its Retention starts with ``none`` or
+    ``sram:`` (:func:`needs_retention_strategy`).
     """
     texts, missing = _require(snap, "power_intent", "upf", "power_states", "arch_spec")
     if missing:
@@ -2146,7 +2268,7 @@ def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
             problems.append(f"{name}: no create_power_domain {name} in {upf}")
         if row["Switchable"] == "Yes" and name not in isolated:
             problems.append(f"{name} is switchable but {upf} has no set_isolation -domain {name}")
-        keeps = not retains_nothing(row["Retention"])
+        keeps = needs_retention_strategy(row["Retention"])
         if row["Switchable"] == "Yes" and keeps and name not in retained:
             problems.append(f"{name} is switchable but {upf} has no set_retention -domain {name}")
     every = tuple(row for _, rows in tables for row in rows)
@@ -2214,8 +2336,31 @@ def _placement_problems(
     return problems
 
 
+#: A block-budget row for an item with no block: ``off-chip`` or ``off-chip: <what>``.
+_OFF_CHIP = re.compile(r"^off-chip(?::[ \t]*\S.*)?$", re.IGNORECASE)
+
+
+def is_off_chip(block: str) -> bool:
+    """Tell whether a block-budget Block cell names an off-chip item.
+
+    Args:
+        block: A Block cell, for example ``off-chip: LPDDR4X devices``.
+
+    Returns:
+        True for ``off-chip`` alone or followed by ``:`` and a name (any case):
+        an item of a root that no block of the die holds (external DRAM,
+        regulator losses, a module PHY). It sums into its parent like any row
+        and takes no die area.
+    """
+    return bool(_OFF_CHIP.match(block.strip()))
+
+
 def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the block budget: the tree, roots tied to the S3 budget, an area row per block."""
+    """Check the block budget: the tree, roots tied to the S3 budget, an area row per block.
+
+    Every non-root row names a block of the Block table or an off-chip item
+    (:func:`is_off_chip`), which sums into its parent but is not a block.
+    """
     texts, missing = _require(snap, "block_budget", "budget", "arch_spec")
     if missing:
         return False, missing
@@ -2239,8 +2384,21 @@ def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
             problems.append(
                 f"root '{row.block}' ({row.metric}) {value:g} exceeds the S3 budget {limit:g}"
             )
+    defined = _defined_blocks(snap)
+    odd = [
+        row.block
+        for row in rows
+        if row.parent.strip() not in _ROOTS
+        and row.block not in defined
+        and not is_off_chip(row.block)
+    ]
+    if odd:
+        problems.append(
+            "rows that name neither a block of the Block table nor an off-chip item "
+            f"('off-chip: <what>'): {', '.join(dict.fromkeys(odd))}"
+        )
     with_area = {row.block for row in rows if row.metric.lower() in _AREA_METRICS}
-    lacking = sorted(_defined_blocks(snap) - with_area)
+    lacking = sorted(defined - with_area)
     if lacking:
         problems.append(
             f"blocks without an 'Area (pilot)' or 'Area (production)' row: {', '.join(lacking)}"
@@ -2312,7 +2470,8 @@ def dft_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
     return _verdict(problems, f"{len(rows)} DFT items for a {pilot} pilot")
 
 
-_PRODUCTION_ITEM = re.compile(r"\(production\)", re.IGNORECASE)
+#: Item suffix of the production die's PD rows in a shuttle-pilot project.
+_PRODUCTION_SUFFIX = " (production)"
 #: Dated sign-offs each document needs at G4 (contract §4.2 Sign-off table):
 #: ``(role, scope)`` pairs a row's Role and Scope cells must cover.
 SIGNOFFS: Mapping[str, tuple[tuple[str, str], ...]] = MappingProxyType(
@@ -2326,7 +2485,7 @@ SIGNOFFS: Mapping[str, tuple[tuple[str, str], ...]] = MappingProxyType(
         "register_map": (("compiler-engineer", "registers"),),
     }
 )
-#: ``(name, words an Item may contain, units allowed)`` of the required PD items.
+#: ``(name, Item spellings, units allowed)`` of the required PD items (contract §4.2).
 _PD_ITEMS = (
     ("Die area", ("die area",), ("mm2", "mm²")),
     ("Utilisation", ("utilisation", "utilization"), ("%",)),
@@ -2334,37 +2493,51 @@ _PD_ITEMS = (
 )
 
 
+def pd_item(item: str) -> str:
+    """Normalise a PD-table Item for matching: case and spacing aside.
+
+    Args:
+        item: The Item cell, for example ``Die  Area(production)``.
+
+    Returns:
+        The lower-cased Item with single spaces, one space before ``(`` and
+        none inside the brackets: ``die area (production)``.
+    """
+    text = " ".join(item.split()).casefold()
+    return re.sub(r"\s*\)", ")", re.sub(r"\s*\(\s*", " (", text))
+
+
 def _pd_values(
     rows: tuple[Mapping[str, str], ...],
     items: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...],
-    production: bool | None,
+    suffixes: tuple[str, ...],
 ) -> tuple[dict[str, float], list[str]]:
     """Read the PD items: the values found and the problems.
 
+    Each item is the one row whose Item equals the item's name (or a listed
+    spelling) followed by one of ``suffixes``, case and spacing aside
+    (:func:`pd_item`); two such rows are ambiguous and fail.
+
     Args:
         rows: PD-table rows.
-        items: ``(name, words an Item may contain, units allowed)``.
-        production: True for the ``(production)`` rows only, False for the
-            others, None for any row.
+        items: ``(name, Item spellings, units allowed)``.
+        suffixes: Item suffixes that name the die read: ``("",)`` for the
+            pilot die of a shuttle project, ``(" (production)",)`` for its
+            production die, both for a project whose only die is production.
     """
     values: dict[str, float] = {}
     problems = []
-    suffix = " (production)" if production else ""
-    for name, words, units in items:
-        row = next(
-            (
-                r
-                for r in rows
-                if any(w in r["Item"].lower() for w in words)
-                and production in (None, bool(_PRODUCTION_ITEM.search(r["Item"])))
-            ),
-            None,
-        )
-        number = validators.parse_value(row["Value"]) if row else None
-        if row is None:
-            problems.append(f"no '{name}{suffix}' row")
-        elif row["Unit"].strip() not in units or number is None:
-            problems.append(f"'{row['Item']}' must be a number in {units[0]}")
+    for name, spellings, units in items:
+        shown = name + (suffixes[0] if len(suffixes) == 1 else "")
+        names = {pd_item(word + suffix) for word in spellings for suffix in suffixes}
+        found = [row for row in rows if pd_item(row["Item"]) in names]
+        number = validators.parse_value(found[0]["Value"]) if found else None
+        if not found:
+            problems.append(f"no '{shown}' row")
+        elif len(found) > 1:
+            problems.append(f"{len(found)} '{shown}' rows; keep one")
+        elif found[0]["Unit"].strip() not in units or number is None:
+            problems.append(f"'{found[0]['Item']}' must be a number in {units[0]}")
         else:
             values[name] = number
     return values, problems
@@ -2381,7 +2554,7 @@ def _production_area_fit(
     metrics = {row.metric.lower() for row in budget.rows_from_text(block_budget)}
     if _PRODUCTION_AREA not in metrics:
         return None, []
-    values, problems = _pd_values(rows, _PD_ITEMS[:2], production=True)
+    values, problems = _pd_values(rows, _PD_ITEMS[:2], (_PRODUCTION_SUFFIX,))
     if len(values) == 2:
         die, utilisation = values["Die area"], values["Utilisation"]
         problems += _leaf_fit(block_budget, _PRODUCTION_AREA, die, utilisation, "production ")
@@ -2413,7 +2586,8 @@ def pd_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, st
     block budget also has ``Area (production)`` rows, the ``Die area
     (production)`` and ``Utilisation (production)`` rows must hold those
     blocks too. The production die never exceeds the S3 ``Area (production)``
-    root.
+    root. Items are matched exactly, case and spacing aside (:func:`pd_item`),
+    and a required item given twice fails.
     """
     texts, missing = _require(snap, "pd_plan", "block_budget")
     if missing:
@@ -2423,7 +2597,8 @@ def pd_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, st
         return False, errors
     rows = _rows_of(texts["pd_plan"], "pd")
     shuttle = _pilot(snap) in _SHUTTLE_PILOTS
-    values, problems = _pd_values(rows, _PD_ITEMS, production=False if shuttle else None)
+    suffixes = ("",) if shuttle else ("", _PRODUCTION_SUFFIX)
+    values, problems = _pd_values(rows, _PD_ITEMS, suffixes)
     if "Die area" in values and "Utilisation" in values:
         problems += _area_fit(
             snap, texts["block_budget"], values["Die area"], values["Utilisation"]
@@ -2457,10 +2632,17 @@ def _tile_limit(pdk: str, tile: Any) -> float | None:
 def _leaf_fit(
     block_budget: str, metric: str, die: float, utilisation: float, label: str = ""
 ) -> list[str]:
-    """Check that the leaf rows of one area metric fit a die at a utilisation."""
+    """Check that the leaf rows of one area metric fit a die at a utilisation.
+
+    Off-chip leaves (:func:`is_off_chip`) take no die area and are left out.
+    """
     rows = [row for row in budget.rows_from_text(block_budget) if row.metric.lower() == metric]
     parents = {row.parent for row in rows}
-    areas = [(row, _area_mm2(row.budget, row.unit)) for row in rows if row.block not in parents]
+    areas = [
+        (row, _area_mm2(row.budget, row.unit))
+        for row in rows
+        if row.block not in parents and not is_off_chip(row.block)
+    ]
     problems = [
         f"{row.block}: area unit '{row.unit}' is not mm2 or um2" for row, a in areas if a is None
     ]

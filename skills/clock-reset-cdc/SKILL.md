@@ -42,7 +42,7 @@ Exact headers (phase2-contract §4.2):
 | `Frequency (MHz)` | Plain number > 0; its `[S#]` or `[A#]` tag goes in the Source cell |
 | `Kind` | `async-assert-sync-deassert`, `sync`, `async` or `por` |
 | `Clock` (Reset table) | The clock its release is synchronised to; `—` for `por` |
-| `From clock`, `To clock` | Two different names from the Clock table |
+| `From clock`, `To clock` | Two different names from the Clock table; `From clock` may also be `async` for an asynchronous input (a pin or an `async` port) synchronised into `To clock` |
 | `Synchronizer` | `2-flop`, `pulse`, `handshake`, `async-fifo`, `gray` or `other` |
 | `Block`, `Blocks` | `BLK-` IDs |
 

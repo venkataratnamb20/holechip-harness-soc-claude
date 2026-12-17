@@ -75,6 +75,7 @@ npu-gate check G4
 npu-gate approve-docs G1 --dry-run
 npu-trace validate
 npu-trace evidence docs/product-research    # numbers without a tag or trace ID (G1-H11, G2-H14)
+npu-trace evidence --strict    # default scope: what the stage can still change (stage-2 documents, risk register, ADRs); frozen files are skipped
 npu-trace matrix
 npu-trace allocation        # G3, G4: REQ to block, KPI and VP allocation
 npu-perf check              # G3: every cited run fresh

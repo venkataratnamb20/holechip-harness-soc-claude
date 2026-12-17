@@ -61,7 +61,7 @@ npu-gate check G2          # trace_complete must pass
 ## Pitfalls
 
 - A `Source` cell may hold several IDs separated by commas; spaces after commas are fine, other separators (semicolons, "and") are not.
-- Changing an ID breaks every link to it. Retire an ID in prose instead of renumbering.
+- Changing an ID breaks every link to it. Retire an ID in prose instead of renumbering, with the word `retired` or `withdrawn` on the line that names it ("KPI-02 is retired: …"); `npu-trace validate` then does not report it as dangling, while the same ID cited on any other line still is.
 - After G1, `docs/product-research/concept/mrd.md` is frozen; after G2, all of `docs/product-research/**` is. `npu-trace matrix --write` changes a frozen file, so after G2 run it only under an open ECO (`npu-state eco open --paths docs/product-research/requirements/traceability.md ... --reason ...`, opened with the user's approval); otherwise `frozen_intact` fails at the next gate.
 - A PRD row that cites only another PR, or a SPEC row that cites a PR instead of a REQ, breaks the chain direction.
 - Coverage is not quality: a REQ that cites an MR but does not answer it still passes the tool. The gate reviewer samples for that.

@@ -163,13 +163,36 @@ def test_agents_add_the_phase2_subagents():
 def test_phase2_vocabularies():
     assert layout.PHASES == ("prefill", "decode", "single")
     assert "weight-stationary" in layout.DATAFLOWS and "other" in layout.DATAFLOWS
+    assert "configurable" in layout.DATAFLOWS
     assert layout.ACCESS_TYPES == ("RO", "RW", "WO", "RW1C", "RW1S", "RC")
     assert layout.VP_STAGES == ("S6", "S7", "S9", "S11", "S13", "S14")
     assert layout.SYNCHRONIZERS[-1] == "other" and layout.PARTITIONS == ("HW", "FW", "SW", "Host")
     assert layout.REF_KINDS == ("ASIC", "IP", "open-source", "research", "FPGA")
     assert layout.TECH_CATEGORIES[0] == "dataflow" and "non-gemm" in layout.TECH_CATEGORIES
     assert layout.CANDIDATE_DECISIONS == ("Selected", "Fallback", "Rejected")
-    assert layout.SIGNOFF_SCOPES == ("micro-architecture", "ports", "registers")
+    assert layout.SIGNOFF_SCOPES == (
+        # S4 documents
+        "survey",
+        "selection",
+        "workloads",
+        "roofline",
+        "design-space",
+        "performance-model",
+        "numerics",
+        "golden-model",
+        "isa",
+        "architecture",
+        # S5 documents (micro-architecture and ports: microarch-spec.md)
+        "micro-architecture",
+        "ports",
+        "registers",
+        "clocks",
+        "power-intent",
+        "budget",
+        "verification",
+        "dft",
+        "pd",
+    )
     assert layout.PEER_EXTERNAL == "external"
 
 
