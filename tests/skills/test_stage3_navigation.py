@@ -230,7 +230,8 @@ def test_phase2_contract_records_the_g4_freeze_change():
     row = next(
         line for line in contract.splitlines() if line.startswith("| G4 Micro-architecture review")
     )
-    assert "`rtl/regs/*.rdl` (changed in 0.7.0: was `rtl/regs/**`)" in row
+    assert "`rtl/regs/*.rdl` (changed in 0.7.0: was `rtl/regs/**`;" in row
+    assert "rtl/regs/gen/" in row  # why: S6 writes the generated register RTL there
 
 
 @pytest.mark.parametrize("name", ["next", "stage", "status", "CLAUDE.md"])
