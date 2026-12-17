@@ -47,7 +47,7 @@ Check meanings:
 Phase 2 (contract §6) adds the G3 checks ``sota_survey_valid``,
 ``selection_valid``, ``workload_analysis_valid``, ``roofline_valid``,
 ``design_space_valid``, ``kpis_met``, ``numerics_valid``,
-``golden_model_verified``, ``isa_valid``, ``isa_numerics_mapped``,
+``golden_model_verified``, ``golden_coverage``, ``isa_valid``, ``isa_numerics_mapped``,
 ``arch_spec_valid``, ``perf_runs_intact`` and ``allocation_complete``, and the G4 checks
 ``microarch_valid``, ``regmap_valid``, ``clocks_valid``,
 ``power_intent_valid``, ``block_budget_valid``, ``verification_planned``,
@@ -76,9 +76,12 @@ from npu_harness import (
     budget,
     doctor,
     evidence,
+    goldencov,
     ids,
     integrity,
     layout,
+    perfinputs,
+    perfmodel,
     runs,
     schema,
     tiles,
@@ -788,6 +791,16 @@ def _record(snap: Snapshot, rid: str) -> runs.RunRecord | None:
     return runs.parse_records(snap.files)[0].get(rid)
 
 
+def _older_engine(version: str) -> bool:
+    """Tell whether a builtin run's engine version is older than this plugin's engine.
+
+    A run of an older engine lacks results the checks rely on (per-operator time,
+    KPI planes, golden ``max_dim``), so it is not evidence; a version that is not a
+    number is treated as older.
+    """
+    return not version.isdigit() or int(version) < int(perfmodel.ENGINE_VERSION)
+
+
 def _run_problem(snap: Snapshot, rid: str, kind: str | None) -> str | None:
     """Explain why a cited run is not usable evidence, or return None."""
     records, problems = runs.parse_records(snap.files)
@@ -799,6 +812,11 @@ def _run_problem(snap: Snapshot, rid: str, kind: str | None) -> str | None:
         return f"{rid}: {path} is missing"
     if kind is not None and record.kind != kind:
         return f"{rid} is a {record.kind} run, not a {kind} run"
+    if record.engine == perfmodel.ENGINE and _older_engine(record.engine_version):
+        return (
+            f"{rid} was recorded by engine version {record.engine_version}; re-run with engine "
+            f"version {perfmodel.ENGINE_VERSION} (`npu-perf`)"
+        )
     stale = runs.stale_inputs(record, snap.inputs)
     if stale:
         return f"{rid} is stale: {', '.join(stale)} changed since the run; run npu-perf again"
@@ -1542,6 +1560,67 @@ def golden_model_verified(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
     count = len(_result_rows(record, "functions"))
     return _verdict(
         problems, f"golden run {record.id} passed and is fresh; {count} functions with vectors"
+    )
+
+
+def _production_dims(text: str) -> tuple[dict[str, int] | None, str]:
+    """Read the production dimension of each operator class from ``perf/model.toml``.
+
+    Returns:
+        The dimensions (:func:`goldencov.production_dims`), or None and the reason
+        the workload file cannot be read.
+    """
+    try:
+        model = perfinputs.parse_model(tomllib.loads(text))
+    except tomllib.TOMLDecodeError as exc:
+        return None, f"perf/model.toml is not valid TOML: {exc}"
+    except perfinputs.InputError as exc:
+        return None, f"perf/model.toml is invalid: {'; '.join(exc.problems[:_SHOWN_ERRORS])}"
+    return goldencov.production_dims(model), ""
+
+
+def golden_coverage(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that the golden vectors reach the production sizes and check row sums.
+
+    The golden run golden-model.md cites records each function's ``max_dim``;
+    every operator class with functions must reach the production dimension
+    the workloads of ``perf/model.toml`` imply (:func:`goldencov.size_gaps`),
+    and every probability output must carry a row-sum check
+    (:func:`goldencov.missing_row_sums`). New classes and dimensions come from
+    :mod:`npu_harness.goldencov` unchanged.
+    """
+    texts, missing = _require(snap, "golden_model", "perf_model")
+    if missing:
+        return False, missing
+    record, problem = _golden_run(snap)
+    if record is None:
+        return False, problem
+    dims, unreadable = _production_dims(texts["perf_model"])
+    if dims is None:
+        return False, unreadable
+    functions = _result_rows(record, "functions")
+    problems = [
+        f"{gap.op_class}: the golden vectors reach {gap.reached}, but perf/model.toml needs a "
+        f"{goldencov.DIMENSIONS.get(gap.op_class, 'dimension')} of {gap.required} "
+        f"({', '.join(gap.functions)})"
+        for gap in goldencov.size_gaps(functions, dims)
+    ]
+    unsummed = goldencov.missing_row_sums(functions)
+    if unsummed:
+        problems.append(
+            "probability outputs without a row-sum check (sum_error and sum_tolerance in the "
+            f"manifest): {', '.join(unsummed)}"
+        )
+    sizes = ", ".join(f"{name} {dims[name]}" for name in sorted(dims)) or "none stated"
+    probabilities = sum(
+        goldencov.is_probability(str(f.get("op", "")), str(f.get("function", "")))
+        for f in functions
+    )
+    noun = "output checks its" if probabilities == 1 else "outputs check their"
+    return _verdict(
+        problems,
+        f"golden run {record.id} reaches the production sizes of perf/model.toml ({sizes}); "
+        f"{probabilities} probability {noun} row sums",
     )
 
 
@@ -2470,6 +2549,7 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             CheckSpec(
                 "golden_model_verified", golden_model_verified, ("golden_model", "golden_manifest")
             ),
+            CheckSpec("golden_coverage", golden_coverage, ("golden_model", "perf_model")),
             CheckSpec("isa_valid", isa_valid, ("isa", "arch_spec")),
             CheckSpec(
                 "isa_numerics_mapped", isa_numerics_mapped, ("isa", "numerics", "golden_model")

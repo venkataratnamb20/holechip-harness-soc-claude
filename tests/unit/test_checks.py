@@ -20,6 +20,7 @@ PHASE2_CHECKS = frozenset(
         "kpis_met",
         "numerics_valid",
         "golden_model_verified",
+        "golden_coverage",
         "isa_valid",
         "isa_numerics_mapped",
         "arch_spec_valid",

@@ -19,7 +19,7 @@ import json
 import shutil
 from pathlib import Path
 
-from npu_harness import allocation, integrity, layout, runs
+from npu_harness import allocation, integrity, layout, perfmodel, runs
 from npu_harness.tables import render_table
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -65,7 +65,9 @@ def _digest(root: Path, rel: str) -> str:
 def _record(root: Path, kind: str, inputs: list[str], results: dict, ok: bool = True) -> str:
     """Write a run record over the given input files and return its ID."""
     digests = {rel: _digest(root, rel) for rel in inputs}
-    record = runs.new_record(kind, "builtin", "1", digests, {}, ok, results, CREATED)
+    record = runs.new_record(
+        kind, perfmodel.ENGINE, perfmodel.ENGINE_VERSION, digests, {}, ok, results, CREATED
+    )
     runs.write_record(root, record)
     return record.id
 
@@ -152,6 +154,10 @@ VECTORS = {
 }
 
 
+#: The softmax row-sum check (a probability output needs one, contract §5.5).
+SUMS = "sum_error = 0.01\nsum_tolerance = 0.03\n"
+
+
 def _manifest(root: Path) -> str:
     """Render the vector manifest with the vector files' digests."""
     entries = (
@@ -168,7 +174,7 @@ def _manifest(root: Path) -> str:
     blocks = [
         f'[[vector]]\nop = "{op}"\nfunction = "{fn}"\nfile = "{path}"\n'
         f'sha256 = "{_digest(root, path)}"\ncount = 1\nmax_error = {err}\nbound = {bound}\n'
-        f'metric = "{metric}"\n'
+        f'metric = "{metric}"\n' + (SUMS if op == "softmax" else "")
         for op, fn, path, err, bound, metric in entries
     ]
     return "\n".join(blocks)
@@ -351,6 +357,9 @@ FUNCTIONS = [
         "bound": 0.004,
         "metric": "abs",
         "file": "model/vectors/softmax_i8.jsonl",
+        "max_dim": 640,
+        "sum_error": 0.01,
+        "sum_tolerance": 0.03,
     },
     {
         "op": "GEMM",
@@ -360,6 +369,7 @@ FUNCTIONS = [
         "bound": 0.0,
         "metric": "lsb",
         "file": "model/vectors/gemm_w4a8.jsonl",
+        "max_dim": 8192,
     },
 ]
 GOLDEN_INPUTS = [

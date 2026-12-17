@@ -12,7 +12,7 @@ from types import MappingProxyType
 
 import pytest
 
-from npu_harness import allocation, checks, gates, layout, runs
+from npu_harness import allocation, checks, gates, layout, perfmodel, runs
 from tests import phase2kit
 from tests.conftest import PLUGIN_ROOT
 
@@ -113,6 +113,7 @@ PHASE2 = (
     "kpis_met",
     "numerics_valid",
     "golden_model_verified",
+    "golden_coverage",
     "isa_valid",
     "isa_numerics_mapped",
     "arch_spec_valid",
@@ -167,6 +168,8 @@ MISSING = (
     ("kpis_met", "performance_model"),
     ("numerics_valid", "numerics"),
     ("golden_model_verified", "golden_model"),
+    ("golden_coverage", "golden_model"),
+    ("golden_coverage", "perf_model"),
     ("isa_valid", "isa"),
     ("isa_numerics_mapped", "isa"),
     ("isa_numerics_mapped", "numerics"),
@@ -657,8 +660,8 @@ def add_kpi_run(snap, point, row):
     inputs = {rel: snap.inputs[rel] for rel in PERF_INPUTS}
     record = runs.new_record(
         "kpi",
-        "builtin",
-        "1",
+        perfmodel.ENGINE,
+        perfmodel.ENGINE_VERSION,
         inputs,
         {"point": point},
         True,
@@ -950,16 +953,94 @@ def test_manifest_entries_match_files_and_bounds(snap):
 
 def test_manifest_row_sums_stay_within_their_tolerance(snap):
     text = snap.files[MANIFEST]
-    anchor = 'metric = "abs"\n'
-    assert anchor in text
-    within = text.replace(anchor, anchor + "sum_error = 0.01\nsum_tolerance = 0.03\n", 1)
-    assert check("golden_model_verified", checks.with_files(snap, {MANIFEST: within}))[0]
-    beyond = text.replace(anchor, anchor + "sum_error = 0.3\nsum_tolerance = 0.03\n", 1)
+    assert phase2kit.SUMS in text
+    assert check("golden_model_verified", snap)[0]
+    beyond = text.replace("sum_error = 0.01", "sum_error = 0.3", 1)
     failing(
         "golden_model_verified",
         checks.with_files(snap, {MANIFEST: beyond}),
         "row-sum error 0.3 exceeds tolerance 0.03",
     )
+
+
+def test_golden_vectors_reach_the_production_sizes(snap):
+    golden = run_id(snap, "golden")
+    ok, detail = check("golden_coverage", snap)
+    assert ok, detail
+    assert detail == (
+        f"golden run {golden} reaches the production sizes of perf/model.toml "
+        "(gemm 8192, norm 3072, rope 128, softmax 640); 1 probability output checks its row sums"
+    )
+
+    def short(data):
+        item(data, "functions", op="softmax")["max_dim"] = 32
+        del item(data, "functions", op="GEMM")["max_dim"]
+
+    failing(
+        "golden_coverage",
+        results(snap, "golden", short),
+        "softmax: the golden vectors reach 32, but perf/model.toml needs a row length "
+        "(the longest context) of 640 (npu_golden.softmax.softmax_i8)",
+        "gemm: the golden vectors reach 0, but perf/model.toml needs a reduction length K",
+    )
+
+    def unsummed(data):
+        softmax = item(data, "functions", op="softmax")
+        del softmax["sum_error"], softmax["sum_tolerance"]
+
+    failing(
+        "golden_coverage",
+        results(snap, "golden", unsummed),
+        "probability outputs without a row-sum check (sum_error and sum_tolerance in the "
+        "manifest): npu_golden.softmax.softmax_i8",
+    )
+
+
+def test_golden_coverage_needs_a_readable_workload_file(snap):
+    model = "perf/model.toml"
+    broken = checks.with_files(snap, {model: "not [toml"})
+    failing("golden_coverage", broken, "perf/model.toml is not valid TOML")
+    invalid = checks.with_files(snap, {model: '[[workload]]\nid = "WL-01"\nkind = "decoder"\n'})
+    failing("golden_coverage", invalid, "perf/model.toml is invalid: ")
+    ops = '[[workload]]\nid = "WL-03"\nkind = "ops"\nphase = "single"\nsource = "[A1]"\n'
+    ops += '[[workload.op]]\nname = "conv"\ngop = 1.0\nmb = 1.0\n'
+    ok, detail = check("golden_coverage", checks.with_files(snap, {model: ops}))
+    assert ok and "reaches the production sizes of perf/model.toml (none stated)" in detail
+    golden = run_id(snap, "golden")
+    unsited = edit(snap, "golden_model", golden, "the golden run")
+    failing("golden_coverage", unsited, "must cite exactly one golden run")
+
+
+def test_a_run_of_an_older_engine_is_not_evidence(snap):
+    sweep = run_id(snap, "sweep")
+    current = runs.parse_records(snap.files)[0][sweep]
+
+    def recorded_by(version, engine=perfmodel.ENGINE):
+        """Re-record the sweep run with another engine and cite it instead."""
+        record = runs.new_record(
+            "sweep",
+            engine,
+            version,
+            dict(current.inputs),
+            dict(current.params),
+            True,
+            dict(current.results),
+            phase2kit.CREATED,
+        )
+        moved = {runs.run_path(record.id): json.dumps(runs.record_to_dict(record))}
+        for key in ("design_space", "roofline"):
+            moved[path(snap, key)] = snap.files[path(snap, key)].replace(sweep, record.id)
+        return checks.with_files(snap, moved), record.id
+
+    old, rid = recorded_by("1")
+    message = f"{rid} was recorded by engine version 1; re-run with engine version "
+    failing("perf_runs_intact", old, message + perfmodel.ENGINE_VERSION)
+    failing("design_space_valid", old, message)
+    beta, rid = recorded_by("beta")
+    failing("perf_runs_intact", beta, f"{rid} was recorded by engine version beta")
+    assert check("perf_runs_intact", recorded_by("99")[0])[0]
+    # An imported run carries its tool's own version.
+    assert check("perf_runs_intact", recorded_by("external", engine="timeloop")[0])[0]
 
 
 def test_input_paths_tolerate_a_broken_manifest():
