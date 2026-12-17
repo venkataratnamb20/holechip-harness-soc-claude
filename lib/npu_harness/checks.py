@@ -2321,7 +2321,8 @@ def dft_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
     return _verdict(problems, f"{len(rows)} DFT items for a {pilot} pilot")
 
 
-_PRODUCTION_ITEM = re.compile(r"\(production\)", re.IGNORECASE)
+#: Item suffix of the production die's PD rows in a shuttle-pilot project.
+_PRODUCTION_SUFFIX = " (production)"
 #: Dated sign-offs each document needs at G4 (contract §4.2 Sign-off table):
 #: ``(role, scope)`` pairs a row's Role and Scope cells must cover.
 SIGNOFFS: Mapping[str, tuple[tuple[str, str], ...]] = MappingProxyType(
@@ -2335,7 +2336,7 @@ SIGNOFFS: Mapping[str, tuple[tuple[str, str], ...]] = MappingProxyType(
         "register_map": (("compiler-engineer", "registers"),),
     }
 )
-#: ``(name, words an Item may contain, units allowed)`` of the required PD items.
+#: ``(name, Item spellings, units allowed)`` of the required PD items (contract §4.2).
 _PD_ITEMS = (
     ("Die area", ("die area",), ("mm2", "mm²")),
     ("Utilisation", ("utilisation", "utilization"), ("%",)),
@@ -2343,37 +2344,51 @@ _PD_ITEMS = (
 )
 
 
+def pd_item(item: str) -> str:
+    """Normalise a PD-table Item for matching: case and spacing aside.
+
+    Args:
+        item: The Item cell, for example ``Die  Area(production)``.
+
+    Returns:
+        The lower-cased Item with single spaces, one space before ``(`` and
+        none inside the brackets: ``die area (production)``.
+    """
+    text = " ".join(item.split()).casefold()
+    return re.sub(r"\s*\)", ")", re.sub(r"\s*\(\s*", " (", text))
+
+
 def _pd_values(
     rows: tuple[Mapping[str, str], ...],
     items: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...],
-    production: bool | None,
+    suffixes: tuple[str, ...],
 ) -> tuple[dict[str, float], list[str]]:
     """Read the PD items: the values found and the problems.
 
+    Each item is the one row whose Item equals the item's name (or a listed
+    spelling) followed by one of ``suffixes``, case and spacing aside
+    (:func:`pd_item`); two such rows are ambiguous and fail.
+
     Args:
         rows: PD-table rows.
-        items: ``(name, words an Item may contain, units allowed)``.
-        production: True for the ``(production)`` rows only, False for the
-            others, None for any row.
+        items: ``(name, Item spellings, units allowed)``.
+        suffixes: Item suffixes that name the die read: ``("",)`` for the
+            pilot die of a shuttle project, ``(" (production)",)`` for its
+            production die, both for a project whose only die is production.
     """
     values: dict[str, float] = {}
     problems = []
-    suffix = " (production)" if production else ""
-    for name, words, units in items:
-        row = next(
-            (
-                r
-                for r in rows
-                if any(w in r["Item"].lower() for w in words)
-                and production in (None, bool(_PRODUCTION_ITEM.search(r["Item"])))
-            ),
-            None,
-        )
-        number = validators.parse_value(row["Value"]) if row else None
-        if row is None:
-            problems.append(f"no '{name}{suffix}' row")
-        elif row["Unit"].strip() not in units or number is None:
-            problems.append(f"'{row['Item']}' must be a number in {units[0]}")
+    for name, spellings, units in items:
+        shown = name + (suffixes[0] if len(suffixes) == 1 else "")
+        names = {pd_item(word + suffix) for word in spellings for suffix in suffixes}
+        found = [row for row in rows if pd_item(row["Item"]) in names]
+        number = validators.parse_value(found[0]["Value"]) if found else None
+        if not found:
+            problems.append(f"no '{shown}' row")
+        elif len(found) > 1:
+            problems.append(f"{len(found)} '{shown}' rows; keep one")
+        elif found[0]["Unit"].strip() not in units or number is None:
+            problems.append(f"'{found[0]['Item']}' must be a number in {units[0]}")
         else:
             values[name] = number
     return values, problems
@@ -2390,7 +2405,7 @@ def _production_area_fit(
     metrics = {row.metric.lower() for row in budget.rows_from_text(block_budget)}
     if _PRODUCTION_AREA not in metrics:
         return None, []
-    values, problems = _pd_values(rows, _PD_ITEMS[:2], production=True)
+    values, problems = _pd_values(rows, _PD_ITEMS[:2], (_PRODUCTION_SUFFIX,))
     if len(values) == 2:
         die, utilisation = values["Die area"], values["Utilisation"]
         problems += _leaf_fit(block_budget, _PRODUCTION_AREA, die, utilisation, "production ")
@@ -2422,7 +2437,8 @@ def pd_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, st
     block budget also has ``Area (production)`` rows, the ``Die area
     (production)`` and ``Utilisation (production)`` rows must hold those
     blocks too. The production die never exceeds the S3 ``Area (production)``
-    root.
+    root. Items are matched exactly, case and spacing aside (:func:`pd_item`),
+    and a required item given twice fails.
     """
     texts, missing = _require(snap, "pd_plan", "block_budget")
     if missing:
@@ -2432,7 +2448,8 @@ def pd_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, st
         return False, errors
     rows = _rows_of(texts["pd_plan"], "pd")
     shuttle = _pilot(snap) in _SHUTTLE_PILOTS
-    values, problems = _pd_values(rows, _PD_ITEMS, production=False if shuttle else None)
+    suffixes = ("",) if shuttle else ("", _PRODUCTION_SUFFIX)
+    values, problems = _pd_values(rows, _PD_ITEMS, suffixes)
     if "Die area" in values and "Utilisation" in values:
         problems += _area_fit(
             snap, texts["block_budget"], values["Die area"], values["Utilisation"]

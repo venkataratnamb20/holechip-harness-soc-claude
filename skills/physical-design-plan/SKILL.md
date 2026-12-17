@@ -36,7 +36,7 @@ PD table (exact header, phase2-contract §4.2):
 
 | Column | Rule |
 | --- | --- |
-| `Item` | Required: `Die area` (Unit `mm2`), `Utilisation` (Unit `%`), `Clock` (Unit `MHz`), listed first; add tile, macros, power grid, flow, IO |
+| `Item` | Required: `Die area` (Unit `mm2`), `Utilisation` (Unit `%`), `Clock` (Unit `MHz`), listed first, each in exactly one row named exactly so (case and spacing aside); add tile, macros, power grid, flow, IO under other names |
 | `Value` | A number or a short text |
 | `Unit` | The unit, or `—` for text |
 | `Basis` | An evidence tag, or an `ADR-`, `RUN-` or `DP-` ID |
@@ -44,7 +44,7 @@ PD table (exact header, phase2-contract §4.2):
 ## Procedure
 
 1. **Read the state.** Copy `${CLAUDE_SKILL_DIR}/templates/pd-plan.md` and fill the control table (Document `{{DOC_PREFIX}}-AP-PD-PLAN`, Version `0.1`, Status `Draft`, Owner `physical-design-engineer`).
-2. **Choose the die the required rows describe.** With a shuttle pilot, the `Die area`, `Utilisation` and `Clock` rows are the pilot die's: G4 compares them with the `Area (pilot)` leaves of the block budget, and the clock is the `Pilot` design point's. Without one they are the production die's and its `Area (production)` leaves. Put these three rows first in the table (the gate reads the first row whose Item names each). With a shuttle pilot and `Area (production)` block budgets, add the production die as `Die area (production)` (mm2) and `Utilisation (production)` (%) rows: G4 fits the `Area (production)` leaves in them, and checks that the production die (these rows, or the required rows without a shuttle) does not exceed the S3 `Area (production)` budget root. Show both fits in `## 2. Area fit` with their arithmetic, tagged.
+2. **Choose the die the required rows describe.** With a shuttle pilot, the `Die area`, `Utilisation` and `Clock` rows are the pilot die's: G4 compares them with the `Area (pilot)` leaves of the block budget, and the clock is the `Pilot` design point's. Without one they are the production die's and its `Area (production)` leaves. Put these three rows first in the table. The gate reads the row whose Item is exactly `Die area`, `Utilisation` (or `Utilization`) or `Clock`, case and spacing aside, and fails when two rows name the same item; `Die area (pilot)` or `Core clock` are other items. With a shuttle pilot and `Area (production)` block budgets, add the production die as `Die area (production)` (mm2) and `Utilisation (production)` (%) rows: G4 fits the `Area (production)` leaves in them, and checks that the production die (these rows, or the required rows without a shuttle) does not exceed the S3 `Area (production)` budget root. Show both fits in `## 2. Area fit` with their arithmetic, tagged.
 3. **Set the die area**: with a fixed tile, the tile's outline from the shuttle's tile sizes (`npu-state show --json` gives the tile; the Sky130 2x2 block is 334.88 × 225.76 µm per the shuttle tools); with an area, that area; in estimate mode, the block-budget total divided by the planned utilisation, rounded up to the smallest tile that fits.
 4. **Choose the utilisation**: lower for small, routing-limited tiles and for designs with wide buses; state the basis.
 5. **Check the fit**: `Die area × Utilisation / 100` against the sum of the block budget's area leaves of that die (convert µm² to mm²: divide by 1e6). If it does not fit, reduce the design through the architect (smaller array, less memory) or request a larger tile; record the choice in an ADR.
@@ -69,7 +69,7 @@ npu-gate check G4
 - **100% utilisation**: placement and routing need free space; small tiles route worse than large dies.
 - **Mixing µm² and mm²** between the block budget and this plan.
 - **Applying the utilisation twice**: block-budget leaves are cell area; a leaf that already includes whitespace makes the fit look worse than it is.
-- **A production row unmarked**: with a shuttle pilot the gate reads the first `Die area` row without `(production)` as the pilot die; mark the production die's rows `(production)`.
+- **A production row unmarked or reworded**: with a shuttle pilot the gate reads the production die only from rows named exactly `Die area (production)` and `Utilisation (production)`; `Production die area` is not one of them, and a second `Die area` row fails as ambiguous.
 - **Cell area for die area**: the block budget's leaves and the model's `area_mm2` are cell area; the die is cell area over utilisation, and only the die is compared with the S3 die-area budget.
 - **Forgetting the tile channels**: a multi-tile Tiny Tapeout block includes the channels between tiles; use the shuttle's outline, not tiles × tile size.
 - **Clock above the design point** without a timing basis.

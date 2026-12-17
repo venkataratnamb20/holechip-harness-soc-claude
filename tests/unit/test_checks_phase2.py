@@ -1814,6 +1814,49 @@ def test_the_production_die_fits_its_blocks_and_the_frozen_die_area(snap):
     failing("pd_plan_valid", worded, "'Utilisation (production)' must be a number in %")
 
 
+def test_pd_items_match_exactly_whatever_their_order(snap):
+    # An unmarked production row first: matched by substring it would be the pilot die.
+    unmarked = "| Production die area | 25 | mm2 | [A3] |\n| Pilot clock note | 1 | MHz | [A3] |\n"
+    first = edit(snap, "pd_plan", "| Die area | 2.5 |", unmarked + "| Die area | 2.5 |")
+    ok, detail = check("pd_plan_valid", first)
+    assert ok and detail.startswith("die 2.5 mm2 holds"), detail
+    # Case and spacing aside, the Item is the name.
+    spaced = edit(snap, "pd_plan", "| Die area | 2.5 |", "|  DIE   area | 2.5 |")
+    spaced = edit(spaced, "pd_plan", "| Utilisation |", "| utilization |")
+    assert check("pd_plan_valid", spaced)[0]
+    # A suffixed or reworded item is not the required one.
+    pilot = edit(snap, "pd_plan", "| Die area | 2.5 |", "| Die area (pilot) | 2.5 |")
+    failing("pd_plan_valid", pilot, "no 'Die area' row")
+    # Two rows of one required item are ambiguous.
+    twice = edit(snap, "pd_plan", "| Clock |", "| clock | 500 | MHz | [A1] |\n| Clock |")
+    failing("pd_plan_valid", twice, "2 'Clock' rows; keep one")
+    both = edit(
+        snap, "pd_plan", "| Utilisation |", "| Utilization | 50 | % | [A1] |\n| Utilisation |"
+    )
+    failing("pd_plan_valid", both, "2 'Utilisation' rows; keep one")
+
+
+def test_production_pd_items_match_exactly(snap):
+    twice = with_production_area(
+        snap, pd=PRODUCTION_PD + "| die area (Production) | 26 | mm2 | [A3] |\n"
+    )
+    failing("pd_plan_valid", twice, "2 'Die area (production)' rows; keep one")
+    reworded = with_production_area(
+        snap, pd=PRODUCTION_PD.replace("Die area (production)", "Production die area")
+    )
+    failing("pd_plan_valid", reworded, "no 'Die area (production)' row")
+    # Without a shuttle the required rows name the production die, marked or not.
+    marked = edit(
+        state(with_die_root(snap), pilot="none"),
+        "pd_plan",
+        "| Die area | 2.5 |",
+        "| Die area (production) | 2.5 |",
+    )
+    assert check("pd_plan_valid", marked)[0]
+    both = edit(marked, "pd_plan", "| Clock |", "| Die area | 2.5 | mm2 | [A1] |\n| Clock |")
+    failing("pd_plan_valid", both, "2 'Die area' rows; keep one")
+
+
 def test_without_a_shuttle_the_pd_die_is_the_production_die(snap):
     production = state(with_die_root(snap), pilot="none")
     assert check("pd_plan_valid", production)[0]
