@@ -8,9 +8,10 @@ project one place for them, ``docs/research/sources/``:
   content: when the URL's extension disagrees with the bytes, the name follows
   the bytes, see :func:`content_suffixes`): the file as downloaded, kept with
   its URL, SHA-256 and access date (``retrieved``) in ``sources.toml``, plus,
-  when known, the document's own date (``published``) and the project stage
-  it was recorded in (``stage``), so :func:`date_notes` can tell a late
-  access from a late publication against that stage's as-of date;
+  when known, the document's own date (``published``, or ``undated`` for a
+  page that carries no date) and the project stage it was recorded in
+  (``stage``), so :func:`date_notes` can tell a late access from a late
+  publication against that stage's as-of date;
 * ``<name>.txt``: its text, one ``--- page N ---`` block per page, from the
   built-in reader (:mod:`npu_harness.pdftext`) or poppler's ``pdftotext``,
   so any tool can search it and cite the page.
@@ -60,6 +61,8 @@ _HEADER = (
 _TEXT_SUFFIXES = (".txt", ".md", ".csv", ".tsv")
 #: Manifest keys written only when they hold a value (older manifests lack them).
 _OPTIONAL = frozenset({"published", "stage"})
+#: ``published`` of a document that carries no date (a README on a branch).
+UNDATED = "undated"
 #: Binary formats by their leading bytes: (offset, magic, extensions, usual one first).
 _MAGIC: tuple[tuple[int, bytes, tuple[str, ...]], ...] = (
     (0, b"\x1f\x8b", (".gz", ".tgz")),
@@ -88,8 +91,9 @@ class Entry:
 
     ``retrieved`` is the access date (the day the file was fetched or saved).
     ``published`` (the document's own date: ``YYYY``, ``YYYY-MM`` or
-    ``YYYY-MM-DD``) and ``stage`` (the project stage it was recorded in) are
-    optional and written only when set.
+    ``YYYY-MM-DD``, or :data:`UNDATED` when the document carries none) and
+    ``stage`` (the project stage it was recorded in) are optional and written
+    only when set.
     """
 
     name: str = ""
@@ -753,6 +757,21 @@ def published_after(published: str, as_of: str) -> bool:
     return published > as_of[: len(published)]
 
 
+def _undated_note(late: Sequence[tuple[Entry, str]]) -> str:
+    """One note for every undated source accessed after the as-of date it serves."""
+    count = len(late)
+    listed = ", ".join(
+        f"{entry.name} (accessed {entry.retrieved}, after {label})" for entry, label in late
+    )
+    plural, verb = ("s", "were") if count > 1 else ("", "was")
+    return (
+        f'{count} source{plural} recorded as undated (published = "undated") {verb} accessed '
+        f"after the as-of date they serve: {listed}. The page may have changed since, so cite "
+        "it only for what held on that date (say so in an [A#]), or record the stage's own "
+        "date with `npu-state as-of <stage> <date>` when the stage works as of a later date"
+    )
+
+
 def date_notes(
     entries: Sequence[Entry], project_as_of: str | None, stage_dates: Mapping[str, str]
 ) -> list[str]:
@@ -761,7 +780,8 @@ def date_notes(
     Each source is judged against its stage's own as-of date when one is
     recorded, else the project's ``as_of``. A publication date after it is a
     note; so is an access date after it when no publication date says the
-    document itself is older.
+    document itself is older. Sources recorded as :data:`UNDATED` (pages that
+    carry no date) accessed after it share one summary note, after the others.
 
     Args:
         entries: The manifest.
@@ -769,16 +789,20 @@ def date_notes(
         stage_dates: Stage to as-of date, from the state's ``stage_as_of``.
 
     Returns:
-        One line per conflicting source.
+        One line per conflicting source, then one line for the undated ones.
     """
     notes = []
+    undated: list[tuple[Entry, str]] = []
     for entry in entries:
         own = stage_dates.get(entry.stage)
         as_of = own or project_as_of
         if not as_of:
             continue
         label = f"the {entry.stage} as-of date {as_of}" if own else f"the project's as_of {as_of}"
-        if entry.published and published_after(entry.published, as_of):
+        if entry.published == UNDATED:
+            if entry.retrieved > as_of:
+                undated.append((entry, label))
+        elif entry.published and published_after(entry.published, as_of):
             notes.append(
                 f"{entry.name}: published {entry.published}, after {label}; it may only confirm "
                 "an earlier fact (lower its confidence and say so in an [A#])"
@@ -789,7 +813,9 @@ def date_notes(
                 f"{entry.name}: accessed {entry.retrieved}, after {label}, and no publication "
                 f"date is recorded: record it with `npu-source fetch {entry.url} --name "
                 f"{entry.name} --published <date>` if the document is dated on or before "
-                f"{as_of}, or record the stage's own date with `npu-state as-of {stage} <date>` "
-                "when the stage works as of a later date"
+                f"{as_of} (for a repository file pinned at a commit, its commit date), with "
+                "`--published undated` if it carries no date at all, or record the stage's own "
+                f"date with `npu-state as-of {stage} <date>` when the stage works as of a later "
+                "date"
             )
-    return notes
+    return notes + ([_undated_note(undated)] if undated else [])
