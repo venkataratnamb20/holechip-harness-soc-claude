@@ -388,7 +388,7 @@ def test_lint_golden_accepts_no_collected_tests(tmp_path):
 
 
 def test_lint_hdl_runs_each_installed_linter(tmp_path):
-    make(tmp_path, "rtl/top.sv", "module top; endmodule\n")
+    make(tmp_path, "tb/top.sv", "module top; endmodule\n")
     runner = Recorder(
         {
             "verilator": lint.Done(1, "%Warning-UNUSED: top.sv:3: x"),
@@ -396,11 +396,11 @@ def test_lint_hdl_runs_each_installed_linter(tmp_path):
         }
     )
     found = lint.lint_file(
-        tmp_path, "rtl/top.sv", tools(runner, found=("verilator", "verible-verilog-lint"))
+        tmp_path, "tb/top.sv", tools(runner, found=("verilator", "verible-verilog-lint"))
     )
     assert [call[0][:3] for call in runner.calls] == [
         ("/usr/bin/verilator", "--lint-only", "-Wall"),
-        ("/usr/bin/verible-verilog-lint", str(tmp_path / "rtl/top.sv")),
+        ("/usr/bin/verible-verilog-lint", str(tmp_path / "tb/top.sv")),
     ]
     assert [(p.tool, p.message.splitlines()[0]) for p in found] == [
         ("verilator", "exit 1:"),
@@ -409,8 +409,8 @@ def test_lint_hdl_runs_each_installed_linter(tmp_path):
 
 
 def test_lint_hdl_without_linters_is_silent(tmp_path):
-    make(tmp_path, "rtl/top.sv")
-    assert lint.lint_file(tmp_path, "rtl/top.sv", tools()) == ()
+    make(tmp_path, "tb/top.sv")
+    assert lint.lint_file(tmp_path, "tb/top.sv", tools()) == ()
 
 
 def test_lint_file_reads_upf_rdl_and_perf(tmp_path):
