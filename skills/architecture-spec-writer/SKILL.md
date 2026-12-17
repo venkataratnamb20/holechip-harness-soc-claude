@@ -28,14 +28,14 @@ Write the architecture of the selected candidate at block level, so S5 can refin
 ```text
 | ID | Block | Function | Interfaces | Req |
 | Level | Block | Size (KB) | Bandwidth (GB/s) | Holds | Req |
-| Function | Partition | Block | Rationale |
+| Function | Partition | Block | States | Rationale |
 ```
 
 | Table | Rules |
 | --- | --- |
 | Block | ID `BLK-<slug>`, unique; Req one or more `REQ-` IDs; every `BLK-` cited anywhere in stage 2 is defined here |
 | Memory | Block a `BLK-` ID or `—`; Size and Bandwidth numbers; Req `REQ-` IDs |
-| Partition | Partition `HW`, `FW`, `SW` or `Host`; Block a `BLK-` ID or `—` |
+| Partition | Partition `HW`, `FW`, `SW` or `Host`; Block a `BLK-` ID or `—`; States the frozen `power-states.md` states the function runs in, comma-separated (at least one when Block is a `BLK-`; `—` for a host or offline function) |
 
 Plus a Mermaid block diagram (draw.io for detailed figures), an overview, the interconnect section, `## Sources`, `## Assumptions` and, last, `## Revision history`.
 
@@ -46,7 +46,7 @@ Plus a Mermaid block diagram (draw.io for detailed figures), an overview, the in
 3. **List the blocks.** Derive them from the candidate's references and techniques and from the ISA (every command's block must exist): compute array, nonlinear engines, SRAM, DMA and scheduler, memory controller, host interface, control core, and the security, debug and power-management blocks the SRS needs. Use the same block names as the PPA budget where the block is the same, so S5's block budgets roll up. Check every area leaf of the frozen `docs/product-research/requirements/ppa-budget.md` (pilot and production trees): each must map to at least one `BLK-` block (the IO and seal ring, clocking and test logic included), or S5's block budget finds the gap after G3, when adding a block needs an ECO.
 4. **Allocate the requirements.** Put every `Must` requirement of areas `PERF`, `PWR`, `AREA`, `MEM`, `NUM`, `IF` and `CLK` in the Req cell of the block (or Memory, Numerics, ISA or KPI row) that carries it. Run `npu-trace allocation` and fix every unallocated requirement or dangling `BLK-`.
 5. **Write the memory hierarchy** with `memory-hierarchy-sizing`: the selected point's SRAM and DRAM rows, and any other level with its holder and bandwidth.
-6. **Write the partition.** Every function the workloads need appears once: in hardware (which block), firmware, software or on the host, with the reason. A function moved to the host needs its cost in `isa.md`. Check each row against the frozen `power-states.md`: a function that runs in a power state (an always-on front end, a wake decision) must sit on a block that is powered in that state; a firmware or software fallback on a core that the state turns off is a contradiction the reviewer fails (G3-H19). Change the partition or name the block that stays on, and say which.
+6. **Write the partition.** Every function the workloads need appears once: in hardware (which block), firmware, software or on the host, with the reason. A function moved to the host needs its cost in `isa.md`. Fill **States** with every frozen `power-states.md` state in which the function must run (a keyword front end runs in `Run` and `Listening`, a wake decision in every low-power state it wakes from). G3 checks the names against the power-state table; at G4, `power_intent_valid` checks that the block's power domain is on in each of them (G3-H19). A firmware or software fallback on a core that a state turns off is a contradiction: change the partition or name the block that stays on, and say which.
 7. **Draw the block diagram** in Mermaid, using the `BLK-` IDs as node labels.
 8. **Record decisions.** The selection ADR already exists; add an ADR (`decision-record`) for any further architectural choice made here (for example the control core or the interconnect topology), and cite it.
 9. **Generate the allocation report:** `npu-trace allocation --write` (with `/npu:arch`).
@@ -60,7 +60,8 @@ npu-trace evidence docs/architecture-and-plan/architecture/architecture-spec.md
 npu-gate check G3
 ```
 
-- G3 `arch_spec_valid`: the three tables, the selected `DP-` named in prose and equal to design-space.md's `Yes` row, every cited `BLK-` defined.
+- G3 `arch_spec_valid`: the three tables, the selected `DP-` named in prose and equal to design-space.md's `Yes` row, every cited `BLK-` defined, every Partition state a state of `power-states.md`.
+- G3 `kpis_met`: the design points model the engine whose commands `isa.md` lists, so the requirements on those blocks tie the `Yes` point to the clock and MAC count the frozen spec sheet states for them; put the clock requirement (`REQ-CLK-`) on the block that runs at it.
 - G3 `allocation_complete`: every `Must` requirement of the listed areas is allocated and `allocation.md` is current (`npu-trace allocation --write`).
 
 ## Pitfalls

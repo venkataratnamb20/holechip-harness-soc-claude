@@ -14,17 +14,17 @@
 
 ## 2. ISA table
 
-| Opcode | Mnemonic | Format | Operands | Operation | Block | Req |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0x01 | DMA.LOAD | descriptor | dram_addr, sram_addr, bytes, tag | EXAMPLE: Copy a tile from DRAM to SRAM, optionally decompressing weights | BLK-dma | REQ-MEM-001 |
-| 0x02 | DMA.STORE | descriptor | sram_addr, dram_addr, bytes, tag | EXAMPLE: Copy a tile from SRAM to DRAM (KV-cache append, outputs) | BLK-dma | REQ-MEM-002 |
-| 0x10 | GEMM | descriptor | a_addr, b_addr, c_addr, m, n, k, wfmt, afmt | EXAMPLE: Matrix multiply with INT4 or INT8 weights, INT8 activations and INT32 accumulation, requantized on write-back | BLK-mac-array | REQ-PERF-001, REQ-NUM-003 |
-| 0x20 | SOFTMAX | descriptor | src, dst, rows, cols, scale | EXAMPLE: Row-wise softmax with causal masking | BLK-nonlinear | REQ-NUM-004 |
-| 0x21 | NORM | descriptor | src, dst, rows, cols, gamma, beta, mode | EXAMPLE: RMSNorm or LayerNorm per row | BLK-nonlinear | REQ-NUM-004 |
-| 0x22 | ACT | descriptor | src, dst, count, func | EXAMPLE: GELU or SiLU, optionally fused with an element-wise gate multiply | BLK-nonlinear | REQ-NUM-004 |
-| 0x23 | ROPE | descriptor | src, dst, rows, head_dim, pos | EXAMPLE: Rotary position embedding on query and key rows | BLK-nonlinear | REQ-NUM-004 |
-| 0x30 | SYNC | descriptor | wait_mask, signal_tag | EXAMPLE: Wait for tagged descriptors to finish before issuing the next | BLK-dma | — |
-| 0x31 | IRQ | descriptor | vector | EXAMPLE: Raise an interrupt to the host when a chain completes | BLK-ctrl-core | — |
+| Opcode | Mnemonic | Format | Operands | Operation | Numerics | Block | Req |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0x01 | DMA.LOAD | descriptor | dram_addr, sram_addr, bytes, tag | EXAMPLE: Copy a tile from DRAM to SRAM, optionally decompressing weights | — | BLK-dma | REQ-MEM-001 |
+| 0x02 | DMA.STORE | descriptor | sram_addr, dram_addr, bytes, tag | EXAMPLE: Copy a tile from SRAM to DRAM (KV-cache append, outputs) | — | BLK-dma | REQ-MEM-002 |
+| 0x10 | GEMM | descriptor | a_addr, b_addr, c_addr, m, n, k, wfmt, afmt | EXAMPLE: Matrix multiply with INT4 or INT8 weights, INT8 activations and INT32 accumulation, requantized on write-back | GEMM; GEMM (W4A8); requantize | BLK-mac-array | REQ-PERF-001, REQ-NUM-003 |
+| 0x20 | SOFTMAX | descriptor | src, dst, rows, cols, scale | EXAMPLE: Row-wise softmax with causal masking | softmax; softmax (long rows) | BLK-nonlinear | REQ-NUM-004 |
+| 0x21 | NORM | descriptor | src, dst, rows, cols, gamma, beta, mode | EXAMPLE: RMSNorm or LayerNorm per row | RMSNorm | BLK-nonlinear | REQ-NUM-004 |
+| 0x22 | ACT | descriptor | src, dst, count, func | EXAMPLE: GELU or SiLU, optionally fused with an element-wise gate multiply | GELU; SiLU | BLK-nonlinear | REQ-NUM-004 |
+| 0x23 | ROPE | descriptor | src, dst, rows, head_dim, pos | EXAMPLE: Rotary position embedding on query and key rows | RoPE | BLK-nonlinear | REQ-NUM-004 |
+| 0x30 | SYNC | descriptor | wait_mask, signal_tag | EXAMPLE: Wait for tagged descriptors to finish before issuing the next | — | BLK-dma | — |
+| 0x31 | IRQ | descriptor | vector | EXAMPLE: Raise an interrupt to the host when a chain completes | — | BLK-ctrl-core | — |
 
 ## 3. Compiler mapping
 

@@ -28,7 +28,7 @@ OUT = chk.STAGE_DIR + "register-map.md"
 SPEC = chk.SkillSpec(
     name="register-map",
     output=OUT,
-    tables=("register",),
+    tables=("register", "signoff"),
     template="register-map.md",
     commands=(
         f"npu-trace validate {OUT}",

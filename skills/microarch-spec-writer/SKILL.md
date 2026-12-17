@@ -27,7 +27,7 @@ The `rtl-designer` writes the file; the `chief-architect` is accountable for S5 
 
 ## Outputs
 
-`docs/architecture-and-plan/micro-architecture/microarch-spec.md` (phase2-contract §2) with: the H1, the document control table (Document `{{DOC_PREFIX}}-AP-MICROARCH-SPEC`, Owner `rtl-designer`), `## 1. Scope`, `## 2. Sub-blocks`, `## 3. Ports`, `## 4. Interfaces between blocks`, `## 5. Timing and area notes`, `## Sources`, `## Assumptions` and, last, `## Revision history`.
+`docs/architecture-and-plan/micro-architecture/microarch-spec.md` (phase2-contract §2) with: the H1, the document control table (Document `{{DOC_PREFIX}}-AP-MICROARCH-SPEC`, Owner `rtl-designer`), `## 1. Scope`, `## 2. Sub-blocks`, `## 3. Ports`, `## 4. Interfaces between blocks`, `## 5. Timing and area notes`, `## 6. Sign-off`, `## Sources`, `## Assumptions` and, last, `## Revision history`.
 
 Sub-block table (exact header, phase2-contract §4.2):
 
@@ -38,7 +38,13 @@ Sub-block table (exact header, phase2-contract §4.2):
 Port table (exact header):
 
 ```text
-| Block | Port | Direction | Width | Protocol | Clock | Description |
+| Block | Port | Direction | Width | Protocol | Clock | Peer | Description |
+```
+
+Sign-off table (exact header, in `## 6. Sign-off`):
+
+```text
+| Role | Scope | Date | Note |
 ```
 
 | Column | Rule |
@@ -49,6 +55,10 @@ Port table (exact header):
 | `Direction` | `in`, `out` or `inout` |
 | `Width` | Integer ≥ 1 (bits) |
 | `Port` | Unique within its block; the RTL port name |
+| `Peer` | The counterpart port in another block, `BLK-<block>.<port>`; several comma-separated for a broadcast (each as wide as this port) or a concatenation (their widths sum to this one); `external` for a chip pin, or for an IP block the integrator's SoC |
+| `Role` | The signing subagent (`rtl-designer`, `chief-architect`) |
+| `Scope` | `micro-architecture`, `ports` or both, comma-separated |
+| `Date` | `YYYY-MM-DD` |
 | `Req` | One or more `REQ-` IDs |
 
 ## Procedure
@@ -56,10 +66,10 @@ Port table (exact header):
 1. **Read the state and the frozen S4 documents** (`npu-state show --json`, the architecture spec, ISA, numerics, design space). Copy `${CLAUDE_SKILL_DIR}/templates/microarch-spec.md`: fill the control table (Document `{{DOC_PREFIX}}-AP-MICROARCH-SPEC` with the prefix in the project's `CLAUDE.md`, Version `0.1`, Status `Draft`, today's date, Owner `rtl-designer`) and the first revision row.
 2. **Agree the names.** With the clock-reset and power-intent authors (normally yourself), fix the clock names and power-domain names before filling the tables, so all three documents use the same words.
 3. **Split each block into sub-blocks**: datapath, control, storage and interface parts that S6 writes as separate modules. Give each its clock and power domain. A block with sub-blocks on two clocks contains a clock crossing; list it in `clock-reset.md`.
-4. **Define every port of every block**: direction, width in bits, protocol (valid/ready, AXI4, APB, SPI mode 0, wire, pulse) and clock. Ports between two blocks appear on both, with the same width and protocol. External pins use the protocol of `interfaces.md`.
+4. **Define every port of every block**: direction, width in bits, protocol (valid/ready, AXI4, APB, SPI mode 0, wire, pulse), clock and Peer. Ports between two blocks appear on both, each naming the other in its Peer cell, with compatible directions (`out` to `in`, `inout` to `inout`) and the same width and protocol; interrupts, idle flags, clock enables and wake requests need their receiver too. External pins use the protocol of `interfaces.md` and the Peer `external`. Two connected ports on different clocks need a CDC row in `clock-reset.md` from the driver's clock to the receiver's (G4 `clocks_valid`).
 5. **Write the interface rules**: handshake semantics, ordering, back-pressure, and what may not be combinational.
 6. **Write timing and area notes**: pipeline depth against the clock of the selected design point; areas go in `block-budget.md`, not here.
-7. **Freeze the ports.** Ports change after G4 only through an ECO the user approves; say so in section 3. Have the compiler engineer review the firmware-facing ports (interrupts, mailboxes, DMA requests, test and pin modes), check that every master port has its slave and every request its receiver, and end section 3 with a dated sign-off line by the RTL designer and the chief architect (for example "Port list signed off by rtl-designer and chief-architect, 2026-12-16"); G4-H2 fails without it.
+7. **Freeze the ports.** Ports change after G4 only through an ECO the user approves; say so in section 3. Have the compiler engineer review the firmware-facing ports (interrupts, mailboxes, DMA requests, test and pin modes), check that every master port has its slave and every request its receiver, and record the dated sign-off of the RTL designer and the chief architect in the Sign-off table of `## 6. Sign-off`, each with Scope `micro-architecture, ports`; G4 `microarch_valid` fails without both.
 8. **Run the Quality checks** and fix every finding.
 
 ## Quality checks
@@ -73,7 +83,8 @@ npu-gate check G4
 
 - Every `BLK-` of the frozen Block table has sub-blocks and ports (G4 `microarch_valid`); no block appears that the architecture does not define.
 - Every clock and power-domain name exists in `clock-reset.md` and `power-intent.md`.
-- Both ends of every internal connection agree on width, protocol and clock.
+- Both ends of every internal connection name each other and agree on width and direction (G4 `microarch_valid`); connections across clocks have CDC rows (G4 `clocks_valid`).
+- The Sign-off table holds dated rows by `rtl-designer` and `chief-architect` covering `micro-architecture` and `ports` (G4 `microarch_valid`).
 - Every number in prose carries `[S#]` or `[A#]`; G4's `docs_versioned` passes.
 
 ## Pitfalls

@@ -12,7 +12,7 @@ from types import MappingProxyType
 
 import pytest
 
-from npu_harness import allocation, checks, gates, layout, runs
+from npu_harness import allocation, checks, gates, layout, perfmodel, runs
 from tests import phase2kit
 from tests.conftest import PLUGIN_ROOT
 
@@ -113,7 +113,9 @@ PHASE2 = (
     "kpis_met",
     "numerics_valid",
     "golden_model_verified",
+    "golden_coverage",
     "isa_valid",
+    "isa_numerics_mapped",
     "arch_spec_valid",
     "perf_runs_intact",
     "allocation_complete",
@@ -166,7 +168,12 @@ MISSING = (
     ("kpis_met", "performance_model"),
     ("numerics_valid", "numerics"),
     ("golden_model_verified", "golden_model"),
+    ("golden_coverage", "golden_model"),
+    ("golden_coverage", "perf_model"),
     ("isa_valid", "isa"),
+    ("isa_numerics_mapped", "isa"),
+    ("isa_numerics_mapped", "numerics"),
+    ("isa_numerics_mapped", "golden_model"),
     ("arch_spec_valid", "arch_spec"),
     ("allocation_complete", "srs"),
     ("microarch_valid", "microarch_spec"),
@@ -195,6 +202,8 @@ BROKEN = (
     ("kpis_met", "performance_model", "| Pass |", "| Passed |"),
     ("numerics_valid", "numerics", "| lsb |", "| bits |"),
     ("isa_valid", "isa", "| 0x01 |", "| one |"),
+    ("isa_numerics_mapped", "isa", "| 0x01 |", "| one |"),
+    ("isa_numerics_mapped", "numerics", "| lsb |", "| bits |"),
     (
         "arch_spec_valid",
         "arch_spec",
@@ -601,6 +610,27 @@ def test_kpis_agree_with_a_run_at_the_selected_point(snap):
     assert "models" not in detail
 
 
+def test_the_kpi_table_shows_every_row_of_the_runs_it_cites(snap):
+    kpi = run_id(snap, "kpi")
+    dropped = drop_lines(snap, "performance_model", "| KPI-04 |", "| KPI-02 |")
+    failing(
+        "kpis_met",
+        dropped,
+        f"{kpi} has rows the KPI table leaves out: KPI-02, KPI-04",
+    )
+
+    def extra(data):
+        data["results"]["rows"].append({**item(data, "rows", id="KPI-04"), "id": "KPI-52"})
+
+    failing(
+        "kpis_met", results(snap, "kpi", extra), f"{kpi} has rows the KPI table leaves out: KPI-52"
+    )
+    # A run that is not a kpi run is reported by the run agreement, not here.
+    sweep = run_id(snap, "sweep")
+    detail = failing("kpis_met", edit(snap, "performance_model", kpi, sweep, count=-1), sweep)
+    assert "leaves out" not in detail
+
+
 def test_kpis_need_pass_with_margin(snap):
     raised = replace(snap, params=MappingProxyType({**PARAMS, "kpi_margin_pct": 13}))
     failing(
@@ -630,8 +660,8 @@ def add_kpi_run(snap, point, row):
     inputs = {rel: snap.inputs[rel] for rel in PERF_INPUTS}
     record = runs.new_record(
         "kpi",
-        "builtin",
-        "1",
+        perfmodel.ENGINE,
+        perfmodel.ENGINE_VERSION,
         inputs,
         {"point": point},
         True,
@@ -697,6 +727,16 @@ def test_must_performance_requirements_need_a_kpi(snap):
     assert check("kpis_met", isa)[0]
 
 
+def test_only_a_kpi_that_measures_performance_covers_a_performance_requirement(snap):
+    # KPI-02 cites REQ-PERF-002; stated in watts it measures power, not performance.
+    watts = edit(snap, "performance_model", "| 9.216 | TOPS |", "| 9.216 | W |")
+    failing(
+        "kpis_met",
+        watts,
+        "without a KPI, Numerics or ISA row: REQ-PERF-002",
+    )
+
+
 @pytest.mark.parametrize(
     ("method", "needs_kpi"),
     [("Analysis", True), ("Simulation", True), ("Test", False), ("Inspection", False)],
@@ -709,9 +749,130 @@ def test_only_analysed_or_simulated_performance_musts_need_a_kpi(snap, method, n
     assert ok is not needs_kpi, detail
 
 
+CORE_CLOCK = "| SPEC-009 | Clock | Core clock | — | 1.0 | — | GHz |"
+
+
+def spec_row(sid, parameter, low, typ, high, unit, req):
+    """Return a target-spec-sheet row."""
+    cells = (sid, "Compute", parameter, low, typ, high, unit, "—", req, "[A1]", "Medium")
+    return "| " + " | ".join(cells) + " |"
+
+
+def add_spec(snap, *rows):
+    """Add rows after the core-clock row of the target spec sheet."""
+    text = snap.files[path(snap, "spec")]
+    start = text.index(CORE_CLOCK)
+    anchor = text.index("\n", start) + 1
+    rel = path(snap, "spec")
+    return checks.with_files(
+        snap, {rel: text[:anchor] + "".join(r + "\n" for r in rows) + text[anchor:]}
+    )
+
+
+def test_the_selected_point_runs_at_the_frozen_clock(snap):
+    # SPEC-009 freezes the core clock (REQ-CLK-001, carried by BLK-mac-array of the ISA).
+    slower = edit(snap, "spec", CORE_CLOCK, CORE_CLOCK.replace("| 1.0 |", "| 0.9 |"))
+    failing(
+        "kpis_met",
+        slower,
+        "DP-02 is clocked at 1000 MHz, above the frozen SPEC-009 (Core clock, 900 MHz)",
+        "judge the KPIs at the specified operating point",
+    )
+    # Typ first, then Max, then Min; the table's four-digit rounding is allowed.
+    ranged = edit(
+        snap, "spec", CORE_CLOCK, "| SPEC-009 | Clock | Core clock | 900 | — | 1000 | MHz |"
+    )
+    assert check("kpis_met", ranged)[0]
+    floor = edit(
+        snap, "spec", CORE_CLOCK, "| SPEC-009 | Clock | Core clock | 1.1 | Yes | — | GHz |"
+    )
+    assert check("kpis_met", floor)[0]
+    rounded = edit(
+        snap, "spec", CORE_CLOCK, "| SPEC-009 | Clock | Core clock | — | 999.6 | — | MHz |"
+    )
+    assert check("kpis_met", rounded)[0]
+    worded = edit(snap, "spec", CORE_CLOCK, "| SPEC-009 | Clock | Core clock | — | PLL | — | MHz |")
+    assert check("kpis_met", worded)[0]
+
+
+def test_the_selected_point_has_at_most_the_frozen_mac_count(snap):
+    fewer = add_spec(
+        snap, spec_row("SPEC-014", "MAC array", "—", "4,096 [A1]", "—", "INT8 MACs", "REQ-PERF-002")
+    )
+    failing("kpis_met", fewer, "DP-02 has 4608 MACs, above the frozen SPEC-014 (MAC array, 4096)")
+    same = add_spec(
+        snap, spec_row("SPEC-014", "MAC array", "—", "4608", "—", "MACs/cycle", "REQ-PERF-002")
+    )
+    assert check("kpis_met", same)[0]
+
+
+def test_only_spec_rows_the_engine_serves_bind_the_point(snap):
+    rows = (
+        # A requirement no ISA block carries: a board crystal, not the engine's clock.
+        spec_row("SPEC-015", "Reference crystal", "—", "25", "—", "MHz", "REQ-DBG-001"),
+        # Other units and malformed IDs are not operating-point values.
+        spec_row("SPEC-016", "Peak", "—", "1", "—", "TOPS", "REQ-PERF-002"),
+        spec_row("SPEC-0x7", "Odd", "—", "1", "—", "MHz", "REQ-PERF-002"),
+        # A pilot row binds the pilot point only.
+        spec_row("SPEC-501", "Pilot MAC slice", "—", "4096", "—", "MACs", "REQ-PERF-002"),
+    )
+    extra = add_spec(snap, *rows)
+    assert check("kpis_met", extra)[0]
+    piloted = with_pilot(extra)
+    failing(
+        "kpis_met",
+        piloted,
+        "DP-03 has 8192 MACs, above the frozen SPEC-501 (Pilot MAC slice, 4096)",
+    )
+    unserved = checks.with_files(extra, {path(snap, "isa"): None})
+    assert check("kpis_met", with_pilot(unserved))[0]
+
+
+DIE_ROOT = "| NPU die | Area (production) | 30 | mm2 | 10% | — | REQ-PROC-001 |"
+AREA_KPI = {
+    "id": "KPI-05",
+    "kpi": "Die area",
+    "req": "REQ-PROC-001",
+    "workload": None,
+    "phase": None,
+    "target": "<= 30",
+    "model": 18.0,
+    "unit": "mm2",
+    "margin_pct": 40.0,
+    "verdict": "Pass",
+}
+
+
+def with_die_root(snap):
+    """Add a production die-area root (REQ-PROC-001) to the S3 PPA budget."""
+    s3 = snap.files[phase2kit.PPA].replace(
+        phase2kit.AREA_ROOT, phase2kit.AREA_ROOT + "\n" + DIE_ROOT
+    )
+    return checks.with_files(snap, {phase2kit.PPA: s3})
+
+
+def test_an_area_kpi_on_the_die_requirement_says_it_is_die_area(snap):
+    cell, _ = add_kpi_run(with_die_root(snap), "DP-02", AREA_KPI)
+    failing(
+        "kpis_met",
+        cell,
+        "KPI-05 Die area: compares a cell-area model (Unit 'mm2') with the die-area "
+        "requirement REQ-PROC-001",
+    )
+    die, _ = add_kpi_run(with_die_root(snap), "DP-02", {**AREA_KPI, "unit": "mm2 die"})
+    assert check("kpis_met", die)[0]
+    # Without a production area root there is no die requirement to misread.
+    plain, _ = add_kpi_run(snap, "DP-02", AREA_KPI)
+    assert check("kpis_met", plain)[0]
+
+
 def test_kpis_cover_both_decoder_phases(snap):
-    no_prefill = drop_lines(snap, "performance_model", "| KPI-03 |")
-    failing("kpis_met", no_prefill, "no KPI row for the prefill phase")
+    def unmodelled(data):
+        data["results"]["rows"].remove(item(data, "rows", id="KPI-03"))
+
+    no_prefill = drop_lines(results(snap, "kpi", unmodelled), "performance_model", "| KPI-03 |")
+    detail = failing("kpis_met", no_prefill, "no KPI row for the prefill phase")
+    assert "leaves out" not in detail
     without_analysis = checks.with_files(no_prefill, {path(snap, "workload_analysis"): None})
     assert check("kpis_met", without_analysis)[0]
 
@@ -792,16 +953,94 @@ def test_manifest_entries_match_files_and_bounds(snap):
 
 def test_manifest_row_sums_stay_within_their_tolerance(snap):
     text = snap.files[MANIFEST]
-    anchor = 'metric = "abs"\n'
-    assert anchor in text
-    within = text.replace(anchor, anchor + "sum_error = 0.01\nsum_tolerance = 0.03\n", 1)
-    assert check("golden_model_verified", checks.with_files(snap, {MANIFEST: within}))[0]
-    beyond = text.replace(anchor, anchor + "sum_error = 0.3\nsum_tolerance = 0.03\n", 1)
+    assert phase2kit.SUMS in text
+    assert check("golden_model_verified", snap)[0]
+    beyond = text.replace("sum_error = 0.01", "sum_error = 0.3", 1)
     failing(
         "golden_model_verified",
         checks.with_files(snap, {MANIFEST: beyond}),
         "row-sum error 0.3 exceeds tolerance 0.03",
     )
+
+
+def test_golden_vectors_reach_the_production_sizes(snap):
+    golden = run_id(snap, "golden")
+    ok, detail = check("golden_coverage", snap)
+    assert ok, detail
+    assert detail == (
+        f"golden run {golden} reaches the production sizes of perf/model.toml "
+        "(gemm 8192, norm 3072, rope 128, softmax 640); 1 probability output checks its row sums"
+    )
+
+    def short(data):
+        item(data, "functions", op="softmax")["max_dim"] = 32
+        del item(data, "functions", op="GEMM")["max_dim"]
+
+    failing(
+        "golden_coverage",
+        results(snap, "golden", short),
+        "softmax: the golden vectors reach 32, but perf/model.toml needs a row length "
+        "(the longest context) of 640 (npu_golden.softmax.softmax_i8)",
+        "gemm: the golden vectors reach 0, but perf/model.toml needs a reduction length K",
+    )
+
+    def unsummed(data):
+        softmax = item(data, "functions", op="softmax")
+        del softmax["sum_error"], softmax["sum_tolerance"]
+
+    failing(
+        "golden_coverage",
+        results(snap, "golden", unsummed),
+        "probability outputs without a row-sum check (sum_error and sum_tolerance in the "
+        "manifest): npu_golden.softmax.softmax_i8",
+    )
+
+
+def test_golden_coverage_needs_a_readable_workload_file(snap):
+    model = "perf/model.toml"
+    broken = checks.with_files(snap, {model: "not [toml"})
+    failing("golden_coverage", broken, "perf/model.toml is not valid TOML")
+    invalid = checks.with_files(snap, {model: '[[workload]]\nid = "WL-01"\nkind = "decoder"\n'})
+    failing("golden_coverage", invalid, "perf/model.toml is invalid: ")
+    ops = '[[workload]]\nid = "WL-03"\nkind = "ops"\nphase = "single"\nsource = "[A1]"\n'
+    ops += '[[workload.op]]\nname = "conv"\ngop = 1.0\nmb = 1.0\n'
+    ok, detail = check("golden_coverage", checks.with_files(snap, {model: ops}))
+    assert ok and "reaches the production sizes of perf/model.toml (none stated)" in detail
+    golden = run_id(snap, "golden")
+    unsited = edit(snap, "golden_model", golden, "the golden run")
+    failing("golden_coverage", unsited, "must cite exactly one golden run")
+
+
+def test_a_run_of_an_older_engine_is_not_evidence(snap):
+    sweep = run_id(snap, "sweep")
+    current = runs.parse_records(snap.files)[0][sweep]
+
+    def recorded_by(version, engine=perfmodel.ENGINE):
+        """Re-record the sweep run with another engine and cite it instead."""
+        record = runs.new_record(
+            "sweep",
+            engine,
+            version,
+            dict(current.inputs),
+            dict(current.params),
+            True,
+            dict(current.results),
+            phase2kit.CREATED,
+        )
+        moved = {runs.run_path(record.id): json.dumps(runs.record_to_dict(record))}
+        for key in ("design_space", "roofline"):
+            moved[path(snap, key)] = snap.files[path(snap, key)].replace(sweep, record.id)
+        return checks.with_files(snap, moved), record.id
+
+    old, rid = recorded_by("1")
+    message = f"{rid} was recorded by engine version 1; re-run with engine version "
+    failing("perf_runs_intact", old, message + perfmodel.ENGINE_VERSION)
+    failing("design_space_valid", old, message)
+    beta, rid = recorded_by("beta")
+    failing("perf_runs_intact", beta, f"{rid} was recorded by engine version beta")
+    assert check("perf_runs_intact", recorded_by("99")[0])[0]
+    # An imported run carries its tool's own version.
+    assert check("perf_runs_intact", recorded_by("external", engine="timeloop")[0])[0]
 
 
 def test_input_paths_tolerate_a_broken_manifest():
@@ -816,6 +1055,47 @@ def test_isa_blocks_are_defined(snap):
     bad = edit(snap, "isa", "| BLK-softmax |", "| BLK-dma |")
     failing("isa_valid", bad, "SOFTMAX: BLK-dma is not in the Block table")
     failing("arch_spec_valid", bad, f"{path(snap, 'isa')} cites undefined blocks: BLK-dma")
+
+
+def test_isa_rows_map_to_numerics_rows_with_measured_golden_functions(snap):
+    golden = run_id(snap, "golden")
+    ok, detail = check("isa_numerics_mapped", snap)
+    assert ok, detail
+    assert detail == (
+        f"2 data-transforming instructions map to Numerics rows measured in {golden}; "
+        "1 control, DMA or synchronisation"
+    )
+    unknown = edit(snap, "isa", "| Row softmax | softmax |", "| Row softmax | exp |")
+    failing("isa_numerics_mapped", unknown, "SOFTMAX: no Numerics row 'exp'")
+    unmeasured = edit(snap, "numerics", "npu_golden.gemm.gemm_w4a8", "npu_golden.gemm.other")
+    failing(
+        "isa_numerics_mapped",
+        unmeasured,
+        f"GEMM: Numerics row 'GEMM' names npu_golden.gemm.other, which {golden} does not measure",
+    )
+    both = edit(snap, "isa", "| Row softmax | softmax |", "| Row softmax | softmax; GEMM |")
+    assert check("isa_numerics_mapped", both)[0]
+    listed = edit(snap, "isa", "| Row softmax | softmax |", "| Row softmax | softmax, mask |")
+    failing("isa_numerics_mapped", listed, "SOFTMAX: no Numerics row 'mask'")
+    # An op whose name holds a comma matches as a whole first.
+    comma = edit(snap, "numerics", "| GEMM | INT4 |", "| GEMM, W4A8 | INT4 |")
+    comma = edit(comma, "isa", "| Matrix multiply | GEMM |", "| Matrix multiply | GEMM, W4A8 |")
+    assert check("isa_numerics_mapped", comma)[0]
+    none = edit(snap, "golden_model", golden, "the golden run")
+    failing("isa_numerics_mapped", none, "must cite exactly one golden run")
+
+
+def test_partition_states_are_s3_power_states(snap):
+    turbo = edit(
+        snap, "arch_spec", "| BLK-mac-array | Active |", "| BLK-mac-array | Active, Turbo |"
+    )
+    failing(
+        "arch_spec_valid",
+        turbo,
+        "Partition 'GEMM': Turbo is not a state of the S3 power-state table",
+    )
+    without = checks.with_files(snap, {path(snap, "power_states"): None})
+    assert check("arch_spec_valid", without) == (False, f"{path(snap, 'power_states')} is missing")
 
 
 def test_the_spec_names_the_selected_point(snap):
@@ -902,8 +1182,8 @@ def test_sub_blocks_and_ports_use_known_clocks_domains_and_blocks(snap):
     bad = edit(
         bad,
         "microarch_spec",
-        "| valid/ready | core_clk | Activations |",
-        "| valid/ready | fast_clk | Activations |",
+        "| valid/ready | core_clk | BLK-sram.rd_data | Activations |",
+        "| valid/ready | fast_clk | BLK-sram.rd_data | Activations |",
     )
     bad = edit(bad, "microarch_spec", "| BLK-sram | banks |", "| BLK-dma | banks |")
     failing(
@@ -915,14 +1195,120 @@ def test_sub_blocks_and_ports_use_known_clocks_domains_and_blocks(snap):
     ports = edit(
         snap,
         "microarch_spec",
-        "| valid/ready | core_clk | Activations |",
-        "| valid/ready | fast_clk | Activations |",
+        "| valid/ready | core_clk | BLK-sram.rd_data | Activations |",
+        "| valid/ready | fast_clk | BLK-sram.rd_data | Activations |",
     )
     failing(
         "microarch_valid", ports, "BLK-mac-array.act_in: clock fast_clk is not in the Clock table"
     )
     stray = edit(snap, "microarch_spec", "| BLK-sram | banks |", "| BLK-dma | banks |")
     failing("microarch_valid", stray, "BLK-sram has no sub-block row", "undefined blocks: BLK-dma")
+
+
+CMD_IN = "| BLK-mac-array | cmd_in | in | 64 | AXI | core_clk | BLK-host-if.cmd_out |"
+CMD_OUT = "| BLK-host-if | cmd_out | out | 64 | AXI | core_clk | BLK-mac-array.cmd_in |"
+
+
+def test_every_inter_block_port_has_a_counterpart(snap):
+    stray = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("host-if.cmd_out", "host-if.cmd"))
+    failing(
+        "microarch_valid",
+        stray,
+        "BLK-mac-array.cmd_in: counterpart BLK-host-if.cmd is not in the Port table",
+        "BLK-host-if.cmd_out: BLK-mac-array.cmd_in does not name BLK-host-if.cmd_out as its Peer",
+    )
+    pin = edit(snap, "microarch_spec", CMD_OUT, CMD_OUT.replace("BLK-mac-array.cmd_in", "external"))
+    failing(
+        "microarch_valid",
+        pin,
+        "BLK-mac-array.cmd_in: BLK-host-if.cmd_out does not name BLK-mac-array.cmd_in as its Peer",
+    )
+
+
+def test_connected_ports_agree_in_width_and_direction(snap):
+    narrow = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("| 64 |", "| 32 |"))
+    failing(
+        "microarch_valid",
+        narrow,
+        "BLK-mac-array.cmd_in is 32 bits wide but BLK-host-if.cmd_out is 64 bits",
+    )
+    # BLK-sram.rd_data (256) feeds two 128-bit inputs: a concatenation; 192 is neither.
+    odd = edit(snap, "microarch_spec", "| rd_data | out | 256 |", "| rd_data | out | 192 |")
+    failing(
+        "microarch_valid",
+        odd,
+        "BLK-mac-array.act_in is 128 bits wide but BLK-sram.rd_data is 192 bits",
+    )
+    # A broadcast: every counterpart as wide as the port.
+    shared = edit(snap, "microarch_spec", "| rd_data | out | 256 |", "| rd_data | out | 128 |")
+    assert check("microarch_valid", shared)[0]
+    both_out = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("| in |", "| out |"))
+    failing(
+        "microarch_valid",
+        both_out,
+        "BLK-mac-array.cmd_in (out) cannot connect to BLK-host-if.cmd_out (out)",
+    )
+    bus = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("| in |", "| inout |"))
+    bus = edit(bus, "microarch_spec", CMD_OUT, CMD_OUT.replace("| out |", "| inout |"))
+    assert check("microarch_valid", bus)[0]
+
+
+def test_the_micro_architecture_and_register_map_are_signed_off(snap):
+    unsigned = drop_lines(snap, "microarch_spec", "| chief-architect |")
+    rel = path(snap, "microarch_spec")
+    failing(
+        "microarch_valid",
+        unsigned,
+        f"{rel} has no dated sign-off by chief-architect (micro-architecture), "
+        "chief-architect (ports)",
+    )
+    partial = edit(
+        snap,
+        "microarch_spec",
+        "| rtl-designer | micro-architecture, ports |",
+        "| rtl-designer | micro-architecture |",
+    )
+    failing("microarch_valid", partial, "sign-off by rtl-designer (ports)")
+    registers = drop_lines(snap, "register_map", "| compiler-engineer |")
+    failing(
+        "regmap_valid",
+        registers,
+        f"{path(snap, 'register_map')} has no dated sign-off by compiler-engineer (registers)",
+    )
+
+
+def test_connected_ports_on_different_clocks_need_a_cdc_row(snap):
+    slow = edit(snap, "microarch_spec", CMD_OUT, CMD_OUT.replace("core_clk", "pcie_clk"))
+    ok, detail = check("clocks_valid", slow)
+    assert ok, detail
+    gap = drop_lines(slow, "clock_reset", "| pcie_clk | core_clk | cmd |")
+    failing(
+        "clocks_valid",
+        gap,
+        "BLK-host-if.cmd_out on pcie_clk drives BLK-mac-array.cmd_in on core_clk without a CDC "
+        "row from pcie_clk to core_clk in BLK-host-if or BLK-mac-array",
+    )
+    backwards = edit(
+        slow, "clock_reset", "| pcie_clk | core_clk | cmd |", "| core_clk | pcie_clk | cmd |"
+    )
+    failing("clocks_valid", backwards, "without a CDC row from pcie_clk to core_clk")
+    # A bus (inout on both sides) may be synchronised in either direction.
+    bus = edit(backwards, "microarch_spec", CMD_IN, CMD_IN.replace("| in |", "| inout |"))
+    bus = edit(
+        bus,
+        "microarch_spec",
+        CMD_OUT.replace("core_clk", "pcie_clk"),
+        CMD_OUT.replace("core_clk", "pcie_clk").replace("| out |", "| inout |"),
+    )
+    assert check("clocks_valid", bus)[0]
+    loose = edit(gap, "microarch_spec", CMD_IN, CMD_IN.replace("core_clk", "async"))
+    detail = check("clocks_valid", loose)[1]
+    assert "drives" not in detail
+    # A counterpart missing from the Port table is microarch_valid's finding.
+    out = CMD_OUT.replace("core_clk", "pcie_clk")
+    stray = edit(gap, "microarch_spec", out, out.replace("cmd_in", "cmd"))
+    stray = edit(stray, "microarch_spec", CMD_IN, CMD_IN.replace("cmd_out", "cmd"))
+    assert "drives" not in check("clocks_valid", stray)[1]
 
 
 def test_registers_belong_to_defined_blocks(snap):
@@ -987,6 +1373,145 @@ def test_power_domains_match_states_and_the_upf(snap):
     assert "set_retention" not in detail  # PD_CORE retains nothing (Retention none)
     blocks = edit(snap, "power_intent", "| BLK-host-if | — |", "| BLK-dma | — |")
     failing("power_intent_valid", blocks, "undefined blocks: BLK-dma")
+
+
+def test_a_partition_function_runs_on_a_powered_block(snap):
+    retained = edit(
+        snap, "arch_spec", "| BLK-mac-array | Active |", "| BLK-mac-array | Active, Retention |"
+    )
+    failing(
+        "power_intent_valid",
+        retained,
+        "'GEMM' runs on BLK-mac-array in Retention, but PD_CORE is not powered in Retention",
+    )
+    # Host functions and functions on a block that is in no domain are not judged here.
+    hosted = edit(snap, "arch_spec", "| Host | — | — |", "| Host | — | Off |")
+    assert check("power_intent_valid", hosted)[0]
+
+
+def test_a_block_sits_in_exactly_one_power_domain(snap):
+    split = edit(
+        snap,
+        "power_intent",
+        "| BLK-sram | REQ-PWR-002 |",
+        "| BLK-sram, BLK-mac-array | REQ-PWR-002 |",
+    )
+    failing(
+        "power_intent_valid",
+        split,
+        "BLK-mac-array is split across power domains PD_CORE, PD_MEM: give each domain its "
+        "own block",
+    )
+    moved = edit(snap, "power_intent", "| BLK-host-if | — |", "| BLK-softmax | — |")
+    failing(
+        "power_intent_valid",
+        moved,
+        "BLK-softmax is split across power domains PD_CORE, PD_AON",
+        "BLK-host-if is in no power domain",
+    )
+    sub = edit(snap, "microarch_spec", "| core_clk | PD_MEM |", "| core_clk | PD_CORE |")
+    failing(
+        "power_intent_valid",
+        sub,
+        "BLK-sram sub-block 'banks' is in PD_CORE, but the Power-domain table puts BLK-sram "
+        "in PD_MEM",
+    )
+    # A sub-block in an unknown domain is microarch_valid's finding, not a split.
+    unknown = edit(snap, "microarch_spec", "| core_clk | PD_MEM |", "| core_clk | PD_X |")
+    assert check("power_intent_valid", unknown)[0]
+    without = checks.with_files(snap, {path(snap, "microarch_spec"): None})
+    assert check("power_intent_valid", without)[0]
+
+
+PILOT_TABLE = (
+    "\n## 4. Pilot die\n\n"
+    "| Pilot domain | Supply | Voltage (V) | States | Switchable | Isolation | Retention "
+    "| Blocks | Req |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+    "| PD_PILOT | VDD_P | 1.8 | Active | No | — | — | BLK-mac-array | — |\n"
+)
+PILOT_SUB = "| BLK-mac-array | pilot tile | 4x4 slice | core_clk | PD_PILOT | — |"
+
+
+def with_pilot_die(snap, table=PILOT_TABLE, sub=PILOT_SUB):
+    """Add a pilot-die power table and a pilot sub-block of BLK-mac-array."""
+    rel = path(snap, "power_intent")
+    piloted = checks.with_files(
+        snap, {rel: snap.files[rel].replace("\n## Revision", table + "\n## Revision")}
+    )
+    return edit(
+        piloted, "microarch_spec", "| BLK-softmax | exp LUT |", sub + "\n| BLK-softmax | exp LUT |"
+    )
+
+
+def test_a_pilot_die_table_places_pilot_sub_blocks(snap):
+    piloted = with_pilot_die(snap)
+    for cid in ("power_intent_valid", "microarch_valid"):
+        ok, detail = check(cid, piloted)
+        assert ok, (cid, detail)
+    twice = with_pilot_die(
+        snap,
+        table=PILOT_TABLE
+        + "| PD_PILOT2 | VDD_P | 1.8 | Active | No | — | — | BLK-mac-array | — |\n",
+    )
+    failing(
+        "power_intent_valid",
+        twice,
+        "BLK-mac-array is split across power domains PD_PILOT, PD_PILOT2",
+    )
+    turbo = with_pilot_die(snap, table=PILOT_TABLE.replace("| 1.8 | Active |", "| 1.8 | Turbo |"))
+    failing(
+        "power_intent_valid",
+        turbo,
+        "PD_PILOT: states not in the power-state table: Turbo",
+    )
+    stray = with_pilot_die(
+        snap, table=PILOT_TABLE.replace("| BLK-mac-array | — |", "| BLK-dma | — |")
+    )
+    failing(
+        "power_intent_valid",
+        stray,
+        "undefined blocks: BLK-dma",
+        "BLK-mac-array sub-block 'pilot tile' is in PD_PILOT, but the pilot-die table does not "
+        "place BLK-mac-array",
+    )
+
+
+def test_a_function_runs_where_its_die_powers_its_block(snap):
+    # PD_PILOT knows no Retention state, so only the production domain is judged there.
+    retained = edit(
+        with_pilot_die(snap),
+        "arch_spec",
+        "| BLK-mac-array | Active |",
+        "| BLK-mac-array | Active, Idle |",
+    )
+    assert check("power_intent_valid", retained)[0]
+    # No domain of the block is powered in Off: every one of them is reported.
+    off = edit(
+        with_pilot_die(snap), "arch_spec", "| BLK-mac-array | Active |", "| BLK-mac-array | Off |"
+    )
+    failing(
+        "power_intent_valid",
+        off,
+        "'GEMM' runs on BLK-mac-array in Off, but PD_CORE is not powered in Off",
+        "'GEMM' runs on BLK-mac-array in Off, but PD_PILOT is not powered in Off",
+    )
+
+
+def test_a_no_isolation_strategy_does_not_isolate_a_switchable_domain(snap):
+    upf = path(snap, "upf")
+    exception = "set_isolation iso_core -domain PD_CORE -clamp_value 0"
+    only = snap.files[upf].replace(
+        exception, "set_isolation iso_pins -domain PD_CORE -no_isolation"
+    )
+    failing(
+        "power_intent_valid",
+        checks.with_files(snap, {upf: only}),
+        f"PD_CORE is switchable but {upf} has no set_isolation -domain PD_CORE",
+    )
+    both = snap.files[upf].replace(
+        exception, exception + "\nset_isolation iso_pins -domain PD_CORE -no_isolation"
+    )
+    assert check("power_intent_valid", checks.with_files(snap, {upf: both}))[0]
 
 
 def test_only_a_domain_that_retains_state_needs_a_retention_strategy(snap):
@@ -1093,7 +1618,27 @@ def test_inspection_and_demonstration_musts_need_a_vp_row(snap):
         changed = edit(cut, "srs", srs_cell, srs_cell.replace("Inspection", method))
         failing("verification_planned", changed, "REQ-PROC-001")
     analysed = edit(cut, "srs", srs_cell, srs_cell.replace("Inspection", "Analysis"))
-    assert check("verification_planned", analysed)[0]
+    failing(
+        "verification_planned",
+        analysed,
+        "Must requirements verified by Analysis without an analysis VP row: REQ-PROC-001",
+    )
+    row = "| VP-009 | Process | BLK-mac-array | REQ-PROC-001 | analysis | pass: DRC clean | S13 |"
+    reviewed = edit(analysed, "verification_plan", "| VP-007 |", row + "\n| VP-007 |")
+    assert check("verification_planned", reviewed)[0]
+
+
+def test_an_analysis_must_needs_an_analysis_method_vp_row(snap):
+    # VP-007 carries the kit's three Analysis Musts; as a simulation it no longer does.
+    simulated = edit(
+        snap, "verification_plan", "| analysis | pass: STA", "| simulation | pass: STA"
+    )
+    failing(
+        "verification_planned",
+        simulated,
+        "Must requirements verified by Analysis without an analysis VP row: "
+        "REQ-PERF-002, REQ-CLK-001, REQ-MEM-002",
+    )
 
 
 def test_dft_plan_for_a_shuttle_pilot(snap):
@@ -1129,6 +1674,61 @@ def test_pd_plan_die_holds_the_block_areas(snap):
     failing("pd_plan_valid", shuttle, "exceeds the fixed tile's 0.03132 mm2")
     unknown = state(snap, tile={"mode": "fixed", "tiles": "9x9"})
     assert check("pd_plan_valid", unknown)[0]
+
+
+PRODUCTION_BUDGET = (
+    "| NPU die | Area (production) | 30 | mm2 | 10% | — | REQ-PROC-001 |\n"
+    "| BLK-mac-array | Area (production) | 12 | mm2 | — | NPU die | REQ-PROC-001 |\n"
+    "| BLK-sram | Area (production) | 6 | mm2 | — | NPU die | REQ-PROC-001 |\n"
+)
+PRODUCTION_PD = (
+    "| Die area (production) | 25 | mm2 | [A3] |\n| Utilisation (production) | 80 | % | [A3] |\n"
+)
+
+
+def with_production_area(snap, pd=PRODUCTION_PD):
+    """Add production area rows to the S3 budget, the block budget and the PD plan."""
+    s3 = with_die_root(snap)
+    budget = edit(s3, "block_budget", "| Pilot tile |", PRODUCTION_BUDGET + "| Pilot tile |")
+    return edit(budget, "pd_plan", "| Clock |", pd + "| Clock |") if pd else budget
+
+
+def test_the_production_die_fits_its_blocks_and_the_frozen_die_area(snap):
+    fitted = with_production_area(snap)
+    ok, detail = check("pd_plan_valid", fitted)
+    assert ok, detail
+    assert detail == "die 2.5 mm2 holds the block areas; production die 25 mm2 holds its blocks"
+    missing = with_production_area(snap, pd="")
+    failing(
+        "pd_plan_valid",
+        missing,
+        "no 'Die area (production)' row",
+        "no 'Utilisation (production)' row",
+    )
+    crowded = with_production_area(snap, pd=PRODUCTION_PD.replace("| 80 |", "| 70 |"))
+    failing(
+        "pd_plan_valid",
+        crowded,
+        "production block areas sum to 18 mm2 > production die 25 mm2 x 70 % = 17.5 mm2",
+    )
+    large = with_production_area(snap, pd=PRODUCTION_PD.replace("| 25 |", "| 31 |"))
+    failing(
+        "pd_plan_valid",
+        large,
+        "production die area 31 mm2 exceeds the S3 'Area (production)' budget 30 mm2 (NPU die)",
+    )
+    worded = with_production_area(snap, pd=PRODUCTION_PD.replace("| 80 | % |", "| 80 | pct |"))
+    failing("pd_plan_valid", worded, "'Utilisation (production)' must be a number in %")
+
+
+def test_without_a_shuttle_the_pd_die_is_the_production_die(snap):
+    production = state(with_die_root(snap), pilot="none")
+    assert check("pd_plan_valid", production)[0]
+    large = edit(production, "pd_plan", "| Die area | 2.5 |", "| Die area | 32 |")
+    failing("pd_plan_valid", large, "production die area 32 mm2 exceeds the S3 'Area (production)'")
+    s3 = production.files[phase2kit.PPA].replace("| 30 | mm2 | 10% |", "| 30 | cm2 | 10% |")
+    unknown_unit = checks.with_files(large, {phase2kit.PPA: s3})
+    assert check("pd_plan_valid", unknown_unit)[0]
 
 
 def test_area_units_convert_to_mm2(snap):

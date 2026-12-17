@@ -51,13 +51,15 @@ flowchart LR
 
 ## 5. Hardware and software partition
 
-| Function | Partition | Block | Rationale |
-| --- | --- | --- | --- |
-| EXAMPLE: GEMM for every projection, FFN, attention and LM head | HW | BLK-mac-array | Carries almost all operations (`workload-analysis.md`) |
-| EXAMPLE: Softmax, norms, activations, RoPE | HW | BLK-nonlinear | No reference architecture documents them in hardware (`sota-survey.md`); a host round trip per layer would stall decode |
-| EXAMPLE: Layer sequencing and descriptor issue | FW | BLK-ctrl-core | Lets the host sleep during a generation |
-| EXAMPLE: Graph compilation and quantization | SW | — | Runs offline in the compiler |
-| EXAMPLE: Tokenization and sampling | Host | — | Small, changes with every model family |
+<!-- States: the power-states.md states the function runs in (G3 checks the names; G4 checks that the block's power domain is on in each). -->
+
+| Function | Partition | Block | States | Rationale |
+| --- | --- | --- | --- | --- |
+| EXAMPLE: GEMM for every projection, FFN, attention and LM head | HW | BLK-mac-array | Active | Carries almost all operations (`workload-analysis.md`) |
+| EXAMPLE: Softmax, norms, activations, RoPE | HW | BLK-nonlinear | Active | No reference architecture documents them in hardware (`sota-survey.md`); a host round trip per layer would stall decode |
+| EXAMPLE: Layer sequencing and descriptor issue | FW | BLK-ctrl-core | Active, Idle | Lets the host sleep during a generation |
+| EXAMPLE: Graph compilation and quantization | SW | — | — | Runs offline in the compiler |
+| EXAMPLE: Tokenization and sampling | Host | — | — | Small, changes with every model family |
 
 ## 6. Interconnect and interfaces
 

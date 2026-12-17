@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from npu_harness import allocation, layout
+from npu_harness import allocation, evidence, layout
 from npu_harness.layout import HEADERS
 from npu_harness.tables import render_table
 
@@ -50,9 +51,14 @@ def block(bid: str, req: str = "—") -> tuple[str, ...]:
     return (bid, "b", "f", "AXI", req)
 
 
-def vp(vid: str, blk: str, req: str = "—") -> tuple[str, ...]:
+def vp(vid: str, blk: str, req: str = "—", method: str = "Simulation") -> tuple[str, ...]:
     """Return a verification-plan row."""
-    return (vid, "feature", blk, req, "Simulation", "100% line", "S7")
+    return (vid, "feature", blk, req, method, "100% line", "S7")
+
+
+def kpi(kid: str, req: str, unit: str) -> tuple[str, ...]:
+    """Return a KPI-table row with a unit."""
+    return (kid, "k", req, "—", "—", ">= 1", "2", unit, "100", "Pass", "RUN-0123456789")
 
 
 FILES = {
@@ -70,7 +76,7 @@ FILES = {
         ("block", [block("BLK-mac", "REQ-PERF-001"), block("BLK-sram"), block("BLK-host")]),
         ("memory", [("L1", "BLK-sram", "512", "64", "weights", "REQ-MEM-001")]),
     ),
-    ISA: doc(("isa", [("0x01", "GEMM", "R", "rd", "C=A*B", "BLK-host", "REQ-IF-001")])),
+    ISA: doc(("isa", [("0x01", "GEMM", "R", "rd", "C=A*B", "GEMM", "BLK-host", "REQ-IF-001")])),
     KPIS: doc(
         (
             "kpi",
@@ -161,15 +167,103 @@ def test_g4_rules_apply_once_the_verification_plan_exists():
     report = allocation.build(files, V2)
     by_req = {row.req: row for row in report.rows}
     assert report.planned and by_req["REQ-PERF-001"].vps == ("VP-001",)
-    # Analysis needs no VP row; Test, Simulation, Demonstration and Inspection do.
+    # Test, Simulation, Demonstration and Inspection need a VP row; Analysis an analysis one.
     assert report.unverified == ("REQ-IF-001", "REQ-PWR-001", "REQ-PROC-001")
+    assert report.unanalysed == ("REQ-NUM-001",)
     assert report.blocks_without_vp == ("BLK-host",)
     # A requirement carried only by a VP row is not reported as uncarried.
     assert "REQ-SW-001" not in report.unallocated_other
     assert allocation.problems(report) == (
         "testable Must requirements without a VP row: REQ-IF-001, REQ-PWR-001, REQ-PROC-001",
+        "Must requirements verified by Analysis without an analysis VP row: REQ-NUM-001",
         "blocks without a VP row: BLK-host",
     )
+
+
+def test_an_analysis_must_needs_an_analysis_vp_row():
+    def report(*rows):
+        return allocation.build({**FILES, VPLAN: doc(("vp", list(rows)))}, V2)
+
+    simulated = report(vp("VP-001", "BLK-mac", "REQ-NUM-001"))
+    assert simulated.unanalysed == ("REQ-NUM-001",) and not simulated.ok
+    analysed = report(vp("VP-001", "BLK-mac", "REQ-NUM-001", method="analysis"))
+    by_req = {row.req: row for row in analysed.rows}
+    assert analysed.unanalysed == () and by_req["REQ-NUM-001"].analyses == ("VP-001",)
+    # A Should requirement verified by Analysis needs nothing, and nothing applies before S5.
+    should = srs(srs_row("REQ-NUM-002", "Should", "Analysis"))
+    assert allocation.build({SRS: should, VPLAN: doc(("vp", []))}, V2).unanalysed == ()
+    assert allocation.build(FILES, V2).unanalysed == ()
+
+
+@pytest.mark.parametrize(
+    ("unit", "area"),
+    [
+        ("tokens/s", "PERF"),
+        ("ms", "PERF"),
+        ("frames/s per stream", "PERF"),
+        ("fraction", "PERF"),
+        ("TOPS", "PERF"),
+        ("MACs", "PERF"),
+        ("MB/s", "PERF"),
+        ("W", "PWR"),
+        ("mW", "PWR"),
+        ("µW", "PWR"),
+        ("mJ/token", "PWR"),
+        ("mJ per pipeline-second", "PWR"),
+        ("TOPS/W", "PWR"),
+        ("frames/s per W", "PWR"),
+        ("inferences/J", "PWR"),
+        ("mA", "PWR"),
+        ("mm2", "AREA"),
+        ("mm2 die", "AREA"),
+        ("µm²", "AREA"),
+        ("kGE", "AREA"),
+        ("KB", "MEM"),
+        ("MiB", "MEM"),
+        ("bytes", "MEM"),
+        ("MHz", "CLK"),
+        ("GHz", "CLK"),
+    ],
+)
+def test_a_kpi_unit_names_the_requirement_area_it_measures(unit, area):
+    assert allocation.kpi_area(unit) == area
+
+
+@given(st.text(max_size=20))
+def test_every_unit_measures_exactly_one_area(unit):
+    assert allocation.kpi_area(unit) in allocation.KPI_AREAS
+
+
+def test_a_kpi_allocates_only_the_requirements_of_its_metric_area():
+    files = dict(FILES)
+    files[SRS] = srs(
+        srs_row("REQ-PERF-001"),
+        srs_row("REQ-PWR-001"),
+        srs_row("REQ-MEM-001"),
+        srs_row("REQ-CLK-001", verification="Analysis"),
+        srs_row("REQ-AREA-001"),
+    )
+    files[ARCH] = doc(("block", [block("BLK-mac")]))
+    files[KPIS] = doc(
+        (
+            "kpi",
+            [
+                kpi("KPI-01", "REQ-PERF-001, REQ-MEM-001, REQ-CLK-001", "tokens/s"),
+                kpi("KPI-02", "REQ-PWR-001, REQ-PERF-001", "W"),
+                kpi("KPI-03", "REQ-AREA-001, REQ-MEM-001", "mm2 die"),
+            ],
+        )
+    )
+    report = allocation.build(files, V2)
+    by_req = {row.req: row for row in report.rows}
+    assert by_req["REQ-PERF-001"].kpis == ("KPI-01",)
+    assert by_req["REQ-PWR-001"].kpis == ("KPI-02",)
+    assert by_req["REQ-AREA-001"].kpis == ("KPI-03",)
+    # Cited only by KPIs of another metric: not allocated by them.
+    assert report.unallocated == ("REQ-MEM-001", "REQ-CLK-001")
+    assert allocation.kpi_allocates(
+        {"Unit": "MHz", "Req": "REQ-CLK-001"}, "REQ-CLK-001"
+    ) and not allocation.kpi_allocates({"Unit": "MHz", "Req": "REQ-PERF-001"}, "REQ-CLK-001")
 
 
 def test_every_method_but_analysis_needs_a_vp_row():
@@ -179,7 +273,9 @@ def test_every_method_but_analysis_needs_a_vp_row():
 
 def test_dangling_requirements_and_blocks_in_stage_two_documents():
     files = dict(FILES)
-    files[ISA] = doc(("isa", [("0x01", "GEMM", "R", "rd", "C=A*B", "BLK-dma", "REQ-IF-009")]))
+    files[ISA] = doc(
+        ("isa", [("0x01", "GEMM", "R", "rd", "C=A*B", "GEMM", "BLK-dma", "REQ-IF-009")])
+    )
     files[SELECTION] = (
         "# Selection\n\n"
         "| Selection criterion | Weight | Req | CAND-01 |\n| --- | --- | --- | --- |\n"
@@ -209,7 +305,10 @@ def test_render_and_currency():
     assert text.startswith("# Requirement allocation\n\nGenerated by `npu-trace allocation")
     assert "| REQ-PERF-001 | Must | Test | BLK-mac | — | — | — |" in text
     assert "| REQ-PWR-001 | Must | Test | — | KPI-01 | — | — |" in text
-    assert "- Requirements: 8; blocks: 3; verification plan: not yet (S5)." in text
+    # The counts sit in a table, so `npu-trace evidence` does not flag the generated file.
+    assert "| Requirements | Blocks | Verification plan |" in text
+    assert "| 8 | 3 | not yet (S5) |" in text
+    assert evidence.scan(V2.allocation, text).findings == ()
     assert "- Unallocated Must hardware requirements: none." in text
     assert "not yet carried (warning): REQ-SW-001, REQ-PROC-001." in text
     assert "VP row" not in text and text.endswith("\n")
@@ -217,7 +316,8 @@ def test_render_and_currency():
     assert not allocation.is_current(text + "extra\n", report)
     planned = allocation.render(allocation.build({**FILES, VPLAN: doc(("vp", []))}, V2))
     assert "- Blocks without a VP row: BLK-mac, BLK-sram, BLK-host." in planned
-    assert "verification plan: yes" in planned
+    assert "- Analysis Must requirements without an analysis VP row: REQ-NUM-001." in planned
+    assert "| 8 | 3 | yes |" in planned
 
 
 def test_report_to_dict():
@@ -230,6 +330,7 @@ def test_report_to_dict():
         "unallocated",
         "unallocated_other",
         "unverified",
+        "unanalysed",
         "blocks_without_vp",
         "dangling",
     ]
@@ -241,6 +342,7 @@ def test_report_to_dict():
         "kpis": [],
         "numerics": [],
         "vps": [],
+        "analyses": [],
     }
 
 

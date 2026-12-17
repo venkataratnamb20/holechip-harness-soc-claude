@@ -19,7 +19,7 @@ The `rtl-designer` writes both files; the `chief-architect` checks them against 
 
 **Isolation exceptions.** A blanket clamp is rarely right for every port: an active-low reset or chip select must clamp high, DRAM `RESET_n` and `CKE` must stay driven while the DRAM self-refreshes, and a wake or doorbell line may need to cross unisolated. State them in the Isolation cell after the prose, separated by `;`, as `<kind>[@<SUPPLY>]: BLK-<id>/<port>, ...` with kind `clamp0`, `clamp1`, `latch`, `io-retention` or `no-isolation`, for example `clamp 0 on outputs into PD_AON; clamp1: BLK-ddr/ddr_reset_n`. The full syntax, the UPF each kind becomes and worked examples are in `${CLAUDE_SKILL_DIR}/references/isolation-and-paths.md`.
 
-**Pilot die.** `power-intent.md`'s Power-domain table and `constraints/upf/top.upf` describe the production die only: `upf_draft.py` rejects a pilot-die domain there (a `PD_PILOT` name, or pilot-only states). A shuttle pilot is a second die: describe it under `## 4. Pilot die` in a table whose first header cell is `Pilot domain` (no gate reads it), and draft `constraints/upf/pilot.upf` (linted, not gated) with `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --pilot`. A pilot without power switches is one always-on domain; a pilot block may keep its production `BLK-` ID.
+**Pilot die.** `power-intent.md`'s Power-domain table and `constraints/upf/top.upf` describe the production die only: `upf_draft.py` rejects a pilot-die domain there (a `PD_PILOT` name, or pilot-only states). A shuttle pilot is a second die: describe it under `## 4. Pilot die` in the pilot-die table, exact header `| Pilot domain | Supply | Voltage (V) | States | Switchable | Isolation | Retention | Blocks | Req |` (the Power-domain rules; G4 `power_intent_valid` checks its states and blocks, never against `top.upf`), and draft `constraints/upf/pilot.upf` (linted, not gated) with `python3 ${CLAUDE_SKILL_DIR}/scripts/upf_draft.py --pilot`. A pilot without power switches is one always-on domain; a pilot block may keep its production `BLK-` ID, and a block may sit in one domain of each table.
 
 ## Inputs
 
@@ -47,7 +47,7 @@ Power-domain table (exact header, phase2-contract §4.2):
 | `States` | Names from the Power-state table of `power-states.md` in which the domain is powered, comma-separated |
 | `Switchable` | `Yes` or `No` |
 | `Isolation`, `Retention` | Strategy text; required for a switchable domain (`clamp 0 on outputs`, `state flops in retention cells`, or Retention `none` with the reason and how state is restored). Isolation may add `;`-separated exceptions (`clamp1: BLK-ddr/ddr_reset_n`) |
-| `Blocks` | `BLK-` IDs; each block in one domain only |
+| `Blocks` | `BLK-` IDs; each block in one domain of the table only, and every sub-block of the block (`microarch-spec.md`) in that same domain: a block whose parts need different domains is split into two blocks |
 | `Req` | `REQ-` IDs or `—` |
 
 Path table (optional, `| Path | Blocks | States |`): a path that must work in a low-power state, the blocks it passes through and the states; every block must be in a domain that is on in each state. Pilot power-domain table: the Power-domain columns with `Pilot domain` as the first header cell.
@@ -73,7 +73,9 @@ npu-gate check G4
 ```
 
 - `upf_draft.py --check` reports 0 errors and no unexplained warning; `constraints/upf/top.upf` was regenerated after the last table change.
-- Every state in States exists in `power-states.md`; every block of the micro-architecture is in exactly one domain (G4 `power_intent_valid`).
+- Every state in States exists in `power-states.md`; every block of the micro-architecture is in exactly one domain per die, and its sub-blocks are in that domain (G4 `power_intent_valid`).
+- Every Partition function of `architecture-spec.md` runs on a block whose domain is powered in each state of its States cell (G4 `power_intent_valid`, G3-H19): a keyword front end, a doorbell decoder or a wake decision must sit in a domain that is on in the low-power state it serves.
+- A `set_isolation ... -no_isolation` exception does not isolate a domain: every switchable domain also needs its default `set_isolation` strategy.
 - Each switchable domain has isolation and retention in the table, a `set_isolation` line with `-domain` in the UPF, and a `set_retention` line unless its Retention is `none`; every port the prose says is held, retained or not isolated is an exception.
 - Every Path row is clean: no path crosses a domain that is off in a state the path must work in.
 - The voltages' tags are in the prose; G4's `docs_versioned` passes.

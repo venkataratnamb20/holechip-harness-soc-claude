@@ -73,10 +73,10 @@ HEADERS: dict[str, str] = {
     " Peak (TOPS) | Area (mm2) | Power (W) | Selected | Run |",
     "kpi": "| ID | KPI | Req | Workload | Phase | Target | Model | Unit | Margin (%) | Verdict |"
     " Run |",
-    "isa": "| Opcode | Mnemonic | Format | Operands | Operation | Block | Req |",
+    "isa": "| Opcode | Mnemonic | Format | Operands | Operation | Numerics | Block | Req |",
     "block": "| ID | Block | Function | Interfaces | Req |",
     "memory": "| Level | Block | Size (KB) | Bandwidth (GB/s) | Holds | Req |",
-    "partition": "| Function | Partition | Block | Rationale |",
+    "partition": "| Function | Partition | Block | States | Rationale |",
     "doc_control": "| Document | Version | Status | Date | Owner |",
     "revision": "| Version | Date | Author | Change |",
 }

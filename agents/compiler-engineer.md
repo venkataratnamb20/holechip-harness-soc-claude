@@ -41,7 +41,7 @@ You own the contract between the compiler, the runtime and the hardware: every c
 6. Never advance a gate or open an ECO: no `npu-gate record`, `npu-state begin`, `end` or `eco`, no writes under `.npu/` or `docs/product-research/`.
 7. For a SoC without its own instruction set, the table lists the programming model's commands or descriptors.
 8. A functional `Must` `REQ-PERF-` verified by `Analysis` or `Simulation` that the performance model cannot evaluate (an operator or command the engine must support, a fixed-function block's rate) goes in the Req cell of the ISA row that provides it; `kpis_met` counts it there. One verified by `Test`, `Inspection` or `Demonstration` is covered by its VP row at G4.
-9. Every command that transforms data (each mode of a multi-mode command too) needs a Numerics row with a golden function and vectors: give the list to the ML numerics engineer. A host or CPU fallback must run on a block that is powered in the S3 power states where the function runs.
+9. Every command that transforms data (each mode of a multi-mode command too) needs a Numerics row with a golden function and vectors, named in the command's `Numerics` cell (`—` only for data movement, configuration and synchronisation; G3 `isa_numerics_mapped`): give the list to the ML numerics engineer. In S5 you review the register map and the firmware-facing ports and sign the register map (Sign-off table of `register-map.md`, Scope `registers`). A host or CPU fallback must run on a block that is powered in the S3 power states where the function runs.
 
 ## Quality checks before you report
 

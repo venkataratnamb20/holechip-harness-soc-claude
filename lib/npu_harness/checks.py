@@ -47,14 +47,17 @@ Check meanings:
 Phase 2 (contract §6) adds the G3 checks ``sota_survey_valid``,
 ``selection_valid``, ``workload_analysis_valid``, ``roofline_valid``,
 ``design_space_valid``, ``kpis_met``, ``numerics_valid``,
-``golden_model_verified``, ``isa_valid``, ``arch_spec_valid``,
-``perf_runs_intact`` and ``allocation_complete``, and the G4 checks
+``golden_model_verified``, ``golden_coverage``, ``isa_valid``, ``isa_numerics_mapped``,
+``arch_spec_valid``, ``perf_runs_intact`` and ``allocation_complete``, and the G4 checks
 ``microarch_valid``, ``regmap_valid``, ``clocks_valid``,
 ``power_intent_valid``, ``block_budget_valid``, ``verification_planned``,
 ``dft_plan_valid`` and ``pd_plan_valid``. Tables must agree with the runs
 they cite (``perf/runs/RUN-*.json``, within 1 %), and a run whose inputs
 changed is stale evidence. Gate params (``kpi_margin_pct``,
-``min_references``, ``min_candidates``) come from ``Snapshot.params``.
+``min_references``, ``min_candidates``) come from ``Snapshot.params``. KPI
+margins are judged at the specified operating point (the frozen clock and MAC
+count of the engine), ports are wired to named counterparts, and the
+micro-architecture and register map carry dated sign-offs.
 """
 
 from __future__ import annotations
@@ -73,9 +76,12 @@ from npu_harness import (
     budget,
     doctor,
     evidence,
+    goldencov,
     ids,
     integrity,
     layout,
+    perfinputs,
+    perfmodel,
     runs,
     schema,
     tiles,
@@ -692,6 +698,17 @@ _ROOTS = ("—", "–", "-", "", "n/a")
 _AREA_UNITS = MappingProxyType(
     {"mm2": 1.0, "mm²": 1.0, "mm^2": 1.0, "um2": 1e-6, "µm²": 1e-6, "μm²": 1e-6, "um^2": 1e-6}
 )
+#: Frequency units of the target spec sheet, as factors to MHz.
+_TO_MHZ = MappingProxyType({"hz": 1e-6, "khz": 1e-3, "mhz": 1.0, "ghz": 1e3})
+#: A spec unit that counts MACs (``MACs``, ``MACs/cycle``, ``MAC/clock``, ``INT8 MACs``).
+_MAC_UNIT = re.compile(r"\bMACs?\b", re.IGNORECASE)
+_SPEC_NUMBER = re.compile(r"^SPEC-(\d+)$")
+#: The S3 and block-budget metric of the production die's area.
+_PRODUCTION_AREA = "area (production)"
+#: An area KPI unit that states die (placed) area rather than cell area.
+_DIE = re.compile(r"\bdie\b", re.IGNORECASE)
+#: Relative rounding of a four-significant-digit table value (``npu-perf`` output).
+_ROUNDING = 5e-4
 
 
 def _rows_of(text: str, kind: str) -> tuple[Mapping[str, str], ...]:
@@ -774,6 +791,16 @@ def _record(snap: Snapshot, rid: str) -> runs.RunRecord | None:
     return runs.parse_records(snap.files)[0].get(rid)
 
 
+def _older_engine(version: str) -> bool:
+    """Tell whether a builtin run's engine version is older than this plugin's engine.
+
+    A run of an older engine lacks results the checks rely on (per-operator time,
+    KPI planes, golden ``max_dim``), so it is not evidence; a version that is not a
+    number is treated as older.
+    """
+    return not version.isdigit() or int(version) < int(perfmodel.ENGINE_VERSION)
+
+
 def _run_problem(snap: Snapshot, rid: str, kind: str | None) -> str | None:
     """Explain why a cited run is not usable evidence, or return None."""
     records, problems = runs.parse_records(snap.files)
@@ -785,6 +812,11 @@ def _run_problem(snap: Snapshot, rid: str, kind: str | None) -> str | None:
         return f"{rid}: {path} is missing"
     if kind is not None and record.kind != kind:
         return f"{rid} is a {record.kind} run, not a {kind} run"
+    if record.engine == perfmodel.ENGINE and _older_engine(record.engine_version):
+        return (
+            f"{rid} was recorded by engine version {record.engine_version}; re-run with engine "
+            f"version {perfmodel.ENGINE_VERSION} (`npu-perf`)"
+        )
     stale = runs.stale_inputs(record, snap.inputs)
     if stale:
         return f"{rid} is stale: {', '.join(stale)} changed since the run; run npu-perf again"
@@ -1254,6 +1286,113 @@ def _kpi_points(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> tuple[li
     return problems, at_pilot
 
 
+def _frozen_value(row: Mapping[str, str]) -> float | None:
+    """Return the value a spec row freezes: its Typ, else its Max, else its Min (or None)."""
+    values = (validators.parse_value(row[column]) for column in ("Typ", "Max", "Min"))
+    return next((value for value in values if value is not None), None)
+
+
+def _knob_problem(point: Mapping[str, str], row: Mapping[str, str]) -> list[str]:
+    """Report a design point whose clock or MAC count exceeds a frozen spec row.
+
+    The spec row bounds the clock when its unit is a frequency, and the MAC
+    count when its unit counts MACs (``MACs``, ``MACs/cycle``, ``INT8 MACs``).
+    A value within the four-significant-digit rounding of the tables passes.
+    """
+    unit, frozen = row["Unit"].strip(), _frozen_value(row)
+    factor = _TO_MHZ.get(unit.lower())
+    if factor is not None:
+        knob, column, shown = "is clocked at {:g} MHz", "Clock (MHz)", "{:g} MHz"
+        limit = None if frozen is None else frozen * factor
+    elif _MAC_UNIT.search(unit):
+        knob, column, shown, limit = "has {:g} MACs", "MACs", "{:g}", frozen
+    else:
+        return []
+    stated = validators.parse_value(point[column])
+    if limit is None or stated is None or stated <= limit * (1 + _ROUNDING):
+        return []
+    return [
+        f"{point['ID']} {knob.format(stated)}, above the frozen {row['ID']} "
+        f"({row['Parameter']}, {shown.format(limit)}): judge the KPIs at the specified "
+        f"operating point, or raise {row['ID']} by ECO"
+    ]
+
+
+def _operating_point_problems(snap: Snapshot) -> list[str]:
+    """Check the selected and pilot points against the clock and MAC count the spec freezes.
+
+    The design points model the engine whose commands the ISA table lists. A
+    target-spec-sheet row binds a point when it states a frequency or a MAC
+    count and its Req cell cites a requirement allocated to a block of the ISA
+    table (Block, Memory or ISA rows): production rows (SPEC-001 to SPEC-499)
+    bind the ``Yes`` point, pilot rows (SPEC-501 to SPEC-999) the ``Pilot`` point.
+    """
+    engine = _ids_in(_rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa"), "Block", "BLK")
+    report = allocation.build(snap.files, snap.layout)
+    served = {row.req for row in report.rows if engine & set(row.blocks)}
+    spec = _rows_of(snap.files.get(snap.layout.path("spec"), ""), "spec")
+    points = _rows_of(snap.files.get(snap.layout.path("design_space"), ""), "design_point")
+    problems: list[str] = []
+    for mark, low, high in (("Yes", 1, 499), ("Pilot", 501, 999)):
+        point = next((p for p in points if p["Selected"] == mark), None)
+        bound = [
+            row
+            for row in spec
+            if (number := _SPEC_NUMBER.match(row["ID"])) is not None
+            and low <= int(number.group(1)) <= high
+            and served & set(ids.find_ids(row["Req"], ("REQ",)))
+        ]
+        problems += [p for row in bound if point is not None for p in _knob_problem(point, row)]
+    return problems
+
+
+def _cell_area_problems(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> list[str]:
+    """Report area KPIs that compare cell area with the die-area requirement.
+
+    The die-area requirements are those of the S3 ``Area (production)`` root.
+    The engine's ``area_mm2`` is cell area unless the point's constants include
+    placement; such a KPI says so with the word ``die`` in its Unit.
+    """
+    roots = budget.rows_from_text(snap.files.get(snap.layout.path("budget"), ""))
+    die = {
+        ref
+        for row in roots
+        if row.metric.lower() == _PRODUCTION_AREA and row.parent.strip() in _ROOTS
+        for ref in ids.find_ids(row.req, ("REQ",))
+    }
+    problems = []
+    for row in rows:
+        cited = [ref for ref in ids.find_ids(row["Req"], ("REQ",)) if ref in die]
+        if cited and allocation.kpi_area(row["Unit"]) == "AREA" and not _DIE.search(row["Unit"]):
+            problems.append(
+                f"{row['ID']} {row['KPI']}: compares a cell-area model (Unit '{row['Unit']}') "
+                f"with the die-area requirement {', '.join(cited)} of the S3 'Area (production)'"
+                f" root; write the unit '{row['Unit']} die' when the area constants include "
+                "placement, or leave the requirement to the production die fit (pd-plan.md)"
+            )
+    return problems
+
+
+def _omitted_rows(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> list[str]:
+    """Report rows of a cited kpi run that the KPI table leaves out (matched by ID).
+
+    A KPI table may cite several kpi runs; each must be shown whole, so a row
+    below the margin cannot be dropped from the table.
+    """
+    shown = {row["ID"] for row in rows}
+    problems = []
+    for rid in dict.fromkeys(row["Run"] for row in rows):
+        record = _record(snap, rid)
+        if record is None or record.kind != "kpi":
+            continue
+        left_out = [
+            str(r.get("id")) for r in _result_rows(record, "rows") if r.get("id") not in shown
+        ]
+        if left_out:
+            problems.append(f"{rid} has rows the KPI table leaves out: {', '.join(left_out)}")
+    return problems
+
+
 def kpis_met(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the KPIs: runs at the selected or pilot point, Pass with margin, coverage.
 
@@ -1278,7 +1417,8 @@ def kpis_met(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
         lambda row: row["ID"],
     )
     found, at_pilot = _kpi_points(snap, rows)
-    problems += found
+    problems += found + _omitted_rows(snap, rows) + _operating_point_problems(snap)
+    problems += _cell_area_problems(snap, rows)
     floor = float(snap.params.get("kpi_margin_pct", 0.0))
     exact = [row["ID"] for row in rows if validators.is_exact_target(row["Target"])]
     for row in rows:
@@ -1290,7 +1430,9 @@ def kpis_met(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
                 f"{row['ID']} {row['KPI']}: {row['Verdict']} with margin "
                 f"{row['Margin (%)']} % (needs Pass {rule})"
             )
-    carriers = (rows, _rows_of(snap.files.get(snap.layout.path("numerics"), ""), "numerics"))
+    # A KPI covers a performance requirement only when it measures performance.
+    measuring = [row for row in rows if allocation.kpi_area(row["Unit"]) == "PERF"]
+    carriers = (measuring, _rows_of(snap.files.get(snap.layout.path("numerics"), ""), "numerics"))
     carriers += (_rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa"),)
     cited = {ref for found_rows in carriers for ref in _ids_in(found_rows, "Req", "REQ")}
     uncovered = [
@@ -1421,6 +1563,67 @@ def golden_model_verified(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
     )
 
 
+def _production_dims(text: str) -> tuple[dict[str, int] | None, str]:
+    """Read the production dimension of each operator class from ``perf/model.toml``.
+
+    Returns:
+        The dimensions (:func:`goldencov.production_dims`), or None and the reason
+        the workload file cannot be read.
+    """
+    try:
+        model = perfinputs.parse_model(tomllib.loads(text))
+    except tomllib.TOMLDecodeError as exc:
+        return None, f"perf/model.toml is not valid TOML: {exc}"
+    except perfinputs.InputError as exc:
+        return None, f"perf/model.toml is invalid: {'; '.join(exc.problems[:_SHOWN_ERRORS])}"
+    return goldencov.production_dims(model), ""
+
+
+def golden_coverage(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that the golden vectors reach the production sizes and check row sums.
+
+    The golden run golden-model.md cites records each function's ``max_dim``;
+    every operator class with functions must reach the production dimension
+    the workloads of ``perf/model.toml`` imply (:func:`goldencov.size_gaps`),
+    and every probability output must carry a row-sum check
+    (:func:`goldencov.missing_row_sums`). New classes and dimensions come from
+    :mod:`npu_harness.goldencov` unchanged.
+    """
+    texts, missing = _require(snap, "golden_model", "perf_model")
+    if missing:
+        return False, missing
+    record, problem = _golden_run(snap)
+    if record is None:
+        return False, problem
+    dims, unreadable = _production_dims(texts["perf_model"])
+    if dims is None:
+        return False, unreadable
+    functions = _result_rows(record, "functions")
+    problems = [
+        f"{gap.op_class}: the golden vectors reach {gap.reached}, but perf/model.toml needs a "
+        f"{goldencov.DIMENSIONS.get(gap.op_class, 'dimension')} of {gap.required} "
+        f"({', '.join(gap.functions)})"
+        for gap in goldencov.size_gaps(functions, dims)
+    ]
+    unsummed = goldencov.missing_row_sums(functions)
+    if unsummed:
+        problems.append(
+            "probability outputs without a row-sum check (sum_error and sum_tolerance in the "
+            f"manifest): {', '.join(unsummed)}"
+        )
+    sizes = ", ".join(f"{name} {dims[name]}" for name in sorted(dims)) or "none stated"
+    probabilities = sum(
+        goldencov.is_probability(str(f.get("op", "")), str(f.get("function", "")))
+        for f in functions
+    )
+    noun = "output checks its" if probabilities == 1 else "outputs check their"
+    return _verdict(
+        problems,
+        f"golden run {record.id} reaches the production sizes of perf/model.toml ({sizes}); "
+        f"{probabilities} probability {noun} row sums",
+    )
+
+
 def isa_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the ISA table and that every instruction names a defined block."""
     texts, missing = _require(snap, "isa", "arch_spec")
@@ -1440,6 +1643,65 @@ def isa_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     return _verdict(problems, f"{len(rows)} instructions on {used} blocks")
 
 
+def numerics_ops(cell: str, known: Iterable[str]) -> tuple[str, ...]:
+    """Split an ISA Numerics cell into Numerics-table ops.
+
+    Args:
+        cell: The cell: ``—`` (a control, DMA or synchronisation command), one
+            Numerics ``Op``, or several separated by ``;`` or ``,``.
+        known: The Numerics table's ops; a cell equal to one of them is that
+            one op, even when the op's name holds a comma.
+
+    Returns:
+        The ops the cell names (empty for ``—`` or ``n/a``).
+    """
+    text = cell.strip()
+    if text in known:
+        return (text,)
+    parts = (part.strip() for part in re.split(r"[;,]", text))
+    return tuple(part for part in parts if part not in ("", "—", "–", "-", "n/a"))
+
+
+def isa_numerics_mapped(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that every data-transforming instruction computes a measured Numerics op.
+
+    Every ISA row whose Numerics cell names ops (not ``—``) must name rows of
+    the Numerics table, and each such row's Golden function must appear in the
+    golden run golden-model.md cites, so no opcode transforms data without a
+    golden-model function.
+    """
+    texts, missing = _require(snap, "isa", "numerics", "golden_model")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "isa") or _document_errors(snap, "numerics")
+    if errors:
+        return False, errors
+    record, problem = _golden_run(snap)
+    if record is None:
+        return False, problem
+    measured = {item.get("function") for item in _result_rows(record, "functions")}
+    golden = {row["Op"]: row["Golden"] for row in _rows_of(texts["numerics"], "numerics")}
+    rows = _rows_of(texts["isa"], "isa")
+    problems = []
+    mapped = 0
+    for row in rows:
+        ops = numerics_ops(row["Numerics"], golden)
+        mapped += bool(ops)
+        for op in ops:
+            if op not in golden:
+                problems.append(f"{row['Mnemonic']}: no Numerics row '{op}'")
+            elif golden[op] not in measured:
+                problems.append(
+                    f"{row['Mnemonic']}: Numerics row '{op}' names {golden[op]}, which "
+                    f"{record.id} does not measure"
+                )
+    return _verdict(
+        problems,
+        f"{mapped} data-transforming instructions map to Numerics rows measured in {record.id}; "
+        f"{len(rows) - mapped} control, DMA or synchronisation",
+    )
+
+
 def _stage2_documents(snap: Snapshot) -> tuple[str, ...]:
     """Return the stage-2 documents present in the snapshot."""
     return tuple(
@@ -1447,15 +1709,30 @@ def _stage2_documents(snap: Snapshot) -> tuple[str, ...]:
     )
 
 
+def _states_of(cell: str) -> tuple[str, ...]:
+    """Return the power-state names of a States cell (none for ``—`` or ``n/a``)."""
+    return tuple(s for s in ids.split_refs(cell) if s not in ("—", "–", "-", "n/a"))
+
+
 def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the architecture spec: its tables, the selected point, every BLK- defined."""
-    texts, missing = _require(snap, "arch_spec", "design_space")
+    """Check the architecture spec: its tables, the selected point, every BLK- defined.
+
+    Every power state a Partition row names must be a state of the S3
+    power-state table.
+    """
+    texts, missing = _require(snap, "arch_spec", "design_space", "power_states")
     if missing:
         return False, missing
     errors = _document_errors(snap, "arch_spec")
     if errors:
         return False, errors
-    problems = []
+    states = _names(texts["power_states"], "power_state", "State")
+    problems = [
+        f"Partition '{row['Function']}': {state} is not a state of the S3 power-state table"
+        for row in _rows_of(texts["arch_spec"], "partition")
+        for state in _states_of(row["States"])
+        if state not in states
+    ]
     point = _selected_point(snap)
     if point is None or point not in ids.find_ids(texts["arch_spec"], ("DP",)):
         problems.append(
@@ -1518,6 +1795,108 @@ def _names(text: str, kind: str, column: str) -> set[str]:
     return {row[column] for row in _rows_of(text, kind)}
 
 
+PortKey = tuple[str, str]
+
+
+@dataclass(frozen=True)
+class Wiring:
+    """The ports of the Port table and their counterparts (contract §4.2 Peer column).
+
+    Attributes:
+        ports: ``(block, port)`` to its Port-table row.
+        peers: ``(block, port)`` to the counterparts its Peer cell names
+            (empty for ``external`` or an unreadable cell).
+    """
+
+    ports: Mapping[PortKey, Mapping[str, str]]
+    peers: Mapping[PortKey, tuple[PortKey, ...]]
+
+    def width(self, key: PortKey) -> float:
+        """Return a port's width (0 when it is not a number)."""
+        return validators.parse_value(self.ports[key]["Width"]) or 0.0
+
+    def concatenates(self, key: PortKey) -> bool:
+        """Tell whether a port with several counterparts is as wide as their sum."""
+        found = [q for q in self.peers[key] if q in self.ports]
+        return len(found) > 1 and sum(self.width(q) for q in found) == self.width(key)
+
+    def connections(self) -> tuple[tuple[PortKey, PortKey], ...]:
+        """Return each pair of ports that one of them names as its counterpart, once."""
+        pairs: dict[frozenset[PortKey], tuple[PortKey, PortKey]] = {}
+        for key, found in self.peers.items():
+            for other in (q for q in found if q in self.ports):
+                pairs.setdefault(frozenset((key, other)), (key, other))
+        return tuple(pairs.values())
+
+
+def wiring(microarch: str) -> Wiring:
+    """Read the Port table of a micro-architecture spec.
+
+    Args:
+        microarch: The text of microarch-spec.md.
+
+    Returns:
+        The ports and their counterparts.
+    """
+    rows = _rows_of(microarch, "port")
+    ports = {(row["Block"], row["Port"]): row for row in rows}
+    peers = {key: validators.parse_peers(row["Peer"]) or () for key, row in ports.items()}
+    return Wiring(MappingProxyType(ports), MappingProxyType(peers))
+
+
+def _label(key: PortKey) -> str:
+    """Name a port ``BLK-<block>.<port>``."""
+    return f"{key[0]}.{key[1]}"
+
+
+def _port_problems(wires: Wiring) -> list[str]:
+    """Check the counterparts: present, naming the port back, compatible width and direction.
+
+    An ``out`` port drives ``in`` ports and an ``inout`` port meets ``inout``
+    ports. Two connected ports are as wide as each other, or one of them has
+    several counterparts whose widths sum to its own (a concatenation).
+    """
+    problems = []
+    for key, found in wires.peers.items():
+        for other in found:
+            if other not in wires.ports:
+                problems.append(
+                    f"{_label(key)}: counterpart {_label(other)} is not in the Port table"
+                )
+            elif key not in wires.peers[other]:
+                problems.append(
+                    f"{_label(key)}: {_label(other)} does not name {_label(key)} as its Peer"
+                )
+    for key, other in wires.connections():
+        mine, theirs = wires.ports[key]["Direction"], wires.ports[other]["Direction"]
+        if {mine, theirs} not in ({"in", "out"}, {"inout"}):
+            problems.append(
+                f"{_label(key)} ({mine}) cannot connect to {_label(other)} ({theirs}): "
+                "out drives in, inout meets inout"
+            )
+        same = wires.width(key) == wires.width(other)
+        if not (same or wires.concatenates(key) or wires.concatenates(other)):
+            problems.append(
+                f"{_label(key)} is {wires.width(key):g} bits wide but {_label(other)} is "
+                f"{wires.width(other):g} bits"
+            )
+    return problems
+
+
+def _signoff_problems(snap: Snapshot, key: str) -> list[str]:
+    """Report the roles that have not signed off a document (its Sign-off table)."""
+    path = snap.layout.path(key)
+    signed = {
+        (row["Role"], scope.strip())
+        for row in _rows_of(snap.files.get(path, ""), "signoff")
+        for scope in row["Scope"].split(",")
+    }
+    missing = [f"{role} ({scope})" for role, scope in SIGNOFFS[key] if (role, scope) not in signed]
+    if not missing:
+        return []
+    return [f"{path} has no dated sign-off by {', '.join(missing)} in a Sign-off table"]
+
+
 def microarch_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check sub-blocks and ports: every block has both; clocks and domains exist."""
     keys = ("microarch_spec", "arch_spec", "clock_reset", "power_intent")
@@ -1530,7 +1909,7 @@ def microarch_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
     subs = _rows_of(texts["microarch_spec"], "subblock")
     ports = _rows_of(texts["microarch_spec"], "port")
     clocks = _names(texts["clock_reset"], "clock", "Clock")
-    domains = _names(texts["power_intent"], "power_domain", "Domain")
+    domains = {row["Domain"] for _, rows in domain_tables(texts["power_intent"]) for row in rows}
     blocks = _defined_blocks(snap)
     problems = [f"{b} has no sub-block row" for b in sorted(blocks - {r["Block"] for r in subs})]
     problems += [f"{b} has no port" for b in sorted(blocks - {r["Block"] for r in ports})]
@@ -1550,8 +1929,12 @@ def microarch_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
     unknown = sorted(({r["Block"] for r in subs} | {r["Block"] for r in ports}) - blocks)
     if unknown:
         problems.append(f"undefined blocks: {', '.join(unknown)}")
+    wires = wiring(texts["microarch_spec"])
+    problems += _port_problems(wires) + _signoff_problems(snap, "microarch_spec")
     return _verdict(
-        problems, f"{len(blocks)} blocks with {len(subs)} sub-blocks and {len(ports)} ports"
+        problems,
+        f"{len(blocks)} blocks with {len(subs)} sub-blocks and {len(ports)} ports "
+        f"({len(wires.connections())} connections); signed off",
     )
 
 
@@ -1566,7 +1949,8 @@ def regmap_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str
     rows = _rows_of(texts["register_map"], "register")
     unknown = sorted({row["Block"] for row in rows} - _defined_blocks(snap))
     problems = [f"registers of undefined blocks: {', '.join(unknown)}"] if unknown else []
-    return _verdict(problems, f"{len(rows)} registers, aligned and non-overlapping")
+    problems += _signoff_problems(snap, "register_map")
+    return _verdict(problems, f"{len(rows)} registers, aligned and non-overlapping; signed off")
 
 
 def _crossing_gaps(microarch: str, crossings: tuple[Mapping[str, str], ...]) -> list[str]:
@@ -1590,6 +1974,40 @@ def _crossing_gaps(microarch: str, crossings: tuple[Mapping[str, str], ...]) -> 
             gaps.append(
                 f"{port['Block']}.{port['Port']} on {clock} crosses from "
                 f"{', '.join(sorted(mine))} without a CDC row"
+            )
+    return gaps
+
+
+def _connection_crossings(wires: Wiring, crossings: tuple[Mapping[str, str], ...]) -> list[str]:
+    """List connected ports in two blocks on different clocks without a CDC row.
+
+    The CDC row runs from the driving (``out``) port's clock to the receiving
+    port's clock, in either block; between two ``inout`` ports either
+    direction counts. An ``async`` port is synchronised by its receiver's
+    own rule.
+    """
+    gaps = []
+    for key, other in wires.connections():
+        if wires.ports[key]["Direction"] == "in":
+            key, other = other, key
+        driver, receiver = wires.ports[key], wires.ports[other]
+        clocks = (driver["Clock"], receiver["Clock"])
+        if "async" in clocks or clocks[0] == clocks[1]:
+            continue
+        either = driver["Direction"] == "inout"
+        covered = any(
+            c["Block"] in (key[0], other[0])
+            and (
+                (c["From clock"], c["To clock"]) == clocks
+                or (either and c["From clock"] == clocks[1] and c["To clock"] == clocks[0])
+            )
+            for c in crossings
+        )
+        if not covered:
+            verb = "meets" if either else "drives"
+            gaps.append(
+                f"{_label(key)} on {clocks[0]} {verb} {_label(other)} on {clocks[1]} without a "
+                f"CDC row from {clocks[0]} to {clocks[1]} in {key[0]} or {other[0]}"
             )
     return gaps
 
@@ -1623,6 +2041,7 @@ def clocks_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str
     if unknown:
         problems.append(f"undefined blocks: {', '.join(unknown)}")
     problems += _crossing_gaps(texts["microarch_spec"], crossings)
+    problems += _connection_crossings(wiring(texts["microarch_spec"]), crossings)
     return _verdict(problems, f"{len(clocks)} clocks; {len(crossings)} crossings cover every port")
 
 
@@ -1660,27 +2079,55 @@ def _domain_of(command: tuple[str, ...]) -> str | None:
     return None
 
 
+def domain_tables(text: str) -> tuple[tuple[str, tuple[Mapping[str, str], ...]], ...]:
+    """Read the power-domain tables of power-intent.md.
+
+    Args:
+        text: The document text.
+
+    Returns:
+        ``(label, rows)`` for the production Power-domain table and the
+        optional pilot-die table (``## 4. Pilot die``); the pilot rows carry
+        their ``Pilot domain`` cell under ``Domain`` too.
+    """
+    pilot = tuple({**row, "Domain": row["Pilot domain"]} for row in _rows_of(text, "pilot_domain"))
+    return (("Power-domain table", _rows_of(text, "power_domain")), ("pilot-die table", pilot))
+
+
 def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check power domains against the S3 power states and the UPF draft."""
+    """Check power domains against the S3 power states and the UPF draft.
+
+    The production Power-domain table is checked against
+    ``constraints/upf/top.upf``; the optional pilot-die table is not (its UPF is
+    ``pilot.upf``), but its states and blocks are checked like the production
+    ones. A ``set_isolation ... -no_isolation`` strategy is a per-port
+    exception, not the isolation of a domain.
+    """
     texts, missing = _require(snap, "power_intent", "upf", "power_states", "arch_spec")
     if missing:
         return False, missing
     errors = _document_errors(snap, "power_intent")
     if errors:
         return False, errors
-    domains = _rows_of(texts["power_intent"], "power_domain")
+    tables = domain_tables(texts["power_intent"])
+    domains = tables[0][1]
     states = _names(texts["power_states"], "power_state", "State")
     commands = upf_commands(texts["upf"])
     declared = {c[1] for c in commands if c[0] == "create_power_domain" and len(c) > 1}
-    isolated = {_domain_of(c) for c in commands if c[0] == "set_isolation"}
+    isolated = {
+        _domain_of(c) for c in commands if c[0] == "set_isolation" and "-no_isolation" not in c
+    }
     retained = {_domain_of(c) for c in commands if c[0] == "set_retention"}
     upf = snap.layout.path("upf")
     problems = []
-    for row in domains:
-        name = row["Domain"]
+    for row in (row for _, rows in tables for row in rows):
         unknown = [s for s in ids.split_refs(row["States"]) if s not in states]
         if unknown:
-            problems.append(f"{name}: states not in the power-state table: {', '.join(unknown)}")
+            problems.append(
+                f"{row['Domain']}: states not in the power-state table: {', '.join(unknown)}"
+            )
+    for row in domains:
+        name = row["Domain"]
         if name not in declared:
             problems.append(f"{name}: no create_power_domain {name} in {upf}")
         if row["Switchable"] == "Yes" and name not in isolated:
@@ -1688,10 +2135,69 @@ def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
         keeps = not retains_nothing(row["Retention"])
         if row["Switchable"] == "Yes" and keeps and name not in retained:
             problems.append(f"{name} is switchable but {upf} has no set_retention -domain {name}")
-    unknown_blocks = sorted(_ids_in(domains, "Blocks", "BLK") - _defined_blocks(snap))
+    every = tuple(row for _, rows in tables for row in rows)
+    unknown_blocks = sorted(_ids_in(every, "Blocks", "BLK") - _defined_blocks(snap))
     if unknown_blocks:
         problems.append(f"undefined blocks: {', '.join(unknown_blocks)}")
+    problems += _placement_problems(snap, tables)
     return _verdict(problems, f"{len(domains)} power domains match the power states and the UPF")
+
+
+def _placement_problems(
+    snap: Snapshot, tables: tuple[tuple[str, tuple[Mapping[str, str], ...]], ...]
+) -> list[str]:
+    """Check that each block sits in one domain per die that powers its Partition functions.
+
+    In each table (production, pilot die) a block may sit in one row: in two it
+    is split across domains. A block in no row of either table is unplaced. A
+    sub-block whose domain is a row of one table must belong to the block that
+    row places there. A Partition function on a block runs in each of its
+    states on every domain of the block whose table knows the state (some row
+    of that table lists it); when no domain of the block is powered in a state,
+    each of them is reported.
+    """
+    placed: dict[str, dict[str, list[str]]] = {}
+    table_of: dict[str, str] = {}
+    powered: dict[str, set[str]] = {}
+    for label, rows in tables:
+        for row in rows:
+            table_of[row["Domain"]] = label
+            powered[row["Domain"]] = set(ids.split_refs(row["States"]))
+            for block in ids.find_ids(row["Blocks"], ("BLK",)):
+                placed.setdefault(label, {}).setdefault(block, []).append(row["Domain"])
+    problems = [
+        f"{block} is split across power domains {', '.join(found)}: give each domain its own block"
+        for blocks in placed.values()
+        for block, found in blocks.items()
+        if len(found) > 1
+    ]
+    anywhere = {block for blocks in placed.values() for block in blocks}
+    problems += [
+        f"{block} is in no power domain" for block in sorted(_defined_blocks(snap) - anywhere)
+    ]
+    subs = _rows_of(snap.files.get(snap.layout.path("microarch_spec"), ""), "subblock")
+    for row in (r for r in subs if r["Power domain"] in table_of):
+        block, domain = row["Block"], row["Power domain"]
+        label = table_of[domain]
+        found = placed.get(label, {}).get(block, [])
+        where = f"puts {block} in {found[0]}" if found else f"does not place {block}"
+        if len(found) < 2 and found != [domain]:
+            problems.append(
+                f"{block} sub-block '{row['Sub-block']}' is in {domain}, but the {label} {where}: "
+                "split the block"
+            )
+    knows = {label: set().union(*(powered[r["Domain"]] for r in rows)) for label, rows in tables}
+    for row in _rows_of(snap.files.get(snap.layout.path("arch_spec"), ""), "partition"):
+        where = [d for blocks in placed.values() for d in blocks.get(row["Block"], [])]
+        for state in _states_of(row["States"]):
+            none = not any(state in powered[d] for d in where)
+            problems += [
+                f"'{row['Function']}' runs on {row['Block']} in {state}, but {domain} is not "
+                f"powered in {state} (States: {', '.join(sorted(powered[domain]))})"
+                for domain in where
+                if state not in powered[domain] and (none or state in knows[table_of[domain]])
+            ]
+    return problems
 
 
 def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
@@ -1729,10 +2235,12 @@ def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
 
 
 def verification_planned(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the verification plan: every block and testable Must requirement covered.
+    """Check the verification plan: every block and every Must requirement covered.
 
-    Testable means every SRS verification method but ``Analysis``: ``Test``,
-    ``Simulation``, ``Demonstration`` and ``Inspection`` (:data:`allocation.TESTABLE`).
+    A ``Must`` requirement verified by ``Test``, ``Simulation``,
+    ``Demonstration`` or ``Inspection`` (:data:`allocation.TESTABLE`) needs a
+    VP row; one verified by ``Analysis`` needs a VP row whose Method is
+    ``analysis``.
     """
     texts, missing = _require(snap, "verification_plan", "arch_spec", "srs")
     if missing:
@@ -1747,6 +2255,11 @@ def verification_planned(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[b
         problems.append(
             f"testable Must requirements without a VP row: {', '.join(report.unverified)}"
         )
+    if report.unanalysed:
+        problems.append(
+            "Must requirements verified by Analysis without an analysis VP row: "
+            + ", ".join(report.unanalysed)
+        )
     if report.blocks_without_vp:
         problems.append(f"blocks without a VP row: {', '.join(report.blocks_without_vp)}")
     unknown = sorted({row["Block"] for row in rows} - _defined_blocks(snap))
@@ -1756,7 +2269,7 @@ def verification_planned(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[b
     if dangling:
         problems.append(f"requirements not in the SRS: {', '.join(dangling)}")
     return _verdict(
-        problems, f"{len(rows)} verification items cover every block and testable Must requirement"
+        problems, f"{len(rows)} verification items cover every block and Must requirement"
     )
 
 
@@ -1785,6 +2298,20 @@ def dft_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
     return _verdict(problems, f"{len(rows)} DFT items for a {pilot} pilot")
 
 
+_PRODUCTION_ITEM = re.compile(r"\(production\)", re.IGNORECASE)
+#: Dated sign-offs each document needs at G4 (contract §4.2 Sign-off table):
+#: ``(role, scope)`` pairs a row's Role and Scope cells must cover.
+SIGNOFFS: Mapping[str, tuple[tuple[str, str], ...]] = MappingProxyType(
+    {
+        "microarch_spec": (
+            ("rtl-designer", "micro-architecture"),
+            ("chief-architect", "micro-architecture"),
+            ("rtl-designer", "ports"),
+            ("chief-architect", "ports"),
+        ),
+        "register_map": (("compiler-engineer", "registers"),),
+    }
+)
 #: ``(name, words an Item may contain, units allowed)`` of the required PD items.
 _PD_ITEMS = (
     ("Die area", ("die area",), ("mm2", "mm²")),
@@ -1793,8 +2320,87 @@ _PD_ITEMS = (
 )
 
 
+def _pd_values(
+    rows: tuple[Mapping[str, str], ...],
+    items: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...],
+    production: bool | None,
+) -> tuple[dict[str, float], list[str]]:
+    """Read the PD items: the values found and the problems.
+
+    Args:
+        rows: PD-table rows.
+        items: ``(name, words an Item may contain, units allowed)``.
+        production: True for the ``(production)`` rows only, False for the
+            others, None for any row.
+    """
+    values: dict[str, float] = {}
+    problems = []
+    suffix = " (production)" if production else ""
+    for name, words, units in items:
+        row = next(
+            (
+                r
+                for r in rows
+                if any(w in r["Item"].lower() for w in words)
+                and production in (None, bool(_PRODUCTION_ITEM.search(r["Item"])))
+            ),
+            None,
+        )
+        number = validators.parse_value(row["Value"]) if row else None
+        if row is None:
+            problems.append(f"no '{name}{suffix}' row")
+        elif row["Unit"].strip() not in units or number is None:
+            problems.append(f"'{row['Item']}' must be a number in {units[0]}")
+        else:
+            values[name] = number
+    return values, problems
+
+
+def _production_area_fit(
+    snap: Snapshot, rows: tuple[Mapping[str, str], ...], block_budget: str
+) -> tuple[float | None, list[str]]:
+    """Fit the production blocks in the production die of a shuttle-pilot project.
+
+    Returns:
+        The production die area (None when the PD plan states none) and the problems.
+    """
+    metrics = {row.metric.lower() for row in budget.rows_from_text(block_budget)}
+    if _PRODUCTION_AREA not in metrics:
+        return None, []
+    values, problems = _pd_values(rows, _PD_ITEMS[:2], production=True)
+    if len(values) == 2:
+        die, utilisation = values["Die area"], values["Utilisation"]
+        problems += _leaf_fit(block_budget, _PRODUCTION_AREA, die, utilisation, "production ")
+    return values.get("Die area"), problems
+
+
+def _die_limit(snap: Snapshot, die: float | None) -> list[str]:
+    """Check the production die against the frozen S3 ``Area (production)`` root."""
+    roots = [
+        row
+        for row in budget.rows_from_text(snap.files.get(snap.layout.path("budget"), ""))
+        if row.metric.lower() == _PRODUCTION_AREA and row.parent.strip() in _ROOTS
+    ]
+    problems = []
+    for root in roots if die is not None else ():
+        limit = _area_mm2(root.budget, root.unit)
+        if limit is not None and die > limit * (1 + 1e-9):
+            problems.append(
+                f"production die area {die:g} mm2 exceeds the S3 '{root.metric}' budget "
+                f"{limit:.4g} mm2 ({root.block})"
+            )
+    return problems
+
+
 def pd_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the PD plan: required items, the block areas fit, the tile holds the die."""
+    """Check the PD plan: required items, the block areas fit, the tile holds the die.
+
+    For a shuttle pilot the required rows describe the pilot die; when the
+    block budget also has ``Area (production)`` rows, the ``Die area
+    (production)`` and ``Utilisation (production)`` rows must hold those
+    blocks too. The production die never exceeds the S3 ``Area (production)``
+    root.
+    """
     texts, missing = _require(snap, "pd_plan", "block_budget")
     if missing:
         return False, missing
@@ -1802,22 +2408,20 @@ def pd_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, st
     if errors:
         return False, errors
     rows = _rows_of(texts["pd_plan"], "pd")
-    problems = []
-    values: dict[str, float] = {}
-    for name, words, units in _PD_ITEMS:
-        row = next((r for r in rows if any(w in r["Item"].lower() for w in words)), None)
-        number = validators.parse_value(row["Value"]) if row else None
-        if row is None:
-            problems.append(f"no '{name}' row")
-        elif row["Unit"].strip() not in units or number is None:
-            problems.append(f"'{row['Item']}' must be a number in {units[0]}")
-        else:
-            values[name] = number
+    shuttle = _pilot(snap) in _SHUTTLE_PILOTS
+    values, problems = _pd_values(rows, _PD_ITEMS, production=False if shuttle else None)
     if "Die area" in values and "Utilisation" in values:
         problems += _area_fit(
             snap, texts["block_budget"], values["Die area"], values["Utilisation"]
         )
-    return _verdict(problems, f"die {values.get('Die area', 0):g} mm2 holds the block areas")
+    production = None if shuttle else values.get("Die area")
+    held = ""
+    if shuttle:
+        production, found = _production_area_fit(snap, rows, texts["block_budget"])
+        problems += found
+        held = f"; production die {production:g} mm2 holds its blocks" if production else ""
+    problems += _die_limit(snap, production)
+    return _verdict(problems, f"die {values.get('Die area', 0):g} mm2 holds the block areas{held}")
 
 
 def _area_mm2(value: str, unit: str) -> float | None:
@@ -1836,9 +2440,10 @@ def _tile_limit(pdk: str, tile: Any) -> float | None:
     return tiles.area_mm2(pdk, str(tile.get("tiles", "")))
 
 
-def _area_fit(snap: Snapshot, block_budget: str, die: float, utilisation: float) -> list[str]:
-    """Check that the block-area leaves fit the die and the die fits a fixed tile."""
-    metric = _area_metric(snap).lower()
+def _leaf_fit(
+    block_budget: str, metric: str, die: float, utilisation: float, label: str = ""
+) -> list[str]:
+    """Check that the leaf rows of one area metric fit a die at a utilisation."""
     rows = [row for row in budget.rows_from_text(block_budget) if row.metric.lower() == metric]
     parents = {row.parent for row in rows}
     areas = [(row, _area_mm2(row.budget, row.unit)) for row in rows if row.block not in parents]
@@ -1849,9 +2454,15 @@ def _area_fit(snap: Snapshot, block_budget: str, die: float, utilisation: float)
     usable = die * utilisation / 100
     if total > usable + 1e-9:
         problems.append(
-            f"block areas sum to {total:.4g} mm2 > die {die:g} mm2 x {utilisation:g} % "
-            f"= {usable:.4g} mm2"
+            f"{label}block areas sum to {total:.4g} mm2 > {label}die {die:g} mm2 x "
+            f"{utilisation:g} % = {usable:.4g} mm2"
         )
+    return problems
+
+
+def _area_fit(snap: Snapshot, block_budget: str, die: float, utilisation: float) -> list[str]:
+    """Check that the block-area leaves fit the die and the die fits a fixed tile."""
+    problems = _leaf_fit(block_budget, _area_metric(snap).lower(), die, utilisation)
     state = state_data(snap.files)
     limit = _tile_limit(str(state.get("pdk", "")), state.get("tile"))
     if limit is not None and die > limit * (1 + 1e-9):
@@ -1929,14 +2540,23 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
                     "workload_analysis",
                     "numerics",
                     "isa",
+                    "spec",
+                    "arch_spec",
+                    "budget",
                 ),
             ),
             CheckSpec("numerics_valid", numerics_valid, ("numerics", "golden_model")),
             CheckSpec(
                 "golden_model_verified", golden_model_verified, ("golden_model", "golden_manifest")
             ),
+            CheckSpec("golden_coverage", golden_coverage, ("golden_model", "perf_model")),
             CheckSpec("isa_valid", isa_valid, ("isa", "arch_spec")),
-            CheckSpec("arch_spec_valid", arch_spec_valid, ("arch_spec", "design_space")),
+            CheckSpec(
+                "isa_numerics_mapped", isa_numerics_mapped, ("isa", "numerics", "golden_model")
+            ),
+            CheckSpec(
+                "arch_spec_valid", arch_spec_valid, ("arch_spec", "design_space", "power_states")
+            ),
             CheckSpec("perf_runs_intact", perf_runs_intact, _STAGE2_DOCS),
             CheckSpec("allocation_complete", allocation_complete, _ALLOCATION_READS),
             CheckSpec(
@@ -1949,7 +2569,7 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             CheckSpec(
                 "power_intent_valid",
                 power_intent_valid,
-                ("power_intent", "upf", "power_states", "arch_spec"),
+                ("power_intent", "upf", "power_states", "arch_spec", "microarch_spec"),
             ),
             CheckSpec(
                 "block_budget_valid",
@@ -1962,7 +2582,9 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
                 ("verification_plan", "arch_spec", "srs"),
             ),
             CheckSpec("dft_plan_valid", dft_plan_valid, ("dft_plan", "arch_spec", "state")),
-            CheckSpec("pd_plan_valid", pd_plan_valid, ("pd_plan", "block_budget", "state")),
+            CheckSpec(
+                "pd_plan_valid", pd_plan_valid, ("pd_plan", "block_budget", "state", "budget")
+            ),
         )
     }
 )
