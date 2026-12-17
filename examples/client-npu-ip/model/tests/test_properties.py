@@ -129,7 +129,11 @@ class Cn4kProperties(unittest.TestCase):
         self.assertEqual(gemm.gemm_i16([row], col, unsigned), [[expected]])
 
     @FAST
-    @given(logits=st.lists(INT16, min_size=1, max_size=300), frac_bits=st.integers(0, 12), cut=st.integers(0, 299))
+    @given(
+        logits=st.lists(INT16, min_size=1, max_size=300),
+        frac_bits=st.integers(0, 12),
+        cut=st.integers(0, 299),
+    )
     def test_masked_softmax_row_sum(self, logits: list[int], frac_bits: int, cut: int) -> None:
         """Kept probabilities sum to one within tolerance; masked ones are zero."""
         valid = 1 + cut % len(logits)

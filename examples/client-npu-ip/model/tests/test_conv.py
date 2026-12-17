@@ -40,7 +40,14 @@ class Conv2dTest(unittest.TestCase):
         out = conv.conv2d_i8(x, w)
         direct = [
             [
-                [sum(x[i + a][j + b][ch] * w[a][b][ch][0] for a in range(2) for b in range(2) for ch in range(2))]
+                [
+                    sum(
+                        x[i + a][j + b][ch] * w[a][b][ch][0]
+                        for a in range(2)
+                        for b in range(2)
+                        for ch in range(2)
+                    )
+                ]
                 for j in range(2)
             ]
             for i in range(2)

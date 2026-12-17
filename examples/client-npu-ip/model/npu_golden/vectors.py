@@ -334,7 +334,11 @@ def _w4a16_case(rng: random.Random, index: int) -> Vector:
     weights = [[rng.randint(-8, 7) for _ in range(n)] for _ in range(k)]
     packed = gemm.pack_int4([w for row in weights for w in row])
     out = gemm.gemm_w4a16(a, packed, n)
-    return {"a": a, "b_packed": packed.hex(), "n": n}, out, _gemm_error(out, gemm.gemm_ref(a, weights))
+    return (
+        {"a": a, "b_packed": packed.hex(), "n": n},
+        out,
+        _gemm_error(out, gemm.gemm_ref(a, weights)),
+    )
 
 
 def _w4a16_grouped_case(rng: random.Random, index: int) -> Vector:
@@ -352,8 +356,11 @@ def _w4a16_grouped_case(rng: random.Random, index: int) -> Vector:
 
 
 def _gemm_i16_case(rng: random.Random, index: int) -> Vector:
-    """16-bit attention products: vector 0 is P.V over the longest context
-    (UINT16 x INT16), vector 1 Q.K^T over head_dim (INT16 x INT16), then small."""
+    """16-bit attention products.
+
+    Vector 0 is P.V over the longest context (UINT16 x INT16), vector 1 Q.K^T
+    over head_dim (INT16 x INT16), then small.
+    """
     if index < len(ATTN_K):
         m, k, n = 1, ATTN_K[index], 2
         unsigned = index == 0
@@ -368,7 +375,10 @@ def _gemm_i16_case(rng: random.Random, index: int) -> Vector:
 
 def _f16_row(rng: random.Random, count: int, spread: int) -> list[int]:
     """``count`` finite binary16 patterns of values up to about 2**spread."""
-    return [gemm.f16_bits(rng.uniform(-1.0, 1.0) * 2.0 ** rng.randint(-spread, spread)) for _ in range(count)]
+    return [
+        gemm.f16_bits(rng.uniform(-1.0, 1.0) * 2.0 ** rng.randint(-spread, spread))
+        for _ in range(count)
+    ]
 
 
 def _gemm_fp16_case(rng: random.Random, index: int) -> Vector:
@@ -401,17 +411,26 @@ def _conv_case(rng: random.Random, index: int) -> Vector:
     else:
         kh = kw = rng.choice((1, 3))
         cin, cout = rng.randint(1, 8), rng.randint(1, 4)
-        h, wd, stride, pad = rng.randint(3, 6), rng.randint(3, 6), rng.randint(1, 2), rng.randint(0, 1)
+        h, wd, stride, pad = (
+            rng.randint(3, 6),
+            rng.randint(3, 6),
+            rng.randint(1, 2),
+            rng.randint(0, 1),
+        )
     x = [[_i8(rng, cin) for _ in range(wd)] for _ in range(h)]
     w = [[[_i8(rng, cout) for _ in range(cin)] for _ in range(kw)] for _ in range(kh)]
     out = conv.conv2d_i8(x, w, stride, pad)
     ref = conv.conv2d_ref(x, w, stride, pad)
-    error = max(_worst(o, r) for orow, rrow in zip(out, ref, strict=True) for o, r in zip(orow, rrow, strict=True))
+    error = max(
+        _worst(o, r)
+        for orow, rrow in zip(out, ref, strict=True)
+        for o, r in zip(orow, rrow, strict=True)
+    )
     return {"x": x, "w": w, "stride": stride, "pad": pad}, out, error
 
 
 def _dwconv_reduction(inputs: dict[str, Any]) -> int:
-    """kh x kw of a depthwise convolution vector."""
+    """Kernel kh x kw of a depthwise convolution vector."""
     return len(inputs["w"]) * len(inputs["w"][0])
 
 
@@ -419,7 +438,12 @@ def _dwconv_case(rng: random.Random, index: int) -> Vector:
     """Depthwise 3 x 3 (or 5 x 5) convolution over up to 64 channels."""
     k = 3 if index == 0 else rng.choice((3, 5))
     c = 64 if index == 0 else rng.randint(1, 8)
-    h, wd, stride, pad = rng.randint(k, k + 3), rng.randint(k, k + 3), rng.randint(1, 2), rng.randint(0, 1)
+    h, wd, stride, pad = (
+        rng.randint(k, k + 3),
+        rng.randint(k, k + 3),
+        rng.randint(1, 2),
+        rng.randint(0, 1),
+    )
     x = [[_i8(rng, c) for _ in range(wd)] for _ in range(h)]
     w = [[_i8(rng, c) for _ in range(k)] for _ in range(k)]
     out = conv.depthwise_conv2d_i8(x, w, stride, pad)
@@ -464,8 +488,16 @@ def _requantize_channels_case(rng: random.Random, index: int) -> Vector:
     acc = [rng.randint(-min(int(top / r), 2**47 - 1), min(int(top / r), 2**47 - 1)) for r in reals]
     out = quant.requantize_channels(acc, [p[0] for p in pairs], [p[1] for p in pairs], 0, bits)
     low, high = quant.int_range(bits)
-    error = max(abs(o - min(max(v * r, float(low)), float(high))) for o, v, r in zip(out, acc, reals, strict=True))
-    inputs = {"acc": acc, "multipliers": [p[0] for p in pairs], "shifts": [p[1] for p in pairs], "bits": bits}
+    error = max(
+        abs(o - min(max(v * r, float(low)), float(high)))
+        for o, v, r in zip(out, acc, reals, strict=True)
+    )
+    inputs = {
+        "acc": acc,
+        "multipliers": [p[0] for p in pairs],
+        "shifts": [p[1] for p in pairs],
+        "bits": bits,
+    }
     return inputs, out, error
 
 
@@ -493,7 +525,11 @@ def _rmsnorm16_case(rng: random.Random, index: int) -> Vector:
     gamma = [rng.randint(-16384, 16384) for _ in range(n)]
     out = norm.rmsnorm_i16(x, gamma)
     error = _worst(out, norm.rmsnorm_i16_ref(x, gamma))
-    return {"x": x, "gamma": gamma, "gamma_frac_bits": 12, "out_frac_bits": 10, "eps": 1}, out, error
+    return (
+        {"x": x, "gamma": gamma, "gamma_frac_bits": 12, "out_frac_bits": 10, "eps": 1},
+        out,
+        error,
+    )
 
 
 def _silu16_case(rng: random.Random, index: int) -> Vector:
@@ -534,7 +570,11 @@ def _rope16_case(rng: random.Random, index: int) -> Vector:
     x = _i16(rng, dim)
     out = rope.rope_i16(x, pos, _rope16_table(dim))
     error = _worst(out, rope.rope_i16_ref(x, pos))
-    return {"x": x, "pos": pos, "head_dim": dim, "base": 10000.0, "frac_bits": rope.FRAC_I16}, out, error
+    return (
+        {"x": x, "pos": pos, "head_dim": dim, "base": 10000.0, "frac_bits": rope.FRAC_I16},
+        out,
+        error,
+    )
 
 
 def _add_case(rng: random.Random, index: int) -> Vector:
@@ -582,7 +622,10 @@ def _maxpool_case(rng: random.Random, index: int) -> Vector:
         k, stride = 3, 2
     out = pool.maxpool2d_i8(x, k, stride)
     ref = [
-        [float(max(x[i + di][j + dj] for di in range(k) for dj in range(k))) for j in range(0, len(x[0]) - k + 1, stride)]
+        [
+            float(max(x[i + di][j + dj] for di in range(k) for dj in range(k)))
+            for j in range(0, len(x[0]) - k + 1, stride)
+        ]
         for i in range(0, len(x) - k + 1, stride)
     ]
     error = max(_worst(o, r) for o, r in zip(out, ref, strict=True))
@@ -651,7 +694,9 @@ CASES: tuple[Case, ...] = (
         _w4a16_grouped_case,
     ),
     Case("gemm_i16", "GEMM (INT16)", "npu_golden.gemm.gemm_i16", "abs", 0.0, _gemm_i16_case),
-    Case("gemm_fp16", "GEMM (FP16)", "npu_golden.gemm.gemm_fp16", "rel", FP16_BOUND, _gemm_fp16_case),
+    Case(
+        "gemm_fp16", "GEMM (FP16)", "npu_golden.gemm.gemm_fp16", "rel", FP16_BOUND, _gemm_fp16_case
+    ),
     Case(
         "conv2d_i8",
         "conv2d",
@@ -688,8 +733,22 @@ CASES: tuple[Case, ...] = (
         _row_sum(16),
         softmax.row_sum_tolerance(max(LONG_ROWS), 16),
     ),
-    Case("rmsnorm_i16", "RMSNorm (INT16)", "npu_golden.norm.rmsnorm_i16", "lsb", 0.51, _rmsnorm16_case),
-    Case("silu_i16", "SiLU (INT16)", "npu_golden.activation.silu_i16", "lsb", SILU16_BOUND, _silu16_case),
+    Case(
+        "rmsnorm_i16",
+        "RMSNorm (INT16)",
+        "npu_golden.norm.rmsnorm_i16",
+        "lsb",
+        0.51,
+        _rmsnorm16_case,
+    ),
+    Case(
+        "silu_i16",
+        "SiLU (INT16)",
+        "npu_golden.activation.silu_i16",
+        "lsb",
+        SILU16_BOUND,
+        _silu16_case,
+    ),
     Case(
         "sigmoid_i8",
         "sigmoid",
@@ -710,7 +769,9 @@ CASES: tuple[Case, ...] = (
     Case("add_requant", "residual add", "npu_golden.eltwise.add_requant", "lsb", 0.51, _add_case),
     Case("mul_requant", "gated multiply", "npu_golden.eltwise.mul_requant", "lsb", 0.51, _mul_case),
     Case("maxpool2d_i8", "max pool", "npu_golden.pool.maxpool2d_i8", "abs", 0.0, _maxpool_case),
-    Case("avgpool2d_i8", "average pool", "npu_golden.pool.avgpool2d_i8", "lsb", 0.51, _avgpool_case),
+    Case(
+        "avgpool2d_i8", "average pool", "npu_golden.pool.avgpool2d_i8", "lsb", 0.51, _avgpool_case
+    ),
 )
 
 

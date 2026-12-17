@@ -48,21 +48,36 @@ def resnet50_v15(batch: int) -> list[tuple[str, int, int, int]]:
     """
     layers = [("conv1 7x7/2", 112 * 112 * batch, 7 * 7 * 3, 64)]
     size, inplanes = 56, 64
-    for stage, (planes, blocks, stride) in enumerate(((64, 3, 1), (128, 4, 2), (256, 6, 2), (512, 3, 2)), 1):
+    for stage, (planes, blocks, stride) in enumerate(
+        ((64, 3, 1), (128, 4, 2), (256, 6, 2), (512, 3, 2)), 1
+    ):
         for block in range(blocks):
             s = stride if block == 0 else 1
             out_size = size // s
             layers.append((f"s{stage}b{block} 1x1a", size * size * batch, inplanes, planes))
-            layers.append((f"s{stage}b{block} 3x3", out_size * out_size * batch, 9 * planes, planes))
-            layers.append((f"s{stage}b{block} 1x1b", out_size * out_size * batch, planes, planes * 4))
+            layers.append(
+                (f"s{stage}b{block} 3x3", out_size * out_size * batch, 9 * planes, planes)
+            )
+            layers.append(
+                (f"s{stage}b{block} 1x1b", out_size * out_size * batch, planes, planes * 4)
+            )
             if block == 0:
-                layers.append((f"s{stage}b{block} shortcut", out_size * out_size * batch, inplanes, planes * 4))
+                layers.append(
+                    (
+                        f"s{stage}b{block} shortcut",
+                        out_size * out_size * batch,
+                        inplanes,
+                        planes * 4,
+                    )
+                )
             inplanes, size = planes * 4, out_size
     layers.append(("fc", batch, 2048, 1000))
     return layers
 
 
-def report(name: str, layers: list[tuple[str, int, int, int]], load: int, passes: int = 1) -> tuple[float, int, int]:
+def report(
+    name: str, layers: list[tuple[str, int, int, int]], load: int, passes: int = 1
+) -> tuple[float, int, int]:
     """Return ``(utilisation, useful MACs, cycles)`` of a list of GEMMs."""
     useful = sum(m * k * n for _, m, k, n in layers)
     cycles = passes * sum(gemm_cycles(m, k, n, load) for _, m, k, n in layers)

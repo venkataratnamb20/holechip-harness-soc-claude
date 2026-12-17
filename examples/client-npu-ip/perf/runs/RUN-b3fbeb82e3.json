@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "RUN-b3fbeb82e3",
+  "kind": "import",
+  "engine": "ws-map",
+  "engine_version": "external",
+  "created": "2026-12-17T10:17:38Z",
+  "inputs": {
+    "perf/mapping/ws-util.csv": "1619010f675e3719703fb7fbd0916145acdb6a8a8a8c35be3db88c9f0e6d4b9a",
+    "perf/mapping/ws_map.py": "2591c40c50bbaab1f6e5368eaf050a56d526e305bc87140286a73646db393651"
+  },
+  "params": {},
+  "ok": true,
+  "results": {
+    "tool": "ws-map",
+    "files": {
+      "perf/mapping/ws-util.csv": "1619010f675e3719703fb7fbd0916145acdb6a8a8a8c35be3db88c9f0e6d4b9a"
+    },
+    "note": "First-order mapping of ResNet-50 v1.5 (batch 8 and 1), Phi-4-mini prefill and decode GEMMs and 16-bit attention onto the CN-4K 64x64 weight-stationary array with a 1024-bit weight-load path: array cycles only (shadow weights, one skew per GEMM, causal tiles skipped)"
+  }
+}

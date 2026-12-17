@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-WORKLOAD-ANALYSIS | 0.2 | Draft | 2026-12-17 | performance-modeler |
+| CLIENTNPUIP-AP-WORKLOAD-ANALYSIS | 0.3 | Draft | 2026-12-17 | performance-modeler |
 
 **Inputs:** CLIENTNPUIP-PR-WORKLOAD-CATALOGUE and CLIENTNPUIP-PR-SRS (frozen at G2), `perf/model.toml`, `perf/pilot/model.toml`, CLIENTNPUIP-AP-SOTA-SURVEY, ADR-0006.
 
@@ -155,7 +155,7 @@
 - [A1] Batch 1 decode at the mean context; the KV cache is kept at the 16-bit activation precision (the catalogue fixes weights and activations, not the KV cache), which is the conservative choice for traffic; 8-bit KV would cut the 33.69 MB attention traffic of WL-01 in half.
 - [A2] WL-06 and WL-07: at most 0.2 GOP per 256 x 256 frame, an upper bound set by the performance modeler for a MobileNetV3-based segmentation network of 106K parameters [S6]; per frame 0.197 MB of RGB input, 0.066 MB of INT8 mask output and 0.106 MB of INT8 weights re-read, 0.368 MB in all. The KPIs keep more than an order of magnitude of margin, so a larger operation count does not change any decision.
 - [A3] WL-08: DeepFilterNet2's complexity [S3] stands in for DeepFilterNet3, which refines the same network [S4]; 0.36 G MACs per second of audio is 0.0036 G MACs, 0.0072 GOP, per 10 ms hop; its 2.31 M INT8 weights (2.31 MB) are re-read every hop because they do not fit beside the WL-01 working set in 2 MiB of SRAM, plus 0.002 MB of 16-bit audio in and out.
-- [A4] WL-11: torchvision's 4.09 GFLOPS counts one multiply-add as one operation [S5], so 4.09 G MACs are 8.18 GOP per image (the mapping run RUN-8584d6d199 counts 4.089 G MACs layer by layer from the v1.5 layout [S9]); in the Offline scenario the 25.56 MB of INT8 weights are amortised over batches of 8 images (3.195 MB per image), plus 0.151 MB of input and about 4.0 MB of activation spills of the early 56 x 56 x 256 feature maps that exceed the 768 KiB activation buffer of the PPA budget, 7.346 MB per image in all.
+- [A4] WL-11: torchvision's 4.09 GFLOPS counts one multiply-add as one operation [S5], so 4.09 G MACs are 8.18 GOP per image (the mapping run RUN-b3fbeb82e3 counts 4.089 G MACs layer by layer from the v1.5 layout [S9]); in the Offline scenario the 25.56 MB of INT8 weights are amortised over batches of 8 images (3.195 MB per image), plus 0.151 MB of input and about 4.0 MB of activation spills of the early 56 x 56 x 256 feature maps that exceed the 768 KiB activation buffer of the PPA budget, 7.346 MB per image in all.
 - [A5] WL-02 and WL-03 run the WL-01 model at the catalogue's prompt lengths; only their prefill phase carries a requirement (REQ-PERF-004, REQ-PERF-005).
 - [A6] Ratios and caps in the findings are arithmetic on the run's rows: 64 GB/s ÷ 2012 MB ≈ 31.8 tokens/s, and 316.9 ÷ 2012 ≈ 16%.
 - [A7] Group-scaled 4-bit weights: 4 bits plus a 16-bit scale per 128 weights, 4 + 16 ÷ 128 = 4.125 bits, the INT4-g128 layout of AWQ (CLIENTNPUIP-AP-SOTA-SURVEY, TECH-14). The per-channel equivalent of the WL-01 decode traffic: the 2012 − 33.69 = 1978.3 MB of weights at 4.125 bits are 1918.4 MB at 4 bits, plus the 33.69 MB of KV cache, 1952.1 MB (RUN-9db2c733be).
@@ -166,3 +166,4 @@
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | performance-modeler | First analysis from the first production and pilot workload runs |
 | 0.2 | 2026-12-17 | performance-modeler | Engine version 3 runs RUN-9db2c733be and RUN-229150d4da; 4.125-bit group-scaled weights and W4A16 precision (ADR-0006); WL-11 production dimensions; findings rewritten from the new rows |
+| 0.3 | 2026-12-17 | performance-modeler | Re-recorded mapping import RUN-8584d6d199 as RUN-b3fbeb82e3 after formatting the mapping script `perf/mapping/ws_map.py` (ruff format, no code change; `ws-util.csv` unchanged); results unchanged |

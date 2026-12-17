@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-PERFORMANCE-MODEL | 0.3 | Draft | 2026-12-17 | performance-modeler |
+| CLIENTNPUIP-AP-PERFORMANCE-MODEL | 0.4 | Draft | 2026-12-17 | performance-modeler |
 
 **Inputs:** `perf/model.toml`, `perf/arch.toml`, `perf/kpis.toml`, `perf/peak/*.toml`, `perf/pilot/*.toml`, CLIENTNPUIP-AP-DESIGN-SPACE, CLIENTNPUIP-PR-SRS and CLIENTNPUIP-PR-TARGET-SPEC-SHEET (frozen).
 
@@ -54,7 +54,7 @@
 
 ## 5. Model limits
 
-- First-order: each operator at its own roof, no overlap between operators or engines, no host or driver overhead. The array utilisations come from an array-cycle mapping (RUN-8584d6d199) times a system factor of 0.8 for the losses it does not see (CLIENTNPUIP-AP-DESIGN-SPACE, A8). A cycle-level cross-check (SCALE-Sim or LLMCompass) replaces the factor before S6; neither tool is installed in this environment and installing one needs the user's approval [S3].
+- First-order: each operator at its own roof, no overlap between operators or engines, no host or driver overhead. The array utilisations come from an array-cycle mapping (RUN-b3fbeb82e3) times a system factor of 0.8 for the losses it does not see (CLIENTNPUIP-AP-DESIGN-SPACE, A8). A cycle-level cross-check (SCALE-Sim or LLMCompass) replaces the factor before S6; neither tool is installed in this environment and installing one needs the user's approval [S3].
 - One energy per operation per engine; no voltage or temperature scaling. Static power is the PPA budget's leaf.
 - The pilot model streams weights and the KV cache through the 8-bit IO but not the activations, which the tile also streams. They add at most about 4 KB per WL-13 prompt pass, about 0.08 ms at 50 MB/s [A3]: the prompt pass would take about 0.23 ms against KPI-54's 1 ms.
 - The whole WL-13 forward pass is the prompt pass plus four decode steps of 0.0736 ms (RUN-1f1006e717): 0.445 ms, about 22,250 cycles at 50 MHz against the 50,000 of REQ-PERF-013 [A4].
@@ -79,3 +79,4 @@
 | 0.1 | 2026-12-16 | performance-modeler | First KPI proof at DP-01 and the pilot KPIs at DP-51 in prose |
 | 0.2 | 2026-12-16 | performance-modeler | Pilot KPIs KPI-51, KPI-53 and KPI-54 join the KPI table at the `Pilot` point DP-51 |
 | 0.3 | 2026-12-17 | performance-modeler | Rework after the independent review: KPIs at the specified 1.25 GHz with engine version 3 (RUN-88287e66a5); KPI-01 exact; KPI-02 retired (REQ-PERF-011 carried by ISA rows, DP-07 and an analysis VP row); KPI-09 at full activity (RUN-ff56ea4679); KPI-10 and KPI-53 with plane `core`; KPI-11 in die area; KPI-52 back in the table at 14.09% (RUN-694b72f96f, ADR-0007) |
+| 0.4 | 2026-12-17 | performance-modeler | Re-recorded mapping import RUN-8584d6d199 as RUN-b3fbeb82e3 after formatting the mapping script `perf/mapping/ws_map.py` (ruff format, no code change; `ws-util.csv` unchanged); results unchanged |

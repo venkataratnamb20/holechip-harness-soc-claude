@@ -297,7 +297,9 @@ def silu_i16(x: Sequence[int]) -> list[int]:
         else:
             u = v - _LOW_EDGE
             i, f = u >> _STEP_SHIFT, u & ((1 << _STEP_SHIFT) - 1)
-            y = table[i] + (((table[i + 1] - table[i]) * f + (1 << (_STEP_SHIFT - 1))) >> _STEP_SHIFT)
+            y = table[i] + (
+                ((table[i + 1] - table[i]) * f + (1 << (_STEP_SHIFT - 1))) >> _STEP_SHIFT
+            )
             half = 1 << (_EXTRA - 1)
             out.append(saturate((y + half) >> _EXTRA if y >= 0 else -((-y + half) >> _EXTRA), 16))
     return out

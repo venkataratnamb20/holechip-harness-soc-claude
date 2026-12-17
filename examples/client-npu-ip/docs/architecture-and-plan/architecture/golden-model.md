@@ -2,10 +2,10 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-GOLDEN-MODEL | 0.2 | Draft | 2026-12-17 | ml-numerics-engineer |
+| CLIENTNPUIP-AP-GOLDEN-MODEL | 0.3 | Draft | 2026-12-17 | ml-numerics-engineer |
 
 **Product:** CN-4K licensable client NPU IP core and its 4x2 Sky130 pilot tile (ADR-0001)
-**Code:** `model/npu_golden/` (package, golden template version 4, RUN-4d67b85c11), `model/tests/` (tests), `model/vectors/` (vectors and `manifest.toml`)
+**Code:** `model/npu_golden/` (package, golden template version 4, RUN-9e3b4cdf33), `model/tests/` (tests), `model/vectors/` (vectors and `manifest.toml`)
 
 ## 1. Purpose
 
@@ -13,7 +13,7 @@
 - RTL simulation, gate-level simulation, the FPGA prototype and the pilot silicon must reproduce its outputs bit for bit on the vectors in `model/vectors/` (REQ-NUM-001, REQ-NUM-002, REQ-NUM-003, REQ-SW-007).
 - The float references inside the package only measure how far the integer datapath is from real arithmetic.
 - The formats and error bounds it implements are those of CLIENTNPUIP-AP-NUMERICS; every operator of the ISA's Numerics column has a function here (CLIENTNPUIP-AP-ISA).
-- The package is the plugin's golden template at version 4 (production-size vectors, row-sum checks, stated reductions; RUN-4d67b85c11), extended for this project with the W4A16, INT16, FP16 and convolution products and with the 16-bit non-GEMM operators.
+- The package is the plugin's golden template at version 4 (production-size vectors, row-sum checks, stated reductions; RUN-9e3b4cdf33), extended for this project with the W4A16, INT16, FP16 and convolution products and with the 16-bit non-GEMM operators.
 
 ## 2. Package and API
 
@@ -71,7 +71,7 @@ Run the tests from the project root or a temporary directory, never from inside 
   - for probability outputs, the worst row-sum error and its tolerance;
   - for convolutions, the largest reduction length.
 - **Determinism.** The generator is seeded per function (seed 2026, 64 vectors per function [A3]), so regenerating writes byte-identical files. The published pilot vectors of REQ-SW-007 are the files of the pilot's functions.
-- **Production sizes** (RUN-4d67b85c11). The first vectors of each case run at the sizes the workloads of `perf/model.toml` need:
+- **Production sizes** (RUN-9e3b4cdf33). The first vectors of each case run at the sizes the workloads of `perf/model.toml` need:
 
 | Case | Production size in the vectors |
 | --- | --- |
@@ -87,15 +87,15 @@ Run the tests from the project root or a temporary directory, never from inside 
 
 `npu-perf golden` compares these with `perf/model.toml` and reports no size the vectors miss.
 
-- **Row sums.** The three softmax cases carry a row-sum check (RUN-4d67b85c11):
-  - the long-row and INT16 cases' worst row sum is 0.015625 from one, against a tolerance of 0.023452758789 (RUN-4d67b85c11);
-  - the short UINT8 case's is 0.0234375 against 0.251953125 (RUN-4d67b85c11).
+- **Row sums.** The three softmax cases carry a row-sum check (RUN-9e3b4cdf33):
+  - the long-row and INT16 cases' worst row sum is 0.015625 from one, against a tolerance of 0.023452758789 (RUN-9e3b4cdf33);
+  - the short UINT8 case's is 0.0234375 against 0.251953125 (RUN-9e3b4cdf33).
 
   A row that lost its probability mass would fail the run.
 
 ## 5. Golden run
 
-**Golden run:** RUN-4d67b85c11. All 148 tests passed under pytest; the run records golden template version 4 and no problems or warnings. Every function's measured error is within its bound (RUN-4d67b85c11):
+**Golden run:** RUN-9e3b4cdf33. All 148 tests passed under pytest; the run records golden template version 4 and no problems or warnings. Every function's measured error is within its bound (RUN-9e3b4cdf33):
 
 | Group | Measured error |
 | --- | --- |
@@ -131,3 +131,4 @@ G3 freezes `model/**` and this document. A change to a golden function after G3 
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | ml-numerics-engineer | First draft: template package plus `gemm_w4a16`; first golden run |
 | 0.2 | 2026-12-17 | ml-numerics-engineer | Rework after the independent review: golden template version 4 with production-size vectors, row-sum checks and stated reductions; 27 golden functions covering every ISA operator (group-scaled W4A16, INT16 attention operands, FP16, convolutions, per-channel requantisation, INT16 softmax with the causal mask, INT16 RMSNorm, SiLU and RoPE, sigmoid, tanh, element-wise and pooling); golden run RUN-4d67b85c11 |
+| 0.3 | 2026-12-17 | ml-numerics-engineer | Re-recorded golden run RUN-4d67b85c11 as RUN-9e3b4cdf33 after formatting the golden model (ruff format and docstring fixes, no code change); results unchanged |

@@ -198,7 +198,9 @@ class Softmax16Test(unittest.TestCase):
             valid = rng.randint(1, n)
             got = softmax.softmax_i16_u16(logits, frac, valid)
             ref = softmax.softmax_i16_ref(logits, frac, valid)
-            self.assertLessEqual(max(abs(g / 65536 - r) for g, r in zip(got, ref, strict=True)), 1.75e-5)
+            self.assertLessEqual(
+                max(abs(g / 65536 - r) for g, r in zip(got, ref, strict=True)), 1.75e-5
+            )
 
     def test_rejects_bad_inputs(self) -> None:
         """INT16 range, frac_bits 0..12, valid 1..n and the 32767 row limit."""

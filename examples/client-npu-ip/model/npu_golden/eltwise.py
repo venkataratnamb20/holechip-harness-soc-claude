@@ -71,7 +71,9 @@ def add_requant(
     ]
 
 
-def mul_requant(a: Sequence[int], b: Sequence[int], mult: int, shift: int, bits: int = 16) -> list[int]:
+def mul_requant(
+    a: Sequence[int], b: Sequence[int], mult: int, shift: int, bits: int = 16
+) -> list[int]:
     """Gated multiply of two operands with one output rescale.
 
     Args:
@@ -103,10 +105,15 @@ def add_ref(
 ) -> list[float]:
     """Exact rational reference of :func:`add_requant`, clipped to the output range."""
     _check(a, b, bits, (mult_a, mult_b), shift)
-    return [_clip(Fraction(x * mult_a + y * mult_b, 1 << shift), bits) for x, y in zip(a, b, strict=True)]
+    return [
+        _clip(Fraction(x * mult_a + y * mult_b, 1 << shift), bits)
+        for x, y in zip(a, b, strict=True)
+    ]
 
 
-def mul_ref(a: Sequence[int], b: Sequence[int], mult: int, shift: int, bits: int = 16) -> list[float]:
+def mul_ref(
+    a: Sequence[int], b: Sequence[int], mult: int, shift: int, bits: int = 16
+) -> list[float]:
     """Exact rational reference of :func:`mul_requant`, clipped to the output range."""
     _check(a, b, bits, (mult,), shift)
     return [_clip(Fraction(x * y * mult, 1 << shift), bits) for x, y in zip(a, b, strict=True)]

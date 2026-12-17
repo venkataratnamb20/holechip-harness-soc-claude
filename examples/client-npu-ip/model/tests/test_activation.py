@@ -104,7 +104,9 @@ class Silu16Test(unittest.TestCase):
 
     def test_edges(self) -> None:
         """Below -16 the output is 0, from 16 on it is the input, and silu(0) = 0."""
-        self.assertEqual(activation.silu_i16([-32768, -16385, 0, 16384, 32767]), [0, 0, 0, 16384, 32767])
+        self.assertEqual(
+            activation.silu_i16([-32768, -16385, 0, 16384, 32767]), [0, 0, 0, 16384, 32767]
+        )
         self.assertEqual(len(activation.silu_i16_table()), 513)
 
     def test_rejects_values_outside_int16(self) -> None:

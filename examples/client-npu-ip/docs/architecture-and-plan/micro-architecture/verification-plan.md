@@ -2,13 +2,13 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-VERIFICATION-PLAN | 0.3 | Draft | 2026-12-17 | dv-engineer |
+| CLIENTNPUIP-AP-VERIFICATION-PLAN | 0.4 | Draft | 2026-12-17 | dv-engineer |
 
-**Inputs:** CLIENTNPUIP-PR-SRS (Verification column), CLIENTNPUIP-AP-MICROARCH-SPEC, CLIENTNPUIP-AP-REGISTER-MAP, CLIENTNPUIP-AP-CLOCK-RESET, CLIENTNPUIP-AP-POWER-INTENT, CLIENTNPUIP-AP-GOLDEN-MODEL (vectors of RUN-4d67b85c11), CLIENTNPUIP-AP-PERFORMANCE-MODEL, ADR-0006, ADR-0007, ADR-0008.
+**Inputs:** CLIENTNPUIP-PR-SRS (Verification column), CLIENTNPUIP-AP-MICROARCH-SPEC, CLIENTNPUIP-AP-REGISTER-MAP, CLIENTNPUIP-AP-CLOCK-RESET, CLIENTNPUIP-AP-POWER-INTENT, CLIENTNPUIP-AP-GOLDEN-MODEL (vectors of RUN-9e3b4cdf33), CLIENTNPUIP-AP-PERFORMANCE-MODEL, ADR-0006, ADR-0007, ADR-0008.
 
 ## 1. Strategy
 
-- Reference: the golden model's vectors in `model/vectors/` are the expected values of every datapath test; RTL must match them bit for bit, and approximate operators must stay within the bounds of CLIENTNPUIP-AP-NUMERICS (RUN-4d67b85c11). The first vectors of every case are at production size (K up to 8192, rows of 3072, head dimension 128, a convolution reduction of 4608), so no datapath goal rests on toy sizes.
+- Reference: the golden model's vectors in `model/vectors/` are the expected values of every datapath test; RTL must match them bit for bit, and approximate operators must stay within the bounds of CLIENTNPUIP-AP-NUMERICS (RUN-9e3b4cdf33). The first vectors of every case are at production size (K up to 8192, rows of 3072, head dimension 128, a convolution reduction of 4608), so no datapath goal rests on toy sizes.
 - Methods: block and core simulation with cocotb and Verilator in S6 and S7, formal proofs of the clock crossings, register policies and context windows, power-aware simulation of the UPF drafts, an FPGA prototype for the drivers and the workload rates, analysis of synthesis, timing and power results for the requirements the SRS verifies by Analysis, and silicon tests of the pilot in S14 [S1].
 - Coverage: every block has at least one row; every `Must` requirement has at least one row, whatever its verification method; KPI-linked rows re-measure the performance-model numbers.
 
@@ -92,3 +92,4 @@
 | 0.1 | 2026-12-16 | dv-engineer | First plan: 31 items covering every block and every testable Must requirement |
 | 0.2 | 2026-12-16 | dv-engineer | VP rows for Inspection-verified Must requirements |
 | 0.3 | 2026-12-17 | dv-engineer | Rework after the independent review: `analysis` rows for REQ-PERF-001, REQ-CLK-001, REQ-CLK-002, REQ-PWR-001, REQ-PWR-002, REQ-PERF-011 and REQ-PROC-002; production-size and 16-bit non-GEMM rows, attention, FP16, convolution and per-channel requantisation rows from RUN-4d67b85c11; concurrent contexts, doorbell wake from Retention, firmware authentication, window lock and the pilot's shared multiplier; the Should performance rows; 1.25 GHz throughout |
+| 0.4 | 2026-12-17 | dv-engineer | Re-recorded golden run RUN-4d67b85c11 as RUN-9e3b4cdf33 after formatting the golden model (ruff format and docstring fixes, no code change; vectors unchanged); results unchanged |

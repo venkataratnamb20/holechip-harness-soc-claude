@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-ROOFLINE | 0.2 | Draft | 2026-12-17 | performance-modeler |
+| CLIENTNPUIP-AP-ROOFLINE | 0.3 | Draft | 2026-12-17 | performance-modeler |
 
 **Inputs:** CLIENTNPUIP-AP-WORKLOAD-ANALYSIS (RUN-9db2c733be, RUN-229150d4da), CLIENTNPUIP-AP-DESIGN-SPACE, the production sweep RUN-08a454b4ed and the pilot sweep RUN-1f1006e717 (engine version 3).
 
@@ -118,7 +118,7 @@ xychart-beta
 ## Sources
 
 - [S1] Project file `perf/arch.toml` and CLIENTNPUIP-AP-DESIGN-SPACE: design points, per-engine utilisations and bandwidths.
-- [S2] Project files `perf/mapping/ws_map.py` and `perf/mapping/ws-util.csv`, recorded as RUN-8584d6d199: GEMV utilisation of the 64x64 array with a 512-bit and a 1024-bit weight-load path.
+- [S2] Project files `perf/mapping/ws_map.py` and `perf/mapping/ws-util.csv`, recorded as RUN-b3fbeb82e3: GEMV utilisation of the 64x64 array with a 512-bit and a 1024-bit weight-load path.
 
 ## Assumptions
 
@@ -133,3 +133,4 @@ xychart-beta
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | performance-modeler | First roofline from the first production and pilot sweeps |
 | 0.2 | 2026-12-17 | performance-modeler | Engine version 3 runs at the specified 1.25 GHz clock (RUN-08a454b4ed, RUN-1f1006e717); DP-07 four-core configuration; batch-1 weight-load ceiling and the 1024-bit load path (ADR-0006); per-operator effective rates |
+| 0.3 | 2026-12-17 | performance-modeler | Re-recorded mapping import RUN-8584d6d199 as RUN-b3fbeb82e3 after formatting the mapping script `perf/mapping/ws_map.py` (ruff format, no code change; `ws-util.csv` unchanged); results unchanged |

@@ -170,7 +170,9 @@ class GroupedW4A16Test(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "scales must be 1 x 1"):
             gemm.gemm_w4a16_grouped([[1, 1]], packed, [[1], [1]], n=1)
         with self.assertRaisesRegex(OverflowError, "the accumulator has 32"):
-            gemm.gemm_w4a16_grouped([[1] * 8192], gemm.pack_int4([1] * 8192), [[1]] * 64, 1, acc_bits=32)
+            gemm.gemm_w4a16_grouped(
+                [[1] * 8192], gemm.pack_int4([1] * 8192), [[1]] * 64, 1, acc_bits=32
+            )
         with self.assertRaisesRegex(ValueError, "group must be >= 1"):
             gemm.grouped_acc_bits(8, 0)
         with self.assertRaisesRegex(ValueError, "k must be >= 1"):
@@ -187,7 +189,9 @@ class GemmI16Test(unittest.TestCase):
         expected = [[sum(x * row[j] for x, row in zip(a[0], b, strict=True)) for j in range(2)]]
         self.assertEqual(gemm.gemm_i16(a, b), expected)
         probs = [[65535, 0, 256, 1]]
-        expected_u = [[sum(x * row[j] for x, row in zip(probs[0], b, strict=True)) for j in range(2)]]
+        expected_u = [
+            [sum(x * row[j] for x, row in zip(probs[0], b, strict=True)) for j in range(2)]
+        ]
         self.assertEqual(gemm.gemm_i16(probs, b, a_unsigned=True), expected_u)
 
     def test_refuses_out_of_range_operands(self) -> None:
@@ -222,7 +226,9 @@ class GemmFp16Test(unittest.TestCase):
         a = [[h(2048.0), h(1.0), h(1.0), h(-1.0)]]
         b = [[h(8192.0)], [h(1.0)], [h(1.0)], [h(1.0)]]
         self.assertEqual(self._f32(gemm.gemm_fp16(a, b)[0][0]), 2.0**24)
-        self.assertLessEqual(gemm.fp16_dot_error(a[0], [r[0] for r in b], gemm.gemm_fp16(a, b)[0][0]), 2**-24)
+        self.assertLessEqual(
+            gemm.fp16_dot_error(a[0], [r[0] for r in b], gemm.gemm_fp16(a, b)[0][0]), 2**-24
+        )
 
     def test_tiles_add_in_the_read_out(self) -> None:
         """A 65-long reduction is one full tile plus a tail tile; ones sum to 65."""

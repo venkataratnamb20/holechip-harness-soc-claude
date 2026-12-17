@@ -31,7 +31,7 @@
    - **Model split.** The compiler splits each layer's output channels across the cores; partial results meet in system memory between EVT.SIGNAL and EVT.WAIT.
    - **Verification.** REQ-PERF-011 is verified by analysis at G4 and by a four-core simulation in S6 (CLIENTNPUIP-AP-VERIFICATION-PLAN). It has no KPI row, because the KPI table judges the single core against one-core caps.
 2. **FP16 is kept**, native at half the INT8 rate with a defined summation order and a golden function (ADR-0006, REQ-NUM-004).
-3. **The 16-bit non-GEMM path is final.** INT16 softmax with a causal valid length, and INT16 RMSNorm, SiLU and RoPE, each with a golden function and production-size vectors (RUN-4d67b85c11).
+3. **The 16-bit non-GEMM path is final.** INT16 softmax with a causal valid length, and INT16 RMSNorm, SiLU and RoPE, each with a golden function and production-size vectors (RUN-9e3b4cdf33).
 4. **The firmware path is final** (REQ-SEC-003).
    - The SoC root of trust verifies the firmware image in system memory, then writes FW_BASE and FW_LEN and sets FW_AUTH. These are secure-only registers of BLK-pmu's always-on front end.
    - FW.BOOT (0x60) makes BLK-dma copy the image into BLK-ret-sram. BLK-ctrl leaves reset only after the copy completes with FW_AUTH set.

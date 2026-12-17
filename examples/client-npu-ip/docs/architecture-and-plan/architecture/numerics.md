@@ -2,10 +2,10 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-NUMERICS | 0.2 | Draft | 2026-12-17 | ml-numerics-engineer |
+| CLIENTNPUIP-AP-NUMERICS | 0.3 | Draft | 2026-12-17 | ml-numerics-engineer |
 
 **Product:** CN-4K licensable client NPU IP core (CAND-01 at DP-01, ADR-0005, ADR-0006) and its 4x2 Sky130 pilot slice (DP-51)
-**Inputs:** CLIENTNPUIP-PR-SRS (`REQ-NUM-` rows), ADR-0003 and ADR-0006 (number formats), CLIENTNPUIP-AP-GOLDEN-MODEL (golden run RUN-4d67b85c11), `model/vectors/manifest.toml`, CLIENTNPUIP-AP-ISA
+**Inputs:** CLIENTNPUIP-PR-SRS (`REQ-NUM-` rows), ADR-0003 and ADR-0006 (number formats), CLIENTNPUIP-AP-GOLDEN-MODEL (golden run RUN-9e3b4cdf33), `model/vectors/manifest.toml`, CLIENTNPUIP-AP-ISA
 
 ## 1. Number formats
 
@@ -48,11 +48,11 @@
 | max pool | — | INT8 | — | INT8 | Window maximum, one channel per lane; exact | 0 | abs | npu_golden.pool.maxpool2d_i8 | REQ-PERF-009 |
 | average pool | — | INT8 | INT32 | INT8 | Window sum times a 31-bit reciprocal of k x k, round to nearest | 0.51 | lsb | npu_golden.pool.avgpool2d_i8 | REQ-PERF-009 |
 
-Every Max error above is the bound of the golden function in `model/vectors/manifest.toml`, and each measured worst case in RUN-4d67b85c11 is at or below it: every GEMM mode, the convolutions and max pooling 0; requantisation 0.461 and per-channel requantisation 0.4994 LSB; softmax 0.003906 (UINT8) and 0.00001526 (both UINT16 variants); RMSNorm 0.4998 and 0.5 LSB (INT8, INT16); LayerNorm 0.5 LSB; GELU 0.4968, SiLU 0.499 and SiLU (INT16) 0.7516 LSB; sigmoid 0.4985 and tanh 0.4961 LSB; RoPE 0.5023 and 0.4999 LSB (INT8, INT16); residual add and gated multiply 0.5 LSB; average pooling 0.5 LSB; FP16 0.0000001462 of the absolute dot product (RUN-4d67b85c11).
+Every Max error above is the bound of the golden function in `model/vectors/manifest.toml`, and each measured worst case in RUN-9e3b4cdf33 is at or below it: every GEMM mode, the convolutions and max pooling 0; requantisation 0.461 and per-channel requantisation 0.4994 LSB; softmax 0.003906 (UINT8) and 0.00001526 (both UINT16 variants); RMSNorm 0.4998 and 0.5 LSB (INT8, INT16); LayerNorm 0.5 LSB; GELU 0.4968, SiLU 0.499 and SiLU (INT16) 0.7516 LSB; sigmoid 0.4985 and tanh 0.4961 LSB; RoPE 0.5023 and 0.4999 LSB (INT8, INT16); residual add and gated multiply 0.5 LSB; average pooling 0.5 LSB; FP16 0.0000001462 of the absolute dot product (RUN-9e3b4cdf33).
 
-- **Production sizes.** The first vectors of every operator class reach the sizes `perf/model.toml` implies: GEMM K of 8192 and 3072, softmax rows of 3072 and 1086 (WL-03's 830 + 256 tokens), norm rows of 3072, RoPE at head_dim 128 and position 1085, convolution reductions of 4608 and the 16-bit attention products at K = 1086 and 128 (RUN-4d67b85c11) [S11].
-- **Row sums.** Both UINT16 softmax variants carry a row-sum check; the worst row-sum error is 0.015625 against a tolerance of 0.02345 at 3072 logits, and a uniform 1086-long row keeps its mass (RUN-4d67b85c11). The UINT8 softmax refuses rows over 127, so a production attention row cannot reach it: at 1086 logits a UINT8 output LSB (1/256) is far above 1/(2 × 1086), and a uniform row would round to zero.
-- **REQ-NUM-008** asks for a mean absolute error of at most 1/256 against FP32 [S1]. Every softmax's worst case is at most 1/256 in probability and the UINT16 variants 0.00001526 (RUN-4d67b85c11), so the mean is below it; RMSNorm's 0.51 LSB of an INT8 output is under one 256th of the INT8 full scale, and in INT16 under one 65,536th [A3].
+- **Production sizes.** The first vectors of every operator class reach the sizes `perf/model.toml` implies: GEMM K of 8192 and 3072, softmax rows of 3072 and 1086 (WL-03's 830 + 256 tokens), norm rows of 3072, RoPE at head_dim 128 and position 1085, convolution reductions of 4608 and the 16-bit attention products at K = 1086 and 128 (RUN-9e3b4cdf33) [S11].
+- **Row sums.** Both UINT16 softmax variants carry a row-sum check; the worst row-sum error is 0.015625 against a tolerance of 0.02345 at 3072 logits, and a uniform 1086-long row keeps its mass (RUN-9e3b4cdf33). The UINT8 softmax refuses rows over 127, so a production attention row cannot reach it: at 1086 logits a UINT8 output LSB (1/256) is far above 1/(2 × 1086), and a uniform row would round to zero.
+- **REQ-NUM-008** asks for a mean absolute error of at most 1/256 against FP32 [S1]. Every softmax's worst case is at most 1/256 in probability and the UINT16 variants 0.00001526 (RUN-9e3b4cdf33), so the mean is below it; RMSNorm's 0.51 LSB of an INT8 output is under one 256th of the INT8 full scale, and in INT16 under one 65,536th [A3].
 - **No host fallback on the 16-bit path.** Every operator of WL-01 to WL-03 has a 16-bit golden function (GEMM (W4A16 g128), GEMM (INT16), softmax (INT16 masked), RMSNorm (INT16), SiLU (INT16), gated multiply, residual add, RoPE (INT16)), which mitigates RISK-019.
 
 ## 3. Accumulator widths
@@ -86,7 +86,7 @@ Every Max error above is the bound of the golden function in `model/vectors/mani
 ## Assumptions
 
 - [A1] Widths from `npu_golden.gemm.required_acc_bits(k, a_bits, b_bits)` and `grouped_acc_bits(k)`: (8192, 8, 8) = 29, (8192, 8, 4) = 25, (8192, 16, 4) = 33, grouped 8192 = 47, (1086, 17, 16) = 43, (128, 16, 16) = 39, (64, 16, 4) = 26, (64, 9, 9) = 24, (64, 8, 8) = 22; pinned in `model/tests/test_gemm.py`. The 3072-wide INT16 sum of squares: 3072 × 2^30 < 2^42.
-- [A2] FP16 bound: the deterministic worst case of the summation order at K = 8192, (K / 2 + ⌈K / 64⌉) roundings of 2^-24 each, relative to the sum of absolute products: 4224 × 2^-24 ≈ 0.000252. Measured on random rows it is three orders of magnitude lower (RUN-4d67b85c11).
+- [A2] FP16 bound: the deterministic worst case of the summation order at K = 8192, (K / 2 + ⌈K / 64⌉) roundings of 2^-24 each, relative to the sum of absolute products: 4224 × 2^-24 ≈ 0.000252. Measured on random rows it is three orders of magnitude lower (RUN-9e3b4cdf33).
 - [A3] REQ-NUM-008's 1/256 is read for RMSNorm as a fraction of the output's full scale; rounding to nearest within 0.51 LSB is 0.51/256 of the INT8 full scale and 0.51/65536 of the INT16 one.
 - [A4] Model-level accuracy is a measurement for S7 with the quantised checkpoints; no measured figure exists at S4.
 
@@ -96,3 +96,4 @@ Every Max error above is the bound of the golden function in `model/vectors/mani
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | ml-numerics-engineer | First draft: formats per ADR-0003, ten INT8 operator rows bounded by the first golden run |
 | 0.2 | 2026-12-17 | ml-numerics-engineer | Rework after the independent review (ADR-0006): 27 rows, one per golden function of RUN-4d67b85c11 at production sizes; 16-bit softmax with causal mask, RMSNorm, SiLU and RoPE; group-scaled W4A16; 16-bit attention operands; FP16 with a defined summation order; convolutions, per-channel requantisation, element-wise, pooling, sigmoid and tanh; 48-bit read-out; row-sum checks |
+| 0.3 | 2026-12-17 | ml-numerics-engineer | Re-recorded golden run RUN-4d67b85c11 as RUN-9e3b4cdf33 after formatting the golden model (ruff format and docstring fixes, no code change); results unchanged |

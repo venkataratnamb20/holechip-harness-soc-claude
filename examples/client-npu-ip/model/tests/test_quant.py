@@ -147,7 +147,10 @@ class RequantizeChannelsTest(unittest.TestCase):
         """Channel scales of 1/4 and 1/2 round each value with its own pair."""
         (m1, s1), (m2, s2) = quant.quantize_multiplier(0.25), quant.quantize_multiplier(0.5)
         self.assertEqual(quant.requantize_channels([10, 10], [m1, m2], [s1, s2], bits=8), [3, 5])
-        self.assertEqual(quant.requantize_channels([2**46, -(2**46)], [m1, m1], [s1 + 30, s1 + 30]), [16384, -16384])
+        self.assertEqual(
+            quant.requantize_channels([2**46, -(2**46)], [m1, m1], [s1 + 30, s1 + 30]),
+            [16384, -16384],
+        )
         self.assertEqual(quant.requantize_channels([2**40], [m1], [s1]), [32767])
 
     def test_rejects_bad_tables(self) -> None:

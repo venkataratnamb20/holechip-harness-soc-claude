@@ -86,7 +86,7 @@ class Rope16Test(unittest.TestCase):
     """16-bit RoPE with a Q2.30 table at the production head dimension."""
 
     def test_position_zero_is_the_identity(self) -> None:
-        """cos 0 = 1 and sin 0 = 0, so position 0 returns the input."""
+        """Since cos 0 = 1 and sin 0 = 0, position 0 returns the input."""
         table = rope.rope_table16(128, 2)
         x = [((i * 2311) % 65536) - 32768 for i in range(128)]
         self.assertEqual(rope.rope_i16(x, 0, table), x)

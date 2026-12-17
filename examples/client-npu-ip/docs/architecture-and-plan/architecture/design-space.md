@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-DESIGN-SPACE | 0.3 | Draft | 2026-12-17 | performance-modeler |
+| CLIENTNPUIP-AP-DESIGN-SPACE | 0.4 | Draft | 2026-12-17 | performance-modeler |
 
 **Inputs:** `perf/model.toml`, `perf/arch.toml`, `perf/peak/arch.toml`, `perf/pilot/arch.toml`, `perf/sensitivity/*.toml`, `perf/mapping/ws_map.py`, CLIENTNPUIP-AP-ARCHITECTURE-SELECTION (candidates CAND-01 to CAND-04), ADR-0006, ADR-0007, CLIENTNPUIP-PR-PPA-BUDGET, CLIENTNPUIP-PR-SRS and CLIENTNPUIP-PR-TARGET-SPEC-SHEET (frozen at G2).
 
@@ -13,7 +13,7 @@
 - **Specified operating point.** The production points run at the 1.25 GHz of SPEC-070 (REQ-CLK-001) with the 4096 MACs of SPEC-004 [S14]; the previous 1.4 GHz design clock, which bought the old KPI-01 margin, is now DP-02, kept only to price the over-clock (section 3). Peak at DP-01 is exactly 4096 × 2 × 1.25 GHz = 10.24 TOPS (RUN-08a454b4ed).
 - **Area is die area, from sourced densities, not from the budget's leaves.** The constants of `perf/arch.toml` come from a gate-level breakdown (section 1.1) and the published N5 densities [S1]; the PPA budget's leaves are no longer an input, so the area KPI can fail (KPI-11). Logic is placed at 70% density with 10% for scan and clock tree, SRAM macros keep a 10% halo [A2][A3].
 - **Energy:** 0.11 pJ per operation [A5], 2 pJ per external byte [A6], 50 mW static [A7]; power is at the NPU (core) rail, the plane REQ-PWR-001 and REQ-PWR-002 name, so no regulator efficiency applies.
-- **Utilisation comes from a mapping, not a placeholder.** `perf/mapping/ws_map.py` maps ResNet-50 v1.5, the Phi-4-mini prefill and decode GEMMs and the 16-bit attention onto the 64x64 weight-stationary array and counts array cycles (RUN-8584d6d199, an `import` run) [S9]; each engine's utilisation is that mapping times a system factor of 0.8 for losses outside the array [A8].
+- **Utilisation comes from a mapping, not a placeholder.** `perf/mapping/ws_map.py` maps ResNet-50 v1.5, the Phi-4-mini prefill and decode GEMMs and the 16-bit attention onto the 64x64 weight-stationary array and counts array cycles (RUN-b3fbeb82e3, an `import` run) [S9]; each engine's utilisation is that mapping times a system factor of 0.8 for losses outside the array [A8].
 
 ### 1.1 Die-area breakdown of DP-01
 
@@ -108,7 +108,7 @@ Each corner is a file under `perf/sensitivity/`, run with `--arch`:
 - [S6] Project file `docs/decisions/ADR-0001-pilot-fit-plan-for-4x2-tiles.md`: option A, 4x4 array, 1.6 GOPS at 50 MHz.
 - [S7] SkyWater `sky130_fd_sc_hd` liberty JSON at commit ac7fb61 (2020-11-10), https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd, source pack `sky130-hd-fa-1`, `sky130-hd-and2-1` and `sky130-hd-mux2-1` (tt_025C_1v80): full adder 20.0192 µm², AND2 6.256 µm², MUX2 11.2608 µm²; accessed 2026-12-17.
 - [S8] lowRISC Ibex, `README.md` at commit c06c5bd (2026-10-26), https://github.com/lowRISC/ibex/blob/c06c5bde6c73315f37d5523c5a3827380d71a7bf/README.md, source pack `ibex-readme`: RV32IMC "small" configuration 26.60 kGE and "maxperf" 32.48 kGE with Yosys; accessed 2026-12-17.
-- [S9] Project files `perf/mapping/ws_map.py` and `perf/mapping/ws-util.csv` (recorded as RUN-8584d6d199): array-cycle utilisation of ResNet-50 v1.5 at batch 8 (0.9889) and batch 1 (0.9693), WL-02 and WL-03 prefill GEMMs (0.9998, 1.0), 16-bit attention at its byte-pass rate (0.6 for WL-02, 0.8742 for WL-03) and matrix-vector work (INT8 0.0312, W4A16 0.0624); ResNet-50 layer shapes from `torchvision-resnet` (CLIENTNPUIP-AP-WORKLOAD-ANALYSIS).
+- [S9] Project files `perf/mapping/ws_map.py` and `perf/mapping/ws-util.csv` (recorded as RUN-b3fbeb82e3): array-cycle utilisation of ResNet-50 v1.5 at batch 8 (0.9889) and batch 1 (0.9693), WL-02 and WL-03 prefill GEMMs (0.9998, 1.0), 16-bit attention at its byte-pass rate (0.6 for WL-02, 0.8742 for WL-03) and matrix-vector work (INT8 0.0312, W4A16 0.0624); ResNet-50 layer shapes from `torchvision-resnet` (CLIENTNPUIP-AP-WORKLOAD-ANALYSIS).
 - [S10] Project file `docs/product-research/competition/benchmarks.md` (CLIENTNPUIP-PR-BENCHMARKS): ResNet-50 SingleStream on Snapdragon X Elite and X2 Elite at about 19% and 24% of peak (BM-05, BM-06).
 - [S11] Project file `docs/product-research/competition/competitors.md` (CLIENTNPUIP-PR-COMPETITORS): Snapdragon X2 Elite shares a 128-bit LPDDR5X-9523 at 152 GB/s.
 - [S12] CLIENTNPUIP-AP-SOTA-SURVEY: REF-samsung-5nm-npu (13.6 TOPS/W, feature-map-sparsity-aware, voltage not stated), REF-intel-npu4 and REF-qualcomm-hexagon.
@@ -146,3 +146,4 @@ Each corner is a file under `perf/sensitivity/`, run with `--arch`:
 | 0.1 | 2026-12-16 | performance-modeler | First draft from the first production, pilot and sensitivity sweeps; DP-01 selected by the chief architect |
 | 0.2 | 2026-12-16 | performance-modeler | DP-51 marked as the `Pilot` design point; its KPIs move into the KPI table |
 | 0.3 | 2026-12-17 | performance-modeler | Rework after the independent review: DP-01 at the specified 1.25 GHz (SPEC-070), DP-02 prices the former 1.4 GHz; die-area constants from a gate-level breakdown and sourced densities; utilisations from the mapping import RUN-8584d6d199; five engines per point (engine version 3); DP-03 at the same clock; DP-07 four-core configuration; pilot shared multiplier (ADR-0007); peak-activity file for KPI-09; three sensitivity corners (RUN-9a73fdb595, RUN-7f9fd6d777, RUN-29f1215f32) |
+| 0.4 | 2026-12-17 | performance-modeler | Re-recorded mapping import RUN-8584d6d199 as RUN-b3fbeb82e3 after formatting the mapping script `perf/mapping/ws_map.py` (ruff format, no code change; `ws-util.csv` unchanged); results unchanged |

@@ -33,7 +33,10 @@ def _windows(x: Map, k: int, stride: int) -> list[list[list[int]]]:
     if bad is not None:
         raise ValueError(f"x holds {bad}, outside INT8 ({low}..{high})")
     return [
-        [[x[i + di][j + dj] for di in range(k) for dj in range(k)] for j in range(0, w - k + 1, stride)]
+        [
+            [x[i + di][j + dj] for di in range(k) for dj in range(k)]
+            for j in range(0, w - k + 1, stride)
+        ]
         for i in range(0, h - k + 1, stride)
     ]
 
@@ -73,7 +76,10 @@ def avgpool2d_i8(x: Map, k: int, stride: int) -> list[list[int]]:
     if k > 15:
         raise ValueError("average pooling windows are at most 15 x 15")
     multiplier, shift = quantize_multiplier(1.0 / (k * k))
-    return [[requantize(sum(window), multiplier, shift) for window in row] for row in _windows(x, k, stride)]
+    return [
+        [requantize(sum(window), multiplier, shift) for window in row]
+        for row in _windows(x, k, stride)
+    ]
 
 
 def avgpool_ref(x: Map, k: int, stride: int) -> list[list[float]]:

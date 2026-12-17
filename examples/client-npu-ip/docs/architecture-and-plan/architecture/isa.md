@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| CLIENTNPUIP-AP-ISA | 0.2 | Draft | 2026-12-17 | compiler-engineer |
+| CLIENTNPUIP-AP-ISA | 0.3 | Draft | 2026-12-17 | compiler-engineer |
 
 **Inputs:** CLIENTNPUIP-AP-WORKLOAD-ANALYSIS (operators), CLIENTNPUIP-AP-ARCHITECTURE-SPEC (Block table), CLIENTNPUIP-AP-NUMERICS (formats and golden functions), ADR-0006, ADR-0008, CLIENTNPUIP-PR-SRS (`REQ-SW-`, `REQ-NUM-`), CLIENTNPUIP-PR-INTERFACES.
 
@@ -17,7 +17,7 @@
 
 ## 2. ISA table
 
-Every command that transforms data names the Numerics rows it computes (CLIENTNPUIP-AP-NUMERICS), and every such row has a golden function in RUN-4d67b85c11; `—` marks commands that only move, configure or synchronise data.
+Every command that transforms data names the Numerics rows it computes (CLIENTNPUIP-AP-NUMERICS), and every such row has a golden function in RUN-9e3b4cdf33; `—` marks commands that only move, configure or synchronise data.
 
 | Opcode | Mnemonic | Format | Operands | Operation | Numerics | Block | Req |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -75,3 +75,4 @@ Opcode 0x11 (GEMM.ACC in version 0.1, for a W4A16 K split) is retired: the 48-bi
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | compiler-engineer | First draft: 20 commands on seven blocks, compiler mapping of every workload operator |
 | 0.2 | 2026-12-17 | compiler-engineer | Rework after the independent review: Numerics column mapping every data-transforming command to its golden function; GEMM with group scales and FP16; GEMM.I16 for 16-bit attention operands; CONV; per-channel REQUANT table; INT16 and masked SOFTMAX; EVT.SIGNAL and EVT.WAIT for the four-core configuration (ADR-0008); FW.BOOT; PILOT.NL; GEMM.ACC retired; pilot host fallbacks named |
+| 0.3 | 2026-12-17 | compiler-engineer | Re-recorded golden run RUN-4d67b85c11 as RUN-9e3b4cdf33 after formatting the golden model (ruff format and docstring fixes, no code change); results unchanged |

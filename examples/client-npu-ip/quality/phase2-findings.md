@@ -82,8 +82,8 @@ Run date 2026-12-17. Rework of S4 and S5 after the independent architecture revi
 | `regmap.py --check` | 58 registers, 0 errors, 0 warnings, no drift in 5 RDL files |
 | `npu-trace validate` | 0 errors |
 | `npu-trace evidence --strict` | `docs/architecture-and-plan/` and `docs/program/`: 0 untagged lines. The default scope still exits 1 on 10 pre-existing lines in 8 frozen S0–S3 documents (fixing them needs an ECO). ADR-0001, ADR-0002 and ADR-0004 keep 4 pre-existing untagged lines |
-| Golden tests from a temp dir | 148 passed (RUN-4d67b85c11), template version 4; no `__pycache__`, `.pytest_cache` or `.hypothesis` left in the project |
-| Runs | workload RUN-9db2c733be (production) and RUN-229150d4da (pilot); sweeps RUN-08a454b4ed (production), RUN-1f1006e717 (pilot), RUN-9a73fdb595 (pessimistic), RUN-7f9fd6d777 (client utilisation), RUN-29f1215f32 (peak, pessimistic); kpi RUN-88287e66a5, RUN-ff56ea4679 (peak activity), RUN-694b72f96f (pilot); import RUN-8584d6d199 (array mapping); golden RUN-4d67b85c11. The nine version-1 runs and the stale intermediates were deleted |
+| Golden tests from a temp dir | 148 passed (RUN-9e3b4cdf33), template version 4; no `__pycache__`, `.pytest_cache` or `.hypothesis` left in the project |
+| Runs | workload RUN-9db2c733be (production) and RUN-229150d4da (pilot); sweeps RUN-08a454b4ed (production), RUN-1f1006e717 (pilot), RUN-9a73fdb595 (pessimistic), RUN-7f9fd6d777 (client utilisation), RUN-29f1215f32 (peak, pessimistic); kpi RUN-88287e66a5, RUN-ff56ea4679 (peak activity), RUN-694b72f96f (pilot); import RUN-b3fbeb82e3 (array mapping); golden RUN-9e3b4cdf33. The nine version-1 runs and the stale intermediates were deleted |
 
 ### Review findings
 
@@ -91,9 +91,9 @@ Run date 2026-12-17. Rework of S4 and S5 after the independent architecture revi
 | --- | --- |
 | G3-H1 Survey: Hexagon called a gap, Ethos-U85 dismissed, no low-bit or decode research, "no W4A16 reference" | `sota-survey.md` 0.3: REF-qualcomm-hexagon (Chips and Cheese, from the V73 references) and REF-arm-ethos-u85 (Arm's pinned Vela 5.3.0 model: 4 cores, output micro-blocks, Acc48); TECH-14 group-scaled INT4 (pinned AWQ README), TECH-15 wide accumulators; decode and W4A16 gap rows rewritten with BM-03 and BM-04; a REQ-PERF-011 gap row; competitors not yet surveyed are no longer called undisclosed |
 | G3-H4 Selection weights against the SRS and MRD | `architecture-selection.md` 0.2: all-Must criteria 0.15 each, non-GEMM and area 0.075 each, latency and contexts 0.05 each; rescored from RUN-08a454b4ed at 1.25 GHz with die areas from the density model. CAND-01 8.20, CAND-03 8.05, CAND-04 7.30, CAND-02 6.92. Sensitivity stated: a tie when non-GEMM takes area's weight, and CAND-03 first if 0.05 moves from the pilot to contexts. `ADR-0005` revised |
-| G3-H9 KPI credibility | `performance-model.md` 0.3 and ADR-0006. DP-01 at 1.25 GHz, KPI-01 the exact `= 10.24`. KPI-09 at full activity (RUN-ff56ea4679, 1.195 W). W4A16 at the INT8 rate everywhere. KPI-02 retired; REQ-PERF-011 is carried by DP-07, the EVT commands and VP-039. KPI-52 is in the table (14.09%, ADR-0007). GEMV weight reload is modelled with an array mapping (RUN-8584d6d199) and a 1024-bit load path. Decode is still at 100% of 64 GB/s (DP-06 shows 34 GB/s) |
+| G3-H9 KPI credibility | `performance-model.md` 0.3 and ADR-0006. DP-01 at 1.25 GHz, KPI-01 the exact `= 10.24`. KPI-09 at full activity (RUN-ff56ea4679, 1.195 W). W4A16 at the INT8 rate everywhere. KPI-02 retired; REQ-PERF-011 is carried by DP-07, the EVT commands and VP-039. KPI-52 is in the table (14.09%, ADR-0007). GEMV weight reload is modelled with an array mapping (RUN-b3fbeb82e3) and a 1024-bit load path. Decode is still at 100% of 64 GB/s (DP-06 shows 34 GB/s) |
 | G3-H10 Numerics: UINT8 softmax on long rows, no row sum, no 16-bit method, no W4A16 accuracy result | `numerics.md` 0.2: UINT16 long-row and masked INT16 softmax with row-sum checks, INT16 RMSNorm, SiLU and RoPE methods and bounds, group-scaled INT4 (AWQ INT4-g128). **Open:** no source states the WL-04 score at INT4-g128; it is measured in S7 (RISK-020, VP-022) |
-| G3-H11 Golden coverage at production sizes | Golden template v4; 27 functions, vectors at K 8192, rows of 3072, head dimension 128, conv reduction 4608; ELTWISE, POOL, mask, sigmoid and tanh, FP16, INT16 requantisation and attention operands added (RUN-4d67b85c11). `golden-model.md` 0.2 |
+| G3-H11 Golden coverage at production sizes | Golden template v4; 27 functions, vectors at K 8192, rows of 3072, head dimension 128, conv reduction 4608; ELTWISE, POOL, mask, sigmoid and tanh, FP16, INT16 requantisation and attention operands added (RUN-9e3b4cdf33). `golden-model.md` 0.2 |
 | G3-H12 ISA against compiler needs | `isa.md` 0.2: Numerics column; GEMM.I16 for attention operands; per-channel REQUANT table; group scales; CONV; FP16 with a golden function; pilot host fallbacks named; EVT.SIGNAL and EVT.WAIT; FW.BOOT; GEMM.ACC retired |
 | G3-H13 (weak pass) No dated sign-off on the architecture | ADR-0005 to ADR-0008 dated 2026-12-17 by the chief architect; contract Sign-off scopes do not include `architecture`, so no Sign-off table was added to `architecture-spec.md` |
 | G3-H16 (advisory) Risks missing | `risk-register.md` 0.7: RISK-020 (WL-04 accuracy), RISK-021 (energy per operation), and RISK-015, -016 and -017 restated |
@@ -112,7 +112,7 @@ Run date 2026-12-17. Rework of S4 and S5 after the independent architecture revi
 
 | Item | What changed (file, version) or why it stays open |
 | --- | --- |
-| Golden template v4, production-size vectors | `model/npu_golden/` 2.0.0 (template 4), 27 cases with LONG_ROWS, LONG_K, ROPE_DIMS and `reduction`; `model/vectors/` regenerated; golden RUN-4d67b85c11 |
+| Golden template v4, production-size vectors | `model/npu_golden/` 2.0.0 (template 4), 27 cases with LONG_ROWS, LONG_K, ROPE_DIMS and `reduction`; `model/vectors/` regenerated; golden RUN-9e3b4cdf33 |
 | `plane` on power and energy KPIs | `perf/kpis.toml` KPI-10, `perf/peak/kpis.toml` KPI-09, `perf/pilot/kpis.toml` KPI-53: `plane = "core"` |
 | `Yes` point at or below SPEC-070 | DP-01 at 1250 MHz with 4096 MACs; DP-02 keeps 1400 MHz as "needs an ECO" (ADR-0006) |
 | Every run at engine version 3 | All 12 cited runs re-recorded (list above) |

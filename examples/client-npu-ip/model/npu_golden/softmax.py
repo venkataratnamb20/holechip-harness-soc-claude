@@ -216,7 +216,9 @@ def _check_i16(logits: Sequence[int], frac_bits: int, valid: int | None) -> int:
     return n
 
 
-def softmax_i16_u16(logits: Sequence[int], frac_bits: int = 8, valid: int | None = None) -> list[int]:
+def softmax_i16_u16(
+    logits: Sequence[int], frac_bits: int = 8, valid: int | None = None
+) -> list[int]:
     """Integer softmax of INT16 logits with UINT16 output and a causal mask.
 
     The attention scores of the W4A16 path arrive as INT16 logits (the
@@ -256,7 +258,9 @@ def softmax_i16_u16(logits: Sequence[int], frac_bits: int = 8, valid: int | None
     return probs + [0] * (len(logits) - n)
 
 
-def softmax_i16_ref(logits: Sequence[int], frac_bits: int = 8, valid: int | None = None) -> list[float]:
+def softmax_i16_ref(
+    logits: Sequence[int], frac_bits: int = 8, valid: int | None = None
+) -> list[float]:
     """Float reference of :func:`softmax_i16_u16` (masked positions are 0).
 
     Args:

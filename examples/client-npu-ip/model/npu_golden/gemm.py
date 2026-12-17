@@ -305,7 +305,9 @@ def gemm_w4a16_grouped(
     return out
 
 
-def grouped_ref(a: Matrix, weights: Matrix, scales: Matrix, group: int = GROUP) -> list[list[float]]:
+def grouped_ref(
+    a: Matrix, weights: Matrix, scales: Matrix, group: int = GROUP
+) -> list[list[float]]:
     """Float reference of :func:`gemm_w4a16_grouped` with unpacked weights.
 
     Args:
@@ -332,7 +334,9 @@ def _bytes_of(value: int, unsigned: bool) -> tuple[int, int]:
     return (value >> 8) if not unsigned else (value >> 8) & 0xFF, value & 0xFF
 
 
-def gemm_i16(a: Matrix, b: Matrix, a_unsigned: bool = False, acc_bits: int = ACC48) -> list[list[int]]:
+def gemm_i16(
+    a: Matrix, b: Matrix, a_unsigned: bool = False, acc_bits: int = ACC48
+) -> list[list[int]]:
     """Multiply 16-bit attention operands in four byte passes.
 
     ``a`` is INT16 (queries) or, with ``a_unsigned``, UINT16 (softmax
@@ -492,11 +496,17 @@ def fp16_dot_error(a_row: Sequence[int], b_col: Sequence[int], out_bits: int) ->
         the metric the FP16 Numerics row bounds.
     """
     exact = sum(
-        (Fraction(f16_value(x)) * Fraction(f16_value(w)) for x, w in zip(a_row, b_col, strict=True)),
+        (
+            Fraction(f16_value(x)) * Fraction(f16_value(w))
+            for x, w in zip(a_row, b_col, strict=True)
+        ),
         Fraction(0),
     )
     scale = sum(
-        (abs(Fraction(f16_value(x)) * Fraction(f16_value(w))) for x, w in zip(a_row, b_col, strict=True)),
+        (
+            abs(Fraction(f16_value(x)) * Fraction(f16_value(w)))
+            for x, w in zip(a_row, b_col, strict=True)
+        ),
         Fraction(0),
     )
     got = Fraction(struct.unpack("<f", struct.pack("<I", out_bits))[0])

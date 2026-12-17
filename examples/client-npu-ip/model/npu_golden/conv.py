@@ -117,14 +117,18 @@ def conv2d_i8(x: Tensor, weights: Tensor, stride: int = 1, pad: int = 0) -> list
     return _reshape(gemm_i8(im2col(x, kh, kw, stride, pad), matrix), wo)
 
 
-def conv2d_ref(x: Tensor, weights: Tensor, stride: int = 1, pad: int = 0) -> list[list[list[float]]]:
+def conv2d_ref(
+    x: Tensor, weights: Tensor, stride: int = 1, pad: int = 0
+) -> list[list[list[float]]]:
     """Float reference of :func:`conv2d_i8` (exact for these integer sizes)."""
     h, w, c = _shape(x)
     kh, kw, _, matrix = _dense_weights(weights, c)
     return _reshape(gemm_ref(im2col(x, kh, kw, stride, pad), matrix), _out_size(w, kw, stride, pad))
 
 
-def depthwise_conv2d_i8(x: Tensor, weights: Tensor, stride: int = 1, pad: int = 0) -> list[list[list[int]]]:
+def depthwise_conv2d_i8(
+    x: Tensor, weights: Tensor, stride: int = 1, pad: int = 0
+) -> list[list[list[int]]]:
     """Depthwise INT8 convolution on the ELTWISE multiply-accumulate lanes.
 
     Args:
@@ -144,7 +148,9 @@ def depthwise_conv2d_i8(x: Tensor, weights: Tensor, stride: int = 1, pad: int = 
     if any(len(row) != kw or any(len(px) != c for px in row) for row in weights):
         raise ValueError(f"weights must be kh x kw x {c}")
     low, high = int_range(8)
-    values = [v for row in x for px in row for v in px] + [v for row in weights for px in row for v in px]
+    values = [v for row in x for px in row for v in px] + [
+        v for row in weights for px in row for v in px
+    ]
     bad = next((v for v in values if not low <= v <= high), None)
     if bad is not None:
         raise ValueError(f"an operand holds {bad}, outside INT8 ({low}..{high})")
@@ -153,5 +159,10 @@ def depthwise_conv2d_i8(x: Tensor, weights: Tensor, stride: int = 1, pad: int = 
     flat = []
     for row in im2col(x, kh, kw, stride, pad):
         windows = [row[t * c : (t + 1) * c] for t in range(kh * kw)]
-        flat.append([sum(win[ch] * tap[ch] for win, tap in zip(windows, taps, strict=True)) for ch in range(c)])
+        flat.append(
+            [
+                sum(win[ch] * tap[ch] for win, tap in zip(windows, taps, strict=True))
+                for ch in range(c)
+            ]
+        )
     return _reshape(flat, wo)
