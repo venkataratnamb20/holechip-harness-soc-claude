@@ -1662,23 +1662,56 @@ def isa_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     return _verdict(problems, f"{len(rows)} instructions on {used} blocks")
 
 
+def op_key(name: str) -> str:
+    """Normalise a Numerics op name for matching: case and spacing aside.
+
+    Args:
+        name: An op name, for example ``GEMM (W4A8,group 32)``.
+
+    Returns:
+        The lower-cased name with single spaces and ``, `` after every comma.
+    """
+    return re.sub(r"\s*,\s*", ", ", " ".join(name.split()).casefold())
+
+
 def numerics_ops(cell: str, known: Iterable[str]) -> tuple[str, ...]:
     """Split an ISA Numerics cell into Numerics-table ops.
+
+    A Numerics op's name may hold a comma (``GEMM (W4A8, group 32)``), so the
+    cell is read in this order, comparing names case and spacing aside
+    (:func:`op_key`): the whole cell as one op; else each ``;``-separated
+    part as one op; else the part's comma-separated pieces, taking at each
+    piece the longest run of consecutive pieces that is an op, and a piece no
+    run matches as an op name of its own (reported as unknown).
 
     Args:
         cell: The cell: ``—`` (a control, DMA or synchronisation command), one
             Numerics ``Op``, or several separated by ``;`` or ``,``.
-        known: The Numerics table's ops; a cell equal to one of them is that
-            one op, even when the op's name holds a comma.
+        known: The Numerics table's ops.
 
     Returns:
-        The ops the cell names (empty for ``—`` or ``n/a``).
+        The ops the cell names, spelt as the Numerics table spells them (an
+        unknown name as written); empty for ``—`` or ``n/a``.
     """
+    names = {op_key(op): op for op in known}
     text = cell.strip()
-    if text in known:
-        return (text,)
-    parts = (part.strip() for part in re.split(r"[;,]", text))
-    return tuple(part for part in parts if part not in ("", "—", "–", "-", "n/a"))
+    if op_key(text) in names:
+        return (names[op_key(text)],)
+    found: list[str] = []
+    for part in text.split(";"):
+        pieces = [piece.strip() for piece in part.split(",")]
+        start = 0
+        while start < len(pieces):
+            for end in range(len(pieces), start, -1):
+                key = op_key(", ".join(pieces[start:end]))
+                if key in names:
+                    found.append(names[key])
+                    start = end
+                    break
+            else:
+                found.append(pieces[start])
+                start += 1
+    return tuple(op for op in found if op not in ("", "—", "–", "-", "n/a"))
 
 
 def isa_numerics_mapped(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:

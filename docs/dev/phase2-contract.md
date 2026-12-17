@@ -162,7 +162,7 @@ Phase 1 §4 rules apply: exact headers, several tables of one kind concatenated,
 **ISA table** (isa.md)
 `| Opcode | Mnemonic | Format | Operands | Operation | Numerics | Block | Req |`
 - Opcode: hex `0x…`, unique. Mnemonic: unique, `[A-Z][A-Z0-9_.]*`. Format: free text (`R`, `descriptor`, `CSR`). Block: one `BLK-` ID defined in the Block table. Req: `REQ-` IDs or `—`.
-- Numerics: the `Op` of the Numerics row the command computes, or several separated by `;` (or `,`) for a command with several modes or formats (a cell equal to one Op is that Op, even with a comma in its name); `—` only for a command that moves, configures or synchronises data (DMA, wait, signal, interrupt, register write). Required. G3 `isa_numerics_mapped` checks every named op.
+- Numerics: the `Op` of the Numerics row the command computes, or several separated by `;` (or `,`) for a command with several modes or formats; `—` only for a command that moves, configures or synchronises data (DMA, wait, signal, interrupt, register write). Required. G3 `isa_numerics_mapped` checks every named op. An Op may hold a comma (`GEMM (W4A8, group 32)`), so the cell is read in this order, names compared case and spacing aside: the whole cell as one Op; else each `;`-separated part as one Op; else the part's comma-separated pieces, taking at each piece the longest run of consecutive pieces that is an Op (`softmax, GEMM (W4A8, group 32)` names two ops); a piece no run matches is an op name of its own and fails as unknown. Separating ops with `;` avoids any doubt (`npu_harness.checks.numerics_ops`).
 - For a SoC without its own instruction set, the table lists the programming model's commands or descriptors (Format `descriptor`).
 
 **Block table** (architecture-spec.md)

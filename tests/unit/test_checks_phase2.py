@@ -11,6 +11,8 @@ from dataclasses import replace
 from types import MappingProxyType
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from npu_harness import allocation, checks, gates, layout, perfmodel, runs
 from tests import phase2kit
@@ -1116,6 +1118,59 @@ def test_isa_rows_map_to_numerics_rows_with_measured_golden_functions(snap):
     assert check("isa_numerics_mapped", comma)[0]
     none = edit(snap, "golden_model", golden, "the golden run")
     failing("isa_numerics_mapped", none, "must cite exactly one golden run")
+
+
+OPS = ("GEMM (W4A8, group 32)", "softmax", "GEMM", "RMSNorm, INT16")
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("GEMM (W4A8, group 32)", ("GEMM (W4A8, group 32)",)),
+        ("gemm  (w4a8, GROUP 32)", ("GEMM (W4A8, group 32)",)),
+        ("GEMM (W4A8, group 32); softmax", ("GEMM (W4A8, group 32)", "softmax")),
+        ("softmax, GEMM (W4A8, group 32), GEMM", ("softmax", "GEMM (W4A8, group 32)", "GEMM")),
+        ("RMSNorm, INT16, Softmax", ("RMSNorm, INT16", "softmax")),
+        ("softmax, exp", ("softmax", "exp")),
+        ("GEMM (W4A8, group 64)", ("GEMM (W4A8", "group 64)")),
+        ("—", ()),
+        ("n/a", ()),
+    ],
+)
+def test_numerics_cells_match_whole_ops_before_splitting_on_commas(cell, expected):
+    assert checks.numerics_ops(cell, OPS) == expected
+
+
+_NAME = st.text(alphabet="ABCDEFGHIJ", min_size=1, max_size=4)
+#: A comma part no plain op can equal, so a list of ops reads back one way only.
+_SUFFIX = st.integers(min_value=1, max_value=999).map(str)
+
+
+@given(
+    st.lists(st.tuples(_NAME, st.one_of(st.none(), _SUFFIX)), min_size=1, max_size=5),
+    st.sampled_from([", ", "; ", ","]),
+)
+def test_a_list_of_known_ops_reads_back_whatever_commas_they_hold(parts, separator):
+    ops = tuple(dict.fromkeys(f"{name}, {suffix}" if suffix else name for name, suffix in parts))
+    assert checks.numerics_ops(separator.join(ops), ops) == ops
+
+
+def test_isa_rows_may_name_an_op_with_a_comma_among_several(snap):
+    comma = edit(snap, "numerics", "| GEMM | INT4 |", "| GEMM (W4A8, group 32) | INT4 |")
+    listed = edit(
+        comma,
+        "isa",
+        "| Row softmax | softmax |",
+        "| Row softmax | softmax; gemm (w4a8, group 32) |",
+    )
+    listed = edit(
+        listed,
+        "isa",
+        "| Matrix multiply | GEMM |",
+        "| Matrix multiply | GEMM (W4A8, group 32), softmax |",
+    )
+    ok, detail = check("isa_numerics_mapped", listed)
+    assert ok, detail
 
 
 def test_partition_states_are_s3_power_states(snap):

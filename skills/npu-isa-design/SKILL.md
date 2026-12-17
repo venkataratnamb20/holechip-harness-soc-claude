@@ -38,7 +38,7 @@ Define the contract between the compiler and the hardware: every command the NPU
 | `Format` | `descriptor`, `CSR`, `R` or the project's format name |
 | `Operands` | The fields the command carries |
 | `Operation` | What it does, including the number formats it accepts |
-| `Numerics` | The `Op` of the `numerics.md` row (or rows, separated by `;`) that the command computes, one per mode or format; `—` only for a command that moves, configures or synchronises data |
+| `Numerics` | The `Op` of the `numerics.md` row (or rows, separated by `;`) that the command computes, one per mode or format; `—` only for a command that moves, configures or synchronises data. An Op may hold a comma (`GEMM (W4A8, group 32)`): the gate matches whole Op names first (case and spacing aside), then splits on commas |
 | `Block` | One `BLK-` ID of the Block table |
 | `Req` | `REQ-` IDs, or `—` for plumbing commands |
 
