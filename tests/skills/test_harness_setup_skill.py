@@ -22,9 +22,10 @@ WORKFLOW = (DIR / "templates" / "npu-product-research.yaml").read_text(encoding=
 GITIGNORE = (DIR / "templates" / "gitignore").read_text(encoding="utf-8")
 EXAMPLES = sorted(p for p in (REPO / "examples").iterdir() if (p / ".npu").is_dir())
 
-#: Paths a project commits: the G3 run records above all.
+#: Paths a project commits: the G3 and G5 run records above all.
 KEPT = (
     "perf/runs/RUN-0123456789.json",
+    "eda/runs/RUN-0123456789.json",
     "perf/model.toml",
     "perf/arch-pilot.toml",
     "model/npu_golden/gemm.py",
@@ -124,6 +125,13 @@ def test_gitignore_appended_after_an_old_unanchored_runs_line_keeps_run_records(
 
 
 @needs_git
+def test_an_unanchored_runs_line_alone_hides_both_run_stores(tmp_path):
+    """Why the template needs both ``!`` lines: the old line ignores every ``runs/`` folder."""
+    stores = ("perf/runs/RUN-0123456789.json", "eda/runs/RUN-0123456789.json")
+    assert _ignored(tmp_path, "runs/\n", stores) == set(stores)
+
+
+@needs_git
 def test_gitignore_keeps_stage3_sources_and_ignores_their_work_output(tmp_path):
     """Simulation and formal output stays out; RTL, benches, formal sources and runs stay in."""
     paths = STAGE3_KEPT + STAGE3_IGNORED
@@ -146,13 +154,17 @@ def test_gitignore_names_the_simulation_and_formal_work_output():
 def test_gitignore_anchors_runs_and_says_why():
     lines = GITIGNORE.splitlines()
     assert "/runs/" in lines and "runs/" not in lines
-    assert "!perf/runs/" in lines
     index = lines.index("/runs/")
+    # Both run stores are re-included right after the anchored line, perf first.
+    assert lines[index + 1 : index + 3] == ["!perf/runs/", "!eda/runs/"]
+    assert lines.count("!perf/runs/") == 1 and lines.count("!eda/runs/") == 1
     comments = []
     while index > 0 and lines[index - 1].startswith("#"):
         index -= 1
         comments.append(lines[index])
-    assert "perf/runs/" in "\n".join(comments)  # the comment above the line explains it
+    above = "\n".join(comments)  # the comment above the line explains both stores
+    assert "perf/runs/" in above and "eda/runs/" in above
+    assert "G3" in above and "G5" in above
 
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda p: p.name)
@@ -168,6 +180,7 @@ def test_skill_explains_the_migration_of_projects_made_before_0_5_0():
         ".gitignore",
         "/runs/",
         "!perf/runs/",
+        "!eda/runs/",
         "`AP`",
         "/npu:arch",
         "/npu:uarch",
@@ -178,7 +191,13 @@ def test_skill_explains_the_migration_of_projects_made_before_0_5_0():
         "`npu-perf` and `npu-lint`",
     ):
         assert needle in note, needle
-    assert "unanchored" in SKILL.split("**Advise on `.gitignore`.**", 1)[1].split("\n7. ", 1)[0]
+    advice = SKILL.split("**Advise on `.gitignore`.**", 1)[1].split("\n7. ", 1)[0]
+    assert "unanchored" in advice
+    assert "`!perf/runs/` and `!eda/runs/`" in advice
+    record = "RUN-0123456789.json"
+    assert f"git check-ignore -v perf/runs/{record} eda/runs/{record}" in advice
+    stage3 = SKILL.split("### Projects made before main stage 3 was built", 1)[1]
+    assert "!eda/runs/" in stage3.split("\n## ", 1)[0]
 
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda p: p.name)

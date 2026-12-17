@@ -11,8 +11,11 @@
 # /runs/ is anchored to the project root. Never ignore perf/runs/: its RUN-*.json records
 # are G3 evidence (perf_runs_intact) and are committed; the ! line re-includes them when
 # an earlier rule of the project's own .gitignore ignores every runs/ folder.
+# Never ignore eda/runs/ either: its RUN-*.json records are G5 evidence (eda_runs_intact)
+# and are committed; its ! line re-includes them in the same way.
 /runs/
 !perf/runs/
+!eda/runs/
 *.fsdb
 # Simulation and formal work output: cocotb build folders, test results and waveforms,
 # and SymbiYosys work folders (formal/<name>_<task>/). No gate check reads them.
