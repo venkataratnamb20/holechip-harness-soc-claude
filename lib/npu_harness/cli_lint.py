@@ -56,7 +56,9 @@ def build_parser() -> argparse.ArgumentParser:
         The parser.
     """
     parser = argparse.ArgumentParser(
-        prog="npu-lint", description="lint HDL, golden model, UPF, SystemRDL and perf inputs"
+        prog="npu-lint",
+        description="lint HDL (RTL by its eda/config.toml target), golden model, UPF, SystemRDL, "
+        "SDC, perf inputs and the Tiny Tapeout info.yaml and docs/info.md",
     )
     parser.add_argument("paths", nargs="*", help="files (default: every lintable project file)")
     parser.add_argument("--json", action="store_true")
