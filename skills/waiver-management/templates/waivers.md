@@ -26,7 +26,7 @@ EXAMPLE: Fix first; waive only a false alarm or a risk another check covers. One
 
 ## Sources
 
-- [S1] EXAMPLE: OpenTitan lint waiver practice, https://opentitan.org/book/doc/contributing/hw/lint.html
+- [S1] EXAMPLE: OpenTitan lint waiver practice, https://github.com/lowRISC/opentitan/tree/master/hw/lint
 
 ## Assumptions
 

@@ -23,6 +23,6 @@ Tested on 2026-12-17 with the OSS CAD Suite build of that date: Icarus Verilog 1
 ## Notes
 
 - `-g2012`: cocotb's Icarus makefile passes it for every source; a plain `iverilog` call needs it for `.sv` files (https://steveicarus.github.io/iverilog/usage/command_line_flags.html).
-- Verilator `-Wall` turns style warnings on; each code is explained at https://verilator.org/guide/latest/warnings.html. The `rtl-lint` skill says which to fix and which may be waived.
-- Yosys's built-in front end covers a subset of SystemVerilog; the commercial Verific front end (Tabby CAD Suite) reads more. Everything here assumes the open front end, as LibreLane and the Tiny Tapeout precheck use it (the precheck parses every source with `read_verilog -sv`): https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd/index_frontends.html
+- Verilator `-Wall` turns style warnings on; each code is explained at https://veripool.org/guide/latest/warnings.html. The `rtl-lint` skill says which to fix and which may be waived.
+- Yosys's built-in front end covers a subset of SystemVerilog; the commercial Verific front end (Tabby CAD Suite) reads more. Everything here assumes the open front end, as LibreLane and the Tiny Tapeout precheck use it (the precheck parses every source with `read_verilog -sv`): https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd_ref.html
 - Tiny Tapeout accepts Verilog and SystemVerilog sources listed in `info.yaml` (`language` is documentation only) and requires the top module name to start with `tt_um_`: https://tinytapeout.com/hdl/important/

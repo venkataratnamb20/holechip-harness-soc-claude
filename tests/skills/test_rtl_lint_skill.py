@@ -28,7 +28,7 @@ SPEC = chk.SkillSpec(
     name="rtl-lint",
     commands=("npu-eda lint", "npu-eda show", "npu-gate check G5"),
     checks=("lint_clean", "waivers_valid"),
-    links=("https://verilator.org/", "https://github.com/chipsalliance/verible"),
+    links=("https://veripool.org/guide/", "https://github.com/chipsalliance/verible"),
     files=("references/verilator-warnings.md",),
 )
 REFERENCE = (SPEC.folder / "references" / "verilator-warnings.md").read_text(encoding="utf-8")

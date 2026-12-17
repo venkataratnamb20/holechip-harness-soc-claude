@@ -28,7 +28,7 @@ SPEC = chk.SkillSpec(
     commands=("sby -f", "npu-trace validate docs/verification/verification-status.md"),
     checks=("tests_pass", "cdc_reviewed"),
     paths=("formal/**/*.sby", "formal/**/*.sv"),
-    links=("https://symbiyosys.readthedocs.io/", "https://yosyshq.readthedocs.io/"),
+    links=("https://yosyshq.readthedocs.io/projects/sby/", "https://yosyshq.readthedocs.io/"),
     files=("templates/mac_lane.sby", "templates/mac_lane_formal.sv"),
 )
 SBY = (SPEC.folder / "templates" / "mac_lane.sby").read_text(encoding="utf-8")

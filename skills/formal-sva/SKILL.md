@@ -61,6 +61,6 @@ npu-gate check G5
 ## References
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md` (§2 `formal/`, §4 Test table, §8 `formal-engineer`).
-- SymbiYosys reference (`.sby` sections, modes, engines, `multiclock`): https://symbiyosys.readthedocs.io/en/latest/reference.html
-- Yosys formal extensions (immediate assertions, `$past`, `anyconst`, `anyseq`): https://yosyshq.readthedocs.io/projects/yosys/en/latest/using_yosys/more_scripting/model_checking.html
+- SymbiYosys reference (`.sby` sections, modes, engines, `multiclock`): https://yosyshq.readthedocs.io/projects/sby/en/latest/reference.html
+- Yosys formal extensions (immediate assertions, `$past`, `anyconst`, `anyseq`): https://yosyshq.readthedocs.io/projects/sby/en/latest/verilog.html
 - EQY, equivalence checking for S9: https://yosyshq.readthedocs.io/projects/eqy/en/latest/

@@ -62,5 +62,5 @@ npu-gate check G5
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md` (§5.1 `synth` results, §5.4 area and tile fit, §6 `synth_fits` and `tile_area_headroom_pct`).
 - Yosys `synth`, `stat` and `check`: https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd/index_passes.html
-- Tiny Tapeout tile sizes and `src/config.json` (`PL_TARGET_DENSITY_PCT`): https://tinytapeout.com/specs/
+- Tiny Tapeout tile sizes and `src/config.json` (`PL_TARGET_DENSITY_PCT`): https://tinytapeout.com/specs/pinouts
 - Reading the run: `${CLAUDE_SKILL_DIR}/references/reading-yosys-stat.md`

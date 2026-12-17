@@ -30,7 +30,11 @@ SPEC = chk.SkillSpec(
     commands=("npu-eda lint", "npu-eda synth", f"npu-trace validate {OUT}", "npu-gate check G5"),
     checks=("rtl_plan_valid", "lint_clean", "synth_fits", "registers_implemented"),
     paths=("rtl/**/*.sv", "rtl/**/*.v", "pilot/tt/src/**/*.v", "pilot/tt/src/**/*.sv"),
-    links=("https://verilator.org/", "https://yosyshq.readthedocs.io/", "https://tinytapeout.com/"),
+    links=(
+        "https://veripool.org/guide/",
+        "https://yosyshq.readthedocs.io/",
+        "https://tinytapeout.com/",
+    ),
     output=OUT,
     tables=("module", "ip", "signoff"),
     template="rtl-design.md",

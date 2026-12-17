@@ -94,8 +94,8 @@ npu-gate check G5
 ## References
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md` (§2 paths, §4 Module, IP and Sign-off tables, §6 G5 checks).
-- Verilator warnings (`DECLFILENAME`, `USEBEFOREDECL`, `LATCH`, `WIDTH*`): https://verilator.org/guide/latest/warnings.html
-- Yosys `read_verilog` and its SystemVerilog support: https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd/index_frontends.html
+- Verilator warnings (`DECLFILENAME`, `USEBEFOREDECL`, `LATCH`, `WIDTH*`): https://veripool.org/guide/latest/warnings.html
+- Yosys `read_verilog` and its SystemVerilog support: https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd_ref.html
 - Icarus Verilog flags (`-g2012`): https://steveicarus.github.io/iverilog/usage/command_line_flags.html
 - Tiny Tapeout HDL rules ("Important!"): https://tinytapeout.com/hdl/important/
 - Tested language subset: `${CLAUDE_SKILL_DIR}/references/language-subset.md`

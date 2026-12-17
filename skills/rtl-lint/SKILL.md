@@ -57,7 +57,7 @@ npu-gate check G5
 ## References
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md` (§5.1 `lint` results, §6 `lint_clean` and `waivers_valid`, §7 `npu-eda lint`, §11 hook 13).
-- Verilator warnings, one page per code: https://verilator.org/guide/latest/warnings.html
-- Verilator `--lint-only` and `-Wall`: https://verilator.org/guide/latest/exe_verilator.html
+- Verilator warnings, one page per code: https://veripool.org/guide/latest/warnings.html
+- Verilator `--lint-only` and `-Wall`: https://veripool.org/guide/latest/exe_verilator.html
 - Verible linter and its rules: https://github.com/chipsalliance/verible
 - Warning reference: `${CLAUDE_SKILL_DIR}/references/verilator-warnings.md`

@@ -53,7 +53,7 @@ EXAMPLE: `constraints/sdc/pilot.sdc` defines `clk_core` and `clk_spi` from the C
 
 ## Sources
 
-- [S1] EXAMPLE: The npu plugin's sv-rtl-coding-standards skill and the Verilator warning guide, https://verilator.org/guide/latest/warnings.html
+- [S1] EXAMPLE: The npu plugin's sv-rtl-coding-standards skill and the Verilator warning guide, https://veripool.org/guide/latest/warnings.html
 - [S2] EXAMPLE: The UART repository and its LICENSE file at the pinned tag (URL of the repository)
 - [S3] EXAMPLE: The project's `config/gates.toml`, G5 parameter `tile_area_headroom_pct`
 

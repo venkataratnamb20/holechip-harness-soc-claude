@@ -9,7 +9,7 @@ Start from designs with tests and releases. For each candidate, pin a commit, re
 | verilog-axi, https://github.com/alexforencich/verilog-axi | AXI4 and AXI4-Lite interconnect, register slices, adapters, with cocotb tests | LICENSE at the commit (MIT at the time of writing) |
 | PicoRV32, https://github.com/YosysHQ/picorv32 | Small RISC-V core that fits open shuttles | LICENSE at the commit (ISC at the time of writing) |
 | SERV, https://github.com/olofk/serv | Bit-serial RISC-V core, among the smallest | LICENSE at the commit |
-| Tiny Tapeout project index, https://tinytapeout.com/runs/ | Tiles already taped out on each shuttle, with their sources: proven pin-level ideas for a tile | Each project's own LICENSE |
+| Tiny Tapeout silicon-proven projects, https://tinytapeout.com/runs/silicon-proven | Tiles confirmed working on returned chips, with their sources: proven pin-level ideas for a tile | Each project's own LICENSE |
 | ZipCPU, https://github.com/ZipCPU | Wishbone and AXI bridges with formal properties (`wb2axip`) | LICENSE of each repository |
 
 ## How to pin

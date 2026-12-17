@@ -79,5 +79,5 @@ npu-gate check G5
 ## References
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md` (§3 `WAIV-NNN`, §4 Waiver table, §6 `waivers_valid` and the checks that read waivers).
-- Verilator warning codes, the Rule names of `verilator` waivers: https://verilator.org/guide/latest/warnings.html
-- OpenTitan lint and CDC waiver practice (a reason and a reviewer per waiver): https://opentitan.org/book/doc/contributing/hw/lint.html
+- Verilator warning codes, the Rule names of `verilator` waivers: https://veripool.org/guide/latest/warnings.html
+- OpenTitan lint and CDC waiver practice (a reason and a reviewer per waiver): https://github.com/lowRISC/opentitan/tree/master/hw/lint

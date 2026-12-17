@@ -69,4 +69,4 @@ npu-gate check G5
 - Tiny Tapeout FAQ, "How can I map an additional external clock to one of the GPIOs?": https://tinytapeout.com/faq/
 - LibreLane configuration variables (`CLOCK_PERIOD`, `PNR_SDC_FILE`, `SIGNOFF_SDC_FILE`): https://librelane.readthedocs.io/en/latest/reference/configuration.html
 - OpenSTA (the open static timing analyser, its SDC support): https://github.com/The-OpenROAD-Project/OpenSTA
-- Tcl comment rule (`#` only where a command starts): https://www.tcl-lang.org/man/tcl/TclCmd/Tcl.htm
+- Tcl comment rule (`#` only where a command starts): https://www.tcl-lang.org/man/tcl8.6/TclCmd/Tcl.htm

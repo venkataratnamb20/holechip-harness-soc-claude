@@ -87,5 +87,5 @@ npu-gate check G5
 
 - Contract: `${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md` (§4 CDC review table, §6 `cdc_reviewed`).
 - C. E. Cummings, "Clock Domain Crossing (CDC) Design & Verification Techniques Using SystemVerilog", SNUG 2008, and "Simulation and Synthesis Techniques for Asynchronous FIFO Design", SNUG 2002: http://www.sunburst-design.com/papers/
-- SymbiYosys multi-clock designs (`multiclock on`): https://symbiyosys.readthedocs.io/en/latest/reference.html
+- SymbiYosys multi-clock designs (`multiclock on`): https://yosyshq.readthedocs.io/projects/sby/en/latest/reference.html
 - OpenTitan `prim` synchronizers (silicon-proven reference designs): https://github.com/lowRISC/opentitan/tree/master/hw/ip/prim

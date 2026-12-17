@@ -43,7 +43,7 @@ AMBA APB Protocol Specification: https://developer.arm.com/documentation/ihi0024
 
 ## SPI
 
-No single standard defines SPI; the clock modes and framing below are the de facto convention (for example Analog Devices, "Introduction to SPI Interface": https://www.analog.com/en/resources/analog-dialogue/articles/introduction-to-spi-interface.html).
+No single standard defines SPI; the clock modes and framing below are the de facto convention (for example Analog Devices, "Introduction to SPI Interface": https://www.analog.com/en/analog-dialogue/articles/introduction-to-spi-interface.html).
 
 - [ ] Mode fixed and documented: CPOL and CPHA (mode 0 samples on the rising edge of SCK and shifts on the falling edge).
 - [ ] Bit order (MSB first is usual) and frame length stated in the Port table's description.

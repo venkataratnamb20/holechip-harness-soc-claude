@@ -57,5 +57,5 @@ icepack build/fpga/top.asc build/fpga/top.bin
 - nextpnr (iCE40, ECP5): https://github.com/YosysHQ/nextpnr
 - Project IceStorm (`icepack`): https://github.com/YosysHQ/icestorm
 - Project Trellis (`ecppack`): https://github.com/YosysHQ/prjtrellis
-- Tiny Tapeout FPGA testing of a design: https://tinytapeout.com/guides/fpga-prototyping/
+- Tiny Tapeout FPGA testing of a design: https://tinytapeout.com/guides/fpga-breakout/
 - Commands and devices: `${CLAUDE_SKILL_DIR}/references/ice40-ecp5-flow.md`

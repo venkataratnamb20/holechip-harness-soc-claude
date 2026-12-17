@@ -1,6 +1,6 @@
 # Verilator warnings: fix or waive
 
-The codes `npu-eda lint` reports most often under `verilator --lint-only -Wall`, what they mean on silicon, and the default decision. Each code has its own page in the Verilator guide: https://verilator.org/guide/latest/warnings.html (Verilator 5 split the old `WIDTH` code into `WIDTHEXPAND`, `WIDTHTRUNC`, `WIDTHXZEXPAND` and `WIDTHCONCAT`).
+The codes `npu-eda lint` reports most often under `verilator --lint-only -Wall`, what they mean on silicon, and the default decision. Each code has its own page in the Verilator guide: https://veripool.org/guide/latest/warnings.html (Verilator 5 split the old `WIDTH` code into `WIDTHEXPAND`, `WIDTHTRUNC`, `WIDTHXZEXPAND` and `WIDTHCONCAT`).
 
 | Code | Meaning | Typical cause | Default |
 | --- | --- | --- | --- |
