@@ -22,19 +22,12 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, NamedTuple
 
-from npu_harness import ids
+from npu_harness import ids, layout
 
 PHASES: tuple[str, ...] = ("prefill", "decode", "single")
 KINDS: tuple[str, ...] = ("decoder", "encoder", "ops")
-DATAFLOWS: tuple[str, ...] = (
-    "weight-stationary",
-    "output-stationary",
-    "input-stationary",
-    "row-stationary",
-    "vector",
-    "scalar",
-    "other",
-)
+# The Design-point table's vocabulary (contract §4.1), so a row and its sweep agree.
+DATAFLOWS: tuple[str, ...] = layout.DATAFLOWS
 GOALS: tuple[str, ...] = ("max", "min")
 CONSTRAINT_OPS: tuple[str, ...] = ("<=", ">=", "<", ">")
 

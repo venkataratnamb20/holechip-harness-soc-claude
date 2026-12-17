@@ -288,6 +288,17 @@ def test_parse_arch_numbers_explicit_points_then_the_grid():
     assert arch.objective.constraints == (pi.Constraint("area_mm2", "<=", 2.5, None, None),)
 
 
+def test_dataflows_follow_the_design_point_table():
+    """A dataflow the Design-point table accepts (``configurable`` too) parses here."""
+    from npu_harness import layout
+
+    assert pi.DATAFLOWS == layout.DATAFLOWS
+    text = ARCH.replace(
+        'dataflow = "weight-stationary"\nmacs = 256', 'dataflow = "configurable"\nmacs = 256'
+    )
+    assert pi.parse_arch(data(text)).points[0].dataflow == "configurable"
+
+
 def test_given_point_ids_are_kept():
     text = ARCH.replace(
         'dataflow = "weight-stationary"\nmacs = 256',

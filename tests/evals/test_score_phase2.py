@@ -573,6 +573,10 @@ def test_run_freshness(kit, kit_docs):
     digests = sp.record_digests(kit, records)
     fresh = sp.run_freshness(files, lay, records, problems, digests)
     assert (fresh["numerator"], fresh["denominator"], fresh["problems"]) == (4, 4, {})
+    # A run named only in a revision-history row is history, not a citation.
+    history = "\n| 0.9 | 2026-12-17 | me | superseded RUN-4444444444 |\n"
+    noted = {**files, GOLDEN_DOC: files[GOLDEN_DOC].rstrip("\n") + history}
+    assert sp.run_freshness(noted, lay, records, problems, digests)["denominator"] == 4
     kpi_run = next(rid for rid, record in records.items() if record.kind == "kpi")
     golden_run = next(rid for rid, record in records.items() if record.kind == "golden")
     cited = {**files, GOLDEN_DOC: files[GOLDEN_DOC] + "\nSee also RUN-0000000000.\n"}

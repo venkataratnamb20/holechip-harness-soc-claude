@@ -138,7 +138,7 @@ Every markdown document under `docs/product-research/` and `docs/architecture-an
 
 ## IDs and the trace chain
 
-`IDEA-NN`, `WL-NN`, `MR-NNN`, `COMP-<slug>`, `PR-NNN`, `REQ-<AREA>-NNN`, `SPEC-NNN`, `RISK-NNN`, `ADR-NNNN`. The chain runs upward: a `SPEC` row's Req cell names `REQ` IDs; a `REQ`'s Source names `PR` or `MR` IDs; a `PR`'s Source names `MR` IDs. Never reuse or renumber an ID; retire it in prose instead.
+`IDEA-NN`, `WL-NN`, `MR-NNN`, `COMP-<slug>`, `PR-NNN`, `REQ-<AREA>-NNN`, `SPEC-NNN`, `RISK-NNN`, `ADR-NNNN`. The chain runs upward: a `SPEC` row's Req cell names `REQ` IDs; a `REQ`'s Source names `PR` or `MR` IDs; a `PR`'s Source names `MR` IDs. Never reuse or renumber an ID; retire it in prose instead, with the word `retired` or `withdrawn` on the same line as the ID (for example "KPI-02 is retired: …"), so the trace checks do not report it as dangling.
 
 Main stage 2 adds `REF-<slug>` (surveyed reference architecture), `TECH-NN` (technique), `CAND-NN` (candidate architecture), `DP-NN` (design point), `KPI-NN` (modelled KPI), `BLK-<slug>` (architecture block), `VP-NNN` (verification-plan item) and `RUN-<10 hex>` (a performance or golden-model run in `perf/runs/`). The allocation chain runs downward: `REQ` → `BLK` and `KPI` (S4) → `VP` (S5); `npu-trace allocation --write` regenerates `allocation.md`.
 

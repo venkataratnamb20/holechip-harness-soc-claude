@@ -72,6 +72,7 @@ sys.path[:0] = [] if str(_LIB) in sys.path else [str(_LIB)]
 from npu_harness import (  # noqa: E402
     allocation,
     checks,
+    citations,
     evidence,
     gates,
     ids,
@@ -683,9 +684,12 @@ def run_freshness(
         with the ``problems`` of the others (``missing``, the parse problem, or
         ``stale: <inputs>``).
     """
+    # Revision-history and control-table rows are history, not citations.
     cited = tuple(
         dict.fromkeys(
-            rid for path in _stage2(files, lay) for rid in ids.find_ids(files[path], ("RUN",))
+            rid
+            for path in _stage2(files, lay)
+            for rid in ids.find_ids(citations.without_records(files[path]), ("RUN",))
         )
     )
     reasons = {rid: why for rid in cited if (why := _run_problem(rid, records, problems, digests))}

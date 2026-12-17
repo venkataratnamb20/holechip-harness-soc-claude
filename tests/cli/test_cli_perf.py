@@ -405,6 +405,15 @@ def test_check_without_cited_runs(run_cli, project):
     unreadable.parent.mkdir(parents=True)
     unreadable.write_bytes(b"\xff RUN-2222222222")
     assert perf(run_cli, project, "check").code == 0
+    # A run named only in the revision history is history, not a citation.
+    history = project / "docs" / "architecture-and-plan" / "h.md"
+    history.write_text(
+        "# H\n\n## Revision history\n\n| Version | Date | Author | Change |\n"
+        "| --- | --- | --- | --- |\n| 0.2 | 2026-12-17 | me | replaced RUN-3333333333 |\n",
+        encoding="utf-8",
+    )
+    done = perf(run_cli, project, "check")
+    assert (done.code, done.out.strip()) == (0, "no runs cited in docs/architecture-and-plan/")
     assert perf(run_cli, project, "check", "RUN-xyz").code == 2
 
 

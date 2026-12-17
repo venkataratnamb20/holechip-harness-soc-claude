@@ -42,10 +42,10 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from npu_harness import citations, runs
 from npu_harness import goldenrun as gr
 from npu_harness import perfinputs as pi
 from npu_harness import perfmodel as pm
-from npu_harness import runs
 from npu_harness.cli_common import (
     Io,
     add_project_dir,
@@ -467,12 +467,14 @@ def cited_runs(root: Path) -> tuple[str, ...]:
 
     Returns:
         Sorted distinct IDs found in ``docs/architecture-and-plan/**/*.md``
-        (unreadable files are skipped).
+        (unreadable files are skipped). Control-table and revision-history rows
+        are history, not citations, as for the gate's ``perf_runs_intact``.
     """
     found: set[str] = set()
     for path in sorted((root / DOCS_DIR).rglob("*.md")):
         try:
-            found.update(_RUN_REF.findall(path.read_text(encoding="utf-8")))
+            text = path.read_text(encoding="utf-8")
+            found.update(_RUN_REF.findall(citations.without_records(text)))
         except (OSError, UnicodeDecodeError):
             continue
     return tuple(sorted(found))
