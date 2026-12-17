@@ -6,7 +6,7 @@ bumped and this table (and contract §5.1) updated with it.
 
 from __future__ import annotations
 
-from npu_harness import edadft, edalint, edasim, edasynth, edatools
+from npu_harness import edadft, edalint, edasim, edasynth, edatools, tttile
 
 SHAPES = {
     "1": {
@@ -43,7 +43,7 @@ SHAPES = {
 }
 
 
-def test_result_shapes_match_the_engine_version():
+def test_result_shapes_match_the_engine_version(tmp_path):
     shapes = SHAPES[edatools.ENGINE_VERSION]
     finding = edalint.raw("verilator", "WIDTH", "warning", "a.v", 1, "m")
     lint = edalint.lint_results("t", [finding])
@@ -55,4 +55,4 @@ def test_result_shapes_match_the_engine_version():
     assert set(synth) == shapes["synth"][0]
     dft = edadft.dft_results(edadft.apply_waivers([edadft.raw("latch", "q", "m")], ()), {})
     assert (set(dft), set(dft["findings"][0])) == shapes["dftcheck"]
-    assert set(shapes["ttcheck"][0]) == {"errors", "pdk", "tiles", "top_module"}
+    assert set(tttile.run_ttcheck(tmp_path, "sky130").results) == shapes["ttcheck"][0]
