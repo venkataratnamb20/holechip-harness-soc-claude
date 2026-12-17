@@ -65,7 +65,8 @@ AGENT_SPECS = {
             "memory-hierarchy-sizing",
         },
     ),
-    "compiler-engineer": ("sonnet", {"npu-isa-design"}),
+    # Phase 3 adds register-map (register RTL) and waiver-management (approver at G5).
+    "compiler-engineer": ("sonnet", {"npu-isa-design", "register-map"}),
     "chief-architect": (
         "opus",
         {
@@ -75,6 +76,7 @@ AGENT_SPECS = {
             "architecture-selection",
             "architecture-spec-writer",
             "noc-and-interconnect",
+            "waiver-management",
         },
     ),
 }
