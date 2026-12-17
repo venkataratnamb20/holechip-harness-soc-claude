@@ -27,6 +27,7 @@ npu-guard = "npu_harness.entry:guard"
 npu-source = "npu_harness.entry:source"
 npu-perf = "npu_harness.entry:perf"
 npu-lint = "npu_harness.entry:lint"
+npu-eda = "npu_harness.entry:eda"
 
 [tool.setuptools]
 package-dir = { "" = "lib" }

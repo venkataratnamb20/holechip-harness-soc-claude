@@ -38,17 +38,35 @@ not a finding line
 def test_parse_verilator_findings_and_locations():
     findings = el.parse_verilator(VERILATOR_OUT.replace("/PROJECT", "/root/chip"), "/root/chip")
     assert findings == [
-        el.raw("verilator", "DECLFILENAME", "warning", "pilot/tt/src/project.v", 2,
-               "Filename 'project' does not match MODULE name: 'tt_um_demo'"),
-        el.raw("verilator", "UNUSEDSIGNAL", "warning", "pilot/tt/src/project.v", 12,
-               "Signal is not driven, nor used: 'w'"),
-        el.raw("verilator", "error", "error", "pilot/tt/src/project.v", 20,
-               "syntax error, unexpected assign, expecting ';'"),
-        el.raw("verilator", "PINNOTFOUND", "error", "pilot/tt/src/project.v", 21,
-               "Pin not found: 'x'"),
-        el.raw("verilator", "DEPRECATED", "warning", "", 0,
-               "Option --no-trace-top is deprecated"),
-    ]  # fmt: skip
+        el.raw(
+            "verilator",
+            "DECLFILENAME",
+            "warning",
+            "pilot/tt/src/project.v",
+            2,
+            "Filename 'project' does not match MODULE name: 'tt_um_demo'",
+        ),
+        el.raw(
+            "verilator",
+            "UNUSEDSIGNAL",
+            "warning",
+            "pilot/tt/src/project.v",
+            12,
+            "Signal is not driven, nor used: 'w'",
+        ),
+        el.raw(
+            "verilator",
+            "error",
+            "error",
+            "pilot/tt/src/project.v",
+            20,
+            "syntax error, unexpected assign, expecting ';'",
+        ),
+        el.raw(
+            "verilator", "PINNOTFOUND", "error", "pilot/tt/src/project.v", 21, "Pin not found: 'x'"
+        ),
+        el.raw("verilator", "DEPRECATED", "warning", "", 0, "Option --no-trace-top is deprecated"),
+    ]
 
 
 def test_parse_verilator_keeps_paths_outside_the_project():
@@ -58,18 +76,40 @@ def test_parse_verilator_keeps_paths_outside_the_project():
 
 def test_parse_verible_findings():
     assert el.parse_verible(VERIBLE_OUT, "/root/chip") == [
-        el.raw("verible", "explicit-parameter-storage-type", "warning", "pilot/tt/src/project.v",
-               9, "Explicitly define a storage type for every parameter. [Style: constraints]"),
-        el.raw("verible", "syntax-error", "error", "pilot/tt/src/project.v", 30,
-               'syntax error at token "endx"'),
-    ]  # fmt: skip
+        el.raw(
+            "verible",
+            "explicit-parameter-storage-type",
+            "warning",
+            "pilot/tt/src/project.v",
+            9,
+            "Explicitly define a storage type for every parameter. [Style: constraints]",
+        ),
+        el.raw(
+            "verible",
+            "syntax-error",
+            "error",
+            "pilot/tt/src/project.v",
+            30,
+            'syntax error at token "endx"',
+        ),
+    ]
 
 
 def test_apply_waivers_and_counts():
     waivers = (
-        wv.Waiver("WAIV-001", "verilator", "DECLFILENAME", "pilot/tt/src/project.v", "r", "o",
-                  "a", "G7", "Approved", 1),
-    )  # fmt: skip
+        wv.Waiver(
+            "WAIV-001",
+            "verilator",
+            "DECLFILENAME",
+            "pilot/tt/src/project.v",
+            "r",
+            "o",
+            "a",
+            "G7",
+            "Approved",
+            1,
+        ),
+    )
     findings = el.apply_waivers(
         el.parse_verilator(VERILATOR_OUT.replace("/PROJECT", "/x"), "/x"), waivers
     )
@@ -187,8 +227,9 @@ def test_run_lint_with_verible_and_unwaived_findings(tmp_path):
     assert outcome.params["verible_version"] == "v0.0-3946"
     assert {f["tool"] for f in outcome.results["findings"]} == {"verilator", "verible"}
     assert outcome.results["errors"] == 1 and outcome.results["warnings"] == 2
-    assert any("pilot/tt/src/project.v:12: warning [verilator UNUSEDSIGNAL]" in m
-               for m in outcome.messages)  # fmt: skip
+    assert any(
+        "pilot/tt/src/project.v:12: warning [verilator UNUSEDSIGNAL]" in m for m in outcome.messages
+    )
 
 
 def test_run_lint_reports_a_crashed_tool(tmp_path):

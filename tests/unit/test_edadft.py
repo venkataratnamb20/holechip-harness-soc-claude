@@ -169,8 +169,12 @@ def test_evaluator_depth_limit_and_names(monkeypatch):
     monkeypatch.setattr(dft, "MAX_DEPTH", 2)
     assert net.value(15, {}) == ("opaque",)
     assert net.name(11) == "$11" and net.name("x") == "x" and net.name(2) == "clk"
-    wide = dft.Netlist({"ports": {"bus": {"direction": "input", "bits": [2, 3]}}, "netnames": {
-        "pair": {"hide_name": 0, "bits": [4, 5]}}})  # fmt: skip
+    wide = dft.Netlist(
+        {
+            "ports": {"bus": {"direction": "input", "bits": [2, 3]}},
+            "netnames": {"pair": {"hide_name": 0, "bits": [4, 5]}},
+        }
+    )
     assert (wide.name(3), wide.name(5)) == ("bus[1]", "pair[1]")
 
 
@@ -202,8 +206,12 @@ def test_every_gate_evaluates_constants_like_its_truth_table(kind, levels):
     assert dft._GATES[kind](pins) == ("const", _TRUTH[kind](levels))
 
 
-@given(st.sampled_from(sorted(_TRUTH)), st.fixed_dictionaries(dict.fromkeys("ABCDS", _BITS)),
-       st.sampled_from("ABCDS"), st.booleans())  # fmt: skip
+@given(
+    st.sampled_from(sorted(_TRUTH)),
+    st.fixed_dictionaries(dict.fromkeys("ABCDS", _BITS)),
+    st.sampled_from("ABCDS"),
+    st.booleans(),
+)
 def test_a_symbolic_result_agrees_with_every_value_of_the_input(kind, levels, free, inverted):
     pins = {pin: ("const", level) for pin, level in levels.items()}
     pins[free] = ("port", "x", inverted)
@@ -301,8 +309,11 @@ def test_run_dftcheck_clean_design_passes(tmp_path):
     }
     root = make_project(tmp_path / "chip")
     box = _yosys(tmp_path, {"modules": {"tt_um_demo": clean}})
-    stub(tmp_path / "tools", "yosys", (tmp_path / "tools" / "yosys").read_text().split("\n", 1)[1]
-         .replace(repr(CHECK), "''"))  # fmt: skip
+    stub(
+        tmp_path / "tools",
+        "yosys",
+        (tmp_path / "tools" / "yosys").read_text().split("\n", 1)[1].replace(repr(CHECK), "''"),
+    )
     outcome = dft.run_dftcheck(root, ec.read_config(root).targets[0], box)
     assert outcome.ok and outcome.results["flops_by_clock"] == {"clk": 1}
 
@@ -327,8 +338,14 @@ def test_run_dftcheck_yosys_and_netlist_failures(tmp_path):
     outcome = dft.run_dftcheck(root, target, _yosys(tmp_path, {"modules": {}}))
     assert any("no module tt_um_demo" in m for m in outcome.messages)
     box = _yosys(tmp_path)
-    stub(tmp_path / "tools", "yosys", (tmp_path / "tools" / "yosys").read_text().split("\n", 1)[1]
-         .replace("Path(words[1]).write_text(", "Path(words[1]).write_text('{' or "))  # fmt: skip
+    stub(
+        tmp_path / "tools",
+        "yosys",
+        (tmp_path / "tools" / "yosys")
+        .read_text()
+        .split("\n", 1)[1]
+        .replace("Path(words[1]).write_text(", "Path(words[1]).write_text('{' or "),
+    )
     outcome = dft.run_dftcheck(root, target, box)
     assert any("not valid JSON" in m for m in outcome.messages)
     with pytest.raises(et.MissingTool):

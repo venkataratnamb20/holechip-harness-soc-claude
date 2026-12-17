@@ -54,6 +54,17 @@ def test_wheel_declares_the_five_commands(wheel):
         assert f"{name} = npu_harness.entry:{func}" in text
 
 
+def test_wheel_ships_npu_eda_and_the_tiny_tapeout_templates(wheel):
+    """npu-eda is a console script and tt init finds its templates in _data/."""
+    names = set(wheel.namelist())
+    (entry_points,) = [n for n in wheel.namelist() if n.endswith("entry_points.txt")]
+    assert "npu-eda = npu_harness.entry:eda" in wheel.read(entry_points).decode("utf-8")
+    base = "npu_harness/_data/skills/tiny-tapeout-tile/templates"
+    for pdk in ("sky130", "ihp", "gf180"):
+        for rel in ("info.yaml", "NOTICE", "LICENSE", "src/project.v", ".github/workflows/x.yaml"):
+            assert f"{base}/{pdk}/{rel.replace('x.yaml', 'gds.yaml')}" in names
+
+
 def test_wheel_ships_the_pdf_reader_and_the_source_pack(wheel):
     """npu-source reads PDFs with modules that travel in the wheel."""
     names = set(wheel.namelist())

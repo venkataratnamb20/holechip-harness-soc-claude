@@ -34,13 +34,25 @@ RESULTS = """\
 def test_parse_results_names_status_time_and_seed():
     tests = es.parse_results(RESULTS.replace("/ROOT", "/p"), "/p", "pilot/tt/test")
     assert tests == [
-        {"name": "pilot/tt/test/test.py::test_project", "status": "pass",
-         "sim_time_ns": 100000.0, "seed": 7},
-        {"name": "pilot/tt/test/test.py::test_fails", "status": "fail",
-         "sim_time_ns": 0.0, "seed": 7},
-        {"name": "pilot/tt/test/test.py::test_skipped", "status": "skip",
-         "sim_time_ns": 0.0, "seed": 7},
-    ]  # fmt: skip
+        {
+            "name": "pilot/tt/test/test.py::test_project",
+            "status": "pass",
+            "sim_time_ns": 100000.0,
+            "seed": 7,
+        },
+        {
+            "name": "pilot/tt/test/test.py::test_fails",
+            "status": "fail",
+            "sim_time_ns": 0.0,
+            "seed": 7,
+        },
+        {
+            "name": "pilot/tt/test/test.py::test_skipped",
+            "status": "skip",
+            "sim_time_ns": 0.0,
+            "seed": 7,
+        },
+    ]
 
 
 def test_parse_results_without_file_attribute_or_seed_and_with_errors():
@@ -199,8 +211,14 @@ def test_run_sim_passes_and_uses_cocotb_1_variables_with_verilator(tmp_path, mon
     log = tmp_path / "make.log"
     bin_dir = _tools(tmp_path, {"test": passing}, cocotb="1.9.2", sim="verilator", make_code=2)
     env = {"PATH": str(bin_dir), "MAKE_LOG": str(log), "ROOT": str(root)}
-    outcome = es.run_sim(root, ec.read_config(root).targets[0], et.toolbox(env, None),
-                         simulator="verilator", seed=3, test="t")  # fmt: skip
+    outcome = es.run_sim(
+        root,
+        ec.read_config(root).targets[0],
+        et.toolbox(env, None),
+        simulator="verilator",
+        seed=3,
+        test="t",
+    )
     call = __import__("json").loads(log.read_text())
     assert call["args"]["SIM"] == "verilator"
     assert call["env"]["RANDOM_SEED"] == "3" and call["env"]["TESTCASE"] == "t"
@@ -290,9 +308,15 @@ def test_simulator_from_an_eda_folder_comes_first_on_path(tmp_path):
 _NAMES = st.from_regex(r"[a-z_][a-z0-9_]{0,10}", fullmatch=True)
 
 
-@given(st.lists(st.tuples(_NAMES, st.sampled_from(["pass", "fail", "skip"]),
-                          st.floats(0, 1e9, allow_nan=False)), max_size=6),
-       st.integers(0, 2**32 - 1))  # fmt: skip
+@given(
+    st.lists(
+        st.tuples(
+            _NAMES, st.sampled_from(["pass", "fail", "skip"]), st.floats(0, 1e9, allow_nan=False)
+        ),
+        max_size=6,
+    ),
+    st.integers(0, 2**32 - 1),
+)
 def test_parse_results_reads_back_a_written_file(cases, seed):
     body = "".join(
         f'<testcase name={quoteattr(name)} classname="test" file="/p/tb/test.py" '

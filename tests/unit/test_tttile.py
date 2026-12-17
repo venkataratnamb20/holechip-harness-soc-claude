@@ -190,10 +190,12 @@ def test_module_ports_ansi_parameters_and_non_ansi():
         "module n (a, b, c); input [7:0] a; output b, c; wire z; endmodule\n"
         "module p; endmodule\nmodule q (a); endmodule\n"
     )
-    assert tt.module_ports(text, "m") == {"a": ("input", None), "b": ("input", None),
-                                          "c": ("output", 4)}  # fmt: skip
-    assert tt.module_ports(text, "n") == {"a": ("input", 8), "b": ("output", 1),
-                                          "c": ("output", 1)}  # fmt: skip
+    assert tt.module_ports(text, "m") == {
+        "a": ("input", None),
+        "b": ("input", None),
+        "c": ("output", 4),
+    }
+    assert tt.module_ports(text, "n") == {"a": ("input", 8), "b": ("output", 1), "c": ("output", 1)}
     assert tt.module_ports(text, "p") == {}
     assert tt.module_ports(text, "q") == {"a": (None, None)}
     assert tt.module_ports(text, "fake") is None

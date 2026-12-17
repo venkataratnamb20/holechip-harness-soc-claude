@@ -86,3 +86,8 @@ def perf() -> int:
 def lint() -> int:
     """Run ``npu-lint``."""
     return launch(_cli("cli_lint"))
+
+
+def eda() -> int:
+    """Run ``npu-eda``."""
+    return launch(_cli("cli_eda"))

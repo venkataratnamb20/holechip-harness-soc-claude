@@ -7,6 +7,10 @@
     "perfmodel": {
       "command": "npu-perf",
       "args": ["mcp"]
+    },
+    "eda": {
+      "command": "npu-eda",
+      "args": ["mcp"]
     }
   }
 }

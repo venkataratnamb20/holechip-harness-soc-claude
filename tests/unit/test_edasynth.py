@@ -249,8 +249,14 @@ def test_run_synth_failures(tmp_path):
     outcome = sy.run_synth(root, target, et.toolbox({"PATH": str(slow.parent)}, None), timeout=0.3)
     assert any("timed out" in m for m in outcome.messages)
     garbled = _yosys(tmp_path / "g", generic="not json")
-    stub(garbled, "yosys", (garbled / "yosys").read_text().split("\n", 1)[1].replace(
-        "Path(out).write_text(json.dumps(doc))", "Path(out).write_text('{')"))  # fmt: skip
+    stub(
+        garbled,
+        "yosys",
+        (garbled / "yosys")
+        .read_text()
+        .split("\n", 1)[1]
+        .replace("Path(out).write_text(json.dumps(doc))", "Path(out).write_text('{')"),
+    )
     outcome = sy.run_synth(root, target, et.toolbox({**env, "PATH": str(garbled)}, None))
     assert any("not valid JSON" in m for m in outcome.messages)
 
