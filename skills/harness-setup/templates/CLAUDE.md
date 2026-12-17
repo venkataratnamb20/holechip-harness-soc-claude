@@ -167,7 +167,7 @@ Main stage 2 adds `REF-<slug>` (surveyed reference architecture), `TECH-NN` (tec
 
 ## Freeze and change control (ECO)
 
-- G1 freezes `docs/product-research/concept/mrd.md`. G2 freezes `docs/product-research/**`. G3 freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**` (the golden model v1 and its vectors). G4 freezes `docs/architecture-and-plan/**` and `constraints/upf/**`. Frozen files are hashed when the gate passes; the `frozen_intact` check (and `npu-gate ci`) fails if one changes without an open ECO, whatever tool changed it.
+- G1 freezes `docs/product-research/concept/mrd.md`. G2 freezes `docs/product-research/**`. G3 freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**` (the golden model v1 and its vectors). G4 freezes `docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/**`. Frozen files are hashed when the gate passes; the `frozen_intact` check (and `npu-gate ci`) fails if one changes without an open ECO, whatever tool changed it.
 - The `npu-guard` hook denies Write and Edit on frozen paths unless an open ECO lists them.
 - To change a frozen file, ask the user for an ECO with the reason and the paths. With their approval (the CLI asks for permission), run `npu-state eco open --paths <path> [<path> ...] --reason "<why>"`. Make the change, raise the document's version and add a revision row, rerun `npu-trace validate`, `npu-trace matrix` and `npu-gate check` for the gate that froze the path, then `npu-state eco close ECO-NNN`.
 - Record the reason for any change to a frozen number as an ADR.

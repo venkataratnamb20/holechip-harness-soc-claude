@@ -74,4 +74,4 @@ Return: files written and generated; blocks, sub-blocks, ports and registers cou
 
 ## Handoff
 
-Hand the micro-architecture to `npu:dv-engineer` (verification plan), `npu:dft-engineer` (DFT plan) and `npu:physical-design-engineer` (area fit), then to `npu:chief-architect` for the accountable review and `npu-trace allocation --write`. Then `npu:gate-reviewer` takes G4; after G4, `docs/architecture-and-plan/**` and `constraints/upf/**` are frozen.
+Hand the micro-architecture to `npu:dv-engineer` (verification plan), `npu:dft-engineer` (DFT plan) and `npu:physical-design-engineer` (area fit), then to `npu:chief-architect` for the accountable review and `npu-trace allocation --write`. Then `npu:gate-reviewer` takes G4; after G4, `docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/**` are frozen.

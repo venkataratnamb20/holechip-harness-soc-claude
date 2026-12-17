@@ -475,7 +475,7 @@ def test_g3_and_g4_are_defined_with_params(defs):
     assert g3.params == {"kpi_margin_pct": 10.0, "min_references": 6, "min_candidates": 3}
     assert g4.params == {}
     assert g3.freeze == ("docs/architecture-and-plan/architecture/**", "perf/**", "model/**")
-    assert g4.freeze == ("docs/architecture-and-plan/**", "constraints/upf/**")
+    assert g4.freeze == ("docs/architecture-and-plan/**", "constraints/upf/**", "rtl/regs/**")
     assert "sota_survey_valid" in g3.checks and "selection_valid" in g3.checks
     assert "verification_planned" in g4.checks
     assert gates.gate_by_id(defs, "G1").params == {}
@@ -492,6 +492,8 @@ def test_g3_and_g4_artifacts_are_layout_artifacts(plugin_root, tmp_path):
         assert set(g3.artifacts) <= paths and set(g4.artifacts) <= paths
         assert set(g3.artifacts) == set(lay.stage_artifacts("S4"))
         assert set(g4.artifacts) == {*lay.stage_artifacts("S5"), lay.allocation}
+        # The SystemRDL generated from the register map freezes with it, in both layouts.
+        assert "rtl/regs/**" in g4.freeze
 
 
 def test_project_params_may_only_raise(plugin_root, tmp_path):

@@ -48,7 +48,7 @@ A short answer in chat: the recommended command, why, and what it will produce. 
    | G2 passed, S4 started, G3 red | `/npu:arch` again (it resumes); name the failing G3 checks and their owners |
    | G3 checks green, G3 open | `/npu:gate G3` (default `auto`: you answer the human items, including the survey, candidate and selection items; the pass freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**`) or `--mode review` |
    | G3 passed, `npu-gate check G4` red | `/npu:uarch` (S5: `microarch-spec.md`, `register-map.md` with `rtl/regs/*.rdl` from `skills/register-map/scripts/regmap.py`, `clock-reset.md`, `power-intent.md` with `constraints/upf/top.upf` from `skills/low-power-upf/scripts/upf_draft.py`, `block-budget.md`, `verification-plan.md`, `dft-plan.md`, `pd-plan.md` under `docs/architecture-and-plan/micro-architecture/`); if only the register map or the UPF is red, name the script's `--check` output and the rtl-designer |
-   | G4 checks green, G4 open | `/npu:gate G4` (the pass freezes `docs/architecture-and-plan/**` and `constraints/upf/**`) or `--mode review` |
+   | G4 checks green, G4 open | `/npu:gate G4` (the pass freezes `docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/**`) or `--mode review` |
    | G4 passed | Main stage 2 is complete; main stage 3 (`/npu:rtl`) is not built yet (Phase 3+). Meanwhile: `/npu:status --write`, `/npu:risk review`, `/npu:review <file>`, `/npu:arch-research <topic>` for a research note |
 
    Run `npu-gate check` for the gate in question if the context block does not already show its result.
