@@ -41,7 +41,10 @@ class AddTest(unittest.TestCase):
         rng = random.Random(3)
         for _ in range(200):
             ra, rb = 10 ** rng.uniform(-2, 0), 10 ** rng.uniform(-2, 0)
-            a, b = [rng.randint(-128, 127) for _ in range(8)], [rng.randint(-128, 127) for _ in range(8)]
+            a, b = (
+                [rng.randint(-128, 127) for _ in range(8)],
+                [rng.randint(-128, 127) for _ in range(8)],
+            )
             got = eltwise.add_i8(a, b, *_factor(ra), *_factor(rb))
             ref = eltwise.add_ref(a, b, ra, rb)
             self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.51)
@@ -73,7 +76,10 @@ class MulTest(unittest.TestCase):
         rng = random.Random(5)
         for _ in range(200):
             real = 10 ** rng.uniform(-4, -1)
-            a, b = [rng.randint(-128, 127) for _ in range(6)], [rng.randint(-128, 127) for _ in range(6)]
+            a, b = (
+                [rng.randint(-128, 127) for _ in range(6)],
+                [rng.randint(-128, 127) for _ in range(6)],
+            )
             got = eltwise.mul_i8(a, b, *_factor(real))
             ref = eltwise.mul_ref(a, b, real)
             self.assertLessEqual(max(abs(g - r) for g, r in zip(got, ref, strict=True)), 0.51)

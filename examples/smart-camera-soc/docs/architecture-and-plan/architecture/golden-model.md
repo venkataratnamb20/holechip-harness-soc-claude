@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-AP-GOLDEN-MODEL | 0.2 | Draft | 2026-12-17 | ml-numerics-engineer |
+| SMARTCAMERASOC-AP-GOLDEN-MODEL | 0.3 | Draft | 2026-12-17 | ml-numerics-engineer |
 
 **Package:** `model/npu_golden` (version 1.1.0, template version 4 [S1])
 **Numerics:** SMARTCAMERASOC-AP-NUMERICS
@@ -62,7 +62,7 @@ npu-perf golden
 
 ## 5. Golden run
 
-RUN-b4fe6750a1 (`npu-perf golden`): 127 tests passed, none failed, errored or skipped; every vector file matches its manifest hash; every measured error is within its bound and both softmax row sums within their tolerances; no coverage warning: the vectors reach a convolution reduction of 4,608, a GEMM reduction of 2,048 and softmax rows of 400, the production sizes of `perf/model.toml`, and every convolution function states its reduction. The per-function errors are listed in SMARTCAMERASOC-AP-NUMERICS.
+RUN-05fb406876 (`npu-perf golden`): 127 tests passed, none failed, errored or skipped; every vector file matches its manifest hash; every measured error is within its bound and both softmax row sums within their tolerances; no coverage warning: the vectors reach a convolution reduction of 4,608, a GEMM reduction of 2,048 and softmax rows of 400, the production sizes of `perf/model.toml`, and every convolution function states its reduction. The per-function errors are listed in SMARTCAMERASOC-AP-NUMERICS.
 
 ## 6. Changes after G3
 
@@ -70,7 +70,7 @@ After G3, `model/**` changes only under an ECO the user approves: write the test
 
 ## Sources
 
-- [S1] Project files `model/npu_golden/*.py`, `model/tests/test_*.py` and `model/vectors/manifest.toml`; golden run record `perf/runs/RUN-b4fe6750a1.json`.
+- [S1] Project files `model/npu_golden/*.py`, `model/tests/test_*.py` and `model/vectors/manifest.toml`; golden run record `perf/runs/RUN-05fb406876.json`.
 
 ## Assumptions
 
@@ -82,3 +82,4 @@ After G3, `model/**` changes only under an ECO the user approves: write the test
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | ml-numerics-engineer | Golden model v1 for CAND-02 and the WL-14 pilot: 11 vector functions (engine version 1 run, since deleted) |
 | 0.2 | 2026-12-17 | ml-numerics-engineer | Template version 4 migration and review round 2: UINT16 softmax with row-length guards and row-sum checks, UINT16 x INT8 attention-value product, UINT8 first layer, element-wise add and multiply, upsample, concat, global average pooling; vectors at the production sizes with stated reductions; 20 vector functions, golden run RUN-b4fe6750a1 |
+| 0.3 | 2026-12-17 | ml-numerics-engineer | Golden-run citations moved to the re-recorded golden run RUN-05fb406876 (replaces RUN-b4fe6750a1 after a ruff format and lint clean-up of `model/` with no behaviour change; identical test counts and results); no other change |

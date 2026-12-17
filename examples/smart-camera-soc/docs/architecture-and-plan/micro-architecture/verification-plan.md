@@ -2,15 +2,15 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-AP-VERIFICATION-PLAN | 0.3 | Draft | 2026-12-17 | dv-engineer |
+| SMARTCAMERASOC-AP-VERIFICATION-PLAN | 0.4 | Draft | 2026-12-17 | dv-engineer |
 
-**Inputs:** SMARTCAMERASOC-PR-SRS (testable `Must` requirements), SMARTCAMERASOC-AP-MICROARCH-SPEC, SMARTCAMERASOC-AP-REGISTER-MAP, SMARTCAMERASOC-AP-CLOCK-RESET, SMARTCAMERASOC-AP-POWER-INTENT, SMARTCAMERASOC-AP-PERFORMANCE-MODEL, the golden model and its vectors (`model/vectors/`, golden run RUN-b4fe6750a1)
+**Inputs:** SMARTCAMERASOC-PR-SRS (testable `Must` requirements), SMARTCAMERASOC-AP-MICROARCH-SPEC, SMARTCAMERASOC-AP-REGISTER-MAP, SMARTCAMERASOC-AP-CLOCK-RESET, SMARTCAMERASOC-AP-POWER-INTENT, SMARTCAMERASOC-AP-PERFORMANCE-MODEL, the golden model and its vectors (`model/vectors/`, golden run RUN-05fb406876)
 
 ## 1. Strategy
 
 - **Block benches (S7).** cocotb benches on Verilator per block [A1]; every datapath bench replays the golden model's vector files bit for bit (`model/vectors/*.jsonl`, 20 files, the first vectors at the production reduction lengths of 4,608 and 2,304 terms and softmax rows of 400) and adds constrained-random stimulus checked against the golden functions [S1].
 - **Formal (S7).** SymbiYosys properties for the register files, the NPU buffer arbiter, the debug lock and every clock-domain crossing of SMARTCAMERASOC-AP-CLOCK-RESET (FIFO order and no loss, handshake data stability, pulse capture), plus a structural CDC check of the whole design.
-- **Power-aware simulation (S7).** `constraints/upf/top.upf` with its hand edits (PMIC-switched core rail, switches fed from it) and the IO-retention strategy on CKE and RESET_n, with isolation and reset checks for every sequence of SMARTCAMERASOC-AP-POWER-INTENT.
+- **Power-aware simulation (S7).** `constraints/upf/top.upf` with the PMIC-switched core rail and the switches fed from it and the IO-retention strategy on CKE and RESET_n, with isolation and reset checks for every sequence of SMARTCAMERASOC-AP-POWER-INTENT.
 - **Analysis (S7, S9).** The `Must` requirements verified by Analysis close on signed-off numbers, not on the S4 model: the peak from the signed-off clock, the DRAM traffic from the RTL's transfer counts, the DRAM bandwidth from the PHY timing, and the package power from gate-level activity.
 - **System emulation and FPGA (S9, S11).** Whole-network cycle counts for WL-01 and WL-03 on the NPU RTL; Linux, the camera pipeline and the interfaces on an FPGA prototype.
 - **Silicon (S14).** The pilot's bit-exact check on the Tiny Tapeout dev kit, and the production device's frame rates, power and interfaces on the reference board.
@@ -71,7 +71,7 @@ Every testable `Must` requirement (Verification `Test`, `Simulation`, `Demonstra
 
 ## Sources
 
-- [S1] Project files `model/vectors/manifest.toml` and `docs/architecture-and-plan/architecture/golden-model.md` (SMARTCAMERASOC-AP-GOLDEN-MODEL, golden run RUN-b4fe6750a1): 20 vector files of 19 functions; first vectors at reductions of 4,608, 2,304 and 2,048 terms and softmax rows of 400.
+- [S1] Project files `model/vectors/manifest.toml` and `docs/architecture-and-plan/architecture/golden-model.md` (SMARTCAMERASOC-AP-GOLDEN-MODEL, golden run RUN-05fb406876): 20 vector files of 19 functions; first vectors at reductions of 4,608, 2,304 and 2,048 terms and softmax rows of 400.
 - [S2] Project file `docs/product-research/requirements/srs.md` (SMARTCAMERASOC-PR-SRS): the acceptance criteria quoted in the Coverage goal cells (20 and 30 frames/s, 1.0 TOPS, 500 MHz, 245 MPixel/s, 30 frames/s and 60 s, 4 lanes at 1.5 Gbit/s, 2,612 and 3,732 MB/s, 1,866 MT/s, 1,000 mW at 25 °C, 24 MHz and 32.768 kHz, 100 Mbit/s, NIST SP 800-22, 20,000 cycles, 10 MHz, 97 % of FP32, FAR 52.204-25 supplier declarations); DP-02's 500 MHz clock from SMARTCAMERASOC-AP-DESIGN-SPACE.
 - [S3] Project file `docs/architecture-and-plan/micro-architecture/register-map.md` (SMARTCAMERASOC-AP-REGISTER-MAP): 138 registers.
 - [S4] Project file `docs/architecture-and-plan/micro-architecture/clock-reset.md` (SMARTCAMERASOC-AP-CLOCK-RESET): 45 crossing rows.
@@ -87,3 +87,4 @@ Every testable `Must` requirement (Verification `Test`, `Simulation`, `Demonstra
 | 0.1 | 2026-12-16 | dv-engineer | First verification plan: 37 items covering all 16 blocks and every testable Must requirement |
 | 0.2 | 2026-12-16 | dv-engineer | VP rows for Inspection-verified Must requirements |
 | 0.3 | 2026-12-17 | dv-engineer | Review round 2: DP-02 at 500 MHz; golden vectors of every data-transforming mode (UINT8 operands, UINT16 softmax and attention-value product, element-wise, upsample, concat, average pooling) at production sizes (RUN-b4fe6750a1); analysis rows for REQ-MEM-002, REQ-MEM-003, REQ-CLK-002 and pre-silicon package power; structural CDC check; Standby IO retention on BLK-ddr-io; pilot SPI on BLK-pilot-io; 138 registers |
+| 0.4 | 2026-12-17 | dv-engineer | Golden-run citations moved to the re-recorded golden run RUN-05fb406876 (replaces RUN-b4fe6750a1 after a ruff format and lint clean-up of `model/` with no behaviour change; identical results); power-aware simulation item no longer mentions UPF hand edits, since `upf_draft.py` now drafts the PMIC-switched rail (SMARTCAMERASOC-AP-POWER-INTENT); no other change |

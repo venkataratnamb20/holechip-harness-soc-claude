@@ -94,7 +94,9 @@ def conv(net: str, name: str, cin: int, cout: int, k: int, hw: int, groups: int 
     per_group = cin // groups
     kind = "dwconv" if groups == cin and groups > 1 else "conv"
     reduction = per_group * k * k
-    return Layer(net, name, kind, per_group, cout, k, hw * hw, reduction, hw * hw * cout * reduction)
+    return Layer(
+        net, name, kind, per_group, cout, k, hw * hw, reduction, hw * hw * cout * reduction
+    )
 
 
 def gemm(net: str, name: str, m: int, k: int, n: int) -> Layer:

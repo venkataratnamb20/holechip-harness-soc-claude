@@ -2,14 +2,14 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-AP-PERFORMANCE-MODEL | 0.2 | Draft | 2026-12-17 | performance-modeler |
+| SMARTCAMERASOC-AP-PERFORMANCE-MODEL | 0.3 | Draft | 2026-12-17 | performance-modeler |
 
 The KPIs the selected design point must meet, each traced to a `REQ-` row of SMARTCAMERASOC-PR-SRS, evaluated by `npu-perf kpi` from `perf/kpis.toml` (RUN-45f2714edb).
 
 ## 1. Operating point
 
 - **Selected design point:** DP-02, CAND-02 (1,024 INT8 MACs in a 32 x 32 weight-stationary array at the frozen 500 MHz, a 32-lane vector unit, 512 KB, 2.612 GB/s of DRAM), from SMARTCAMERASOC-AP-DESIGN-SPACE and SMARTCAMERASOC-AP-ARCHITECTURE-SELECTION (ADR-0006, ADR-0009). The point's clock and MAC count equal the frozen SPEC-101 and SPEC-002 [S1].
-- **Model:** the analytical engine of `npu-perf` (engine `builtin`, version 3): each operator runs on its own engine (the array or the vector unit) at its own roof, a phase is the sum of its operators, and a workload with a real-time `rate` gets its average power over the whole period (sweep RUN-e15112b943, KPIs RUN-45f2714edb). Constants and their basis are in SMARTCAMERASOC-AP-DESIGN-SPACE: utilisation 0.30 from the layer mapping RUN-9c638aa0d2 and same-class measurements, DRAM energy from the DDR3L datasheet.
+- **Model:** the analytical engine of `npu-perf` (engine `builtin`, version 3): each operator runs on its own engine (the array or the vector unit) at its own roof, a phase is the sum of its operators, and a workload with a real-time `rate` gets its average power over the whole period (sweep RUN-e15112b943, KPIs RUN-45f2714edb). Constants and their basis are in SMARTCAMERASOC-AP-DESIGN-SPACE: utilisation 0.30 from the layer mapping RUN-c42e428a2f and same-class measurements, DRAM energy from the DDR3L datasheet.
 - **Margin** is the headroom against the target in percent: how far the model exceeds an at-least target or stays under an at-most target, relative to the target. The G3 margin is 10 % [A5].
 - **Targets** are the SRS acceptance criteria: 20 and 30 frames/s, 1,000 mW (written 1.0 W, the engine's unit), 25 frames/s and 2 ms [S2]. The WL-12 real-time target of 1 pipeline-second per second is the numeric form of REQ-PERF-012's pass criterion (all four workloads at their targets together) [S2][A1].
 - **Plane.** KPI-05 is on the `supply` plane, the package pins of REQ-PWR-001, with the regulator efficiency written as 1.0 because no conversion sits inside the package (SMARTCAMERASOC-AP-DESIGN-SPACE A15).
@@ -45,12 +45,12 @@ Every KPI passes with at least the G3 margin [A5]. SCS-1 runs no language model,
 
 ## 5. Model limits
 
-- **Utilisation.** One utilisation per engine for every workload. Its basis is the layer-by-layer mapping of YOLO11n and ResNet50 (RUN-9c638aa0d2, a spatial mapping with ideal overlap, not a cycle-level simulation) and same-class measurements (SMARTCAMERASOC-AP-DESIGN-SPACE A7); WL-03 is not yet counted layer by layer.
+- **Utilisation.** One utilisation per engine for every workload. Its basis is the layer-by-layer mapping of YOLO11n and ResNet50 (RUN-c42e428a2f, a spatial mapping with ideal overlap, not a cycle-level simulation) and same-class measurements (SMARTCAMERASOC-AP-DESIGN-SPACE A7); WL-03 is not yet counted layer by layer.
 - **Concurrency.** The engine has no concurrency between operators or engines; WL-12 is modelled as one operator for the array and the shared DRAM (section 4) and one for the vector unit, which is pessimistic for the vector unit and assumes the overlap that VP-015 must show.
 - **Fixed-function blocks are budgets.** The ISP, encoder, CSI-2 receiver and application core enter only as DRAM traffic (WL-12) and as static power at their PPA leaves [A2]; their throughput is sized in SMARTCAMERASOC-AP-ARCHITECTURE-SPEC, not modelled.
 - **Traffic does not depend on SRAM size.** Every design point uses the same bytes per frame, so a larger buffer buys only area in this model; the layer-fusion benefit of the 512 KiB buffer is outside it, and the WL-01 traffic is the S3 budget's conservative 22.5 MB per frame.
 - **CPU fallback.** DP-01 and DP-04 run their missing operators on a CPU-fallback engine without the DRAM round trips a real fallback adds, so their WL-01 rates are optimistic.
-- **No cycle-level cross-check yet.** No mapping or cycle-level tool (SCALE-Sim, ZigZag, Timeloop) is installed in this session; the project's own layer mapping (RUN-9c638aa0d2) bounds the spatial utilisation, and a cycle-level check of DP-02 on WL-01 and WL-03 is due in S7 (RISK-017).
+- **No cycle-level cross-check yet.** No mapping or cycle-level tool (SCALE-Sim, ZigZag, Timeloop) is installed in this session; the project's own layer mapping (RUN-c42e428a2f) bounds the spatial utilisation, and a cycle-level check of DP-02 on WL-01 and WL-03 is due in S7 (RISK-017).
 
 ## Sources
 
@@ -71,3 +71,4 @@ Every KPI passes with at least the G3 margin [A5]. SCS-1 runs no language model,
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | performance-modeler | First KPI proof at DP-03 (engine version 1 run, since deleted) |
 | 0.2 | 2026-12-17 | performance-modeler | Review round 2 at the frozen operating point DP-02 with engine version 3 (RUN-45f2714edb): KPI-05 as average package power on the supply plane, KPI-04 on the shared DRAM with the per-frame check, the peak-compute and clock KPIs retired as restated design inputs (REQ-PERF-005 to the ISA rows and VP-002, REQ-CLK-002 to VP-039), Req cells limited to what each KPI measures |
+| 0.3 | 2026-12-17 | performance-modeler | Layer-mapping citations moved to the re-recorded import run RUN-c42e428a2f (replaces RUN-9c638aa0d2 after a ruff format clean-up of `perf/mapping/array_mapping.py`; identical output file and results); no other change |

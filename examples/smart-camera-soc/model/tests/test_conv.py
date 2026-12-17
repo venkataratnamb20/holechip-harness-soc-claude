@@ -210,7 +210,6 @@ class MaxPoolTest(unittest.TestCase):
             conv.maxpool2d_i8(NINE, 2, stride=0)
 
 
-
 class FirstLayerTest(unittest.TestCase):
     """UINT8 image by INT8 weights: YOLO11n layer 0 on the 640 x 640 RGB input."""
 

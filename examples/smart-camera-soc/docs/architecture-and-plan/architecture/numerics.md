@@ -2,10 +2,10 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-AP-NUMERICS | 0.2 | Draft | 2026-12-17 | ml-numerics-engineer |
+| SMARTCAMERASOC-AP-NUMERICS | 0.3 | Draft | 2026-12-17 | ml-numerics-engineer |
 
 **Product:** SCS-1 smart-camera vision SoC, NPU datapath of CAND-02 at DP-02 and the WL-14 pilot slice
-**Inputs:** `docs/product-research/requirements/srs.md` (REQ-NUM-001 to REQ-NUM-004, REQ-NUM-501), ADR-0004 (number formats), ADR-0010 (datapath), `docs/architecture-and-plan/architecture/golden-model.md` (golden run RUN-b4fe6750a1), `model/vectors/manifest.toml`
+**Inputs:** `docs/product-research/requirements/srs.md` (REQ-NUM-001 to REQ-NUM-004, REQ-NUM-501), ADR-0004 (number formats), ADR-0010 (datapath), `docs/architecture-and-plan/architecture/golden-model.md` (golden run RUN-05fb406876), `model/vectors/manifest.toml`
 
 ## 1. Number formats
 
@@ -41,9 +41,9 @@
 
 The pilot conv layer runs with 24-bit accumulators (`acc_bits = 24` in the golden function), which refuses any reduction that does not fit [A1].
 
-Every Max error is the bound of the golden function in `model/vectors/manifest.toml`. The golden run RUN-b4fe6750a1 measured, on 64 vectors per function: 0 for both GEMMs, every convolution mode, depthwise convolution, max pooling and upsampling; 0.461 LSB for requantisation; 0.4999 LSB for the pilot layer and the element-wise add; 0.4989 for the element-wise multiply, 0.4995 for concatenation and 0.4994 for global average pooling; 0.00390625 for softmax and 1.525e-5 for its UINT16 variant, whose row sums stay within 0.0234 (tolerance 0.252 at 127 logits) and 0.000977 (tolerance 0.00307 at 400 logits); 0.499, 0.4948 and 0.4985 LSB for SiLU, hardswish and sigmoid; every value is within its bound. On 20,000 vectors per function (2,000 for the convolutions, 300 for the pilot layer) the first draft measured worst cases of 0.49997 LSB for requantisation and 0.49999 LSB for the pilot layer, still within 0.51 [A2].
+Every Max error is the bound of the golden function in `model/vectors/manifest.toml`. The golden run RUN-05fb406876 measured, on 64 vectors per function: 0 for both GEMMs, every convolution mode, depthwise convolution, max pooling and upsampling; 0.461 LSB for requantisation; 0.4999 LSB for the pilot layer and the element-wise add; 0.4989 for the element-wise multiply, 0.4995 for concatenation and 0.4994 for global average pooling; 0.00390625 for softmax and 1.525e-5 for its UINT16 variant, whose row sums stay within 0.0234 (tolerance 0.252 at 127 logits) and 0.000977 (tolerance 0.00307 at 400 logits); 0.499, 0.4948 and 0.4985 LSB for SiLU, hardswish and sigmoid; every value is within its bound. On 20,000 vectors per function (2,000 for the convolutions, 300 for the pilot layer) the first draft measured worst cases of 0.49997 LSB for requantisation and 0.49999 LSB for the pilot layer, still within 0.51 [A2].
 
-**Softmax width.** A row of n probabilities needs an output LSB below 1 / (2 n), else a uniform row rounds every probability to zero: 1/256 serves rows up to 127, and the C2PSA rows of 400 tokens need 1/800 or finer, so they use the UINT16 output (1/65536) [S4][A3]. The golden run's first UINT16 vector is a uniform row of 400 logits, whose row sum stays within its tolerance (RUN-b4fe6750a1).
+**Softmax width.** A row of n probabilities needs an output LSB below 1 / (2 n), else a uniform row rounds every probability to zero: 1/256 serves rows up to 127, and the C2PSA rows of 400 tokens need 1/800 or finer, so they use the UINT16 output (1/65536) [S4][A3]. The golden run's first UINT16 vector is a uniform row of 400 logits, whose row sum stays within its tolerance (RUN-05fb406876).
 
 ## 3. Accumulator widths
 
@@ -66,7 +66,7 @@ Every Max error is the bound of the golden function in `model/vectors/manifest.t
 - [S1] Project file `docs/product-research/requirements/srs.md` (SMARTCAMERASOC-PR-SRS): REQ-NUM-001 (INT8 operands, 24-bit or wider accumulators, per-channel requantisation), REQ-NUM-002 (INT16 layers), REQ-NUM-003 (97 % of FP32 mAP), REQ-NUM-501 (bit-exact pilot), REQ-SW-002 (no CPU fallback).
 - [S2] Project files `docs/decisions/ADR-0004-npu-number-formats.md` (INT8 with per-layer INT16, no INT4) and `ADR-0010-npu-datapath-round-2.md` (UINT8 operand mode, UINT16 softmax, weight-stationary PE).
 - [S3] Ultralytics, `yolo11.yaml`, https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/cfg/models/11/yolo11.yaml, source pack `yolo11-yaml`: scale n (width 0.25, so 256 channels at P5), SPPF, C2PSA, Detect. Accessed 2026-12-16.
-- [S4] Project files `model/npu_golden/softmax.py`, `eltwise.py`, `gemm.py` and `activation.py` (golden model, RUN-b4fe6750a1): methods and their error analysis in the module docstrings; the 1 / (2 n) row-length rule and the row-sum tolerance.
+- [S4] Project files `model/npu_golden/softmax.py`, `eltwise.py`, `gemm.py` and `activation.py` (golden model, RUN-05fb406876): methods and their error analysis in the module docstrings; the 1 / (2 n) row-length rule and the row-sum tolerance.
 - [S5] Project file `docs/product-research/concept/workload-catalogue.md` (SMARTCAMERASOC-PR-WORKLOAD-CATALOGUE): WL-14 3 x 3 x 8 x 16 layer, INT24 accumulate.
 - [S6] Project file `docs/product-research/competition/benchmarks.md` (SMARTCAMERASOC-PR-BENCHMARKS): BM-02 Hailo-15L 97.4 % of the float mAP on YOLO11n.
 - [S7] B. Jacob et al., "Quantization and training of neural networks for efficient integer-arithmetic-only inference", CVPR 2018, https://arxiv.org/abs/1712.05877.
@@ -76,7 +76,7 @@ Every Max error is the bound of the golden function in `model/vectors/manifest.t
 - [A1] INT24 is not in the contract's example format list; the Numerics validator accepts any format text, and 24 bits is the width REQ-NUM-001 names and the pilot slice budgets (SMARTCAMERASOC-PR-PPA-BUDGET, pilot logic tree).
 - [A2] Bounds are set at 0.51 LSB for every rounded operator: half an LSB from rounding plus headroom for the multiplier encoding error (at most 2^-31 relative), never below the measured worst case.
 - [A3] The C2PSA rows are 20 x 20 = 400 tokens at YOLO11n's P5 stride for a 640 x 640 input; a larger input (a 1,280-wide model) would make the rows 1,600 long, still inside the UINT16 limit of 32,767.
-- [A4] Reduction lengths from the model shapes, counted layer by layer in RUN-9c638aa0d2: YOLO11n P5 3 x 3 convolutions over 256 channels; ResNet50 3 x 3 convolutions over 512 channels; C2PSA with 128 channels in 2 heads of 64, key channels 32 and 400 tokens; layer 0 a 3 x 3 x 3 kernel. Widths from `npu_golden.gemm.required_acc_bits` and `required_acc_bits_mixed`.
+- [A4] Reduction lengths from the model shapes, counted layer by layer in RUN-c42e428a2f: YOLO11n P5 3 x 3 convolutions over 256 channels; ResNet50 3 x 3 convolutions over 512 channels; C2PSA with 128 channels in 2 heads of 64, key channels 32 and 400 tokens; layer 0 a 3 x 3 x 3 kernel. Widths from `npu_golden.gemm.required_acc_bits` and `required_acc_bits_mixed`.
 - [A5] The layers that need INT16 are found by the S6 quantisation study; the hardware supports any layer in either format.
 
 ## Revision history
@@ -85,3 +85,4 @@ Every Max error is the bound of the golden function in `model/vectors/manifest.t
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | ml-numerics-engineer | First numerics for CAND-02: 11 operators with golden functions and bounds, accumulator widths, accuracy plan |
 | 0.2 | 2026-12-17 | ml-numerics-engineer | Review round 2 (golden template version 4, RUN-b4fe6750a1): UINT16 softmax for the 400-token attention rows with row-sum checks; golden functions and rows for the UINT16 x INT8 attention-value product, the UINT8 first layer, element-wise add and multiply, upsample, concat and global average pooling; vectors at the production reductions; in-array partial-sum and accumulator-lane widths |
+| 0.3 | 2026-12-17 | ml-numerics-engineer | Run citations moved to the re-recorded runs after a ruff format and lint clean-up with no behaviour change and identical results: golden run RUN-05fb406876 (replaces RUN-b4fe6750a1) and layer-mapping import RUN-c42e428a2f (replaces RUN-9c638aa0d2); no other change |

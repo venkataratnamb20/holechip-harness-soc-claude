@@ -105,7 +105,11 @@ class MixedProductProperties(unittest.TestCase):
     @given(data=st.data(), k=st.integers(1, 12), n=st.integers(1, 3))
     def test_u16_product_is_exact(self, data: st.DataObject, k: int, n: int) -> None:
         """The two-pass UINT16 x INT8 product equals the exact integer product."""
-        p = data.draw(st.lists(st.lists(st.integers(0, 65535), min_size=k, max_size=k), min_size=1, max_size=2))
+        p = data.draw(
+            st.lists(
+                st.lists(st.integers(0, 65535), min_size=k, max_size=k), min_size=1, max_size=2
+            )
+        )
         v = data.draw(st.lists(st.lists(INT8, min_size=n, max_size=n), min_size=k, max_size=k))
         exact = [[sum(row[i] * v[i][j] for i in range(k)) for j in range(n)] for row in p]
         self.assertEqual(gemm.gemm_u16i8(p, v), exact)

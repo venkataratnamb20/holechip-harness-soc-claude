@@ -208,14 +208,20 @@ def _eltwise_mul_case(rng: random.Random, _index: int) -> Vector:
     a, b = _i8(rng, n), _i8(rng, n)
     real, m, s = _factor(rng, -4.0, -1.0)
     out = eltwise.mul_i8(a, b, m, s)
-    return {"a": a, "b": b, "multiplier": m, "shift": s}, out, _worst(out, eltwise.mul_ref(a, b, real))
+    return (
+        {"a": a, "b": b, "multiplier": m, "shift": s},
+        out,
+        _worst(out, eltwise.mul_ref(a, b, real)),
+    )
 
 
 def _upsample_case(rng: random.Random, _index: int) -> Vector:
     """Nearest upsampling by two; exact."""
     x = _tensor(rng, rng.randint(1, 4), rng.randint(1, 4), rng.randint(1, 4))
     out = eltwise.upsample2x_i8(x)
-    ref = [[[float(v) for v in x[i // 2][j // 2]] for j in range(len(out[0]))] for i in range(len(out))]
+    ref = [
+        [[float(v) for v in x[i // 2][j // 2]] for j in range(len(out[0]))] for i in range(len(out))
+    ]
     return {"x": x}, out, _flat_error(out, ref)
 
 
@@ -226,16 +232,29 @@ def _concat_case(rng: random.Random, _index: int) -> Vector:
     factors = [_factor(rng, -0.3, 0.3) for _ in parts]
     out = eltwise.concat_i8(parts, [f[1] for f in factors], [f[2] for f in factors])
     ref = [
-        [[min(max(v * f[0], -128.0), 127.0) for t, f in zip(parts, factors, strict=True) for v in t[i][j]] for j in range(w)]
+        [
+            [
+                min(max(v * f[0], -128.0), 127.0)
+                for t, f in zip(parts, factors, strict=True)
+                for v in t[i][j]
+            ]
+            for j in range(w)
+        ]
         for i in range(h)
     ]
-    inputs = {"tensors": parts, "multipliers": [f[1] for f in factors], "shifts": [f[2] for f in factors]}
+    inputs = {
+        "tensors": parts,
+        "multipliers": [f[1] for f in factors],
+        "shifts": [f[2] for f in factors],
+    }
     return inputs, out, _flat_error(out, ref)
 
 
 def _avgpool_case(rng: random.Random, index: int) -> Vector:
     """Global average pooling; vector 0 is ResNet50's 7 x 7 head over 64 channels."""
-    h, w, c = (7, 7, 64) if index == 0 else (rng.randint(1, 8), rng.randint(1, 8), rng.randint(1, 8))
+    h, w, c = (
+        (7, 7, 64) if index == 0 else (rng.randint(1, 8), rng.randint(1, 8), rng.randint(1, 8))
+    )
     x = _tensor(rng, h, w, c)
     real = 10 ** rng.uniform(-0.3, 0.3) / (h * w)
     m, s = quant.quantize_multiplier(real)
@@ -335,7 +354,7 @@ def _conv_reduction(inputs: dict[str, Any]) -> int:
 
 
 def _depthwise_reduction(inputs: dict[str, Any]) -> int:
-    """kh x kw of a depthwise convolution vector (CRS weights)."""
+    """Reduction length kh x kw of a depthwise convolution vector (CRS weights)."""
     w = inputs["w"]
     return len(w[0]) * len(w[0][0])
 
@@ -368,7 +387,13 @@ def _conv_u8_case(rng: random.Random, index: int) -> Vector:
     if index == 0:
         h, w, c, k, stride = 8, 8, 3, 16, 2
     else:
-        h, w, c, k, stride = rng.randint(2, 6), rng.randint(2, 6), rng.randint(1, 4), rng.randint(1, 4), rng.randint(1, 2)
+        h, w, c, k, stride = (
+            rng.randint(2, 6),
+            rng.randint(2, 6),
+            rng.randint(1, 4),
+            rng.randint(1, 4),
+            rng.randint(1, 2),
+        )
     x = [[[rng.randint(0, 255) for _ in range(c)] for _ in range(w)] for _ in range(h)]
     kern = _tensor(rng, k, 3, 3, c)
     out = conv.conv2d_u8i8(x, kern, stride=stride, pad=1)
@@ -548,9 +573,25 @@ CASES: tuple[Case, ...] = (
         0.51,
         _activation_frac_case(activation.sigmoid_i8, activation.sigmoid_ref, 5, 7),
     ),
-    Case("eltwise_add_i8", "element-wise add", "npu_golden.eltwise.add_i8", "lsb", 0.51, _eltwise_add_case),
-    Case("eltwise_mul_i8", "element-wise multiply", "npu_golden.eltwise.mul_i8", "lsb", 0.51, _eltwise_mul_case),
-    Case("upsample2x_i8", "upsample", "npu_golden.eltwise.upsample2x_i8", "abs", 0.0, _upsample_case),
+    Case(
+        "eltwise_add_i8",
+        "element-wise add",
+        "npu_golden.eltwise.add_i8",
+        "lsb",
+        0.51,
+        _eltwise_add_case,
+    ),
+    Case(
+        "eltwise_mul_i8",
+        "element-wise multiply",
+        "npu_golden.eltwise.mul_i8",
+        "lsb",
+        0.51,
+        _eltwise_mul_case,
+    ),
+    Case(
+        "upsample2x_i8", "upsample", "npu_golden.eltwise.upsample2x_i8", "abs", 0.0, _upsample_case
+    ),
     Case("concat_i8", "concat", "npu_golden.eltwise.concat_i8", "lsb", 0.51, _concat_case),
     Case(
         "global_avgpool_i8",
@@ -561,6 +602,7 @@ CASES: tuple[Case, ...] = (
         _avgpool_case,
     ),
 )
+
 
 def generate(case: Case, count: int, seed: int) -> tuple[list[dict[str, Any]], float]:
     """Generate a function's vectors.

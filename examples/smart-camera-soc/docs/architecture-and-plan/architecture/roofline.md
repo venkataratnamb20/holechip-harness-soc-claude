@@ -2,13 +2,13 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-AP-ROOFLINE | 0.2 | Draft | 2026-12-17 | performance-modeler |
+| SMARTCAMERASOC-AP-ROOFLINE | 0.3 | Draft | 2026-12-17 | performance-modeler |
 
 Where each workload sits against the compute and memory roofs of each design point, from the production sweep RUN-e15112b943 and the pilot sweep RUN-9ecae4f30e.
 
 ## 1. Method
 
-- Attainable throughput is the lower of two roofs: the compute roof (the main array's peak GOPS times the point's utilisation) and the memory roof (operational intensity times the DRAM bandwidth) [S1]. Each point's utilisation is its own: 0.30 for the weight-stationary 32 x 32 array of DP-02, DP-03 and DP-06, 0.223 for DP-01, 0.324 for DP-05 and 0.318 for DP-08, scaled from the layer-by-layer mapping of RUN-9c638aa0d2 [S2].
+- Attainable throughput is the lower of two roofs: the compute roof (the main array's peak GOPS times the point's utilisation) and the memory roof (operational intensity times the DRAM bandwidth) [S1]. Each point's utilisation is its own: 0.30 for the weight-stationary 32 x 32 array of DP-02, DP-03 and DP-06, 0.223 for DP-01, 0.324 for DP-05 and 0.318 for DP-08, scaled from the layer-by-layer mapping of RUN-c42e428a2f [S2].
 - The ridge point is the compute roof divided by the DRAM bandwidth, in operations per byte; a workload below it is memory-bound.
 - The roofline row is an upper bound per phase on the main array. The engine's time (engine version 3) is the sum of each operator's own time on its own engine, so the vector-unit or CPU-fallback operators lower the effective rate below the attainable one (section 4) [S2].
 - Intensities come from `workload-analysis.md` (RUN-b1f4cbaeb3, RUN-9c95180b7e); peaks, bandwidths and utilisation from `design-space.md`.
@@ -100,3 +100,4 @@ xychart-beta
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | performance-modeler | First roofline (engine version 1 runs, since deleted) |
 | 0.2 | 2026-12-17 | performance-modeler | Engine version 3 (RUN-e15112b943, RUN-9ecae4f30e): every point at the frozen 500 MHz except the explored DP-03 and DP-05, per-point utilisations from the layer mapping, DP-08 added, WL-12 at 1,925 MB per second |
+| 0.3 | 2026-12-17 | performance-modeler | Layer-mapping citation moved to the re-recorded import run RUN-c42e428a2f (replaces RUN-9c638aa0d2 after a ruff format clean-up of `perf/mapping/array_mapping.py`; identical output file and results); no other change |

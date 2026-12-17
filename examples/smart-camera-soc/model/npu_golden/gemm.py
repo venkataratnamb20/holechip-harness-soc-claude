@@ -159,7 +159,9 @@ def u16_passes(p: Matrix, v: Matrix) -> tuple[list[list[int]], list[list[int]]]:
     columns = [[row[j] for row in v] for j in range(n)]
 
     def product(rows: list[list[int]]) -> list[list[int]]:
-        return [[sum(x * w for x, w in zip(row, col, strict=True)) for col in columns] for row in rows]
+        return [
+            [sum(x * w for x, w in zip(row, col, strict=True)) for col in columns] for row in rows
+        ]
 
     high = product([[x >> 8 for x in row] for row in p])
     low = product([[x & 0xFF for x in row] for row in p])
@@ -188,4 +190,7 @@ def gemm_u16i8(p: Matrix, v: Matrix, acc_bits: int = 40) -> list[list[int]]:
     if needed > acc_bits:
         raise OverflowError(f"K = {k} needs {needed} bits; the combining register has {acc_bits}")
     high, low = u16_passes(p, v)
-    return [[(h << 8) + lo for h, lo in zip(hr, lr, strict=True)] for hr, lr in zip(high, low, strict=True)]
+    return [
+        [(h << 8) + lo for h, lo in zip(hr, lr, strict=True)]
+        for hr, lr in zip(high, low, strict=True)
+    ]

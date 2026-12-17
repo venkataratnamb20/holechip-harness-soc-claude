@@ -12,10 +12,12 @@ text = "nvdla-nv-small-spec.txt"
 sha256 = "d682c6dff549eca212fbddebe759016c4be6895424688ee17a860760954637bd"
 bytes = 1115
 pages = 1
-content_type = "text/plain; charset=utf-8"
+content_type = ""
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+published = "undated"
+stage = "S4"
 
 [[source]]
 name = "gemmini-configs-scala"
@@ -27,10 +29,12 @@ text = "gemmini-configs-scala.txt"
 sha256 = "1e4f0109d70e5b6092e4556996b9dea02e2351b1a2c5b3d4b8be1d83d7147591"
 bytes = 14521
 pages = 1
-content_type = "text/plain; charset=utf-8"
+content_type = ""
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+published = "undated"
+stage = "S4"
 
 [[source]]
 name = "vta-config-json"
@@ -42,10 +46,12 @@ text = "vta-config-json.txt"
 sha256 = "8a99d1c4b68dd44cf4551cbdd599801c7079acdb3489bc4459507da3d14dbeb4"
 bytes = 264
 pages = 1
-content_type = "text/plain; charset=utf-8"
+content_type = ""
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+published = "undated"
+stage = "S4"
 
 [[source]]
 name = "coralnpu-readme"
@@ -57,10 +63,12 @@ text = "coralnpu-readme.txt"
 sha256 = "63c9bd7cf475ce6fedbf2f5b9b1417ad77c638c1275638a15f880c1d8d70574e"
 bytes = 2476
 pages = 1
-content_type = "text/plain; charset=utf-8"
+content_type = ""
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+published = "undated"
+stage = "S4"
 
 [[source]]
 name = "yolo11-yaml"
@@ -72,10 +80,12 @@ text = "yolo11-yaml.txt"
 sha256 = "43d8a7c86acc77282ddf4966d6526e091e5b064c140ed4a6e4c0b68ecbc3784c"
 bytes = 2012
 pages = 1
-content_type = "text/plain; charset=utf-8"
+content_type = ""
 engine = "text"
 retrieved = "2026-12-16"
 warnings = []
+published = "undated"
+stage = "S4"
 
 [[source]]
 name = "ti-edgeai-tidl-tools-readme"
@@ -87,8 +97,9 @@ text = "ti-edgeai-tidl-tools-readme.txt"
 sha256 = "e328f86b5c9c4cdb863c82ebf873438b17d8cbefe7ec9f926cfb3f3bada30b03"
 bytes = 27464
 pages = 1
-content_type = "text/plain; charset=utf-8"
+content_type = ""
 engine = "text"
 retrieved = "2026-12-17"
 warnings = []
+published = "undated"
 stage = "S4"

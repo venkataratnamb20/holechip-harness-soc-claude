@@ -95,7 +95,10 @@ class AttentionValueTest(unittest.TestCase):
         self.assertEqual(gemm.gemm_u16i8(p, v), gemm.gemm_ref(p, v))
         hi, lo = gemm.u16_passes(p, v)
         self.assertEqual(
-            [[(h << 8) + l for h, l in zip(hr, lr, strict=True)] for hr, lr in zip(hi, lo, strict=True)],
+            [
+                [(h << 8) + low for h, low in zip(hr, lr, strict=True)]
+                for hr, lr in zip(hi, lo, strict=True)
+            ],
             gemm.gemm_u16i8(p, v),
         )
 

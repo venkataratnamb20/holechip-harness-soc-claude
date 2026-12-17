@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SMARTCAMERASOC-AP-ISA | 0.2 | Draft | 2026-12-17 | compiler-engineer |
+| SMARTCAMERASOC-AP-ISA | 0.3 | Draft | 2026-12-17 | compiler-engineer |
 
 The contract between the SCS-1 compiler, the Linux runtime and the NPU of CAND-02 at DP-02 (SMARTCAMERASOC-AP-ARCHITECTURE-SPEC), and the pilot slice's SPI commands.
 
@@ -86,7 +86,7 @@ Shape fields are 16 bits because YOLO11n's largest tile dimension is 640 pixels 
 
 - [S1] Project file `docs/product-research/requirements/srs.md` (SMARTCAMERASOC-PR-SRS): REQ-SW-001 (ONNX opset 13 or later), REQ-SW-002 (0 CPU-fallback operators on WL-01), REQ-PERF-014 (33 ms), REQ-IF-501, REQ-DBG-501.
 - [S2] Project file `docs/architecture-and-plan/architecture/sota-survey.md` (SMARTCAMERASOC-AP-SOTA-SURVEY): TECH-08 (decoupled access-execute, REF-vta), TECH-09 (autonomous command stream, REF-ethos-u55).
-- [S3] Project files `docs/product-research/requirements/interfaces.md` (SMARTCAMERASOC-PR-INTERFACES: NPU DMA port 128-bit data, 32-bit address) and `docs/architecture-and-plan/architecture/workload-analysis.md` (layer shapes, RUN-9c638aa0d2).
+- [S3] Project files `docs/product-research/requirements/interfaces.md` (SMARTCAMERASOC-PR-INTERFACES: NPU DMA port 128-bit data, 32-bit address) and `docs/architecture-and-plan/architecture/workload-analysis.md` (layer shapes, RUN-c42e428a2f).
 
 ## Assumptions
 
@@ -101,3 +101,4 @@ Shape fields are 16 bits because YOLO11n's largest tile dimension is 640 pixels 
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | compiler-engineer | First command set for CAND-02: 14 descriptor commands and 5 pilot SPI commands; every WL-01 operator mapped, no CPU fallback |
 | 0.2 | 2026-12-17 | compiler-engineer | Review round 2: Numerics column; operand modes (UINT8 image, UINT16 attention-value in two passes); POOL for global average pooling; descriptor field layout with 32-bit addresses matching the NPU port and JOB_ADDR; weight compression withdrawn (ADR-0010); format version 2.0; pilot SPI commands cite the slice requirements they serve, the SPI link itself moves to BLK-pilot-io; pilot layer runs row by row because the 2 KiB SRAM holds weights, a three-row line buffer and one output row, not the whole tile |
+| 0.3 | 2026-12-17 | compiler-engineer | Layer-shape citation moved to the re-recorded import run RUN-c42e428a2f (replaces RUN-9c638aa0d2 after a ruff format clean-up of `perf/mapping/array_mapping.py`; identical output file and results); no other change |

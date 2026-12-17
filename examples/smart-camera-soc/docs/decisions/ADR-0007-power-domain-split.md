@@ -28,7 +28,7 @@ We choose option D because it is the coarsest split the power states and the PMI
 ## Consequences
 
 - Positive: one always-on logic domain to verify; no retention flops; the IO ring has a powered home in Standby; the switches draw from the core rail.
-- Negative and accepted trade-offs: resume from Standby restores the CPU context from DRAM and the DDR settings from the always-on SRAM; `top.upf` needs three hand edits after every regeneration (SMARTCAMERASOC-AP-POWER-INTENT, section 5); the DDR3L PHY must offer IO-retention cells on CKE and RESET_n (RISK-024).
+- Negative and accepted trade-offs: resume from Standby restores the CPU context from DRAM and the DDR settings from the always-on SRAM; `top.upf` is drafted from the Supply notes of the Power-domain table with no hand edits (SMARTCAMERASOC-AP-POWER-INTENT, section 5); the DDR3L PHY must offer IO-retention cells on CKE and RESET_n (RISK-024).
 - Follow-ups: UPF-aware simulation of every sequence (VP-019) and of the Standby IO retention (VP-043); the 22 nm supply voltage per domain once the library is chosen (RISK-015); IO retention as a selection criterion of the DDR3L PHY.
 - How to revisit: a measured Standby-exit time above the 500 ms budget, a library whose leakage makes PD_SOC's off state unnecessary, or a PHY whose pad ring holds CKE and RESET_n by itself.
 
