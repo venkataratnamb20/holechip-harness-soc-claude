@@ -2317,8 +2317,31 @@ def _placement_problems(
     return problems
 
 
+#: A block-budget row for an item with no block: ``off-chip`` or ``off-chip: <what>``.
+_OFF_CHIP = re.compile(r"^off-chip(?::[ \t]*\S.*)?$", re.IGNORECASE)
+
+
+def is_off_chip(block: str) -> bool:
+    """Tell whether a block-budget Block cell names an off-chip item.
+
+    Args:
+        block: A Block cell, for example ``off-chip: LPDDR4X devices``.
+
+    Returns:
+        True for ``off-chip`` alone or followed by ``:`` and a name (any case):
+        an item of a root that no block of the die holds (external DRAM,
+        regulator losses, a module PHY). It sums into its parent like any row
+        and takes no die area.
+    """
+    return bool(_OFF_CHIP.match(block.strip()))
+
+
 def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the block budget: the tree, roots tied to the S3 budget, an area row per block."""
+    """Check the block budget: the tree, roots tied to the S3 budget, an area row per block.
+
+    Every non-root row names a block of the Block table or an off-chip item
+    (:func:`is_off_chip`), which sums into its parent but is not a block.
+    """
     texts, missing = _require(snap, "block_budget", "budget", "arch_spec")
     if missing:
         return False, missing
@@ -2342,8 +2365,21 @@ def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
             problems.append(
                 f"root '{row.block}' ({row.metric}) {value:g} exceeds the S3 budget {limit:g}"
             )
+    defined = _defined_blocks(snap)
+    odd = [
+        row.block
+        for row in rows
+        if row.parent.strip() not in _ROOTS
+        and row.block not in defined
+        and not is_off_chip(row.block)
+    ]
+    if odd:
+        problems.append(
+            "rows that name neither a block of the Block table nor an off-chip item "
+            f"('off-chip: <what>'): {', '.join(dict.fromkeys(odd))}"
+        )
     with_area = {row.block for row in rows if row.metric.lower() in _AREA_METRICS}
-    lacking = sorted(_defined_blocks(snap) - with_area)
+    lacking = sorted(defined - with_area)
     if lacking:
         problems.append(
             f"blocks without an 'Area (pilot)' or 'Area (production)' row: {', '.join(lacking)}"
@@ -2577,10 +2613,17 @@ def _tile_limit(pdk: str, tile: Any) -> float | None:
 def _leaf_fit(
     block_budget: str, metric: str, die: float, utilisation: float, label: str = ""
 ) -> list[str]:
-    """Check that the leaf rows of one area metric fit a die at a utilisation."""
+    """Check that the leaf rows of one area metric fit a die at a utilisation.
+
+    Off-chip leaves (:func:`is_off_chip`) take no die area and are left out.
+    """
     rows = [row for row in budget.rows_from_text(block_budget) if row.metric.lower() == metric]
     parents = {row.parent for row in rows}
-    areas = [(row, _area_mm2(row.budget, row.unit)) for row in rows if row.block not in parents]
+    areas = [
+        (row, _area_mm2(row.budget, row.unit))
+        for row in rows
+        if row.block not in parents and not is_off_chip(row.block)
+    ]
     problems = [
         f"{row.block}: area unit '{row.unit}' is not mm2 or um2" for row, a in areas if a is None
     ]

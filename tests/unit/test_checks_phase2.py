@@ -1842,6 +1842,62 @@ def test_a_production_area_row_is_enough_in_a_shuttle_project(snap):
     assert ok, detail
 
 
+POWER_TREE = (
+    "| NPU chip | Typical decode power (production) | 2.5 | W | 10% | — | REQ-PWR-001 |\n"
+    "| BLK-mac-array | Typical decode power (production) | 1.0 | W | — | NPU chip | REQ-PWR-001 |\n"
+    "| BLK-sram | Typical decode power (production) | 0.3 | W | — | NPU chip | REQ-PWR-001 |\n"
+    "| off-chip: LPDDR4X devices | Typical decode power (production) | 0.5 | W | — | NPU chip "
+    "| REQ-PWR-001 |\n"
+    "| off-chip: regulator losses | Typical decode power (production) | 0.2 | W | — | NPU chip "
+    "| REQ-PWR-001 |\n"
+)
+
+
+def with_power_tree(snap, tree=POWER_TREE):
+    """Add a decode-power tree under the S3 'NPU chip' root to the block budget."""
+    return edit(snap, "block_budget", "| Pilot tile |", tree + "| Pilot tile |")
+
+
+def test_off_chip_leaves_sum_into_their_root(snap):
+    ok, detail = check("block_budget_valid", with_power_tree(snap))
+    assert ok, detail
+    bare = with_power_tree(snap, POWER_TREE.replace("off-chip: regulator losses", "off-chip"))
+    assert check("block_budget_valid", bare)[0]
+    heavy = with_power_tree(snap, POWER_TREE.replace("| 0.5 | W |", "| 1.0 | W |"))
+    failing(
+        "block_budget_valid", heavy, "children of 'NPU chip' (Typical decode power (production))"
+    )
+    # Every block still needs its area row; an off-chip row is not a block.
+    cut = drop_lines(with_power_tree(snap), "block_budget", "| BLK-host-if |")
+    failing("block_budget_valid", cut, "without an 'Area (pilot)' or 'Area (production)' row")
+
+
+@pytest.mark.parametrize("name", ["IO ring", "BLK-dsp", "offchip DRAM", "off-chip:"])
+def test_a_budget_child_names_a_block_or_an_off_chip_item(snap, name):
+    odd = with_power_tree(snap, POWER_TREE.replace("off-chip: regulator losses", name))
+    failing(
+        "block_budget_valid",
+        odd,
+        "rows that name neither a block of the Block table nor an off-chip item "
+        f"('off-chip: <what>'): {name}",
+    )
+
+
+def test_off_chip_area_is_not_placed_on_the_die(snap):
+    tight = edit(snap, "pd_plan", "| Die area | 2.5 |", "| Die area | 2.2 |")
+    assert check("pd_plan_valid", tight)[0]  # 1.3 mm2 of blocks in 2.2 x 60 % = 1.32 mm2
+    pads = (
+        "| off-chip: bond keep-out | Area (pilot) | 0.05 | mm2 | — | Pilot tile | REQ-PROC-001 |\n"
+    )
+    padded = edit(tight, "block_budget", "| BLK-mac-array |", pads + "| BLK-mac-array |")
+    assert check("block_budget_valid", padded)[0]
+    ok, detail = check("pd_plan_valid", padded)
+    assert ok, detail
+    softmax = "| BLK-softmax | Area (pilot) | 0.1 |"
+    larger = edit(tight, "block_budget", softmax, softmax.replace("0.1", "0.15"))
+    failing("pd_plan_valid", larger, "block areas sum to 1.35 mm2 > die 2.2 mm2 x 60 % = 1.32 mm2")
+
+
 # ---------------------------------------------------------------- G4: verification, DFT, PD
 
 
