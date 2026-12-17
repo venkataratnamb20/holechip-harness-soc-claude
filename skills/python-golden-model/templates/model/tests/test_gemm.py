@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from npu_golden import gemm
+from npu_golden import gemm, vectors
 
 
 class AccumulatorWidthTest(unittest.TestCase):
@@ -103,3 +103,22 @@ class Int4Test(unittest.TestCase):
         """The output width must be at least 1."""
         with self.assertRaisesRegex(ValueError, "n must be >= 1"):
             gemm.gemm_w4a8([[1]], bytes([1]), n=0)
+
+
+class ProductionSizeTest(unittest.TestCase):
+    """GEMM vectors reach the production reduction lengths (template version 3)."""
+
+    def test_vectors_include_production_reductions(self) -> None:
+        """The first vectors of each GEMM case reduce over LONG_K, the rest over 1..16."""
+        for name in ("gemm_i8", "gemm_w4a8"):
+            case = next(c for c in vectors.CASES if c.name == name)
+            count = len(vectors.LONG_K) + 2
+            records, worst = vectors.generate(case, count, 1)
+            reductions = [len(r["in"]["a"][0]) for r in records]
+            self.assertEqual(reductions[: len(vectors.LONG_K)], list(vectors.LONG_K), name)
+            self.assertTrue(all(k <= 16 for k in reductions[len(vectors.LONG_K) :]), name)
+            self.assertEqual(worst, 0.0, name)
+
+    def test_the_longest_reduction_fits_the_accumulator(self) -> None:
+        """INT32 holds an INT8 dot product of the longest production reduction."""
+        self.assertLessEqual(gemm.required_acc_bits(max(vectors.LONG_K)), 32)

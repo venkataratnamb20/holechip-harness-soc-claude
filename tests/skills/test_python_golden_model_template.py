@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from npu_harness import goldencov, goldenrun
+
 REPO = Path(__file__).resolve().parents[2]
 MODEL = REPO / "skills" / "python-golden-model" / "templates" / "model"
 TESTS = MODEL / "tests"
@@ -91,6 +93,38 @@ def test_package_version_and_modules():
     assert package.__version__ == "1.1.0"
     for name in ("quant", "gemm", "softmax", "norm", "activation", "rope", "vectors"):
         assert f"{name}:" in package.__doc__
+
+
+def test_template_version_marker_matches_the_harness():
+    """npu-perf golden compares a project's marker with this one (backlog item 1)."""
+    package = importlib.import_module("npu_golden")
+    assert package.__template_version__ == goldenrun.TEMPLATE_VERSION == 3
+    text = (MODEL / "npu_golden" / "__init__.py").read_text(encoding="utf-8")
+    assert goldenrun.parse_template_version(text) == 3
+
+
+def test_default_vectors_reach_the_sizes_their_constants_name(tmp_path):
+    """No size gap and no missing row sum at the production sizes the template names."""
+    entries = vectors.write_vectors(tmp_path / "vectors")
+    functions = []
+    for entry in entries:
+        text = (tmp_path / "vectors" / Path(entry.file).name).read_text(encoding="utf-8")
+        reach, problems = goldenrun.vector_dims(text, entry.file)
+        assert problems == ()
+        row = {"op": entry.op, "function": entry.function, "max_dim": reach}
+        if entry.sum_error is not None:
+            row |= {"sum_error": entry.sum_error, "sum_tolerance": entry.sum_tolerance}
+        functions.append(row)
+    dims = {
+        "softmax": max(vectors.LONG_ROWS),
+        "norm": max(vectors.LONG_ROWS),
+        "gemm": max(vectors.LONG_K),
+        "rope": max(vectors.ROPE_DIMS),
+    }
+    assert goldencov.size_gaps(functions, dims) == ()
+    assert goldencov.missing_row_sums(functions) == ()
+    longer = {name: value + 1 for name, value in dims.items()}
+    assert {gap.op_class for gap in goldencov.size_gaps(functions, longer)} == set(dims)
 
 
 def test_every_case_function_resolves_to_the_template():

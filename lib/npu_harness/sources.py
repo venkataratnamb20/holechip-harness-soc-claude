@@ -5,7 +5,10 @@ them, and most of those documents are vendor PDFs. This module gives every
 project one place for them, ``docs/research/sources/``:
 
 * ``<name>.pdf`` (or ``.html``): the file as downloaded, kept with its URL,
-  SHA-256 and retrieval date in ``sources.toml``;
+  SHA-256 and access date (``retrieved``) in ``sources.toml``, plus, when
+  known, the document's own date (``published``) and the project stage it was
+  recorded in (``stage``), so :func:`date_notes` can tell a late access from a
+  late publication against that stage's as-of date;
 * ``<name>.txt``: its text, one ``--- page N ---`` block per page, from the
   built-in reader (:mod:`npu_harness.pdftext`) or poppler's ``pdftotext``,
   so any tool can search it and cite the page.
@@ -28,7 +31,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from html.parser import HTMLParser
 from pathlib import Path
@@ -53,6 +56,8 @@ _HEADER = (
     "# their .txt text are not committed; `npu-source check` lists any that are missing.\n"
 )
 _TEXT_SUFFIXES = (".txt", ".md", ".csv", ".tsv")
+#: Manifest keys written only when they hold a value (older manifests lack them).
+_OPTIONAL = frozenset({"published", "stage"})
 
 
 class SourceError(Exception):
@@ -61,7 +66,13 @@ class SourceError(Exception):
 
 @dataclass(frozen=True)
 class Entry:
-    """One downloaded source, as recorded in ``sources.toml``."""
+    """One downloaded source, as recorded in ``sources.toml``.
+
+    ``retrieved`` is the access date (the day the file was fetched or saved).
+    ``published`` (the document's own date: ``YYYY``, ``YYYY-MM`` or
+    ``YYYY-MM-DD``) and ``stage`` (the project stage it was recorded in) are
+    optional and written only when set.
+    """
 
     name: str = ""
     title: str = ""
@@ -76,6 +87,8 @@ class Entry:
     engine: str = ""
     retrieved: str = ""
     warnings: tuple[str, ...] = ()
+    published: str = ""
+    stage: str = ""
 
 
 @dataclass(frozen=True)
@@ -203,7 +216,10 @@ def write_manifest(path: Path, entries: Sequence[Entry]) -> None:
     for entry in entries:
         lines = ["[[source]]"]
         for item in fields(entry):
-            lines.append(f"{item.name} = {_toml_value(getattr(entry, item.name))}")
+            value = getattr(entry, item.name)
+            if item.name in _OPTIONAL and not value:
+                continue
+            lines.append(f"{item.name} = {_toml_value(value)}")
         blocks.append("\n".join(lines) + "\n")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(blocks), encoding="utf-8")
@@ -646,9 +662,71 @@ def citation(entry: Entry, folder: str) -> str:
         folder: The sources folder as shown to the reader.
 
     Returns:
-        A ``## Sources`` line; replace ``[S#]`` and ``undated`` as needed.
+        A ``## Sources`` line with the publication date (``undated`` when none
+        is recorded) and the access date; replace ``[S#]`` and ``undated`` as
+        needed.
     """
     host = urllib.parse.urlsplit(entry.url).netloc.removeprefix("www.")
     title = entry.title or entry.name
     local = f"local copy {folder}/{entry.file}, sha256 {entry.sha256[:12]}"
-    return f'[S#] {host}, "{title}", undated, {entry.url} (accessed {entry.retrieved}; {local})'
+    dated = entry.published or "undated"
+    return f'[S#] {host}, "{title}", {dated}, {entry.url} (accessed {entry.retrieved}; {local})'
+
+
+# ------------------------------------------------------------------ dates
+
+
+def published_after(published: str, as_of: str) -> bool:
+    """Return True when a publication date lies after an as-of date.
+
+    Args:
+        published: ``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD``.
+        as_of: ``YYYY-MM-DD``.
+
+    Returns:
+        Whether the publication date is later at its own precision (a year
+        equal to the as-of year is not later).
+    """
+    return published > as_of[: len(published)]
+
+
+def date_notes(
+    entries: Sequence[Entry], project_as_of: str | None, stage_dates: Mapping[str, str]
+) -> list[str]:
+    """List sources whose dates conflict with the as-of date they serve.
+
+    Each source is judged against its stage's own as-of date when one is
+    recorded, else the project's ``as_of``. A publication date after it is a
+    note; so is an access date after it when no publication date says the
+    document itself is older.
+
+    Args:
+        entries: The manifest.
+        project_as_of: The project's ``as_of`` (None when not set).
+        stage_dates: Stage to as-of date, from the state's ``stage_as_of``.
+
+    Returns:
+        One line per conflicting source.
+    """
+    notes = []
+    for entry in entries:
+        own = stage_dates.get(entry.stage)
+        as_of = own or project_as_of
+        if not as_of:
+            continue
+        label = f"the {entry.stage} as-of date {as_of}" if own else f"the project's as_of {as_of}"
+        if entry.published and published_after(entry.published, as_of):
+            notes.append(
+                f"{entry.name}: published {entry.published}, after {label}; it may only confirm "
+                "an earlier fact (lower its confidence and say so in an [A#])"
+            )
+        elif not entry.published and entry.retrieved > as_of:
+            stage = entry.stage or "<stage>"
+            notes.append(
+                f"{entry.name}: accessed {entry.retrieved}, after {label}, and no publication "
+                f"date is recorded: record it with `npu-source fetch {entry.url} --name "
+                f"{entry.name} --published <date>` if the document is dated on or before "
+                f"{as_of}, or record the stage's own date with `npu-state as-of {stage} <date>` "
+                "when the stage works as of a later date"
+            )
+    return notes

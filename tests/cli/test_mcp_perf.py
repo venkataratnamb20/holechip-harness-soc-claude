@@ -135,6 +135,20 @@ def test_argv_puts_options_first_and_positionals_after_a_separator():
         "--model-dir=m",
         "--timeout=60",
     ]
+    assert mcp.argv_for(mcp.TOOLS["golden"], {"model": "perf/pilot/model.toml"}) == [
+        "golden",
+        "--model=perf/pilot/model.toml",
+    ]
+
+
+def test_tools_describe_engine_version_2_inputs():
+    """The kpi tool names the plane; golden takes the workload file and names its warnings."""
+    kpi = mcp.TOOLS["kpi"].definition()
+    assert "plane" in kpi["description"]
+    golden = mcp.TOOLS["golden"].definition()
+    assert "model" in golden["inputSchema"]["properties"]
+    assert "warn" in golden["description"]
+    assert "plane" in mcp.INSTRUCTIONS
 
 
 # --------------------------------------------------------------------------

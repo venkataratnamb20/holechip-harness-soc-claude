@@ -163,6 +163,10 @@ class State:
         eda_vendor: ``synopsys``, ``cadence``, ``siemens`` or ``undecided``.
         layout_version: Document layout (``1`` or ``2``; a state without the
             field is layout 1).
+        stage_as_of: ``(stage, YYYY-MM-DD)`` pairs in stage order: the date a
+            stage's research is pinned to when it differs from ``as_of`` (a
+            live project whose S4 runs after the concept date). A stage
+            without one uses ``as_of`` (:func:`as_of_for`).
     """
 
     schema_version: int
@@ -185,6 +189,7 @@ class State:
     ci: str = "github"
     eda_vendor: str = "undecided"
     layout_version: int = 1
+    stage_as_of: tuple[tuple[str, str], ...] = ()
 
 
 # --------------------------------------------------------------------------
@@ -374,8 +379,10 @@ def state_to_dict(state: State) -> dict[str, Any]:
         state: The state.
 
     Returns:
-        JSON-ready data in the contract's key order.
+        JSON-ready data in the contract's key order; ``stage_as_of`` only when
+        a stage date is recorded, so older states are written unchanged.
     """
+    stage_dates = {"stage_as_of": dict(state.stage_as_of)} if state.stage_as_of else {}
     return {
         "schema_version": state.schema_version,
         "project": state.project,
@@ -383,6 +390,7 @@ def state_to_dict(state: State) -> dict[str, Any]:
         "pdk": state.pdk,
         "flow": state.flow,
         "as_of": state.as_of,
+        **stage_dates,
         "pilot": state.pilot,
         "business_model": state.business_model,
         "shuttle": state.shuttle,
@@ -405,8 +413,9 @@ def state_from_dict(data: Mapping[str, Any]) -> State:
 
     Fields added after schema version 1 was first written (``as_of``,
     ``pilot``, ``business_model``, ``shuttle``, ``tile``, ``tracker``,
-    ``automotive``, ``ci``, ``eda_vendor``, ``layout_version``) take their
-    defaults when absent; a missing ``layout_version`` means layout 1.
+    ``automotive``, ``ci``, ``eda_vendor``, ``layout_version``,
+    ``stage_as_of``) take their defaults when absent; a missing
+    ``layout_version`` means layout 1.
 
     Args:
         data: Parsed JSON that passed :func:`validate_state_data`.
@@ -436,7 +445,98 @@ def state_from_dict(data: Mapping[str, Any]) -> State:
         data.get("ci", "github"),
         data.get("eda_vendor", "undecided"),
         data.get("layout_version", 1),
+        _in_stage_order(data.get("stage_as_of", {}).items()),
     )
+
+
+def _calendar_date(value: str) -> bool:
+    """Return True for a real calendar date written ``YYYY-MM-DD``."""
+    try:
+        return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)) and bool(
+            dt.date.fromisoformat(value)
+        )
+    except ValueError:
+        return False
+
+
+def _in_stage_order(pairs: Iterable[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
+    """Return ``(stage, date)`` pairs sorted by stage number."""
+    return tuple(sorted(pairs, key=lambda pair: stage_index(pair[0])))
+
+
+def as_of_for(state: State, stage: str) -> str | None:
+    """Return the as-of date a stage's research is pinned to.
+
+    Args:
+        state: The state.
+        stage: A sub-stage such as ``S4``.
+
+    Returns:
+        The stage's own as-of date when recorded, else the project's
+        ``as_of`` (None when neither is set).
+    """
+    return dict(state.stage_as_of).get(stage) or state.as_of
+
+
+def as_of_for_data(data: Mapping[str, Any], stage: str) -> str | None:
+    """Return the as-of date of a stage from raw ``state.json`` data.
+
+    The gate checks read the state file without validating it, so malformed
+    fields are ignored rather than raised.
+
+    Args:
+        data: Parsed ``state.json`` (possibly invalid).
+        stage: A sub-stage such as ``S4``.
+
+    Returns:
+        The stage's own date when it is a non-empty text, else ``as_of`` when
+        that is a non-empty text, else None.
+    """
+    dates = data.get("stage_as_of")
+    own = dates.get(stage) if isinstance(dates, Mapping) else None
+    if isinstance(own, str) and own:
+        return own
+    project = data.get("as_of")
+    return project if isinstance(project, str) and project else None
+
+
+def set_stage_as_of(
+    state: State, stage: str, date: str | None, today: str, exit_gate: str | None = None
+) -> State:
+    """Record, replace or (with ``date`` None) clear a stage's as-of date.
+
+    Args:
+        state: The state.
+        stage: ``S0`` to ``S16``.
+        date: ``YYYY-MM-DD``, or None to fall back to the project's ``as_of``.
+        today: Today's date ``YYYY-MM-DD``; a stage cannot be pinned later.
+        exit_gate: The gate that closes the stage; once it is passed or
+            waived the date is fixed.
+
+    Returns:
+        The updated state, its stage dates in stage order.
+
+    Raises:
+        StateError: For an unknown stage, a closed stage, a malformed date, a
+            date before the project's ``as_of`` or after today.
+    """
+    stage_index(stage)
+    if exit_gate is not None and is_passed(state, exit_gate):
+        raise StateError(
+            f"{stage} is closed: its exit gate {exit_gate} has passed; its as-of date is fixed"
+        )
+    dates = {name: value for name, value in state.stage_as_of if name != stage}
+    if date is not None:
+        if not _calendar_date(date):
+            raise StateError(f"the as-of date of {stage} must be a date YYYY-MM-DD, got '{date}'")
+        if state.as_of and date < state.as_of:
+            raise StateError(
+                f"{stage} cannot be pinned to {date}, before the project's as_of {state.as_of}"
+            )
+        if date > today:
+            raise StateError(f"{stage} cannot be pinned to {date}, after today ({today})")
+        dates[stage] = date
+    return dataclasses.replace(state, stage_as_of=_in_stage_order(dates.items()))
 
 
 def validate_state_data(data: Any, plugin_root: Path) -> tuple[str, ...]:

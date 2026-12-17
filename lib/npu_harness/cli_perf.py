@@ -12,9 +12,15 @@ the architecture documents paste, each row citing that run:
 * ``kpi [--model …] [--arch …] [--kpis perf/kpis.toml] [--point DP-NN]``: the
   KPI table at the point (the selected one, or the pilot point with the pilot's
   files). Targets are ``>= T``, ``<= T`` or an exact ``= X`` (margin 0 within
-  0.5 % of X). Exit 1 when a KPI fails.
-* ``golden [--model-dir model] [--timeout S]``: run the golden model's tests
-  and check its vectors. Exit 1 when the run is not ok.
+  0.5 % of X). A KPI that fails whatever its margin (no ``plane`` on a power,
+  energy or TOPS/W metric, a ``supply`` plane on a defaulted regulator
+  efficiency, an unsustainable rate) has its reason on stderr. Exit 1 when a
+  KPI fails.
+* ``golden [--model-dir model] [--model perf/model.toml] [--timeout S]``: run
+  the golden model's tests and check its vectors; warn about probability
+  outputs without a row-sum check, vectors short of the production sizes of
+  the workload file and an outdated template copy. Exit 1 when the run is not
+  ok (warnings never fail it).
 * ``import --tool NAME --file PATH … [--input PATH …] [--note TEXT]``: record
   an external tool's results (Timeloop/Accelergy, ZigZag, SCALE-Sim, …).
 * ``runs [--json]``, ``check [RUN-ID …] [--json]``, ``show RUN-ID``: list the
@@ -56,7 +62,7 @@ DOCS_DIR = "docs/architecture-and-plan"
 _RUN_REF = re.compile(r"(?<![\w-])RUN-[0-9a-f]{10}(?![\w-])")
 _TOOL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
 _DP = re.compile(r"^DP-\d{2,}$")
-_FUNCTIONS_HEADER = ("Op", "Function", "Vectors", "Max error", "Bound", "Metric")
+_FUNCTIONS_HEADER = ("Op", "Function", "Vectors", "Max dim", "Max error", "Bound", "Metric")
 _RUNS_HEADER = ("Run", "Kind", "Engine", "Created", "OK", "Stale")
 
 
@@ -158,6 +164,9 @@ def build_parser() -> argparse.ArgumentParser:
     kpi.add_argument("--kpis", default="perf/kpis.toml", help="KPI file")
     kpi.add_argument("--point", type=point_arg, help="design point (default: point in the file)")
     golden.add_argument("--model-dir", default="model", help="golden-model folder")
+    golden.add_argument(
+        "--model", default="perf/model.toml", help="workload file whose sizes the vectors reach"
+    )
     golden.add_argument("--timeout", type=seconds_arg, default=600.0, help="seconds (600)")
     for command in (workload, sweep, kpi, golden):
         command.add_argument("--no-record", action="store_true", help="do not write the record")
@@ -255,10 +264,11 @@ def _print(args: argparse.Namespace, io: Io, record: runs.RunRecord, body: str) 
 
 
 def render_golden(results: Mapping[str, Any], ok: bool) -> str:
-    """Render a golden run: verdict, test counts, vectors and problems.
+    """Render a golden run: verdict, test counts, vectors, problems and warnings.
 
     Args:
-        results: The run's ``results``.
+        results: The run's ``results`` (a version-1 run has no ``max_dim``
+            and no ``warnings``; its Max dim cells show a dash).
         ok: The run's ``ok``.
 
     Returns:
@@ -278,6 +288,7 @@ def render_golden(results: Mapping[str, Any], ok: bool) -> str:
                 f["op"],
                 f["function"],
                 str(f["vectors"]),
+                str(f["max_dim"]) if "max_dim" in f else "—",
                 pi.format_number(f["max_error"]),
                 pi.format_number(f["bound"]),
                 f["metric"],
@@ -287,6 +298,8 @@ def render_golden(results: Mapping[str, Any], ok: bool) -> str:
         text += "\n" + render_table(_FUNCTIONS_HEADER, rows)
     if results.get("problems"):
         text += "\nProblems:\n" + "".join(f"- {p}\n" for p in results["problems"])
+    if results.get("warnings"):
+        text += "\nWarnings:\n" + "".join(f"- {w}\n" for w in results["warnings"])
     return text
 
 
@@ -348,6 +361,9 @@ def cmd_kpi(args: argparse.Namespace, io: Io) -> int:
         args, io, root, "kpi", [model_rel, arch_rel, kpis_rel], {"point": point}, True, results
     )
     _print(args, io, record, pm.render_kpis(results, record.id))
+    for row in rows:
+        if row.reason:
+            warn(io, f"npu-perf kpi: {row.id}: {row.reason}")
     failed = [row.id for row in rows if row.verdict == "Fail"]
     if failed:
         warn(io, f"npu-perf kpi: {len(failed)} of {len(rows)} KPIs fail: {', '.join(failed)}")
@@ -359,11 +375,11 @@ def cmd_golden(args: argparse.Namespace, io: Io) -> int:
     """Run the golden model and record a ``golden`` run."""
     root = project_dir(args.project_dir, io)
     model_dir = _inside(root, args.model_dir)
-    result = gr.run_golden(root, model_dir, args.timeout, io.env)
+    workloads = _inside(root, args.model)
+    result = gr.run_golden(root, model_dir, args.timeout, io.env, workloads=workloads)
     results = gr.results(result)
-    record = _save(
-        args, io, root, "golden", result.inputs, {"model_dir": model_dir}, result.ok, results
-    )
+    params = {"model_dir": model_dir, "model": workloads}
+    record = _save(args, io, root, "golden", result.inputs, params, result.ok, results)
     _print(args, io, record, render_golden(results, result.ok))
     return 0 if result.ok else 1
 

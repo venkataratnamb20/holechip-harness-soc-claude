@@ -73,7 +73,7 @@ Turn an empty or existing folder into a chip project that Claude Code can drive 
    { "permissions": { "allow": ["Bash(npu-state show *)", "Bash(npu-state context *)", "Bash(npu-trace validate *)", "Bash(npu-trace matrix)", "Bash(npu-trace allocation)", "Bash(npu-gate check *)", "Bash(npu-gate ci *)", "Bash(npu-perf runs *)", "Bash(npu-perf check *)", "Bash(npu-lint *)"] } }
    ```
 
-   Leave `npu-gate record`, `npu-state eco`, `npu-state set` and `npu-state init --force` out of any allow list: the harness asks the user before each of them on purpose.
+   Leave `npu-gate record`, `npu-state eco`, `npu-state set`, `npu-state init --force` and `npu-state as-of` out of any allow list: the harness asks the user before each of them on purpose.
 9. **Tracker.** The tracker line is in `CLAUDE.md` (step 2). For `linear`, check whether a Linear MCP connector is available in the session and say so; for `github`, check `gh auth status`. Creating a tracker project, milestones or issues is a separate, user-approved step; do not do it here.
 10. **Report.** List files written or merged, the git result from step 7, the CI workflow status, closed or added seed risks, and any command that needs the user's go-ahead.
 

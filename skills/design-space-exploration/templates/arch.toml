@@ -11,8 +11,11 @@
 # pilot on another node gets its own perf/arch-pilot.toml (same format, the
 # pilot PDK's [tech], the tile area as a constraint); its point is the one
 # marked Selected `Pilot` in design-space.md. `npu-lint` checks both files.
-# The model is roofline-level: see "Model limitations" in the
-# design-space-exploration skill before reading a margin.
+# The model is roofline-level, per operator: each operator runs on one engine at
+# max(GOP / (peak x utilisation), MB / bandwidth) and a phase takes the sum, so a
+# memory-bound operator inside a compute-bound phase costs its own time. See
+# "Model limitations" in the design-space-exploration skill before reading a
+# margin.
 
 [tech]
 node = "EXAMPLE: 16nm-class"
@@ -88,6 +91,25 @@ precision = "W4A8"
 # regulator_efficiency = 0.9      # this point's power conversion, when candidates differ
 # weight_bits = 4.5               # storage width; fractional: 4-bit weights + 16-bit scale per 32
 # kv_bits = 8                     # KV-cache storage width at this point
+# rates = { INT4 = 4 }            # ops per MAC per cycle at other precisions (a workload's or
+#                                 # operator's `precision` in perf/model.toml picks the rate)
+#
+# Other engines of this point, each with its own roof (explicit points only, not
+# the [sweep] grid). An operator runs on the engine whose `runs` selects it most
+# specifically ("WL-03:MFCC", then "softmax", then "WL-10"); the rest run on the
+# point's own array (`main`). Unset keys take the point's values.
+# [[point.engine]]
+# name = "vector"                 # lower case; "main" is the point's own array
+# macs = 64                       # MAC or ALU lanes
+# clock_mhz = 1200                # default: the point's clock
+# ops_per_mac = 2                 # default 2
+# precision = "INT16"             # default: the point's precision
+# rates = { INT8 = 4 }
+# utilization = 0.6               # default: the point's
+# energy_per_op_pj = 0.5          # default: the point's
+# area_per_mac_um2 = 900.0        # default: the point's
+# extra_area_mm2 = 0.3            # the engine's own fixed area (register files, control)
+# runs = ["softmax", "norm", "activation", "RoPE"]
 
 # Optional grid: every combination, numbered after the explicit points.
 # [sweep]
