@@ -163,6 +163,7 @@ def test_agents_add_the_phase2_subagents():
 def test_phase2_vocabularies():
     assert layout.PHASES == ("prefill", "decode", "single")
     assert "weight-stationary" in layout.DATAFLOWS and "other" in layout.DATAFLOWS
+    assert "configurable" in layout.DATAFLOWS
     assert layout.ACCESS_TYPES == ("RO", "RW", "WO", "RW1C", "RW1S", "RC")
     assert layout.VP_STAGES == ("S6", "S7", "S9", "S11", "S13", "S14")
     assert layout.SYNCHRONIZERS[-1] == "other" and layout.PARTITIONS == ("HW", "FW", "SW", "Host")

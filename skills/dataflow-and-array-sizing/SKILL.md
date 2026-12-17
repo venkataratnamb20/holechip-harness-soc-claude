@@ -29,7 +29,7 @@ Size the compute part of each candidate architecture: the dataflow (which operan
 | ID | Dataflow | MACs | Clock (MHz) | SRAM (KB) | DRAM (GB/s) | Precision | Peak (TOPS) | Area (mm2) | Power (W) | Selected | Run |
 ```
 
-Dataflow is one of `weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar`, `other`. To the engine it is only a label: two points that differ only in dataflow give identical results unless their overrides differ. A sizing rationale for each point, including the basis of its overrides, goes in the comparison section of design-space.md, with tags, `REF-`/`TECH-` IDs or an import `RUN-`.
+Dataflow is one of `weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar`, `configurable`, `other`. `configurable` is an array that runs several dataflows (Gemmini: weight- or output-stationary); the Design-point row must say what the cited sweep run says (`dataflow` in `perf/arch.toml`), so a point modelled in one mode names that mode. To the engine it is only a label: two points that differ only in dataflow give identical results unless their overrides differ. A sizing rationale for each point, including the basis of its overrides, goes in the comparison section of design-space.md, with tags, `REF-`/`TECH-` IDs or an import `RUN-`.
 
 ## Procedure
 

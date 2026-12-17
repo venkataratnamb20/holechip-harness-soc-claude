@@ -105,7 +105,7 @@ Phase 1 §4 rules apply: exact headers, several tables of one kind concatenated,
 
 **Reference-architecture table** (sota-survey.md)
 `| ID | Architecture | Organisation | Year | Kind | Dataflow | Compute | Precision | On-chip memory | Non-GEMM support | Peak TOPS | TOPS/W | Process | Source | Confidence |`
-- ID: `REF-<slug>`, unique. Year: four digits, not after the year of S4's as-of date when one is set (the state's `stage_as_of.S4`, recorded with `npu-state as-of S4 <date>` when the survey runs later than the concept date, else `as_of`). Kind: `ASIC`, `IP`, `open-source`, `research` or `FPGA`. Dataflow: a Design-point dataflow (`weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar`, `other`).
+- ID: `REF-<slug>`, unique. Year: four digits, not after the year of S4's as-of date when one is set (the state's `stage_as_of.S4`, recorded with `npu-state as-of S4 <date>` when the survey runs later than the concept date, else `as_of`). Kind: `ASIC`, `IP`, `open-source`, `research` or `FPGA`. Dataflow: a Design-point dataflow (`weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar`, `configurable`, `other`); `configurable` is an array that runs several dataflows (Gemmini: weight- or output-stationary), named in the Compute cell, and counts as one distinct dataflow.
 - Compute (for example `16x16 systolic, 256 INT8 MACs`), Precision, On-chip memory and Non-GEMM support (for example `softmax and LayerNorm in hardware` or `none documented`) are text; Peak TOPS and TOPS/W are numbers or `n/a` (never 0 for unknown); Process is text or `n/a`.
 - Source: a URL or `[S#]` tag listed under `## Sources`, required. Confidence: `High`, `Medium` or `Low`.
 - At least `min_references` rows (G3 param, default 6) and at least two distinct Dataflow values.
@@ -141,7 +141,7 @@ Phase 1 §4 rules apply: exact headers, several tables of one kind concatenated,
 
 **Design-point table** (design-space.md)
 `| ID | Dataflow | MACs | Clock (MHz) | SRAM (KB) | DRAM (GB/s) | Precision | Peak (TOPS) | Area (mm2) | Power (W) | Selected | Run |`
-- ID: `DP-NN`, unique. Dataflow: `weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar` or `other`. MACs: integer ≥ 1. Precision: free text such as `INT8`, `W4A8`, `FP16`.
+- ID: `DP-NN`, unique. Dataflow: `weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar`, `configurable` (several dataflows, the mode per layer chosen by the compiler) or `other`; it must equal the cited sweep run's `dataflow`, which `perf/arch.toml` sets. MACs: integer ≥ 1. Precision: free text such as `INT8`, `W4A8`, `FP16`.
 - Selected: `Yes`, `No` or `Pilot`. Exactly one `Yes` per document: the production point. At most one `Pilot`: the point the shuttle or FPGA pilot builds (often evaluated with its own files such as `perf/pilot/*.toml` and so cited with its own `sweep` run). At least **three** design points (a design-space exploration compares options).
 - Numbers equal the cited `sweep` run's point within 1 %; the `Yes` point and the `Pilot` point must each be `feasible` in the run they cite.
 

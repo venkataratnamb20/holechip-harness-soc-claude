@@ -502,6 +502,18 @@ def test_references_need_two_dataflows():
     assert "dataflows" in rules(issues_for("reference", one))
 
 
+def test_a_configurable_array_has_its_own_dataflow_value():
+    # Gemmini runs weight- or output-stationary: one REF row, Dataflow configurable.
+    configurable = mutate("reference", "Dataflow", "configurable")
+    assert not validators.errors(issues_for("reference", configurable))
+    # With one fixed-dataflow reference it counts as a second dataflow.
+    two = mutate("reference", "Dataflow", "configurable", row=1)
+    assert "dataflows" not in rules(issues_for("reference", two))
+    point = mutate("design_point", "Dataflow", "configurable")
+    assert not validators.errors(issues_for("design_point", point))
+    assert "enum" in rules(issues_for("design_point", mutate("design_point", "Dataflow", "both")))
+
+
 def test_candidates_need_exactly_one_selected():
     none = mutate("candidate", "Decision", "Fallback")
     assert "selected" in rules(issues_for("candidate", none))

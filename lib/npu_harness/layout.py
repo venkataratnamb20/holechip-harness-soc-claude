@@ -804,6 +804,9 @@ TECH_CATEGORIES: tuple[str, ...] = (
 )
 CANDIDATE_DECISIONS: tuple[str, ...] = ("Selected", "Fallback", "Rejected")
 PHASES: tuple[str, ...] = ("prefill", "decode", "single")
+#: Dataflows of the Reference-architecture and Design-point tables (contract §4.1).
+#: ``configurable``: an array that runs several dataflows (Gemmini: weight- or
+#: output-stationary), named in the Compute cell or the prose.
 DATAFLOWS: tuple[str, ...] = (
     "weight-stationary",
     "output-stationary",
@@ -811,6 +814,7 @@ DATAFLOWS: tuple[str, ...] = (
     "row-stationary",
     "vector",
     "scalar",
+    "configurable",
     "other",
 )
 BOUNDS: tuple[str, ...] = ("compute", "memory")
