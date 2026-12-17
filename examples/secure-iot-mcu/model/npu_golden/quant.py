@@ -1,12 +1,20 @@
 """Integer formats, exact rounding, quantisation and fixed-point requantisation.
 
 Every function here is pure and bit-exact: rounding works on
-:class:`fractions.Fraction` values, so the result never depends on float
-rounding. Requantisation follows integer-only inference (Jacob et al., 2018):
-a real rescale factor ``M`` is stored as a 31-bit integer mantissa ``m`` and a
-right shift ``s`` with ``M ≈ m / 2**s``, and an INT32 accumulator is rescaled
-as ``round(acc * m / 2**s)`` with ties away from zero, plus the output zero
-point, saturated to the output format.
+:class:`fractions.Fraction` values or integer shifts, so the result never
+depends on float rounding. Requantisation follows integer-only inference
+(Jacob et al., 2018): a real rescale factor ``M`` is stored as a 31-bit integer
+mantissa ``m`` and a right shift ``s`` with ``M ≈ m / 2**s``.
+
+The NPU and the audio front end rescale exactly as TensorFlow Lite Micro's
+default reference kernels do (``MultiplyByQuantizedMultiplier`` without
+``TFLITE_SINGLE_ROUNDING``, and CMSIS-NN's ``arm_nn_requantize`` without
+``CMSIS_NN_USE_SINGLE_ROUNDING``): gemmlowp's
+``SaturatingRoundingDoublingHighMul`` (round to nearest, ties towards plus
+infinity) followed by ``RoundingDivideByPOT`` (ties away from zero). The two
+roundings make an INT8 model on SIM-1 bit-exact with the SDK's reference
+runtime, whose published accuracies (91.6 % top-1, AUC 0.86) the requirements
+rest on.
 """
 
 from __future__ import annotations
@@ -172,6 +180,64 @@ def rounding_shift(value: int, shift: int) -> int:
     return -((-value + half) >> shift)
 
 
+_INT32_MIN = -(1 << 31)
+_INT32_MAX = (1 << 31) - 1
+
+
+def _trunc_div(numerator: int, denominator: int) -> int:
+    """Integer division truncating towards zero, as C and C++ divide."""
+    quotient = abs(numerator) // abs(denominator)
+    return quotient if (numerator >= 0) == (denominator > 0) else -quotient
+
+
+def saturating_rounding_doubling_high_mul(a: int, b: int) -> int:
+    """Gemmlowp's ``SaturatingRoundingDoublingHighMul`` on two INT32 values.
+
+    Args:
+        a: INT32 value.
+        b: INT32 value.
+
+    Returns:
+        ``(a * b + nudge) / 2**31`` truncated towards zero, with ``nudge`` of
+        ``2**30`` for a non-negative product and ``1 - 2**30`` otherwise (round
+        to nearest, ties towards plus infinity); ``INT32_MAX`` for the single
+        overflowing case ``a == b == INT32_MIN``.
+
+    Raises:
+        ValueError: When an operand does not fit INT32.
+    """
+    for value in (a, b):
+        if not _INT32_MIN <= value <= _INT32_MAX:
+            raise ValueError(f"{value} does not fit INT32")
+    if a == b == _INT32_MIN:
+        return _INT32_MAX
+    product = a * b
+    nudge = (1 << 30) if product >= 0 else 1 - (1 << 30)
+    return _trunc_div(product + nudge, 1 << 31)
+
+
+def rounding_divide_by_pot(value: int, exponent: int) -> int:
+    """Gemmlowp's ``RoundingDivideByPOT``: ``value / 2**exponent``, ties away from zero.
+
+    Args:
+        value: INT32 value.
+        exponent: Power of two, 0 to 31.
+
+    Returns:
+        ``(value >> exponent)`` plus one when the remainder exceeds the
+        threshold ``(mask >> 1) + (value < 0)``.
+
+    Raises:
+        ValueError: For an exponent outside 0 to 31.
+    """
+    if not 0 <= exponent <= 31:
+        raise ValueError("exponent must be in 0..31")
+    mask = (1 << exponent) - 1
+    remainder = value & mask
+    threshold = (mask >> 1) + (1 if value < 0 else 0)
+    return (value >> exponent) + (1 if remainder > threshold else 0)
+
+
 def requantize(
     acc: int,
     multiplier: int,
@@ -180,17 +246,50 @@ def requantize(
     bits: int = 8,
     signed: bool = True,
 ) -> int:
-    """Rescale an accumulator to an output format.
+    """Rescale an INT32 accumulator to an output format, as TFLM's reference kernels do.
+
+    The right shift ``s`` of :func:`quantize_multiplier` is TFLM's
+    ``-shift`` plus 31, so a factor below one has ``s >= 31``. The NPU and the
+    audio front end support factors in ``(0, 1)`` only (``31 <= s <= 62``);
+    the compiler runs a layer with a factor of one or more on the CPU.
 
     Args:
-        acc: Accumulator value (for example INT32).
-        multiplier: Mantissa from :func:`quantize_multiplier`.
-        shift: Right shift from :func:`quantize_multiplier`.
+        acc: Accumulator, INT32.
+        multiplier: Mantissa from :func:`quantize_multiplier` (``2**30`` to ``2**31 - 1``).
+        shift: Right shift from :func:`quantize_multiplier`, 31 to 62.
         zero_point: Output zero point added after rounding.
         bits: Output width.
         signed: Output signedness.
 
     Returns:
-        ``saturate(round_half_away(acc * multiplier / 2**shift) + zero_point)``.
+        ``saturate(RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(acc,
+        multiplier), shift - 31) + zero_point)``.
+
+    Raises:
+        ValueError: For an accumulator outside INT32, a mantissa outside
+            ``[2**30, 2**31)`` or a shift outside 31 to 62.
     """
-    return saturate(rounding_shift(acc * multiplier, shift) + zero_point, bits, signed)
+    if not (1 << 30) <= multiplier < (1 << 31):
+        raise ValueError("multiplier must be in [2**30, 2**31)")
+    if not 31 <= shift <= 62:
+        raise ValueError("shift must be in 31..62 (a factor in (0, 1))")
+    high = saturating_rounding_doubling_high_mul(acc, multiplier)
+    return saturate(rounding_divide_by_pot(high, shift - 31) + zero_point, bits, signed)
+
+
+def requantize_error_bound(shift: int) -> float:
+    """Return the worst-case error of :func:`requantize` against the exact real value.
+
+    The high multiply rounds to ``2**-(shift - 31)`` of an output LSB and the
+    division rounds again, so the error is at most ``0.5 + 2**-(shift - 30)``
+    output LSBs (0.5 when there is no division), plus the mantissa's relative
+    error of ``2**-31`` on the rescaled value.
+
+    Args:
+        shift: Right shift from :func:`quantize_multiplier`, 31 to 62.
+
+    Returns:
+        The bound in output LSBs, before saturation.
+    """
+    right = shift - 31
+    return 0.5 if right == 0 else 0.5 + 2.0 ** -(right + 1)

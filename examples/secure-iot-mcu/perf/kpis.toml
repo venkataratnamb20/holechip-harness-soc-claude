@@ -4,13 +4,23 @@
 # conversions because the metric list has no bit-rate or microjoule metric:
 # 16 Mbit/s on 251-byte packets = 16e6 / 2008 bits = 7,968.1 packets/s, rounded
 # up to 7,969; 60 uJ = 0.06 mJ and 45 uJ = 0.045 mJ.
+#
+# The energy targets are chip-boundary energies at the 3.0 V supply
+# (REQ-PWR-001, REQ-PWR-002; workload catalogue WL-03 and WL-05), so they are
+# `plane = "supply"`: the model divides the core-rail energy by the
+# regulator_efficiency perf/arch.toml states.
+#
+# Retired IDs: KPI-08 (die area: carried by the PD plan's production die fit
+# and VP-055, because the model computes cell area, not die area) and KPI-09
+# (WL-15 on the production NPU: REQ-PERF-007 is a Test requirement of the pilot
+# verified by VP-041 and VP-042).
 
 point = "DP-02"
 
 [[kpi]]
 id = "KPI-01"
 name = "Keyword-spotting latency, WL-01 at 64 MHz"
-req = "REQ-PERF-001, REQ-PERF-003, REQ-PERF-009"
+req = "REQ-PERF-001"
 workload = "WL-01"
 phase = "single"
 metric = "latency_ms"
@@ -20,7 +30,7 @@ unit = "ms"
 [[kpi]]
 id = "KPI-02"
 name = "Anomaly-detection latency, WL-04 with weights from NVM"
-req = "REQ-PERF-002, REQ-MEM-003"
+req = "REQ-PERF-002"
 workload = "WL-04"
 phase = "single"
 metric = "latency_ms"
@@ -29,28 +39,30 @@ unit = "ms"
 
 [[kpi]]
 id = "KPI-03"
-name = "Keyword-spotting energy per inference, WL-01"
+name = "Keyword-spotting energy per inference at the 3.0 V supply, WL-01"
 req = "REQ-PWR-001"
 workload = "WL-01"
 phase = "single"
 metric = "energy_mj_per_inference"
 target = "<= 0.06"
 unit = "mJ/inference"
+plane = "supply"
 
 [[kpi]]
 id = "KPI-04"
-name = "Anomaly-detection energy per inference, WL-04"
+name = "Anomaly-detection energy per inference at the 3.0 V supply, WL-04"
 req = "REQ-PWR-002"
 workload = "WL-04"
 phase = "single"
 metric = "energy_mj_per_inference"
 target = "<= 0.045"
 unit = "mJ/inference"
+plane = "supply"
 
 [[kpi]]
 id = "KPI-05"
 name = "Secure boot of a 512 KB image, WL-08"
-req = "REQ-PERF-004, REQ-PERF-010"
+req = "REQ-PERF-004"
 workload = "WL-08"
 phase = "single"
 metric = "latency_ms"
@@ -75,22 +87,4 @@ workload = "WL-10"
 phase = "single"
 metric = "latency_ms"
 target = "<= 20"
-unit = "ms"
-
-[[kpi]]
-id = "KPI-08"
-name = "Production die area"
-req = "REQ-AREA-002"
-metric = "area_mm2"
-target = "<= 5.0"
-unit = "mm2"
-
-[[kpi]]
-id = "KPI-09"
-name = "WL-15 pointwise layer on the production NPU (datapath the pilot proves bit-exact)"
-req = "REQ-PERF-007"
-workload = "WL-15"
-phase = "single"
-metric = "latency_ms"
-target = "<= 10"
 unit = "ms"

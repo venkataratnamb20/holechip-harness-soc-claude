@@ -2,35 +2,35 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| SECUREIOTMCU-AP-ARCHITECTURE-SELECTION | 0.1 | Draft | 2026-12-16 | chief-architect |
+| SECUREIOTMCU-AP-ARCHITECTURE-SELECTION | 0.2 | Draft | 2026-12-17 | chief-architect |
 
-Four candidate SoC organisations, each built from the references and techniques of `sota-survey.md` and modelled as design points in `design-space.md` (RUN-92c7ddcbfb), scored against criteria that cite the frozen SRS. ADR-0005 (RISC-V application and secure cores) and ADR-0006 (separate secure bus, mailbox, NVM weight port, cJTAG) are already accepted, so the candidates differ in the ML engine, the weight path and the secure subsystem's crypto engines.
+Four candidate SoC organisations, each built from the references and techniques of `sota-survey.md` and modelled as one design point in `design-space.md` (RUN-66408c2f42), scored against criteria that cite the frozen SRS. ADR-0005 (RISC-V application and secure cores) and ADR-0006 (separate secure bus, mailbox, NVM weight port, cJTAG) are already accepted, so the candidates differ in the ML engine, the weight path and the secure subsystem's crypto engines. Each candidate is one point: CAND-01 is DP-02, CAND-02 DP-03, CAND-03 DP-04 and CAND-04 DP-01.
 
 ## 1. Criteria
 
 - Criteria are the requirements that differ between candidates. The weights follow the ranked success criteria of the workload catalogue (security first, always-on ML energy and latency second, battery life third, unit cost fourth) [S5][A1].
-- Performance, energy and area scores follow the modelled values at each candidate's design point (RUN-92c7ddcbfb, and RUN-82124d5b61 for the selected point); security, agility, operator-coverage and pilot scores follow the survey's evidence [S1] to [S4]. The basis of every score is in section 4.
+- Performance, energy, crypto-time and area scores follow the modelled values at each candidate's design point (RUN-66408c2f42), with the rule of [A5]; security, agility, operator-coverage and pilot scores follow the survey's evidence [S1] to [S4]. The basis of every score is in section 4.
 - Requirements every candidate meets equally (radio, NVM and SRAM sizes, peripherals, debug port) are not criteria.
 
 ## 2. Candidates
 
 | ID | Candidate | Based on | Techniques | Design points | Score | Decision | Rationale |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CAND-01 | Command-driven 16-MAC INT8 engine with a dedicated NVM weight port; secure subsystem with a masked AES, a SHA-2 engine and a programmable big-number engine on a 64 MHz crypto clock | REF-opentitan-earlgrey, REF-ethos-u55, REF-ibex-small | TECH-01, TECH-04, TECH-05, TECH-07, TECH-09, TECH-12 | DP-02, DP-04 | 8.25 | Selected | Every KPI passes with at least 15 % margin at DP-02 (RUN-82124d5b61); programmable public-key engine meets REQ-SEC-006 and REQ-SEC-012; the pilot slice is a cut of the same engine |
-| CAND-02 | 16-lane INT8 vector unit with a 32 KB TCM inside the application core; the same secure subsystem as CAND-01 | REF-coral-npu, REF-opentitan-earlgrey, REF-xpulpnn | TECH-03, TECH-04, TECH-05, TECH-07, TECH-10, TECH-12 | DP-03 | 7.7 | Fallback | Widest operator coverage; costs 0.14 mm² more and keeps the application core awake for every MAC; its datapath does not cut down to the 2x2 pilot |
-| CAND-03 | Caliptra-class secure subsystem with fixed-function ECC, SHA-2 and AES engines; 16-MAC engine with a 64-bit NVM weight port | REF-caliptra, REF-ethos-u55 | TECH-01, TECH-04, TECH-06, TECH-07, TECH-12 | DP-04 | 7.15 | Rejected | Misses REQ-SEC-006 (programmable big-number engine) and REQ-SEC-012 (post-quantum update in firmware): its ECC is fixed-function and P-384 only |
-| CAND-04 | Minimal shared-bus MCU: engine on the shared system bus, compact unmasked AES, SHA-2 engine, P-256 in software on the secure core | REF-croc, REF-x-heep, REF-atomic-aes | TECH-01, TECH-07, TECH-08, TECH-11 | DP-01 | 5.2 | Rejected | Misses REQ-PERF-006 (ECDH in software far above 20 ms) and REQ-SEC-004 (no masking) despite the smallest die |
+| CAND-01 | Command-driven 16-MAC INT8 engine with a dedicated NVM weight port and a hardware listening loop (audio front end, listen sequencer, keyword decision); secure subsystem with a masked AES, a SHA-2 engine and a programmable big-number engine on a 64 MHz crypto clock | REF-opentitan-earlgrey, REF-ethos-u55, REF-max78000, REF-efr32mg24-mvp, REF-ibex-small | TECH-01, TECH-04, TECH-05, TECH-07, TECH-09, TECH-12, TECH-13, TECH-14 | DP-02 | 8.05 | Selected | Every KPI passes with at least 34 % margin at the supply (RUN-d7dfb43097); keyword spotting runs with every core off as the S3 Listening state requires; programmable public-key engine meets REQ-SEC-006 and REQ-SEC-012; the pilot slice is a cut of the same engine |
+| CAND-02 | 16-lane INT8 vector unit with a 32 KB TCM inside the application core; the same secure subsystem as CAND-01 | REF-coral-npu, REF-opentitan-earlgrey, REF-xpulpnn | TECH-03, TECH-04, TECH-05, TECH-07, TECH-10, TECH-12 | DP-03 | 7.6 | Fallback | Widest operator coverage; but WL-01 takes 50 % longer and 83 % more energy (RUN-66408c2f42), and its ML runs on the application core, which the frozen Listening state powers off: usable only with an ECO on `power-states.md` |
+| CAND-03 | Caliptra-class secure subsystem with fixed-function ECC, SHA-2 and AES engines; 16-MAC engine with a 64-bit NVM weight port | REF-caliptra, REF-ethos-u55 | TECH-01, TECH-04, TECH-06, TECH-07, TECH-12 | DP-04 | 6.9 | Rejected | Misses REQ-SEC-006 (programmable big-number engine): its ECC is fixed-function and P-384 only, so P-256 needs a new fixed engine whose speed is an assumption |
+| CAND-04 | Minimal shared-bus MCU: engine on the shared system bus, 8-bit serial unmasked AES, SHA-2 engine, P-256 in software on the secure core | REF-croc, REF-x-heep, REF-atomic-aes | TECH-01, TECH-07, TECH-08, TECH-11 | DP-01 | 5.65 | Rejected | Misses REQ-PERF-006 (ECDH 209.9 ms), REQ-PERF-004 (boot 145.6 ms) and REQ-PERF-005 (5,374 packets per second) in the model (RUN-66408c2f42) and REQ-SEC-004 (no masking), despite the smallest die |
 
 ## 3. Selection matrix
 
 | Selection criterion | Weight | Req | CAND-01 | CAND-02 | CAND-03 | CAND-04 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Security functions and isolation | 0.20 | REQ-SEC-003, REQ-SEC-004, REQ-SEC-006 | 9 | 9 | 7 | 3 |
-| Crypto performance: boot, CCM, ECDH | 0.15 | REQ-PERF-004, REQ-PERF-005, REQ-PERF-006 | 8 | 8 | 8 | 1 |
+| Crypto performance: boot, CCM, ECDH | 0.15 | REQ-PERF-004, REQ-PERF-005, REQ-PERF-006 | 8 | 8 | 5 | 1 |
 | Crypto-agility over the support period | 0.10 | REQ-SEC-012, REQ-SW-004 | 9 | 9 | 4 | 6 |
-| ML latency, WL-01 and WL-04 | 0.15 | REQ-PERF-001, REQ-PERF-002 | 8 | 7 | 9 | 6 |
-| ML energy and always-on listening | 0.15 | REQ-PWR-001, REQ-PWR-002, REQ-PWR-003 | 8 | 6 | 7 | 6 |
-| Die area and unit cost | 0.10 | REQ-AREA-002, REQ-PROC-003 | 8 | 7 | 6 | 9 |
+| ML latency, WL-01 and WL-04 | 0.15 | REQ-PERF-001, REQ-PERF-002 | 8 | 8 | 9 | 7 |
+| ML energy and always-on listening | 0.15 | REQ-PWR-001, REQ-PWR-002, REQ-PWR-003 | 8 | 5 | 9 | 8 |
+| Die area and unit cost | 0.10 | REQ-AREA-002, REQ-PROC-003 | 6 | 6 | 5 | 9 |
 | ML model path and operator coverage | 0.10 | REQ-SW-002, REQ-PERF-003 | 7 | 9 | 7 | 7 |
 | Pilot proves the production datapath | 0.05 | REQ-AREA-001, REQ-PERF-007 | 9 | 5 | 9 | 9 |
 
@@ -40,42 +40,45 @@ Generated by `selection_matrix.py totals`: each candidate's weighted total is th
 
 | Rank | Candidate | Weighted total | Decision |
 | --- | --- | --- | --- |
-| 1 | CAND-01 | 8.25 | Selected |
-| 2 | CAND-02 | 7.70 | Fallback |
-| 3 | CAND-03 | 7.15 | Rejected |
-| 4 | CAND-04 | 5.20 | Rejected |
+| 1 | CAND-01 | 8.05 | Selected |
+| 2 | CAND-02 | 7.60 | Fallback |
+| 3 | CAND-03 | 6.90 | Rejected |
+| 4 | CAND-04 | 5.65 | Rejected |
 
 ## 4. Score basis and decision
 
-- **Security functions and isolation.** CAND-01 and CAND-02 use the first-order masked AES (56 cycles per AES-128 block, about 136 kGE with masking) and the programmable big-number engine of the OpenTitan subsystem [S1] behind the separate secure core of ADR-0005: 9. CAND-03's fixed ECC engine supports secp384r1 only [S2], so P-256 (REQ-SEC-006) needs a new fixed engine: 7. CAND-04's compact AES has no masking [S3], which fails REQ-SEC-004: 3.
-- **Crypto performance.** At DP-02, secure boot takes 20.81 ms, CCM reaches 23,190 packets per second and ECDH 10.97 ms (RUN-82124d5b61), all with margin: 8 for the candidates with the OpenTitan-class engines at 64 MHz. CAND-03's fixed engines are at least as fast on hash and AES [S2]; its ECC verify is 960,404 cycles for P-384 [S2], so 8. CAND-04 runs P-256 in software on a 32 MHz core: even at ten times the big-number engine's 670,089 cycles [S1][A2] that is over 200 ms against the 20 ms of REQ-PERF-006: 1.
+- **Security functions and isolation.** CAND-01 and CAND-02 use the first-order masked AES (56 cycles per AES-128 block, about 136 kGE with masking) and the programmable big-number engine of the OpenTitan subsystem [S1] behind the separate secure core of ADR-0005: 9. CAND-03's fixed ECC engine supports secp384r1 only [S2], so P-256 (REQ-SEC-006) needs a new fixed engine and nothing programmable remains: 7. CAND-04's compact AES has no masking [S3], which fails REQ-SEC-004: 3.
+- **Crypto performance (modelled, RUN-66408c2f42).** CAND-01 and CAND-02: secure boot 20.81 ms, CCM 10,738 packets per second, ECDH 10.97 ms, all inside their targets with at least 34 % margin: 8. CAND-03: boot 19.87 ms with its faster fixed SHA-256 engine [S2], but its P-256 time is only assumed equal to the big-number engine's (`design-space.md`, its A9), since the survey has its P-384 figure alone: 5. CAND-04: ECDH 209.9 ms, boot 145.6 ms and 5,374 packets per second, three targets missed: 1.
 - **Crypto-agility.** A programmable big-number engine takes new curves and a post-quantum verify (REQ-SEC-012) as firmware [S1]: 9. Fixed engines need new silicon for a new algorithm [S2]: 4. All-software crypto is agile but too slow for P-256: 6.
-- **ML latency.** DP-02: WL-01 5.189 ms and WL-04 2.064 ms (RUN-82124d5b61): 8. DP-04 halves WL-04 to 1.032 ms (RUN-92c7ddcbfb): 9. DP-03 models the same as DP-02, but its utilisation on DS-CNN layers is unmodelled and the core is shared with the RTOS [A3]: 7. DP-01 leaves WL-04 at 4.128 ms with 17 % headroom on a shared bus (RUN-92c7ddcbfb): 6.
-- **ML energy.** DP-02: 0.01672 mJ per WL-01 and 0.01049 mJ per WL-04 inference (RUN-82124d5b61) with the core asleep: 8. CAND-02 fetches and decodes an instruction per vector operation in an awake core [A3]: 6. CAND-03's wider NVM read path is not priced by the model and raises peak power to 8.668 mW (RUN-92c7ddcbfb): 7. CAND-04 keeps the shared bus and the core's fabric awake twice as long on WL-04 (RUN-92c7ddcbfb): 6.
-- **Die area and unit cost.** Modelled die areas 4.211 (DP-01), 4.221 (DP-02 and DP-04) and 4.361 mm² (DP-03) (RUN-92c7ddcbfb). The masked AES costs about 136 kGE [S1] against about 2645 GE for the compact AES [S3]; CAND-03's Caliptra-class core subsystem carries 128 KiB of ICCM and 128 KiB of DCCM in its 1.x configuration [S2] and an unpriced 64-bit NVM port: 8, 7, 6 and 9.
-- **ML model path and operator coverage.** A command-driven engine runs convolutions, dense layers and requantisation and leaves the rest to the application core (the Ethos-U55 pattern [S4]): 7. A vector unit runs any operator from the same compiler [S4]: 9.
+- **ML latency (modelled, scored by [A5]).** DP-04 2.890 ms (WL-01) and 1.091 ms (WL-04), the fastest: 9. DP-02 2.893 and 2.182 ms, and DP-03 4.336 and 2.182 ms, both at least 56 % inside the targets: 8. DP-01 2.900 and 4.363 ms, WL-04 only 12.7 % inside on a shared bus: 7.
+- **ML energy and always-on listening (modelled, scored by [A5]).** DP-04 15.92 µJ per WL-01 and 11.13 µJ per WL-04 at the supply, the lowest: 9. DP-02 15.93 and 13.06 µJ and DP-01 15.94 and 16.91 µJ, at least 62 % inside the targets: 8; all three keep their ML engine outside the core, so the hardware listening loop (122.8 µA at DP-02, `performance-model.md`) applies to each. DP-03 29.21 and 16.18 µJ, and its ML runs on the application core, which the frozen Listening state turns off: 5.
+- **Die area and unit cost (modelled cell area, scored by [A5]).** DP-01 4.194 mm², DP-02 4.446, DP-03 4.436 and DP-04 4.442 mm² (RUN-66408c2f42) against 4.5 mm² available: CAND-04 is the smallest: 9; CAND-01 and CAND-02 fit with about 0.06 mm², under 10 %: 6; CAND-03 also carries the unpriced risk that a Caliptra-class core subsystem keeps its 128 KiB instruction and data memories [S2]: 5.
+- **ML model path and operator coverage.** A command-driven engine runs convolutions, dense layers, pooling and requantisation and leaves the rest to the application core in the Run state (the Ethos-U55 and EFR32MG24 MVP pattern [S4][S6]): 7. A vector unit runs any operator from the same compiler [S4]: 9.
 - **Pilot proves the production datapath.** The ADR-0001 pilot is a 4-lane cut of a weight-stationary INT8 MAC engine: 9 for every candidate with that engine. A vector unit with its register file does not cut down to the 2x2 tile, so the pilot would prove a different datapath: 5.
-- **Decision.** CAND-01 at DP-02, recorded in ADR-0007. Fallback: CAND-02 at DP-03, if the compiler and runtime cost of a command-driven engine (`isa.md`) turns out higher than a vector extension, or if new operators that the engine cannot run move into the WL-01 or WL-04 models.
-- **Weight test.** Moving 0.05 from security to ML latency, or from security to ML energy, or from the two ML criteria to area, leaves CAND-01 first and CAND-02 second in every case [A4]. CAND-03 would overtake CAND-02 only if programmability (REQ-SEC-006, REQ-SEC-012) were dropped from the specification.
-- **What would change the decision.** A measured utilisation of the vector unit well above the MAC engine's on DS-CNN layers, a buyer who rejects masked-AES area for cost, or an ECO that removes REQ-SEC-012.
+- **Decision.** CAND-01 at DP-02, recorded in ADR-0007, with the listening loop of ADR-0010. Fallback: CAND-02 at DP-03, if the compiler and runtime cost of a command-driven engine (`isa.md`) turns out higher than a vector extension, or if new operators that the engine cannot run move into the WL-01 or WL-04 models; it would need an ECO on the Listening state.
+- **Weight test.** Moving 0.05 from security to ML latency, or from security to ML energy, or from the two ML criteria to area, leaves CAND-01 first and CAND-02 second in every case [A4]. CAND-03 stays third in each; it would win only if programmability (REQ-SEC-006, REQ-SEC-012) were dropped from the specification. CAND-02 trails by 0.45, all of it on the always-on criterion: a modelled energy and a frozen power state, not an opinion.
+- **What would change the decision.** A measured utilisation of the vector unit well above the MAC engine's on DS-CNN layers, a buyer who rejects masked-AES area for cost, an ECO that lets the core run in Listening, or one that removes REQ-SEC-012.
 
 ## Sources
 
 - [S1] lowRISC, OpenTitan AES, HMAC and OTBN documentation, https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/aes/doc/theory_of_operation.md, https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/hmac/doc/theory_of_operation.md and https://raw.githubusercontent.com/lowRISC/opentitan/master/hw/ip/otbn/doc/otbn_intro.md, source pack `opentitan-aes`, `opentitan-hmac`, `opentitan-otbn`, p. 1 (masked AES 56 cycles and about 136 kGE; programmable OTBN; P-256 scalar multiplication 670,089 cycles), accessed 2026-12-16.
-- [S2] CHIPS Alliance, Caliptra hardware specification, https://raw.githubusercontent.com/chipsalliance/caliptra-rtl/main/docs/CaliptraHardwareSpecification.md, source pack `caliptra-hw-spec`, p. 1 (ECC secp384r1, verify 960,404 cycles; SHA-256 and AES engines), accessed 2026-12-16; 1.x ICCM and DCCM sizes from https://chipsalliance.github.io/caliptra-web/docs/1.2/hardware/hardware_spec.html.
-- [S3] S. Banik, A. Bogdanov and F. Regazzoni, "Atomic-AES", IACR ePrint 2016/927, https://eprint.iacr.org/2016/927 (about 2645 GE, no masking).
+- [S2] CHIPS Alliance, Caliptra hardware specification, https://raw.githubusercontent.com/chipsalliance/caliptra-rtl/main/docs/CaliptraHardwareSpecification.md, source pack `caliptra-hw-spec`, p. 1 (ECC secp384r1, verify 960,404 cycles; SHA-256 of 1 KiB in 1,163 cycles; AES engine), accessed 2026-12-16; 1.x ICCM and DCCM sizes from https://chipsalliance.github.io/caliptra-web/docs/1.2/hardware/hardware_spec.html.
+- [S3] S. Banik, A. Bogdanov and F. Regazzoni, "Atomic-AES", IACR ePrint 2016/927, https://eprint.iacr.org/2016/927 (about 2,645 GE, 226 cycles per block, no masking).
 - [S4] Arm, Ethos-U processor series product brief, https://armkeil.blob.core.windows.net/developer/Files/pdf/datasheets/arm-ethos-u-processor-series-product-brief.pdf (operators on the NPU, the rest on the Cortex-M host), and Google, Coral NPU README, https://raw.githubusercontent.com/google-coral/coralnpu/main/README.md, source pack `coralnpu-readme` (matrix, vector and scalar components).
 - [S5] Project file `docs/product-research/concept/workload-catalogue.md` (SECUREIOTMCU-PR-WORKLOAD-CATALOGUE), "Success criteria from the brief, ranked".
+- [S6] Silicon Labs, "MVP accelerator" (Machine Learning 2.1.0 documentation), https://docs.silabs.com/machine-learning/2.1.0/aiml-fundamentals/mvp-accelerator (page created 2022-04-26; accelerated operators with CMSIS-NN or reference fallback on the CPU), read on the web on 2026-12-17; not pinned (docs.silabs.com is refused by this environment's proxy).
 
 ## Assumptions
 
-- [A1] Weights set by the chief architect from the catalogue's ranking [S5]: security 0.20 plus crypto performance 0.15 and agility 0.10 (rank 1); ML latency 0.15, energy 0.15 and model path 0.10 (rank 2, with battery life, rank 3, inside energy); area and cost 0.10 (rank 4); pilot 0.05. The user confirms them at G3.
-- [A2] Software P-256 on an RV32IMC core is taken as at least ten times the cycle count of the dedicated big-number engine; no measured figure was found in this survey, so CAND-04's score rests on this judgement.
-- [A3] A vector unit inside the application core keeps the core's fetch and decode active for every vector instruction and shares the core with the RTOS; neither effect is in the builtin model, which has one utilisation for every point.
-- [A4] Weight test recomputed from the matrix: security 0.15 and ML latency 0.20 give CAND-01 8.2, CAND-02 7.6, CAND-03 7.25 and CAND-04 5.35; security 0.15 and ML energy 0.20 give 8.2, 7.55, 7.15 and 5.35; ML latency and energy 0.125 each with area 0.15 give 8.25, 7.725, 7.05 and 5.35.
+- [A1] Weights set by the chief architect from the catalogue's ranking [S5]: security 0.20 plus crypto performance 0.15 and agility 0.10 (rank 1); ML latency 0.15, energy and listening 0.15 and model path 0.10 (rank 2, with battery life, rank 3, inside energy); area and cost 0.10 (rank 4); pilot 0.05. The user confirms them at G3.
+- [A2] Software P-256 on an RV32IMC core is taken as at least ten times the cycle count of the dedicated big-number engine; no measured figure was found in this survey, so CAND-04's ECDH time in the model rests on this judgement. CAND-04 misses REQ-PERF-005 and REQ-PERF-004 on published cycle counts alone [S3].
+- [A3] A vector unit inside the application core keeps the core's fetch and decode active for every vector instruction and shares the core with the RTOS; the model gives it a lower utilisation (0.6) and a higher static power (2.5 mW) (`design-space.md`, its A6 and A7).
+- [A4] Weight test recomputed from the matrix: security 0.15 and ML latency 0.20 give CAND-01 8.00, CAND-02 7.55, CAND-03 7.00 and CAND-04 5.85; security 0.15 and ML energy 0.20 give 8.00, 7.40, 7.00 and 5.90; ML latency and energy 0.125 each with area 0.15 give 7.95, 7.575, 6.70 and 5.725.
+- [A5] Modelled scores: 9 for the point with the best modelled values on the criterion, 8 for a point inside every target with at least 25 % margin, 7 inside with at least 10 %, 6 inside with less, 5 when the criterion's values rest on an assumption or a frozen requirement or power state is not met, 3 or less when several targets are missed.
 
 ## Revision history
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | chief-architect | Four candidates scored against eight criteria; CAND-01 at DP-02 selected, CAND-02 fallback |
+| 0.2 | 2026-12-17 | chief-architect | One design point per candidate (DP-04 is CAND-03 only); latency, energy, crypto-time and area scores from RUN-66408c2f42 by a stated rule instead of opinion; CAND-03's crypto score lowered (its P-256 time is assumed); CAND-02 scored against the Listening state, which turns its core off; CAND-04's three crypto misses from the model; hardware listening loop and the new references added to CAND-01 |

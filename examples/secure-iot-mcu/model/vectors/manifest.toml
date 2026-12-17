@@ -5,7 +5,7 @@
 op = "GEMM"
 function = "npu_golden.gemm.gemm_i8"
 file = "model/vectors/gemm_i8.jsonl"
-sha256 = "75cb7b1f4e5ae3b0b12d576bd782c0008c6874f988b0a659fd1b6e17b68a56f8"
+sha256 = "168108d5d517d4741dc8414e90440bd9e2232b65be515dafada66f2288292b65"
 count = 64
 max_error = 0.0
 bound = 0.0
@@ -15,31 +15,84 @@ metric = "abs"
 op = "requantize"
 function = "npu_golden.quant.requantize"
 file = "model/vectors/requantize.jsonl"
-sha256 = "ca2ba3432fa1b010332cabc63ba2308a0b0d2e299ee3dc95191626f073c260eb"
+sha256 = "5b776f90300282d9acc2d5999baffecb41178b89bed25e8eda566d5f8325025a"
 count = 64
 max_error = 0.461014624213
-bound = 0.51
+bound = 0.76
 metric = "lsb"
+
+[[vector]]
+op = "convolution"
+function = "npu_golden.conv.conv2d_i8"
+file = "model/vectors/conv2d_i8.jsonl"
+sha256 = "25b51d856e1977eb41d9eb85b4798fb3a546e4b03bfe3ea4361f5eb11d12e92b"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+reduction = 48
 
 [[vector]]
 op = "depthwise convolution"
 function = "npu_golden.conv.depthwise_conv_i8"
 file = "model/vectors/depthwise_conv_i8.jsonl"
-sha256 = "c01e58c434353e0d54dd1c5c7480e4274b1d8c3910d142dc1155178743c50779"
+sha256 = "726037699c2d827e576e2b39ea4cbc550c8e5383f840af3b935c78808acfc6da"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+reduction = 9
+
+[[vector]]
+op = "pointwise convolution layer"
+function = "npu_golden.conv.pointwise_layer_i8"
+file = "model/vectors/pointwise_layer_i8.jsonl"
+sha256 = "87441cd465d07d81bca6eb9ee04a440990da59d091ed78d3274c74fda6323d4e"
+count = 64
+max_error = 0.501841712491
+bound = 0.51
+metric = "lsb"
+reduction = 64
+
+[[vector]]
+op = "average pooling"
+function = "npu_golden.conv.avgpool_i8"
+file = "model/vectors/avgpool_i8.jsonl"
+sha256 = "37d94ca13730aa7973753e508c7830e9cff4df9010d4f8ddccd3ee37ffbaa3db"
+count = 64
+max_error = 0.5
+bound = 0.5
+metric = "lsb"
+
+[[vector]]
+op = "keyword detection"
+function = "npu_golden.kws.kws_detect"
+file = "model/vectors/kws_detect.jsonl"
+sha256 = "1a185ab3a10131a4fa7e304e6703ae69cbc86f6d30c1dc6c8fc3eeba675c7251"
 count = 64
 max_error = 0.0
 bound = 0.0
 metric = "abs"
 
 [[vector]]
-op = "pointwise layer"
-function = "npu_golden.conv.pointwise_layer_i8"
-file = "model/vectors/pointwise_layer_i8.jsonl"
-sha256 = "32d0cca4096fd430866356107db12ed55a45dfcacc6a59f08c1ae4367e3feb54"
+op = "PDM decimation"
+function = "npu_golden.afe.pdm_decimate"
+file = "model/vectors/pdm_decimate.jsonl"
+sha256 = "cca90507a6bf7986fabb51b76c9b1fc3707fc54687cf74bb0556a91988c0f46d"
 count = 64
-max_error = 0.49942009439
-bound = 0.51
+max_error = 1.406141724313
+bound = 3.2
 metric = "lsb"
+
+[[vector]]
+op = "MFCC"
+function = "npu_golden.afe.mfcc_frame"
+file = "model/vectors/mfcc_frame.jsonl"
+sha256 = "27069d386d8d4568685873b3bdcaccaee3e939f3810c0aa861272e3f0755792e"
+count = 64
+max_error = 0.006521440218
+bound = 0.02
+metric = "abs"
 
 [[vector]]
 op = "AES encrypt"
@@ -62,10 +115,70 @@ bound = 0.0
 metric = "abs"
 
 [[vector]]
-op = "AES-CCM"
+op = "AES-CBC encrypt"
+function = "npu_golden.modes.cbc_encrypt"
+file = "model/vectors/cbc_encrypt.jsonl"
+sha256 = "2ee4f04d9f35eb6dceaebefd55af5d46f6f24b82533ff1ae739e412afa232fb9"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "AES-CBC decrypt"
+function = "npu_golden.modes.cbc_decrypt"
+file = "model/vectors/cbc_decrypt.jsonl"
+sha256 = "e0b59d9cbca880918c906f672b2faf541aaa1a65617a8abf1f90114026ac3981"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "AES-CTR"
+function = "npu_golden.modes.ctr_crypt"
+file = "model/vectors/ctr_crypt.jsonl"
+sha256 = "b3052a222987d66ab2af5438f39bdcaa9db7b289bba31468b8e6a42a57ffc426"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "AES-GCM encrypt"
+function = "npu_golden.modes.gcm_encrypt"
+file = "model/vectors/gcm_encrypt.jsonl"
+sha256 = "e321f05265e1a3671b673919bdfd0443e357dac26f86177eb653efb610c841db"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "AES-GCM decrypt"
+function = "npu_golden.modes.gcm_decrypt"
+file = "model/vectors/gcm_decrypt.jsonl"
+sha256 = "3402473df92ee469427c979087cac05dfef73493b79cffc26dfbf01e1ef72e54"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "AES-CCM encrypt"
 function = "npu_golden.ccm.ccm_encrypt"
 file = "model/vectors/ccm_encrypt.jsonl"
-sha256 = "3e56e258ae8e6deed45b423c7e7ac182f193bb2a7fc2a147c8cd76367b53387b"
+sha256 = "c5682258199d3e75c55a2590c6b5940ff4d780409fd4f826bbcae6c10db91a5e"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "AES-CCM decrypt"
+function = "npu_golden.ccm.ccm_decrypt"
+file = "model/vectors/ccm_decrypt.jsonl"
+sha256 = "a8149796d3e4cc343eab6dc0a1dc4d8fd969ff66329b3b2d23c1b8b9af8276f0"
 count = 64
 max_error = 0.0
 bound = 0.0
@@ -75,7 +188,7 @@ metric = "abs"
 op = "SHA-256"
 function = "npu_golden.sha256.sha256"
 file = "model/vectors/sha256.jsonl"
-sha256 = "b13a26aaca9c754d2be91cc5a1c54b0c227d8f85e17fd8b5a544b1cac70a9ff2"
+sha256 = "39e5aa1586342f586fa3df33c10507187aee88effb19947296711d33cac3d72d"
 count = 64
 max_error = 0.0
 bound = 0.0
@@ -95,7 +208,7 @@ metric = "abs"
 op = "ECDH P-256"
 function = "npu_golden.p256.ecdh"
 file = "model/vectors/ecdh_p256.jsonl"
-sha256 = "e5fbd2ed69365ed6b43ad9744674e788af066bad42a004480de80c2a1c4aa3db"
+sha256 = "6bebcd466f0dcfaacd4861c87a258f56929cfceb1bc38bfe8036f15422b74fd6"
 count = 64
 max_error = 0.0
 bound = 0.0
@@ -106,6 +219,26 @@ op = "ECDSA P-256 verify"
 function = "npu_golden.p256.ecdsa_verify"
 file = "model/vectors/ecdsa_verify_p256.jsonl"
 sha256 = "f8944ca4c4055f4b0e7d75b6302c76d1b2e972c31c90d1558770059bb31a05cd"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "ECDSA P-256 sign"
+function = "npu_golden.p256.ecdsa_sign"
+file = "model/vectors/ecdsa_sign_p256.jsonl"
+sha256 = "2bf925b173f21aaf1cc5c862ad2a530892cfda521ac1e89278cbfd34e5235386"
+count = 64
+max_error = 0.0
+bound = 0.0
+metric = "abs"
+
+[[vector]]
+op = "TRNG health tests"
+function = "npu_golden.trng.health_tests"
+file = "model/vectors/trng_health.jsonl"
+sha256 = "93e92b76ce7ceddfc862634b00f0370ea4fcb050cd61a91390ce3bfae459518a"
 count = 64
 max_error = 0.0
 bound = 0.0

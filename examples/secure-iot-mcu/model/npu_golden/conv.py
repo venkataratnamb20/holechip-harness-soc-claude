@@ -5,10 +5,16 @@ autoencoder layer with INT32 accumulators (REQ-NUM-001):
 
 * :func:`depthwise_conv_i8`: a K x K depthwise convolution, stride 1, zero
   padding that keeps the height and width, one filter per channel;
+* :func:`conv2d_i8`: a kh x kw convolution over Cin input channels with a
+  stride and TensorFlow ``same`` or ``valid`` padding (NPU.CONV2D; the DS-CNN
+  first layer is 10 x 4 over one channel with stride 2);
 * :func:`pointwise_layer_i8`: a 1 x 1 convolution (a GEMM over positions),
   plus a per-channel INT32 bias, per-channel requantisation with a fixed-point
   multiplier and shift, and a ReLU clamp to INT8. It is the WL-15 layer the
-  2x2 pilot proves bit-exact (REQ-PERF-007).
+  2x2 pilot proves bit-exact (REQ-PERF-007);
+* :func:`avgpool_i8`: global average pooling of an INT8 map per channel,
+  rounded as TensorFlow Lite Micro's reference ``AveragePool`` rounds
+  (NPU.AVGPOOL).
 
 The ``*_ref`` functions compute the same layers in floating point; they only
 measure the integer datapath's error.
@@ -181,3 +187,169 @@ def pointwise_layer_ref(
         [min(max((v + b) * r, low), 127.0) for v, b, r in zip(row, bias, reals, strict=True)]
         for row in acc
     ]
+
+
+def _same_padding(size: int, kernel: int, stride: int) -> tuple[int, int]:
+    """TensorFlow ``same`` padding: ``(output size, leading pad)`` along one axis."""
+    out = -(-size // stride)
+    total = max((out - 1) * stride + kernel - size, 0)
+    return out, total // 2
+
+
+def conv2d_i8(
+    x: Tensor,
+    weights: Sequence[Sequence[Sequence[Sequence[int]]]],
+    stride: Sequence[int] = (1, 1),
+    padding: str = "same",
+) -> list[list[list[int]]]:
+    """2-D convolution with INT32 accumulators (NPU.CONV2D).
+
+    Args:
+        x: Activations, height x width x Cin, INT8.
+        weights: Filters, kh x kw x Cin x Cout, INT8.
+        stride: ``(stride_h, stride_w)``, each >= 1.
+        padding: ``"same"`` (TensorFlow: output ``ceil(size / stride)``,
+            the smaller half of the padding first) or ``"valid"``.
+
+    Returns:
+        The exact sums, out_h x out_w x Cout. Each output reduces over
+        ``kh * kw * Cin`` terms (fewer at a padded border).
+
+    Raises:
+        ValueError: For malformed tensors, a channel mismatch, a bad stride or
+            padding, or an operand outside INT8.
+    """
+    h, w, c = _shape(x, "x")
+    if not weights or not weights[0] or not weights[0][0] or not weights[0][0][0]:
+        raise ValueError("weights must be a non-empty kh x kw x Cin x Cout tensor")
+    kh, kw, wc, cout = len(weights), len(weights[0]), len(weights[0][0]), len(weights[0][0][0])
+    if any(
+        len(row) != kw or any(len(px) != wc or any(len(f) != cout for f in px) for px in row)
+        for row in weights
+    ):
+        raise ValueError("weights must be rectangular")
+    if wc != c:
+        raise ValueError(f"channel counts differ: {c} != {wc}")
+    sh, sw = stride
+    if sh < 1 or sw < 1:
+        raise ValueError("strides must be >= 1")
+    if padding == "same":
+        (oh, ph), (ow, pw) = _same_padding(h, kh, sh), _same_padding(w, kw, sw)
+    elif padding == "valid":
+        oh, ph, ow, pw = (h - kh) // sh + 1, 0, (w - kw) // sw + 1, 0
+        if oh < 1 or ow < 1:
+            raise ValueError("the kernel is larger than the input")
+    else:
+        raise ValueError("padding must be 'same' or 'valid'")
+    _check([v for row in x for px in row for v in px], 8, "x")
+    _check([v for row in weights for px in row for f in px for v in f], 8, "weights")
+    out = []
+    for i in range(oh):
+        row_out = []
+        for j in range(ow):
+            acc = [0] * cout
+            for di in range(kh):
+                ii = i * sh + di - ph
+                if not 0 <= ii < h:
+                    continue
+                for dj in range(kw):
+                    jj = j * sw + dj - pw
+                    if not 0 <= jj < w:
+                        continue
+                    for ci in range(c):
+                        a = x[ii][jj][ci]
+                        if a:
+                            taps = weights[di][dj][ci]
+                            for co in range(cout):
+                                acc[co] += a * taps[co]
+            row_out.append(acc)
+        out.append(row_out)
+    return out
+
+
+def conv2d_ref(
+    x: Tensor,
+    weights: Sequence[Sequence[Sequence[Sequence[int]]]],
+    stride: Sequence[int] = (1, 1),
+    padding: str = "same",
+) -> list[list[list[float]]]:
+    """Float reference of :func:`conv2d_i8` (a direct, unoptimised loop).
+
+    Args:
+        x: Activations, height x width x Cin.
+        weights: Filters, kh x kw x Cin x Cout.
+        stride: ``(stride_h, stride_w)``.
+        padding: ``"same"`` or ``"valid"``.
+
+    Returns:
+        The sums in floating point.
+    """
+    h, w, c = len(x), len(x[0]), len(x[0][0])
+    kh, kw, cout = len(weights), len(weights[0]), len(weights[0][0][0])
+    sh, sw = stride
+    if padding == "same":
+        (oh, ph), (ow, pw) = _same_padding(h, kh, sh), _same_padding(w, kw, sw)
+    else:
+        oh, ph, ow, pw = (h - kh) // sh + 1, 0, (w - kw) // sw + 1, 0
+
+    def at(i: int, j: int, ci: int) -> float:
+        return float(x[i][j][ci]) if 0 <= i < h and 0 <= j < w else 0.0
+
+    return [
+        [
+            [
+                sum(
+                    at(i * sh + di - ph, j * sw + dj - pw, ci) * float(weights[di][dj][ci][co])
+                    for di in range(kh)
+                    for dj in range(kw)
+                    for ci in range(c)
+                )
+                for co in range(cout)
+            ]
+            for j in range(ow)
+        ]
+        for i in range(oh)
+    ]
+
+
+def avgpool_i8(x: Tensor) -> list[int]:
+    """Global average pooling of an INT8 map, one value per channel (NPU.AVGPOOL).
+
+    TensorFlow Lite Micro's reference ``AveragePool`` for INT8 sums the window
+    and divides with C++ integer division after adding half the count, which
+    rounds half away from zero; the input and output share one scale and zero
+    point, so no rescaling follows. The NPU divides by the window size with the
+    same rounding.
+
+    Args:
+        x: Activations, height x width x channels, INT8.
+
+    Returns:
+        INT8 channel averages.
+
+    Raises:
+        ValueError: For a malformed tensor or a value outside INT8.
+    """
+    h, w, c = _shape(x, "x")
+    _check([v for row in x for px in row for v in px], 8, "x")
+    count = h * w
+    out = []
+    for ch in range(c):
+        acc = sum(x[i][j][ch] for i in range(h) for j in range(w))
+        half = count // 2
+        value = (acc + half) // count if acc > 0 else -((-acc + half) // count)
+        out.append(quant.saturate(value, 8))
+    return out
+
+
+def avgpool_ref(x: Tensor) -> list[float]:
+    """Float reference of :func:`avgpool_i8`: the exact channel means.
+
+    Args:
+        x: Activations, height x width x channels.
+
+    Returns:
+        The real means.
+    """
+    h, w, c = len(x), len(x[0]), len(x[0][0])
+    return [sum(x[i][j][ch] for i in range(h) for j in range(w)) / (h * w) for ch in range(c)]

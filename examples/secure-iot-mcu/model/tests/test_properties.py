@@ -7,6 +7,7 @@ project to run these.
 
 from __future__ import annotations
 
+import math
 import unittest
 from fractions import Fraction
 
@@ -21,6 +22,8 @@ from npu_golden import aes, ccm, gemm, quant, sha256
 INT8 = st.integers(min_value=-128, max_value=127)
 INT32 = st.integers(min_value=-(2**31), max_value=2**31 - 1)
 FACTORS = st.floats(min_value=1e-9, max_value=1e4, allow_nan=False, allow_infinity=False)
+#: Requantisation factors the NPU supports: (0, 1).
+SUB_ONE = st.floats(min_value=1e-9, max_value=0.9999, allow_nan=False, allow_infinity=False)
 FAST = settings(max_examples=150, deadline=None)
 
 
@@ -46,15 +49,30 @@ class QuantProperties(unittest.TestCase):
         self.assertLessEqual(error, Fraction(real) / 2**31)
 
     @FAST
-    @given(acc=INT32, real=FACTORS, zero_point=st.integers(-20, 20))
-    def test_requantize_matches_exact_rounding(
+    @given(acc=INT32, real=SUB_ONE, zero_point=st.integers(-20, 20))
+    def test_requantize_matches_two_exact_roundings(
         self, acc: int, real: float, zero_point: int
     ) -> None:
-        """The result equals exact rational rounding, ties away, plus the zero point."""
+        """The result equals round-half-up to 2**-(s-31), then round-half-away, plus the zero point.
+
+        This rational formulation of gemmlowp's two steps is written without
+        the C truncation and masks the golden function uses.
+        """
         multiplier, shift = quant.quantize_multiplier(real)
-        exact = quant.round_half_away(Fraction(acc * multiplier, 2**shift)) + zero_point
+        first = math.floor(Fraction(acc * multiplier, 2**31) + Fraction(1, 2))
+        exact = quant.round_half_away(Fraction(first, 2 ** (shift - 31))) + zero_point
         got = quant.requantize(acc, multiplier, shift, zero_point=zero_point)
         self.assertEqual(got, quant.saturate(exact, 8))
+
+    @FAST
+    @given(acc=st.integers(-(2**24), 2**24), real=SUB_ONE)
+    def test_requantize_error_is_bounded(self, acc: int, real: float) -> None:
+        """Before saturation the error is within requantize_error_bound plus the mantissa error."""
+        multiplier, shift = quant.quantize_multiplier(real)
+        got = quant.requantize(acc, multiplier, shift, bits=32)
+        error = abs(got - Fraction(acc) * Fraction(real))
+        slack = Fraction(abs(acc)) * Fraction(real) / 2**30
+        self.assertLessEqual(error, Fraction(quant.requantize_error_bound(shift)) + slack)
 
 
 class GemmProperties(unittest.TestCase):

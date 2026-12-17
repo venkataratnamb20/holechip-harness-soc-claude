@@ -5,7 +5,7 @@ addrmap crypto {
 
     reg {
         name = "AES_CTRL";
-        desc = "AES.KEY and AES.CRYPT: mode ECB, CBC, CTR or GCM, direction, key length and slot";
+        desc = "AES.KEY and AES.CRYPT: mode ECB, CBC, CTR or GCM, direction, key length, key slot (0 the key registers, 1 to 3 OTP keys), 32-bit counter, GCM phase (hash key, associated data, data, tag)";
         regwidth = 32;
         field {
             sw = rw;
@@ -22,16 +22,24 @@ addrmap crypto {
         field {
             sw = rw;
             hw = r;
-        } KEY_SLOT[7:5] = 0x0;
+        } KEY_SLOT[8:5] = 0x0;
         field {
             sw = rw;
             hw = r;
-        } START[8:8] = 0x0;
+        } START[9:9] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } CTR32[10:10] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } GCM_PHASE[12:11] = 0x0;
     } AES_CTRL @ 0x0;
 
     reg {
         name = "AES_STATUS";
-        desc = "AES state";
+        desc = "AES state; ERR for a refused key slot";
         regwidth = 32;
         field {
             sw = r;
@@ -45,6 +53,10 @@ addrmap crypto {
             sw = r;
             hw = w;
         } ERR[2:2] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } TAG_VALID[3:3] = 0x0;
     } AES_STATUS @ 0x4;
 
     reg {
@@ -129,7 +141,7 @@ addrmap crypto {
 
     reg {
         name = "AES_IV0";
-        desc = "IV or counter word 0";
+        desc = "IV, chaining value or counter word 0";
         regwidth = 32;
         field {
             sw = rw;
@@ -139,7 +151,7 @@ addrmap crypto {
 
     reg {
         name = "AES_IV1";
-        desc = "IV or counter word 1";
+        desc = "IV, chaining value or counter word 1";
         regwidth = 32;
         field {
             sw = rw;
@@ -149,7 +161,7 @@ addrmap crypto {
 
     reg {
         name = "AES_IV2";
-        desc = "IV or counter word 2";
+        desc = "IV, chaining value or counter word 2";
         regwidth = 32;
         field {
             sw = rw;
@@ -159,7 +171,7 @@ addrmap crypto {
 
     reg {
         name = "AES_IV3";
-        desc = "IV or counter word 3";
+        desc = "IV, chaining value or counter word 3";
         regwidth = 32;
         field {
             sw = rw;
@@ -186,7 +198,7 @@ addrmap crypto {
         field {
             sw = rw;
             hw = r;
-        } KEY_SLOT[5:3] = 0x0;
+        } KEY_SLOT[6:3] = 0x0;
     } HASH_CTRL @ 0x40;
 
     reg {
@@ -401,7 +413,7 @@ addrmap crypto {
 
     reg {
         name = "TRNG_STATUS";
-        desc = "Entropy available and health-test result";
+        desc = "Entropy available and health-test result; no word is valid until TRNG_CFG is written";
         regwidth = 32;
         field {
             sw = r;
@@ -411,7 +423,25 @@ addrmap crypto {
             sw = r;
             hw = w;
         } HEALTH_FAIL[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } CONFIGURED[2:2] = 0x0;
     } TRNG_STATUS @ 0xa4;
+
+    reg {
+        name = "TRNG_CFG";
+        desc = "Repetition-count and adaptive-proportion cutoffs, written by the boot ROM from the entropy assessment";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } RCT_CUT[5:0] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } APT_CUT[17:8] = 0x0;
+    } TRNG_CFG @ 0xa8;
 
     reg {
         name = "IRQ";
@@ -460,4 +490,144 @@ addrmap crypto {
             hw = r;
         } TRNG_ALERT[3:3] = 0x0;
     } IRQ_EN @ 0xb4;
+
+    reg {
+        name = "AES_KEY0";
+        desc = "AES.KEY: key word 0 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY0 @ 0xc0;
+
+    reg {
+        name = "AES_KEY1";
+        desc = "AES.KEY: key word 1 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY1 @ 0xc4;
+
+    reg {
+        name = "AES_KEY2";
+        desc = "AES.KEY: key word 2 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY2 @ 0xc8;
+
+    reg {
+        name = "AES_KEY3";
+        desc = "AES.KEY: key word 3 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY3 @ 0xcc;
+
+    reg {
+        name = "AES_KEY4";
+        desc = "AES.KEY: key word 4 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY4 @ 0xd0;
+
+    reg {
+        name = "AES_KEY5";
+        desc = "AES.KEY: key word 5 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY5 @ 0xd4;
+
+    reg {
+        name = "AES_KEY6";
+        desc = "AES.KEY: key word 6 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY6 @ 0xd8;
+
+    reg {
+        name = "AES_KEY7";
+        desc = "AES.KEY: key word 7 of key slot 0 (words 4 to 7 for AES-256); write-only";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_KEY7 @ 0xdc;
+
+    reg {
+        name = "AES_GCM_ALEN";
+        desc = "GCM associated-data length in bytes for the length block";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_GCM_ALEN @ 0xe0;
+
+    reg {
+        name = "AES_GCM_PLEN";
+        desc = "GCM payload length in bytes for the length block";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } AES_GCM_PLEN @ 0xe4;
+
+    reg {
+        name = "AES_TAG0";
+        desc = "GCM tag word 0, valid after the tag phase";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } AES_TAG0 @ 0xf0;
+
+    reg {
+        name = "AES_TAG1";
+        desc = "GCM tag word 1, valid after the tag phase";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } AES_TAG1 @ 0xf4;
+
+    reg {
+        name = "AES_TAG2";
+        desc = "GCM tag word 2, valid after the tag phase";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } AES_TAG2 @ 0xf8;
+
+    reg {
+        name = "AES_TAG3";
+        desc = "GCM tag word 3, valid after the tag phase";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } DATA[31:0] = 0x0;
+    } AES_TAG3 @ 0xfc;
 };

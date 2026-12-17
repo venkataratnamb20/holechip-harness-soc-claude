@@ -69,7 +69,7 @@ addrmap otp_lc {
 
     reg {
         name = "OTP_ADDR";
-        desc = "OTP.READ: word address of the 4 Kbit array";
+        desc = "OTP.READ and OTP.PROGRAM: word address of the 4 Kbit array";
         regwidth = 32;
         field {
             sw = rw;
@@ -89,7 +89,7 @@ addrmap otp_lc {
 
     reg {
         name = "OTP_STATUS";
-        desc = "OTP controller state";
+        desc = "OTP controller state; PROG_LOCKED outside the manufacturing and provisioning lifecycle states";
         regwidth = 32;
         field {
             sw = r;
@@ -99,7 +99,21 @@ addrmap otp_lc {
             sw = r;
             hw = w;
         } ERR[1:1] = 0x0;
+        field {
+            sw = r;
+            hw = w;
+        } PROG_LOCKED[2:2] = 0x0;
     } OTP_STATUS @ 0x28;
+
+    reg {
+        name = "OTP_WDATA";
+        desc = "OTP.PROGRAM: word to program";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } OTP_WDATA @ 0x2c;
 
     reg {
         name = "CTR_VALUE";
@@ -130,4 +144,28 @@ addrmap otp_lc {
             hw = w;
         } OPEN[0:0] = 0x0;
     } DBG_STATUS @ 0x38;
+
+    reg {
+        name = "OTP_CMD";
+        desc = "Starts an OTP read or program of the word at OTP_ADDR";
+        regwidth = 32;
+        field {
+            sw = w;
+            hw = r;
+        } READ[0:0] = 0x0;
+        field {
+            sw = w;
+            hw = r;
+        } PROGRAM[1:1] = 0x0;
+    } OTP_CMD @ 0x3c;
+
+    reg {
+        name = "KEY_STATUS";
+        desc = "OTP key slots 1 to 3 that hold a programmed key";
+        regwidth = 32;
+        field {
+            sw = r;
+            hw = w;
+        } VALID[3:1] = 0x0;
+    } KEY_STATUS @ 0x40;
 };

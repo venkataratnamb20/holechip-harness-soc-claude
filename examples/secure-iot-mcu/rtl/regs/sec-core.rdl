@@ -5,7 +5,7 @@ addrmap sec_core {
 
     reg {
         name = "MBX_REQ0";
-        desc = "Request word 0: mailbox opcode (MBX.CCM, MBX.ECDH, MBX.VERIFY, MBX.RANDOM)";
+        desc = "Request word 0: mailbox opcode (MBX.CCM, MBX.ECDH, MBX.VERIFY, MBX.RANDOM, MBX.SIGN, MBX.CIPHER, MBX.SUSPEND), key slot, mode and direction";
         regwidth = 32;
         field {
             sw = rw;
@@ -19,6 +19,14 @@ addrmap sec_core {
             sw = rw;
             hw = r;
         } KEY_SLOT[15:12] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } MODE[18:16] = 0x0;
+        field {
+            sw = rw;
+            hw = r;
+        } DIR[19:19] = 0x0;
     } MBX_REQ0 @ 0x0;
 
     reg {
@@ -60,6 +68,26 @@ addrmap sec_core {
             hw = r;
         } DATA[31:0] = 0x0;
     } MBX_REQ4 @ 0x10;
+
+    reg {
+        name = "MBX_REQ5";
+        desc = "Request word 5: associated-data address or IV address";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } MBX_REQ5 @ 0x14;
+
+    reg {
+        name = "MBX_REQ6";
+        desc = "Request word 6: associated-data and tag lengths";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DATA[31:0] = 0x0;
+    } MBX_REQ6 @ 0x18;
 
     reg {
         name = "MBX_DOORBELL";
@@ -123,4 +151,14 @@ addrmap sec_core {
             hw = w;
         } DONE[0:0] = 0x0;
     } MBX_IRQ @ 0x40;
+
+    reg {
+        name = "MBX_IRQ_EN";
+        desc = "Response interrupt enable";
+        regwidth = 32;
+        field {
+            sw = rw;
+            hw = r;
+        } DONE[0:0] = 0x0;
+    } MBX_IRQ_EN @ 0x44;
 };
