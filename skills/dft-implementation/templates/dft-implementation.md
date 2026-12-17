@@ -21,7 +21,7 @@ EXAMPLE: `npu-eda dftcheck --target pilot` (RUN-0123456789) reports no unwaived 
 
 | Item | Approach | Implementation | Blocks | Status | Note |
 | --- | --- | --- | --- | --- | --- |
-| EXAMPLE: Scan insertion | Scan-ready RTL now; chains inserted on the netlist by the open DFT flow | nx1_reset_sync (test-mode reset bypass), clock enables instead of gated clocks | all | Deferred | The Tiny Tapeout flow inserts no scan chain; insertion runs on the production netlist in S9 [A1] |
+| EXAMPLE: Scan insertion | Scan-ready RTL now (test-mode reset bypass, clock enables instead of gated clocks); chains inserted on the netlist by the open DFT flow | nx1_reset_sync | all | Deferred | The Tiny Tapeout flow inserts no scan chain; insertion runs on the production netlist in S9 [A1] |
 | EXAMPLE: ATPG stuck-at | Patterns generated on the scan netlist | — | all | Deferred | Measured on the netlist in S8 and S9 and judged at G7 |
 | EXAMPLE: ATPG transition | Launch-on-capture at the core clock | — | BLK-mac-array, BLK-nonlinear, BLK-ctrl | Deferred | Measured on the netlist in S8 and S9 and judged at G7 |
 | EXAMPLE: JTAG TAP | IEEE 1149.1 TAP with IDCODE and BYPASS on shared pins under test mode | nx1_jtag_tap, tt_um_nx1_npu | BLK-ctrl | Implemented | IDCODE read back by the tile test; test-mode lockout reviewed by the security architect |
