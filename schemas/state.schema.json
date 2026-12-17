@@ -55,6 +55,17 @@
       ],
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
     },
+    "stage_as_of": {
+      "description": "Optional per-stage as-of dates (YYYY-MM-DD) set with `npu-state as-of STAGE DATE` or `npu-state begin --as-of`: the date a stage's research is pinned to when it is later than as_of (a live project whose S4 runs after the concept date). A stage without one uses as_of; absent in states written before the field existed.",
+      "type": "object",
+      "patternProperties": {
+        "^S([0-9]|1[0-6])$": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        }
+      },
+      "additionalProperties": false
+    },
     "pilot": {
       "description": "How first silicon is proven. Default open-shuttle.",
       "enum": [

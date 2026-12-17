@@ -4,19 +4,27 @@ Every chip project keeps its sources in ``docs/research/sources/`` (see
 :mod:`npu_harness.sources`): the file as downloaded, its text with page
 markers, and ``sources.toml`` with the URL, SHA-256 and retrieval date.
 
-* ``fetch URL [--name N] [--title T] [--engine E] [--date D] [--json]``:
-  download a datasheet, product page or paper, extract its text and print the
-  ``[S#]`` line to cite it. A site that refuses scripted downloads gets the
-  manual route instead: save the file in a browser, then ``add`` it.
-* ``add FILE --url URL [--name N] [--title T]``: record a file downloaded by
-  hand (it is copied into the sources folder).
+* ``fetch URL [--name N] [--title T] [--engine E] [--date D] [--published P]
+  [--json]``: download a datasheet, product page or paper, extract its text
+  and print the ``[S#]`` line to cite it. A site that refuses scripted
+  downloads gets the manual route instead: save the file in a browser, then
+  ``add`` it.
+* ``add FILE --url URL [--name N] [--title T] [--published P]``: record a file
+  downloaded by hand (it is copied into the sources folder).
+* Both record the access date (``retrieved``: today or ``--date``), the
+  document's own date when ``--published`` gives it (kept on a later fetch
+  without it), and the project stage they ran in (``stage``), so a source can
+  be judged against the as-of date of the stage it serves.
 * ``text NAME|PATH [--pages A-B] [--engine E] [--write]``: print the text of a
   stored source or of any PDF, page by page; ``--write`` re-extracts a stored
   source's text file.
 * ``find PATTERN [NAME ...] [-i] [--json]``: search the stored texts; each
   match shows the source and page to cite.
 * ``list [--json]`` and ``check``: show the sources; check that every file is
-  present and unchanged (a fresh clone has only ``sources.toml``).
+  present and unchanged (a fresh clone has only ``sources.toml``). ``check``
+  also prints ``note:`` lines (never a failure) for sources published after
+  the as-of date of their stage, or accessed after it without a publication
+  date.
 * ``mcp``: serve the same operations as MCP tools over stdin and stdout
   (:mod:`npu_harness.mcp_source`), for agents that work through MCP.
 
@@ -29,14 +37,16 @@ cannot open, from poppler's ``pdftotext``. Exit codes: 0 success, 1 failure
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import re
 import urllib.parse
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from npu_harness import sources as so
+from npu_harness import state as st
 from npu_harness.cli_common import (
     Io,
     add_project_dir,
@@ -76,6 +86,32 @@ def page_range(text: str) -> tuple[int, int]:
     return first, last
 
 
+def published_date(text: str) -> str:
+    """Parse ``--published``: ``YYYY``, ``YYYY-MM`` or a calendar date ``YYYY-MM-DD``.
+
+    Args:
+        text: The option value.
+
+    Returns:
+        The date as given.
+
+    Raises:
+        argparse.ArgumentTypeError: For anything else.
+    """
+    padded = {4: f"{text}-01-01", 7: f"{text}-01"}.get(len(text), text)
+    try:
+        valid = bool(re.fullmatch(r"\d{4}(?:-\d{2}){0,2}", text)) and bool(
+            dt.date.fromisoformat(padded)
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise argparse.ArgumentTypeError(
+            f"invalid publication date '{text}': use YYYY, YYYY-MM or YYYY-MM-DD"
+        )
+    return text
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ``npu-source`` argument parser.
 
@@ -95,7 +131,14 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--name", help="file name stem (default: from the title or URL)")
         command.add_argument("--title", default="", help="human title for the citation")
         command.add_argument("--engine", choices=_ENGINES, default="auto", help="PDF text engine")
-        command.add_argument("--date", type=iso_date, help="retrieval date (default: today)")
+        command.add_argument(
+            "--date", type=iso_date, help="access (retrieval) date (default: today)"
+        )
+        command.add_argument(
+            "--published",
+            type=published_date,
+            help="the document's own date: YYYY, YYYY-MM or YYYY-MM-DD (kept when omitted)",
+        )
         command.add_argument("--json", action="store_true")
     text = sub.add_parser("text", help="print the text of a source or a PDF, page by page")
     text.add_argument("source", help="a stored source name, or a file path")
@@ -121,6 +164,17 @@ def _folder(args: argparse.Namespace, io: Io) -> Path:
     return project_dir(args.project_dir, io) / so.SOURCES_DIR
 
 
+def _state(args: argparse.Namespace, io: Io) -> st.State | None:
+    """The project state, or None when there is none or it cannot be read."""
+    root = project_dir(args.project_dir, io)
+    if not st.has_state(root):
+        return None
+    try:
+        return st.read_state(root, io.plugin_root)
+    except st.StateError:
+        return None
+
+
 def _save(
     args: argparse.Namespace,
     io: Io,
@@ -136,9 +190,10 @@ def _save(
     folder = _folder(args, io)
     entries = so.read_manifest(folder / so.MANIFEST)
     wanted = so.slug(args.name or "") or so.name_for(url, args.title or stem)
-    entry = so.store(
+    name = so.unique_name(wanted, url, entries)
+    stored = so.store(
         folder,
-        so.unique_name(wanted, url, entries),
+        name,
         data,
         extracted,
         url=url,
@@ -146,6 +201,14 @@ def _save(
         retrieved=args.date or io.now()[:10],
         title=args.title,
         content_type=content_type,
+    )
+    # The access date is today's; the document's own date survives a re-fetch.
+    previous = next((item for item in entries if item.name == name), None)
+    state = _state(args, io)
+    entry = replace(
+        stored,
+        published=args.published or (previous.published if previous else ""),
+        stage=(state.active.stage if state.active else state.stage) if state else "",
     )
     so.write_manifest(folder / so.MANIFEST, so.upsert(entries, entry))
     citation = so.citation(entry, so.SOURCES_DIR)
@@ -289,22 +352,26 @@ def cmd_list(args: argparse.Namespace, io: Io) -> int:
     for entry in entries:
         size = f"{entry.bytes // 1024:,} KB"
         label = entry.title or entry.url
-        emit(io, f"{entry.name}  {entry.pages} pages  {size}  {entry.retrieved}  {label}")
+        dated = f" (published {entry.published})" if entry.published else ""
+        emit(io, f"{entry.name}  {entry.pages} pages  {size}  {entry.retrieved}{dated}  {label}")
     return 0
 
 
 def cmd_check(args: argparse.Namespace, io: Io) -> int:
-    """Check that every stored source is present and unchanged."""
+    """Check every stored source is present and unchanged; note dates after the as-of date."""
     folder = _folder(args, io)
     entries = so.read_manifest(folder / so.MANIFEST)
     problems = so.check(folder, entries)
     for problem in problems:
         emit(io, problem)
-    if problems:
-        return 1
-    plural = "" if len(entries) == 1 else "s"
-    emit(io, f"{len(entries)} source{plural} present and unchanged")
-    return 0
+    if not problems:
+        plural = "" if len(entries) == 1 else "s"
+        emit(io, f"{len(entries)} source{plural} present and unchanged")
+    state = _state(args, io)
+    if state is not None:
+        for note in so.date_notes(entries, state.as_of, dict(state.stage_as_of)):
+            emit(io, f"note: {note}")
+    return 1 if problems else 0
 
 
 def cmd_mcp(args: argparse.Namespace, io: Io) -> int:

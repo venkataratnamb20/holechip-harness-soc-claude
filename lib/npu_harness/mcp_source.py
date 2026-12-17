@@ -61,6 +61,11 @@ _STORE = {
         "enum": list(ENGINES),
         "description": "PDF text engine: auto (built-in, then pdftotext if installed)",
     },
+    "published": {
+        "type": "string",
+        "pattern": r"^\d{4}(-\d{2}){0,2}$",
+        "description": "the document's own date (YYYY, YYYY-MM or YYYY-MM-DD), not the access date",
+    },
 }
 _MARK = re.compile(r"(?m)^--- page (\d+) ---$")
 
@@ -273,7 +278,7 @@ def argv_for(tool: Tool, arguments: Mapping[str, Any]) -> list[str]:
     argv = [tool.command]
     if arguments.get("ignore_case"):
         argv.append("-i")
-    for key in ("url", "title", "name", "engine", "pages", "project_dir"):
+    for key in ("url", "title", "name", "engine", "published", "pages", "project_dir"):
         if key in arguments and key not in tool.positionals:
             argv.append(f"--{key.replace('_', '-')}={arguments[key]}")
     rest: list[str] = []
