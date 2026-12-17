@@ -52,7 +52,7 @@ Sign-off table (exact header, in `## 6. Sign-off`):
 | `Block` | One `BLK-` ID from the frozen Block table; every block has at least one sub-block and one port |
 | `Clock` | A name from the Clock table of `clock-reset.md`; a port may say `async` |
 | `Power domain` | A name from the Power-domain table of `power-intent.md` |
-| `Direction` | `in`, `out` or `inout` |
+| `Direction` | `in`, `out` or `inout`. A bus port is one row in its request direction: `out` on the manager, `in` on the subordinate, Width its data width; the response rides the same pair. List a response of another width as its own port pair |
 | `Width` | Integer ≥ 1 (bits) |
 | `Port` | Unique within its block; the RTL port name |
 | `Peer` | The counterpart port in another block, `BLK-<block>.<port>`; several comma-separated for a broadcast (each as wide as this port) or a concatenation (their widths sum to this one); `external` for a chip pin, or for an IP block the integrator's SoC |

@@ -1508,6 +1508,29 @@ def test_connected_ports_agree_in_width_and_direction(snap):
     assert check("microarch_valid", bus)[0]
 
 
+CMD_OUT = "| BLK-host-if | cmd_out | out | 64 | AXI | core_clk | BLK-mac-array.cmd_in |"
+CMD_IN = "| BLK-mac-array | cmd_in | in | 64 | AXI | core_clk | BLK-host-if.cmd_out |"
+
+
+def test_a_bus_port_is_one_row_in_its_request_direction(snap):
+    # cmd_out (manager, out) and cmd_in (subordinate, in) are one AXI bus: the response
+    # runs back on the same pair, so the pair's direction and width cover it.
+    assert check("microarch_valid", snap)[0]
+    both_managers = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("| in |", "| out |"))
+    failing("microarch_valid", both_managers, "cannot connect to")
+    narrow = edit(snap, "microarch_spec", CMD_IN, CMD_IN.replace("| 64 |", "| 32 |"))
+    failing("microarch_valid", narrow, "cmd_in is 32 bits wide but BLK-host-if.cmd_out is 64 bits")
+    # A response narrower than the request is its own port pair, checked the same way.
+    rows = (
+        "| BLK-mac-array | cmd_rsp | out | 32 | AXI | core_clk | BLK-host-if.cmd_rsp | Response |\n"
+        "| BLK-host-if | cmd_rsp | in | 64 | AXI | core_clk | BLK-mac-array.cmd_rsp | Response |\n"
+    )
+    response = edit(snap, "microarch_spec", CMD_OUT, rows + CMD_OUT)
+    failing("microarch_valid", response, "BLK-mac-array.cmd_rsp is 32 bits wide")
+    matched = edit(snap, "microarch_spec", CMD_OUT, rows.replace("| 64 |", "| 32 |") + CMD_OUT)
+    assert check("microarch_valid", matched)[0]
+
+
 def test_the_micro_architecture_and_register_map_are_signed_off(snap):
     unsigned = drop_lines(snap, "microarch_spec", "| chief-architect |")
     rel = path(snap, "microarch_spec")
