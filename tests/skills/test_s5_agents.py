@@ -25,7 +25,8 @@ def _load():
 chk = _load()
 AGENTS = chk.REPO / "agents"
 
-#: Contract §8: name -> (model, preloaded skills, documents it owns).
+#: Contract §8: name -> (model, preloaded skills, documents it owns). Phase 3 extends the
+#: four agents with their stage-3 skills (phase3-contract §8; tests/skills/test_s6_agents.py).
 EXPECTED = {
     "rtl-designer": (
         "sonnet",
@@ -35,6 +36,13 @@ EXPECTED = {
             "clock-reset-cdc",
             "low-power-upf",
             "block-budget",
+            "sv-rtl-coding-standards",
+            "rtl-lint",
+            "cdc-implementation",
+            "sdc-constraints",
+            "ip-integration",
+            "tiny-tapeout-tile",
+            "waiver-management",
         ],
         [
             "microarch-spec.md",
@@ -44,10 +52,24 @@ EXPECTED = {
             "block-budget.md",
         ],
     ),
-    "dv-engineer": ("sonnet", ["verification-plan"], ["verification-plan.md"]),
-    "dft-engineer": ("sonnet", ["dft-architecture"], ["dft-plan.md"]),
-    "physical-design-engineer": ("sonnet", ["physical-design-plan"], ["pd-plan.md"]),
+    "dv-engineer": (
+        "sonnet",
+        ["verification-plan", "cocotb-testbench", "bit-exact-compare", "regression-triage"],
+        ["verification-plan.md"],
+    ),
+    "dft-engineer": (
+        "sonnet",
+        ["dft-architecture", "dft-implementation"],
+        ["dft-plan.md"],
+    ),
+    "physical-design-engineer": (
+        "sonnet",
+        ["physical-design-plan", "synthesis-check"],
+        ["pd-plan.md"],
+    ),
 }
+#: Skills another Phase 3 worktree creates (phase3-contract §9); they exist after the merge.
+OTHER_WORKTREE = {"tiny-tapeout-tile"}
 _ALLOWED = {"name", "description", "model", "skills", "tools", "memory"}
 
 
@@ -60,7 +82,7 @@ def test_frontmatter(name):
     assert meta["name"] == name and meta["model"] == model
     assert meta["skills"] == skills
     for skill in skills:
-        assert (chk.SKILLS / skill / "SKILL.md").is_file(), skill
+        assert (chk.SKILLS / skill / "SKILL.md").is_file() or skill in OTHER_WORKTREE, skill
     description = str(meta["description"])
     assert "S5" in description and "/npu:uarch" in description
 

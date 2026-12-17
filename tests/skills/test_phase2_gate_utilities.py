@@ -99,7 +99,9 @@ def test_allowed_tools_name_existing_clis(name):
     front = yaml.safe_load(read(f"skills/{name}/SKILL.md").split("---\n", 2)[1])
     clis = set(re.findall(r"Bash\((npu-[a-z]+)", front["allowed-tools"]))
     missing = [cli for cli in clis if not (PLUGIN_ROOT / "scripts" / "cli" / cli).is_file()]
-    known_later = {"npu-perf"}  # launcher written by the performance-engine work stream
+    # launchers written by other work streams: the performance engine, and the npu-eda
+    # worktree of Phase 3 (phase3-contract §1)
+    known_later = {"npu-perf", "npu-eda"}
     assert set(missing) <= known_later, missing
 
 
@@ -116,7 +118,7 @@ def test_next_and_status_cover_s4_s5_and_arch_research():
         assert "/npu:arch-research" in text
     for needle in ("`/npu:arch`", "`/npu:uarch`", "`/npu:gate G3`", "`/npu:gate G4`"):
         assert needle in nxt, needle
-    assert "G0–G4" in status and "npu-perf runs" in status
+    assert "G0–G5" in status and "npu-perf runs" in status  # Phase 3 adds G5
 
 
 def test_claude_md_template_covers_stage_two():
