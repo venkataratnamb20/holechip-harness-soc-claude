@@ -7,8 +7,11 @@
   directory when it exists there, else from the project root; a directory
   stands for every ``*.md`` file under it (recursively). Trace IDs cited
   anywhere in a document (prose included) that no project document defines
-  are ``dangling-reference`` warnings. ``--hook`` is the PostToolUse hook for
-  ``Write|Edit``: it validates only files under the layout's document folders
+  are ``dangling-reference`` warnings, except IDs on a line that says
+  ``retired`` or ``withdrawn`` and IDs in the document control table or the
+  revision history, which are history (:mod:`npu_harness.citations`).
+  ``--hook`` is the PostToolUse hook for ``Write|Edit``: it validates only
+  files under the layout's document folders
   (``docs/product-research/`` in layout 2; ``docs/business/``,
   ``docs/competition/`` and ``docs/requirements/`` in layout 1; and
   ``docs/architecture-and-plan/`` in both) and prints

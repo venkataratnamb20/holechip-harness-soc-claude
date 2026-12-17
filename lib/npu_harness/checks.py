@@ -1304,22 +1304,17 @@ def _spec_mhz(row: Mapping[str, str]) -> float | None:
 def _knob_problem(point: Mapping[str, str], row: Mapping[str, str]) -> list[str]:
     """Report a design point whose clock or MAC count exceeds a frozen spec row.
 
-    The spec row bounds the clock when its unit is a frequency, and the MAC
-    count when its unit counts MACs (``MACs``, ``MACs/cycle``, ``INT8 MACs``).
+    The spec row (from :func:`_binding_rows`) bounds the clock when its unit is
+    a frequency, else the MAC count (``MACs``, ``MACs/cycle``, ``INT8 MACs``).
     A value within the four-significant-digit rounding of the tables passes.
     """
-    unit, frozen = row["Unit"].strip(), _frozen_value(row)
-    if unit.lower() in _TO_MHZ:
-        knob, column, shown, limit = (
-            "is clocked at {:g} MHz",
-            "Clock (MHz)",
-            "{:g} MHz",
-            _spec_mhz(row),
-        )
-    elif _MAC_UNIT.search(unit):
-        knob, column, shown, limit = "has {:g} MACs", "MACs", "{:g}", frozen
-    else:
-        return []
+    frequency = row["Unit"].strip().lower() in _TO_MHZ
+    knob, column, shown = (
+        ("is clocked at {:g} MHz", "Clock (MHz)", "{:g} MHz")
+        if frequency
+        else ("has {:g} MACs", "MACs", "{:g}")
+    )
+    limit = _spec_mhz(row) if frequency else _frozen_value(row)
     stated = validators.parse_value(point[column])
     if limit is None or stated is None or stated <= limit * (1 + _ROUNDING):
         return []
