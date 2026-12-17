@@ -2,6 +2,72 @@
 
 All notable changes to the `npu` plugin. Versions follow [Semantic Versioning](https://semver.org/); the version is the same in `pyproject.toml`, `lib/npu_harness/__init__.py` and every tool's manifest.
 
+## 0.6.0 — 2026-12-17
+
+Stricter architecture gates. Five independent architecture reviews of the examples ([summary](evals/reports/phase2/architecture-review/README.md)) failed every project on judgement items that all 31 automated checks had passed, and listed 16 harness defects. This release fixes them. Projects made with 0.5.0 must migrate (see "Migrating a 0.5.0 project" below).
+
+### Changed (breaking for stage-2 projects)
+
+- **Performance engine version 3.**
+  - Each phase is the sum of its operators' times, each at its own roof, so a memory-bound operator no longer hides inside a compute-bound phase.
+  - A design point may have several engines (`[[point.engine]]`: vector unit, crypto engine) and per-precision `rates`. Operators are mapped to engines with `runs` selectors.
+  - Real-time workloads (`rate`) get `avg_power_w` and `duty_cycle` over the whole period.
+  - A test pins every run kind's result shape to the engine version. A cited run from an older engine is not evidence at G3 or G4.
+- **KPI plane.** Power, energy and TOPS-per-W KPIs state `plane = "core"` or `"supply"` in `perf/kpis.toml`, and a `supply` KPI needs an explicit `regulator_efficiency`. Without them the `kpi` run fails the row, with a reason.
+- **Golden model, template version 4.**
+  - Long GEMM (`LONG_K`) and RoPE (`ROPE_DIMS`) vectors, and a `reduction` for convolutions.
+  - Golden runs record `max_dim`, `reduction`, `template_version` and warnings.
+  - `ops` workload operators may state production dimensions (`dims = { conv = 4608, gemm = 2048 }`).
+  - The python-golden-model skill gives migration notes per template version.
+- **G3 has 19 checks.**
+  - `golden_coverage`: vectors reach the production sizes `perf/model.toml` implies; probability outputs check their row sums; convolutions state their reduction.
+  - `isa_numerics_mapped`: every data-transforming ISA command names a Numerics op whose golden function is in the golden run.
+  - `kpis_met`:
+    - the KPI table keeps every row of each cited `kpi` run;
+    - the `Yes` and `Pilot` points may not exceed the frozen spec clock or MAC count they serve;
+    - a KPI allocates only the requirement area its unit measures;
+    - an area KPI on the die-area requirement says `die`.
+- **G4 rules.**
+  - Ports name their peers (`Peer` column) with matching direction and width.
+  - CDC rows are required between connected blocks on different clocks.
+  - Sign-off tables are required in microarch-spec.md and register-map.md.
+  - A block may sit in only one power domain per table, and each function's block must be powered in the power states that use it (Partition `States` column).
+  - Must requirements verified by Analysis need an `analysis` VP row.
+  - The production die must fit and must not exceed the frozen production area.
+- **New and changed tables.** ISA gains `Numerics`, Partition gains `States`, Port gains `Peer`. There is a new Sign-off table `| Role | Scope | Date | Note |`, and an optional pilot power-domain table under `## 4. Pilot die`.
+
+### Added
+
+- `upf_draft.py`:
+  - per-port isolation exceptions in the Isolation cell (`clamp1:`, `latch:`, `io-retention@SUPPLY:`, `no-isolation:`);
+  - a separate pilot UPF (`--pilot`, `constraints/upf/pilot.upf`);
+  - an optional always-on Path table that warns when a listed path crosses a domain that is off;
+  - findings now have error and warning severities.
+- Stage as-of dates:
+  - `npu-state as-of [STAGE [DATE|today]] [--clear]` and `begin --as-of`;
+  - `sota_survey_valid` judges reference years against S4's date;
+  - source-pack entries may record `published` and `stage`, and `npu-source check` notes sources newer than their stage's date.
+- The generated `allocation.md` passes `npu-trace evidence --strict`.
+
+### Fixed
+
+- The Bash guard asks before `npu-state as-of STAGE DATE`, `as-of --clear` and `begin --as-of`. It also reads option prefixes as argparse does, which closes `npu-state init --forc`.
+- `npu-lint` no longer counts a `-no_isolation` strategy as isolating a switchable domain.
+- The Phase 2 scorer counts Analysis Musts as verified only by their `analysis` VP rows.
+
+### Migrating a 0.5.0 project
+
+1. Copy the golden-model template version 4 changes (see the python-golden-model skill).
+2. Regenerate the vectors at production sizes, and state `dims` on `ops` operators.
+3. Add `plane` to power and energy KPIs.
+4. Re-run every `npu-perf` run.
+5. Add the new ISA, Partition and Port columns and the Sign-off tables.
+6. Move pilot domains into the pilot table.
+7. Add `analysis` VP rows.
+8. Regenerate `allocation.md`, `top.upf` and `pilot.upf`.
+
+The gate-check output names each item still missing.
+
 ## 0.5.0 — 2026-12-16
 
 Main stage 2, architecture and plan (S4–S5, gates G3–G4): the architecture is chosen from the state of the art and proven against the frozen specification before RTL starts. Binding spec: [docs/dev/phase2-contract.md](docs/dev/phase2-contract.md).

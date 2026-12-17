@@ -105,7 +105,7 @@ Main stage 2 chooses the architecture from the state of the art and proves that 
 | Hooks | 2 new | `npu-lint --hook` after every write (golden-model ruff and pytest, HDL lint, UPF, SystemRDL, perf inputs); `npu-lint --evidence-hook` on SubagentStop (a report that states numbers without a source, run ID or trace ID is sent back) |
 | CLIs | 2 new | `npu-perf` (workload, sweep, kpi, golden, import, runs, check, show), `npu-lint`; `npu-trace allocation` maps requirements to blocks, KPIs and verification items |
 | MCP server | 1 new | `perfmodel` (`npu-perf mcp`): the performance model and the golden-model runner as tools |
-| Gate definitions | G3, G4 | 17 checks at G3 (survey, selection, workloads, roofline, design space, KPIs with margin, numerics, golden model, ISA, architecture spec, fresh runs, allocation) and 14 at G4 (sub-blocks and ports, register map, clocks and CDC, power intent and UPF, block budgets, verification, DFT and PD plans) |
+| Gate definitions | G3, G4 | 19 checks at G3 (survey, selection, workloads, roofline, design space, KPIs with margin at the frozen operating point, numerics, golden model and its coverage at production sizes, ISA and its golden functions, architecture spec, fresh runs from the current engine, allocation) and 14 at G4 (sub-blocks and connected ports with sign-offs, register map, clocks and CDC between blocks, power intent and UPF against the power states, block budgets and die fit, verification including analysis rows, DFT and PD plans) |
 
 How S4 picks an architecture:
 

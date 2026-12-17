@@ -1605,6 +1605,20 @@ def golden_coverage(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
         f"({', '.join(gap.functions)})"
         for gap in goldencov.size_gaps(functions, dims)
     ]
+    # A convolution's vectors reach its stated reduction (Cin x kh x kw); a list
+    # length cannot stand in for it, because weight layouts differ per project.
+    unreduced = [
+        str(f.get("function", ""))
+        for f in functions
+        if "conv" in dims
+        and goldencov.op_class(str(f.get("op", "")), str(f.get("function", ""))) == "conv"
+        and not isinstance(f.get("reduction"), int)
+    ]
+    if unreduced:
+        problems.append(
+            "convolutions without a stated reduction (Cin x kh x kw in the manifest), so their "
+            f"vectors' reach is unknown: {', '.join(unreduced)}"
+        )
     unsummed = goldencov.missing_row_sums(functions)
     if unsummed:
         problems.append(

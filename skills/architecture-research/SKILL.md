@@ -34,7 +34,7 @@ Survey what has been built and published before choosing an architecture, so the
 | Column | Rule |
 | --- | --- |
 | `ID` | `REF-<slug>` (references), `TECH-NN` (techniques), unique |
-| `Year` | Four digits, not after the year of `as_of` |
+| `Year` | Four digits, not after the year of S4's as-of date (`npu-state as-of S4`: the stage's own date when one is recorded, else the project's `as_of`); the year the design was published, not the date you fetched it |
 | `Kind` | `ASIC`, `IP`, `open-source`, `research` or `FPGA` |
 | `Dataflow` | `weight-stationary`, `output-stationary`, `input-stationary`, `row-stationary`, `vector`, `scalar` or `other` |
 | `Peak TOPS`, `TOPS/W` | A number the source states, or `n/a`; never 0 for unknown, never a value you derived |
@@ -70,7 +70,7 @@ npu-gate check G3
 ```
 
 - `npu-source check` exits 1 when a pinned file is missing or changed; restore it with the command it prints.
-- G3 `sota_survey_valid`: at least `min_references` sourced rows, two or more dataflows, years not after `as_of`, every technique's Refs defined, every `[S#]` listed under `## Sources`, and every `COMP-` of the S2 Competitor table cited in a REF row or noted under `## Competitor coverage`. Its detail warns about REF rows whose sources are only URLs that no source-pack entry pins (not by name, not by URL): `npu-source check` is green for those rows because it never saw them, so pin them before the gate or say why they cannot be.
+- G3 `sota_survey_valid`: at least `min_references` sourced rows, two or more dataflows, years not after S4's as-of date, every technique's Refs defined, every `[S#]` listed under `## Sources`, and every `COMP-` of the S2 Competitor table cited in a REF row or noted under `## Competitor coverage`. Its detail warns about REF rows whose sources are only URLs that no source-pack entry pins (not by name, not by URL): `npu-source check` is green for those rows because it never saw them, so pin them before the gate or say why they cannot be.
 
 ## Pitfalls
 

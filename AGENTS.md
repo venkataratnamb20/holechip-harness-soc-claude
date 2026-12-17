@@ -2,7 +2,7 @@
 
 This repository is the **npu** plugin: a gate-driven harness that takes an NLP inference NPU from product research to silicon on open-source tools. Phase 1 covers S0–S3 and gates G0–G2: ideation, market sizing, workloads, NRE, business case, MRD, competitors, benchmarks, scorecard, PRD, SRS, PPA budget, power states, interfaces and the target spec sheet. Phase 2 covers S4–S5 and gates G3–G4: state-of-the-art survey, architecture selection, workload analysis, roofline, design-space exploration, KPIs, numerics and the golden model, ISA, architecture spec, micro-architecture, register map, clocks and CDC, power intent, block budgets, and the verification, DFT and physical-design plans.
 
-**Version:** 0.5.0
+**Version:** 0.6.0
 
 This file is for agents working **on this repository**. In a chip project made with the plugin, the project's own `CLAUDE.md` and `AGENTS.md` (written by `/npu:init`) are the instructions.
 

@@ -996,6 +996,39 @@ def test_golden_vectors_reach_the_production_sizes(snap):
     )
 
 
+def test_golden_coverage_needs_conv_reductions(snap):
+    """A list length cannot stand in for a convolution's reduction (Cin x kh x kw)."""
+    ops = '[[workload]]\nid = "WL-03"\nkind = "ops"\nphase = "single"\nsource = "[A1]"\n'
+    ops += '[[workload.op]]\nname = "conv"\ngop = 1.0\nmb = 1.0\ndims = { conv = 4608 }\n'
+    conv = {
+        "op": "conv2d",
+        "function": "npu_golden.conv.conv2d",
+        "vectors": 4,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+        "file": "model/vectors/conv2d.jsonl",
+        "max_dim": 4608,
+    }
+
+    def add(entry):
+        return lambda data: data["results"]["functions"].append(entry)
+
+    with_ops = checks.with_files(snap, {"perf/model.toml": ops})
+    failing(
+        "golden_coverage",
+        results(with_ops, "golden", add(conv)),
+        "convolutions without a stated reduction (Cin x kh x kw in the manifest), so their "
+        "vectors' reach is unknown: npu_golden.conv.conv2d",
+    )
+    stated = results(with_ops, "golden", add({**conv, "reduction": 4608}))
+    ok, detail = check("golden_coverage", stated)
+    assert ok, detail
+    # Without a conv production dimension there is nothing to reach.
+    ok, detail = check("golden_coverage", results(snap, "golden", add(conv)))
+    assert ok, detail
+
+
 def test_golden_coverage_needs_a_readable_workload_file(snap):
     model = "perf/model.toml"
     broken = checks.with_files(snap, {model: "not [toml"})
