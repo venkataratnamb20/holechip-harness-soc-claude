@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-AP-GOLDEN-MODEL | 0.2 | Draft | 2026-12-17 | ml-numerics-engineer |
+| ADASVISIONSOC-AP-GOLDEN-MODEL | 0.3 | Draft | 2026-12-17 | ml-numerics-engineer |
 
 **Product:** AVS-1 automotive front-camera vision SoC
 **Code:** `model/npu_golden/` (package), `model/tests/` (tests), `model/vectors/` (vectors and `manifest.toml`)
@@ -58,11 +58,11 @@ The first vectors of each function use the production shapes [S2] [S3]:
 - Average pool: ResNet50-v1.5's global 7 x 7 window. Arg-max: the lane head's 72 rows of 201 cells and the 43 sign classes. Upsample: YOLOX's 2x step on a 20 x 20 map [S2].
 - SiLU, sigmoid and ReLU start with a vector covering all 256 INT8 inputs; the residual add with every pair of INT8 extremes [S2].
 
-`npu-perf golden` records each function's largest list (`max_dim`) and stated reduction against the production sizes of `perf/model.toml`: convolution 4,608 and GEMM 2,048 are reached (RUN-097d778c28).
+`npu-perf golden` records each function's largest list (`max_dim`) and stated reduction against the production sizes of `perf/model.toml`: convolution 4,608 and GEMM 2,048 are reached (RUN-48f4732fb8).
 
 ## 5. Golden run
 
-**Golden run:** RUN-097d778c28. All 115 tests passed under pytest (none failed, errored or skipped), every vector file matches its manifest hash, every function's measured error is within its bound, and the run reports no coverage warning; the per-function figures are in that run record and in `model/vectors/manifest.toml`.
+**Golden run:** RUN-48f4732fb8. All 115 tests passed under pytest (none failed, errored or skipped), every vector file matches its manifest hash, every function's measured error is within its bound, and the run reports no coverage warning; the per-function figures are in that run record and in `model/vectors/manifest.toml`.
 
 ## 6. Changes after G3
 
@@ -72,7 +72,7 @@ G3 freezes `model/**` and this document. A change to a golden function after G3 
 
 - [S1] Project file `docs/product-research/requirements/srs.md` (ADASVISIONSOC-PR-SRS): REQ-SW-004 (bit-exact golden model of the CNN datapath), REQ-NUM-005 (pilot numerics), REQ-SAF-018 (pilot ECC).
 - [S2] Project file `model/npu_golden/vectors.py`: DEFAULT_SEED 2026, DEFAULT_COUNT 64, LONG_K, CONV_SHAPES, POOL_SHAPES and ARGMAX_SHAPES.
-- [S3] Project files `perf/model.toml` (production reductions `dims`) and `perf/mapping/ws_mapping.py` (layer tables), and their run RUN-376a8c24c0.
+- [S3] Project files `perf/model.toml` (production reductions `dims`) and `perf/mapping/ws_mapping.py` (layer tables), and their run RUN-2c9dfdb0d9.
 
 ## Assumptions
 
@@ -84,3 +84,4 @@ G3 freezes `model/**` and this document. A change to a golden function after G3 
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | ml-numerics-engineer | First version: template adapted to the vision datapath (convolution, pilot layer, max pool, ReLU, SiLU, sigmoid, SECDED); golden run cited |
 | 0.2 | 2026-12-17 | ml-numerics-engineer | Template version 4: stated reductions, production-size first vectors (convolution 4,608, GEMM 2,048); new functions for every data-transforming descriptor (average pool, residual add, concatenation, arg-max, upsample), padded max pool, pad value, fold-by-fold accumulation, Focus mapping; golden run RUN-097d778c28 |
+| 0.3 | 2026-12-17 | ml-numerics-engineer | Re-recorded RUN-097d778c28 as RUN-48f4732fb8 and RUN-376a8c24c0 as RUN-2c9dfdb0d9 after formatting the golden model and the mapping script; results unchanged |

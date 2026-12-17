@@ -15,7 +15,7 @@ AVS-1 must run YOLOX-S, the lane network and ten sign crops on every camera fram
 | Option | Summary | For | Against | Evidence |
 | --- | --- | --- | --- | --- |
 | A (CAND-01) | NVDLA-derived direct-convolution engine, fixed-function post-processing, lockstep; DP-01 or DP-02 | Open RTL and software; DP-02 as fast as DP-06 | DP-01 misses the WL-04 leaf (14.694 ms); DP-02 needs 23.33 mm² of cell area, 2.08 mm² over the area leaves | RUN-41d1f7d2ba; weighted total 5.95 |
-| B (CAND-02) | Weight-stationary systolic array with an accumulator buffer and a vector DSP, lockstep; DP-06 (64 x 64) | Only feasible point: every KPI with the G3 margin (thinnest KPI-07, 12.48%); 20.06 mm² of cell area; the 64 x 64 shape maps the networks' power-of-two channels at 0.90 to 0.98 | Lane latency margin rests on the utilisation derate (fails at the TDA4VM's); area margin rests on the TPU-derived per-MAC area | RUN-374668d5ca, RUN-376a8c24c0, RUN-b1b02b2c36; weighted total 7.15 |
+| B (CAND-02) | Weight-stationary systolic array with an accumulator buffer and a vector DSP, lockstep; DP-06 (64 x 64) | Only feasible point: every KPI with the G3 margin (thinnest KPI-07, 12.48%); 20.06 mm² of cell area; the 64 x 64 shape maps the networks' power-of-two channels at 0.90 to 0.98 | Lane latency margin rests on the utilisation derate (fails at the TDA4VM's); area margin rests on the TPU-derived per-MAC area | RUN-374668d5ca, RUN-2c9dfdb0d9, RUN-b1b02b2c36; weighted total 7.15 |
 | B' (CAND-02 first sizing) | The same dataflow at 64 x 40; DP-03 | 18.13 mm² of cell area | WL-04 13.568 ms against the 11 ms leaf; 40 columns pad the 64- and 128-channel layers | RUN-41d1f7d2ba |
 | C (CAND-03) | Row-stationary array of 3072 PEs with scratchpads, lockstep; DP-04 | Best energy per operation (1.4 to 2.5 times) [S3] | 26.91 mm² of cell area, above the 25 mm² die; WL-04 leaf missed; no production compiler | RUN-41d1f7d2ba; weighted total 4.05 |
 | D (CAND-04) | Multi-core weight-stationary tiles, cores in lockstep pairs; DP-05 | Natural core-pair lockstep; good energy [S4] | 21.99 mm² over the area leaves; WL-04 leaf missed; below 30 frames/s at the low utilisation | RUN-41d1f7d2ba, RUN-f19db88b74; weighted total 4.85 |
@@ -26,7 +26,7 @@ We choose option B: a weight-stationary 64 x 64 INT8 systolic array (4096 useful
 
 ## Consequences
 
-- Positive: every KPI passes with at least 12.48% margin (RUN-374668d5ca); the pilot (WL-12, WL-13) exercises one row of the production array and its lockstep comparator; the array shape follows the networks (RUN-376a8c24c0).
+- Positive: every KPI passes with at least 12.48% margin (RUN-374668d5ca); the pilot (WL-12, WL-13) exercises one row of the production array and its lockstep comparator; the array shape follows the networks (RUN-2c9dfdb0d9).
 - Negative and accepted trade-offs: 3072 more physical MACs than DP-03, 1.93 mm² more cell area (RUN-41d1f7d2ba), so the die estimate keeps 6.4% under REQ-AREA-001 (RISK-021); the SoC draws 2.959 W while the engine runs YOLOX-S without pause (RUN-41d1f7d2ba), an input to the PMIC's current rating, while the 30 frames/s average of REQ-PWR-001 is 1.986 W (RISK-017); KPI-07 fails at the TDA4VM-calibrated derate (RUN-b1b02b2c36, RISK-018).
 - Follow-ups: S5 sizes the accumulator, the vector DSP and the comparators (done in ADASVISIONSOC-AP-MICROARCH-SPEC); a cycle-level simulation in S7 replaces the derate (VP-045); S6 synthesis of one array row checks the per-MAC area.
 - How to revisit: a simulated utilisation below 0.38 on the ResNet-18 backbone (where KPI-07 reaches its 10% margin), an S6 per-MAC cell area above 713 µm² (where the area leaves are used up) [A2], or an ECO on the S3 latency split or the area budget.
@@ -49,3 +49,4 @@ We choose option B: a weight-stationary 64 x 64 INT8 systolic array (4096 useful
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | chief-architect | Proposed CAND-02 at DP-03 (64 x 40) on the first sweep (engine version 1, superseded) |
 | 0.2 | 2026-12-17 | chief-architect | Re-proposed at DP-06 (64 x 64) after the per-operator model showed DP-03 missing the WL-04 leaf; accumulator buffer and write-back activation added (ADR-0007); chief-architect review dated; acceptance left to the user at G3 |
+| 0.3 | 2026-12-17 | chief-architect | Re-recorded RUN-376a8c24c0 as RUN-2c9dfdb0d9 after formatting the mapping script; results unchanged |

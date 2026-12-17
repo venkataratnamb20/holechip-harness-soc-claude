@@ -139,8 +139,13 @@ class MaxPoolTest(unittest.TestCase):
     def test_production_windows_match_the_reference(self) -> None:
         """ResNet's 3x3/2/1, YOLOX's SPP 5, 9 and 13 at stride 1 and the 2x2/2 pool."""
         rng = random.Random(12)
-        for size, stride, pad, hw in ((3, 2, 1, 9), (5, 1, 2, 20), (9, 1, 4, 20), (13, 1, 6, 20),
-                                      (2, 2, 0, 8)):
+        for size, stride, pad, hw in (
+            (3, 2, 1, 9),
+            (5, 1, 2, 20),
+            (9, 1, 4, 20),
+            (13, 1, 6, 20),
+            (2, 2, 0, 8),
+        ):
             x = _tensor(hw, hw, 2, rng)
             got = conv.maxpool2d_i8(x, size, stride, pad)
             ref = conv.maxpool2d_ref(x, size, stride, pad)

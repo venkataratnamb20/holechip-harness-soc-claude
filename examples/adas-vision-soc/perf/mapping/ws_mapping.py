@@ -235,8 +235,9 @@ def resnet18_backbone(net: Net, h: int, w: int) -> tuple[int, int, int]:
     return h, w, cin
 
 
-def ufld_resnet18(height: int = 288, width: int = 800, cells: int = 201, rows: int = 18,
-                  lanes: int = 4) -> Net:
+def ufld_resnet18(
+    height: int = 288, width: int = 800, cells: int = 201, rows: int = 18, lanes: int = 4
+) -> Net:
     """Ultra-Fast-Lane-Detection with a ResNet-18 backbone (ufld-model-py, ufld-demo-py)."""
     net = Net("WL-04 UFLD ResNet-18 288x800")
     h, w, c = resnet18_backbone(net, height, width)
@@ -341,9 +342,7 @@ def summary(nets: Sequence[Net]) -> dict[str, object]:
                 }
                 for r, c in SHAPES
             },
-            "depths_64x64": {
-                str(d): _round(map_layers(convs, 64, 64, d)) for d in DEPTHS
-            },
+            "depths_64x64": {str(d): _round(map_layers(convs, 64, 64, d)) for d in DEPTHS},
         }
     result["networks"] = networks
     return result

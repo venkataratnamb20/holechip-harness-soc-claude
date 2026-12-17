@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-AP-WORKLOAD-ANALYSIS | 0.2 | Draft | 2026-12-17 | performance-modeler |
+| ADASVISIONSOC-AP-WORKLOAD-ANALYSIS | 0.3 | Draft | 2026-12-17 | performance-modeler |
 
 Operations and external-memory traffic per operator for every workload a `Must` requirement names, computed by `npu-perf workload` from `perf/model.toml` (RUN-91badfb362). AVS-1 is a vision SoC: none of its workloads is a language model, so there are no prefill or decode phases; every workload is an explicit-operator (`ops`) workload with phase `single`, one inference being one frame (WL-01, WL-03, WL-04, WL-10) or one sign crop (WL-06).
 
@@ -11,7 +11,7 @@ Operations and external-memory traffic per operator for every workload a `Must` 
 - Operations: the published operation count of each network. YOLOX-S at 640 x 640 is 26.8 G operations [S2], counted as two operations per MAC by its own tool [S3]; the lane backbone is the catalogue's 16.6 G operations at 288 x 800 [S1], from torchvision's 1.814 G MACs at 224 x 224 [S7] [A3]; the lane head is 34.25 M MACs [S5] [S6] [A5]; the sign CNN is 0.04 G operations per crop [S1] [A7]; ResNet50-v1.5 is 2 x 4.089 G MACs [S7] [A3].
 - External traffic (MB, LPDDR4X): INT8 weights read once per inference [A2], activation spill written and read once [A1], and the input image read once [A6]. Weights: YOLOX-S 9.0 M parameters [S2], ResNet-18 backbone 11.18 M [S7] [A2], lane head 33.35 M [S5] [S6] [A5], ResNet-50 25.56 M [S7]; the sign CNN's 0.3 M parameters stay resident in the weight cache [S1] [S8] [A7].
 - WL-03 is one camera frame of CNN work: WL-01, WL-04 and ten WL-06 crops on the engine, at the camera's 30 frames/s (`rate = 30`). The image pipeline and the CPUs move 1.65 GB/s on average at the same time, the PPA budget's DRAM leaves [S8] [A4]; that traffic runs concurrently with the engine, so `perf/arch.toml` takes it off the bandwidth the engine sees (8.96 − 1.65 = 7.31 GB/s) and adds its DRAM energy to the static power, instead of charging it as operators that would run in series with the networks (ADASVISIONSOC-AP-DESIGN-SPACE, assumptions A5 and A7).
-- Production dimensions: each operator states the longest reduction the golden model must cover (`dims`), from the layer tables of the mapping analysis (RUN-376a8c24c0) [A8]: 2,304 for YOLOX-S (3 x 3 x 256), 4,608 for the lane backbone and ResNet50-v1.5 (3 x 3 x 512), 2,048 for the GEMMs of the lane head and the ResNet-50 classifier.
+- Production dimensions: each operator states the longest reduction the golden model must cover (`dims`), from the layer tables of the mapping analysis (RUN-2c9dfdb0d9) [A8]: 2,304 for YOLOX-S (3 x 3 x 256), 4,608 for the lane backbone and ResNet50-v1.5 (3 x 3 x 512), 2,048 for the GEMMs of the lane head and the ResNet-50 classifier.
 - Intensity is operations per byte; a phase whose intensity is below a design point's ridge is limited by DRAM bandwidth (ADASVISIONSOC-AP-ROOFLINE).
 
 ## 2. Operator table
@@ -95,7 +95,7 @@ Operations and external-memory traffic per operator for every workload a `Must` 
 - [A5] Lane head for CULane: cls_dim = (200 + 1) x 18 x 4 = 14,472 outputs [S6]; parameters 512 x 8 + 8 + 1800 x 2048 + 2048 + 2048 x 14,472 + 14,472 = 33,345,680; MACs 9 x 25 x 512 x 8 + 1800 x 2048 + 2048 x 14,472 = 34,246,656 [S5].
 - [A6] Input images at INT8: 640 x 640 x 3 = 1.229 MB, 288 x 800 x 3 = 0.691 MB, 224 x 224 x 3 = 0.151 MB, 32 x 32 x 3 = 0.003072 MB per crop.
 - [A7] The sign CNN (WL-06) is the catalogue's in-house network [S1]; its weights are loaded once into the weight cache and only the crop is read per inference.
-- [A8] Production reductions from the layer tables of `perf/mapping/ws_mapping.py` (RUN-376a8c24c0), built from the pinned sources [S4] [S5] [S7] and the YOLOX blocks of [S9]: YOLOX-S's largest is the dark5 3 x 3 convolution over 256 channels (2,304); ResNet-18's and ResNet-50's layer4 3 x 3 convolutions reduce over 512 channels (4,608); the lane head's second layer `Linear(2048, total_dim)` and ResNet-50's classifier reduce over 2,048. The sign CNN is the catalogue's in-house network without a published layer table [S1]; its reductions are below the backbones'.
+- [A8] Production reductions from the layer tables of `perf/mapping/ws_mapping.py` (RUN-2c9dfdb0d9), built from the pinned sources [S4] [S5] [S7] and the YOLOX blocks of [S9]: YOLOX-S's largest is the dark5 3 x 3 convolution over 256 channels (2,304); ResNet-18's and ResNet-50's layer4 3 x 3 convolutions reduce over 512 channels (4,608); the lane head's second layer `Linear(2048, total_dim)` and ResNet-50's classifier reduce over 2,048. The sign CNN is the catalogue's in-house network without a published layer table [S1]; its reductions are below the backbones'.
 
 ## Revision history
 
@@ -103,3 +103,4 @@ Operations and external-memory traffic per operator for every workload a `Must` 
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | performance-modeler | First draft from the first workload run (engine version 1, superseded): five ops workloads (WL-01, WL-03, WL-04, WL-06, WL-10); eight catalogue rows not modelled with reasons |
 | 0.2 | 2026-12-17 | performance-modeler | Engine version 3 (RUN-91badfb362): WL-03 holds the CNN work at its 30 frames/s rate, the image pipeline's and CPUs' traffic moves to the engine's bandwidth share; production reductions (`dims`) from the layer tables (RUN-376a8c24c0); the head's weights stream, they are not prefetched; YOLOX sources pinned at tag 0.3.0 |
+| 0.3 | 2026-12-17 | performance-modeler | Re-recorded RUN-376a8c24c0 as RUN-2c9dfdb0d9 after formatting the mapping script; results unchanged |

@@ -241,10 +241,7 @@ def space_to_depth(x: Tensor) -> list[list[list[int]]]:
     if h % 2 or w % 2:
         raise ValueError("space-to-depth needs an even height and width")
     return [
-        [
-            [v for dy, dx in FOCUS_ORDER for v in x[2 * i + dy][2 * j + dx]]
-            for j in range(w // 2)
-        ]
+        [[v for dy, dx in FOCUS_ORDER for v in x[2 * i + dy][2 * j + dx]] for j in range(w // 2)]
         for i in range(h // 2)
     ]
 

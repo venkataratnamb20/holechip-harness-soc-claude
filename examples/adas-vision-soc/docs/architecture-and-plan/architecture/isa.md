@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-AP-ISA | 0.2 | Draft | 2026-12-17 | compiler-engineer |
+| ADASVISIONSOC-AP-ISA | 0.3 | Draft | 2026-12-17 | compiler-engineer |
 
 AVS-1 has no instruction set of its own: its CNN engine is programmed with descriptors. This document is the contract between the compiler, the runtime and the hardware: every descriptor the engine accepts, its operands, the numerics it computes (ADASVISIONSOC-AP-NUMERICS) and the block that executes it (ADASVISIONSOC-AP-ARCHITECTURE-SPEC).
 
@@ -10,7 +10,7 @@ AVS-1 has no instruction set of its own: its CNN engine is programmed with descr
 
 - The driver on BLK-cpu builds one descriptor chain per network at load time and writes it into a ring in DRAM; per frame it only patches the input and output addresses and rings a doorbell. The scheduler in BLK-cnn-dma fetches descriptors, resolves `SYNC` tags and dispatches each descriptor to BLK-cnn-array, BLK-cnn-vector or itself, so a whole network runs without a CPU round trip per layer (TECH-10 of ADASVISIONSOC-AP-SOTA-SURVEY, REF-vta).
 - Formats: `descriptor` is a fixed-size 64-byte record read from the ring [A1]; `CSR` is a register access by the driver or the safety island. Field widths and bit layouts are in the S5 register map and descriptor layout.
-- Long reductions: a `CONV` or `GEMM` whose reduction exceeds the array's 64 rows runs in 64-term passes; the array adds each pass into its 128 KiB accumulator buffer (256 positions x 64 columns of INT32, two banks), and the write-back requantises a position only after its last pass. The compiler orders the loops column fold outer, position chunk of at most 256, row fold inner, so one column fold's weights (at most 4,608 x 64 bytes = 288 KiB) stay in the weight cache while every chunk streams (RUN-376a8c24c0).
+- Long reductions: a `CONV` or `GEMM` whose reduction exceeds the array's 64 rows runs in 64-term passes; the array adds each pass into its 128 KiB accumulator buffer (256 positions x 64 columns of INT32, two banks), and the write-back requantises a position only after its last pass. The compiler orders the loops column fold outer, position chunk of at most 256, row fold inner, so one column fold's weights (at most 4,608 x 64 bytes = 288 KiB) stay in the weight cache while every chunk streams (RUN-2c9dfdb0d9).
 - Write-back: `CONV` and `GEMM` requantise to INT8 and apply one activation per descriptor (none, ReLU, SiLU or sigmoid by table), so YOLOX's SiLU after every convolution costs no vector-DSP pass.
 - Lockstep is invisible to software: both copies of the array and of the vector DSP execute every descriptor, and BLK-cnn-safety compares them (ADR-0006).
 - Versioning: every descriptor carries a 4-bit format version that the hardware checks against its `ENGINE_VERSION` register; the compiler and the runtime refuse to run when their versions differ, so a stale compiler fails loudly instead of misreading a command [A2]. This version of the table is descriptor format 2 (format 1 lacked the pad, stride and streaming operands).
@@ -46,13 +46,13 @@ AVS-1 has no instruction set of its own: its CNN engine is programmed with descr
 | WL-10 ResNet50-v1.5 | Convolutions, ReLU, 3 x 3 / 2 / 1 max pool, residual adds, global 7 x 7 average pool, fully connected layer | `CONV`, `POOL` (max and average), `ADD`, `GEMM`, `ARGMAX` | None |
 | WL-12 pilot layer | 3 x 3 x 3 x 8 convolution, requantisation, ReLU | `CONV` (the pilot accepts this one form over its byte stream) | Streaming by the devkit microcontroller |
 
-- Every operator of the four networks' layer tables (RUN-376a8c24c0, built from the pinned network sources [S3] [S4]) maps onto a descriptor or a chain; the only host work is the post-processing above, which the S3 latency tree already budgets at 5 ms [S1], so no KPI changes.
+- Every operator of the four networks' layer tables (RUN-2c9dfdb0d9, built from the pinned network sources [S3] [S4]) maps onto a descriptor or a chain; the only host work is the post-processing above, which the S3 latency tree already budgets at 5 ms [S1], so no KPI changes.
 - Batch normalisation is folded into the convolution weights and biases by the compiler. Asymmetric activations (a post-ReLU tensor with zero point -128) use `pad_value` and a bias correction, bit-exact against the unsigned convolution (ADASVISIONSOC-AP-NUMERICS).
 - The DMA's strides cover every layout change the networks need (channel-first copies, crops for the sign CNN, the lane network's 1800-element flattening [S3]); no network needs a transpose on the vector DSP.
 
 ## 4. Compiler review
 
-Reviewed on 2026-12-17 by the compiler-engineer against the layer tables of WL-01, WL-04, WL-06 and WL-10 (RUN-376a8c24c0) and the pilot's WL-12: every layer maps; the operand lists carry what the compiler must set (pads, pad values, strides, activation modes, requantisation pairs); the 64-byte descriptor holds the longest operand list, `CONV` with 17 fields [A1]. Open for S6: the bit layout of each descriptor and the firmware ABI of the vector-DSP kernels.
+Reviewed on 2026-12-17 by the compiler-engineer against the layer tables of WL-01, WL-04, WL-06 and WL-10 (RUN-2c9dfdb0d9) and the pilot's WL-12: every layer maps; the operand lists carry what the compiler must set (pads, pad values, strides, activation modes, requantisation pairs); the 64-byte descriptor holds the longest operand list, `CONV` with 17 fields [A1]. Open for S6: the bit layout of each descriptor and the firmware ABI of the vector-DSP kernels.
 
 ## Sources
 
@@ -72,3 +72,4 @@ Reviewed on 2026-12-17 by the compiler-engineer against the layer tables of WL-0
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-16 | compiler-engineer | First draft: 14 descriptors on four blocks; mapping of WL-01, WL-04, WL-06, WL-10 and WL-12 |
 | 0.2 | 2026-12-17 | compiler-engineer | Descriptor format 2: Numerics column; `POOL` padding and average mode (ResNet 3 x 3 / 2 / 1, YOLOX SPP, ResNet-50 global pool); `CONV` pad value and write-back activation; Focus mapped as a 6 x 6 / 2 / 2 `CONV`; strided `DMA.LOAD` and `DMA.STORE`; `DMA.PREFETCH` replaced by `DMA.STREAM` for the lane head; accumulator passes; compiler review |
+| 0.3 | 2026-12-17 | compiler-engineer | Re-recorded RUN-376a8c24c0 as RUN-2c9dfdb0d9 after formatting the mapping script; results unchanged |

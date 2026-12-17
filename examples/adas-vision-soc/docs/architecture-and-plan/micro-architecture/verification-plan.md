@@ -2,11 +2,11 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-AP-VERIFICATION-PLAN | 0.4 | Draft | 2026-12-17 | dv-engineer |
+| ADASVISIONSOC-AP-VERIFICATION-PLAN | 0.5 | Draft | 2026-12-17 | dv-engineer |
 
 ## 1. Strategy
 
-- Block benches in cocotb on Verilator compare every datapath result bit-exact with the golden model's vectors (`model/vectors/`, 14 functions at production sizes, golden run RUN-097d778c28); a mismatch is a failure, never a tolerance [S1].
+- Block benches in cocotb on Verilator compare every datapath result bit-exact with the golden model's vectors (`model/vectors/`, 14 functions at production sizes, golden run RUN-48f4732fb8); a mismatch is a failure, never a tolerance [S1].
 - SymbiYosys formal properties cover the register access policies, the valid/ready rules, the lockstep comparators and every clock-domain crossing of ADASVISIONSOC-AP-CLOCK-RESET.
 - Fault injection in simulation (S7) and on the pilot silicon (S14) measures every safety mechanism of ADASVISIONSOC-AP-ARCHITECTURE-SPEC section 4 against its diagnostic-coverage target: the engine's lockstep and memories (VP-008, VP-010, VP-011, VP-053), the camera input (VP-046), the image pipeline (VP-047), the crossbar (VP-048), the CPUs' post-processing (VP-049) and the always-on bus (VP-050); the production FMEDA (VP-033) uses the S7 campaign's coverage.
 - Performance and power are verified before silicon: a cycle-level model of the engine, SRAM, DMA and LPDDR4X calibrated against the engine RTL in S7 (VP-045), cycle counts of the concurrent networks on the FPGA prototype in S13 (VP-052), and gate-level power of the netlist with the S7 activity in S9 (VP-051). The modelled KPIs of ADASVISIONSOC-AP-PERFORMANCE-MODEL are replaced by these measurements, recorded with `npu-perf import`.
@@ -82,7 +82,7 @@
 
 ## Sources
 
-- [S1] Project files `model/vectors/manifest.toml` (64 vectors per function, 14 functions) and `docs/architecture-and-plan/architecture/golden-model.md` (ADASVISIONSOC-AP-GOLDEN-MODEL), golden run RUN-097d778c28: convolution reductions up to 4608 and GEMM K up to 2048, the production sizes of `perf/model.toml`.
+- [S1] Project files `model/vectors/manifest.toml` (64 vectors per function, 14 functions) and `docs/architecture-and-plan/architecture/golden-model.md` (ADASVISIONSOC-AP-GOLDEN-MODEL), golden run RUN-48f4732fb8: convolution reductions up to 4608 and GEMM K up to 2048, the production sizes of `perf/model.toml`.
 - [S2] Project files `docs/product-research/requirements/srs.md` (ADASVISIONSOC-PR-SRS) and `ppa-budget.md`, and the design point DP-06 of ADASVISIONSOC-AP-DESIGN-SPACE (4096 useful MACs per copy at 1.0 GHz, 8.192 TOPS, 0.4675 pJ per useful operation, 568 µm² per MAC, RUN-41d1f7d2ba): acceptance criteria of the requirements in the plan (30 frames/s, 300 crops/s, 50 ms over 100,000 frames, 80 MPixel/s, 2500 mW at 125 °C, 10 ms safe state, 50 ms self-test, 2000 V HBM, 500 V and 750 V CDM, 1 hour of CSI-2 frames; SPFM 90%, LFM 60%, 10 FIT; 10,000 operating hours; USD 8 at 400,000 units; two cores at 1.2 GHz; 8 x 8 bits in and 32 bits accumulated; 2 MB of SECDED SRAM; 96 bytes as 12 (72,64) codewords; 1020 x 320 µm and 6 tiles; ASIL D; 4 TOPS; 25 mm²; 60 frames/s on WL-10; 40% utilisation; the 11 ms lane leaf).
 - [S3] Project file `docs/architecture-and-plan/architecture/architecture-spec.md` (ADASVISIONSOC-AP-ARCHITECTURE-SPEC): safety mechanisms and diagnostic-coverage targets (99% for the camera input and the engine, 90% for the image pipeline, crossbar, CPUs and the always-on path); the software test library every 100 ms; 1952 KiB of shared SRAM and the island's 96 KiB TCM.
 
@@ -98,3 +98,4 @@
 | 0.2 | 2026-12-16 | dv-engineer | Added VP-033 to VP-038 for the Must requirements verified by analysis or inspection (safety metrics and work products, TARA, reliability, pilot process, node and cost) |
 | 0.3 | 2026-12-16 | dv-engineer | VP rows for Inspection-verified Must requirements |
 | 0.4 | 2026-12-17 | dv-engineer | Rework for DP-06 and the G4 pre-review: golden run RUN-097d778c28 with production sizes; VP-001 and VP-004 name only kernels that have golden vectors; pre-silicon performance (VP-045 simulation, VP-052 FPGA cycles) and power (VP-051) rows; safety-mechanism rows for CSI-2, image pipeline, crossbar, CPUs and the always-on bus (VP-046 to VP-050) and the engine memories (VP-053); analysis rows for REQ-PERF-005 (VP-054) and REQ-AREA-001 (VP-055) |
+| 0.5 | 2026-12-17 | dv-engineer | Re-recorded RUN-097d778c28 as RUN-48f4732fb8 after formatting the golden model; results unchanged |

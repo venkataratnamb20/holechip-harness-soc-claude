@@ -199,12 +199,20 @@ class ElementwiseProperties(unittest.TestCase):
         self.assertEqual([[[float(v) for v in px] for px in row] for row in got], ref)
 
     @FAST
-    @given(x=_tensors(4, 4, 3), w=st.lists(
-        st.lists(st.lists(st.lists(INT8, min_size=2, max_size=2), min_size=12, max_size=12),
-                 min_size=3, max_size=3), min_size=3, max_size=3))
+    @given(
+        x=_tensors(4, 4, 3),
+        w=st.lists(
+            st.lists(
+                st.lists(st.lists(INT8, min_size=2, max_size=2), min_size=12, max_size=12),
+                min_size=3,
+                max_size=3,
+            ),
+            min_size=3,
+            max_size=3,
+        ),
+    )
     def test_focus_is_one_strided_convolution(self, x: list, w: list) -> None:
         """Focus plus a 3 x 3 convolution equals the permuted 6 x 6 / 2 / 2 convolution."""
         focus = conv.conv2d_i8(elementwise.space_to_depth(x), w, stride=1, padding=1)
         single = conv.conv2d_i8(x, elementwise.focus_kernel(w), stride=2, padding=2)
         self.assertEqual(focus, single)
-

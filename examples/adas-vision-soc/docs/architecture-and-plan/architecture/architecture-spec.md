@@ -2,7 +2,7 @@
 
 | Document | Version | Status | Date | Owner |
 | --- | --- | --- | --- | --- |
-| ADASVISIONSOC-AP-ARCHITECTURE-SPEC | 0.3 | Draft | 2026-12-17 | chief-architect |
+| ADASVISIONSOC-AP-ARCHITECTURE-SPEC | 0.4 | Draft | 2026-12-17 | chief-architect |
 
 The AVS-1 architecture at block level: what each block does, which requirements it carries, where data lives, how the ASIL B path is protected, and what runs in hardware, firmware, software or on a host. S5 refines every block into sub-blocks, ports and registers.
 
@@ -11,7 +11,7 @@ The AVS-1 architecture at block level: what each block does, which requirements 
 ## 1. Overview
 
 - One-camera front-camera SoC on the 16 nm automotive node (ADR-0002): a CSI-2 camera feeds a fixed-function image pipeline; a CNN engine runs the detection, lane and sign networks on every frame; two application cores do post-processing and tracking; a dual-core lockstep safety island supervises everything and owns the safe state; object and lane lists leave on CAN-FD and Ethernet (REQ-PERF-001 to REQ-PERF-004, REQ-SAF-009).
-- The CNN engine is the selected candidate: a weight-stationary 64 x 64 INT8 systolic array (TECH-01, REF-tpu-v1) with a 128 KiB accumulator buffer for reductions longer than its 64 rows, requantisation and activation at write-back, and a programmable vector DSP for the other non-GEMM layers (TECH-06, REF-ti-tda4vm), all duplicated in lockstep (TECH-12, REF-arc-npx6fs). It is sized by the sweep at 8.192 TOPS useful, 20.06 mm² of cell area and 55.78 frames/s on WL-03 (RUN-41d1f7d2ba); its 64 x 64 shape is the fit to the networks' power-of-two channel counts (RUN-376a8c24c0), and its size is what brings the lane network under its 11 ms leaf (ADASVISIONSOC-AP-DESIGN-SPACE).
+- The CNN engine is the selected candidate: a weight-stationary 64 x 64 INT8 systolic array (TECH-01, REF-tpu-v1) with a 128 KiB accumulator buffer for reductions longer than its 64 rows, requantisation and activation at write-back, and a programmable vector DSP for the other non-GEMM layers (TECH-06, REF-ti-tda4vm), all duplicated in lockstep (TECH-12, REF-arc-npx6fs). It is sized by the sweep at 8.192 TOPS useful, 20.06 mm² of cell area and 55.78 frames/s on WL-03 (RUN-41d1f7d2ba); its 64 x 64 shape is the fit to the networks' power-of-two channel counts (RUN-2c9dfdb0d9), and its size is what brings the lane network under its 11 ms leaf (ADASVISIONSOC-AP-DESIGN-SPACE).
 - The GF180MCU pilot tile (ADR-0001) is a 4-lane slice of the same engine: four MAC lanes of BLK-cnn-array with the lockstep shadow of BLK-cnn-safety, 96 bytes of SECDED buffers of BLK-sram, and the pilot stream interface BLK-pilot-io. It proves the numerics (WL-12) and the safety mechanisms (WL-13) on silicon.
 
 ## 2. Block diagram
@@ -159,3 +159,4 @@ Reviewed on 2026-12-17 by the chief-architect: the selection (CAND-02 at DP-06, 
 | 0.1 | 2026-12-16 | chief-architect | First draft for DP-03: 19 blocks, memory hierarchy, partition, interconnect arithmetic |
 | 0.2 | 2026-12-16 | chief-architect | Added BLK-io-ring: the S5 area split found the pad ring and ESD protection (S3 leaf "IO, clocking and test") without a block |
 | 0.3 | 2026-12-17 | chief-architect | Rework after the G3 pre-review: DP-06 (64 x 64 array); 128 KiB accumulator buffer; write-back activation; vector-DSP program memory; safety mechanisms with DC targets for the camera input, image pipeline, interconnect, CPUs and outputs; REQ-SAF-001 to REQ-SAF-003 allocated; new BLK-aon-bus and the island's own TCM for D-Standby; Partition `States`; chief-architect review |
+| 0.4 | 2026-12-17 | chief-architect | Re-recorded RUN-376a8c24c0 as RUN-2c9dfdb0d9 after formatting the mapping script; results unchanged |
