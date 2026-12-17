@@ -439,23 +439,57 @@ def entry_warning(gate_id: str, blocking: Sequence[str]) -> str:
 
 
 def feeding_gate(stage: str, defs: Sequence[GateDef]) -> tuple[GateDef, str | None] | None:
-    """Return the gate a sub-stage's work is judged at.
+    """Return the gate a sub-stage's work is judged at (its exit gate).
 
     Args:
         stage: Sub-stage ID.
         defs: Gate definitions.
 
     Returns:
-        ``(gate, partial)``: the first gate that closes this stage or a later
-        one; ``partial`` is the stage when the gate closes a later stage (S1
-        feeds G1 in partial mode), else None. None when no gate follows.
+        ``(gate, partial)``: the gate that closes this stage, else the first
+        gate in gate order that closes a later stage, with ``partial`` the
+        stage (S1 feeds G1 in partial mode; S6 feeds G5, which closes S8,
+        while S7 feeds G6, which closes it). None when no gate follows.
     """
     index = st.stage_index(stage)
-    later = [gate for gate in defs if st.stage_index(gate.closes) >= index]
+    exact = next((gate for gate in defs if gate.closes == stage), None)
+    if exact is not None:
+        return exact, None
+    later = [gate for gate in defs if st.stage_index(gate.closes) > index]
     if not later:
         return None
-    gate = min(later, key=lambda g: st.stage_index(g.closes))
-    return gate, (None if gate.closes == stage else stage)
+    return min(later, key=lambda g: gate_number(g.id)), stage
+
+
+def stage_built(stage: str, defs: Sequence[GateDef]) -> bool:
+    """Tell whether this plugin version can run a sub-stage.
+
+    Args:
+        stage: Sub-stage ID.
+        defs: Gate definitions.
+
+    Returns:
+        True when a built gate closes this stage or a later one (S7 is built
+        with G5, which closes S8, though its own exit gate G6 is not).
+    """
+    index = st.stage_index(stage)
+    return any(is_built(gate) and st.stage_index(gate.closes) >= index for gate in defs)
+
+
+def judging_gate(stage: str, defs: Sequence[GateDef]) -> GateDef | None:
+    """Return the first built gate, in gate order, that closes this stage or a later one.
+
+    Args:
+        stage: Sub-stage ID.
+        defs: Gate definitions.
+
+    Returns:
+        The gate that judges the stage's work in this plugin version (G5 for
+        S6, S7 and S8), or None when no built gate follows.
+    """
+    index = st.stage_index(stage)
+    built = [g for g in defs if is_built(g) and st.stage_index(g.closes) >= index]
+    return min(built, key=lambda g: gate_number(g.id)) if built else None
 
 
 # --------------------------------------------------------------------------

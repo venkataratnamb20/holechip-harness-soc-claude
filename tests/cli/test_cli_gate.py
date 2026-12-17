@@ -793,8 +793,8 @@ def test_approve_docs_usage_errors_and_other_gates(run_cli, fresh, good_project)
     assert gate(run_cli, fresh, "approve-docs", "G77").code == 2
     bad_date = gate(run_cli, fresh, "approve-docs", "G1", "--date", "2026-13-01")
     assert bad_date.code == 2 and "invalid date" in bad_date.err
-    later = gate(run_cli, fresh, "approve-docs", "G5")
-    assert later.code == 1 and "approve-docs covers G0, G1, G2, G3 and G4, not G5" in later.err
+    later = gate(run_cli, fresh, "approve-docs", "G6")
+    assert later.code == 1 and "approve-docs covers G0, G1, G2, G3, G4 and G5, not G6" in later.err
     v1 = gate(run_cli, good_project, "approve-docs", "G1")
     assert v1.code == 0 and "layout 1" in v1.out
 

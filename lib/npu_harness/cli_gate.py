@@ -24,7 +24,9 @@ Subcommands (contract section 7):
   set the gate's versioned documents to Approved at the next major version
   with a revision row (see :mod:`npu_harness.approval`); it never commits.
 * ``exit-check [--hook]``: Stop hook; keeps Claude working while the active
-  stage's gate checks fail (never when ``stop_hook_active`` is true).
+  stage's gate checks fail (never when ``stop_hook_active`` is true). The
+  active stage is the latest begun: S6 runs G5 ``--partial S6``, S8 runs G5,
+  and S7 (whose exit gate G6 is not built) is never blocked.
 * ``ci [--summary FILE] [--json]``: validate every product-research and
   architecture-and-plan document,
   run ``state_valid``, re-run every passed or waived gate (a failure fails;
@@ -105,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     approve = sub.add_parser(
         "approve-docs", help="approve the gate's versioned documents (never commits)"
     )
-    approve.add_argument("gate", help="G0 to G4")
+    approve.add_argument("gate", help="G0 to G5")
     approve.add_argument(
         "--reviewer", default=None, help="revision-row author (default: each document's Owner)"
     )

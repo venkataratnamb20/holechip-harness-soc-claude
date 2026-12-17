@@ -363,3 +363,49 @@ def test_unallocated_is_exactly_the_uncarried_must_hardware_rows(spec):
         if must and not carried and req.split("-")[1] in allocation.HARDWARE_AREAS
     )
     assert report.unallocated == expected
+
+
+# ---------------------------------------------------------------- Phase 3: VP -> TEST
+
+
+def _vp_files(lay):
+    vp = render_table(
+        layout.HEADERS["vp"],
+        [
+            ("VP-001", "GEMM", "BLK-a", "REQ-NUM-001", "simulation", "100 %", "S6"),
+            ("VP-002", "Softmax", "BLK-b", "REQ-NUM-001", "simulation", "100 %", "S7"),
+            ("VP-003", "Link", "BLK-b", "REQ-IF-001", "formal", "pass", "S7"),
+        ],
+    )
+    tests = render_table(
+        layout.HEADERS["test"],
+        [
+            ("TEST-001", "tb/a/test_a.py::test_a", "VP-001", "BLK-a", "cocotb", "Pass"),
+            ("TEST-002", "tb/b/test_b.py::test_b", "VP-001, VP-002", "BLK-b", "cocotb", "Fail"),
+            ("TEST-003", "formal/b.sby", "VP-002", "BLK-b", "formal", "Pass"),
+        ],
+    )
+    return {lay.path("verification_plan"): vp, lay.path("verification_status"): tests}
+
+
+def test_verification_rows_map_vp_rows_to_tests():
+    lay = layout.layout_for(2)
+    found = allocation.verification(_vp_files(lay), lay)
+    assert found == (
+        allocation.Verification("VP-001", "BLK-a", "S6", ("TEST-001", "TEST-002"), ("TEST-001",)),
+        allocation.Verification("VP-002", "BLK-b", "S7", ("TEST-002", "TEST-003"), ("TEST-003",)),
+        allocation.Verification("VP-003", "BLK-b", "S7", (), ()),
+    )
+    text = allocation.render_verification(found)
+    assert text.startswith("## Verification status (VP -> TEST)\n\n| VP | Block | Stage | Tests |")
+    assert "| VP-001 | BLK-a | S6 | TEST-001, TEST-002 | TEST-001 |" in text
+    assert "| VP-003 | BLK-b | S7 | — | — |" in text
+    assert allocation.verification_to_dicts(found)[0] == {
+        "vp": "VP-001",
+        "block": "BLK-a",
+        "stage": "S6",
+        "tests": ["TEST-001", "TEST-002"],
+        "passing": ["TEST-001"],
+    }
+    plan_only = {lay.path("verification_plan"): _vp_files(lay)[lay.path("verification_plan")]}
+    assert allocation.verification(plan_only, lay) == ()

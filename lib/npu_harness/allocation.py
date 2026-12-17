@@ -24,6 +24,13 @@ contract §3 and §6 ``allocation_complete``):
 ``npu-trace allocation --write`` renders the report as
 ``docs/architecture-and-plan/allocation.md``; the gate check requires that file
 to equal the current rendering. Everything here is pure.
+
+Main stage 3 extends the chain with ``VP -> TEST`` (Phase 3 contract §3):
+:func:`verification` lists, for every VP row, the Test-table rows of
+``verification-status.md`` that cite it and those of them that pass.
+``npu-trace allocation`` prints it after the report once the verification
+status exists; it is not part of ``allocation.md``, which G4 freezes and
+G3 and G4 re-check in ``npu-gate ci``.
 """
 
 from __future__ import annotations
@@ -476,3 +483,103 @@ def report_to_dict(report: Report) -> dict[str, Any]:
         "blocks_without_vp": list(report.blocks_without_vp),
         "dangling": list(report.dangling),
     }
+
+
+# --------------------------------------------------------------------------
+# Stage 3: VP -> TEST
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Verification:
+    """The tests of one verification-plan row (Phase 3 contract §3).
+
+    Attributes:
+        vp: The ``VP-`` ID.
+        block: Its ``BLK-`` ID.
+        stage: Its Stage (``S6``, ``S7`` ...).
+        tests: ``TEST-`` IDs whose VP cell cites it.
+        passing: Those of ``tests`` whose Status is ``Pass``.
+    """
+
+    vp: str
+    block: str
+    stage: str
+    tests: tuple[str, ...]
+    passing: tuple[str, ...]
+
+
+def verification(files: Mapping[str, str], lay: Layout) -> tuple[Verification, ...]:
+    """Map each VP row to the tests that verify it.
+
+    Args:
+        files: Project-relative path to text.
+        lay: The project's document layout.
+
+    Returns:
+        One entry per VP row, in plan order; empty until
+        ``verification-status.md`` exists.
+    """
+    status = files.get(lay.path("verification_status"))
+    if status is None:
+        return ()
+    tests = _records(status, "test")
+    vps = _records(files.get(lay.path("verification_plan"), ""), "vp")
+
+    def citing(vp: str, passing: bool) -> tuple[str, ...]:
+        return tuple(
+            row["ID"]
+            for row in tests
+            if vp in ids.find_ids(row["VP"], ("VP",)) and (not passing or row["Status"] == "Pass")
+        )
+
+    return tuple(
+        Verification(
+            vp["ID"], vp["Block"], vp["Stage"], citing(vp["ID"], False), citing(vp["ID"], True)
+        )
+        for vp in vps
+    )
+
+
+def render_verification(rows: tuple[Verification, ...]) -> str:
+    """Render the VP -> TEST section ``npu-trace allocation`` prints.
+
+    Args:
+        rows: From :func:`verification`.
+
+    Returns:
+        A ``## Verification status (VP -> TEST)`` section with one table row
+        per VP row, ending with a newline.
+    """
+    lines = [
+        "## Verification status (VP -> TEST)",
+        "",
+        "| VP | Block | Stage | Tests | Passing |",
+        "| --- | --- | --- | --- | --- |",
+        *(
+            f"| {r.vp} | {r.block} | {r.stage} | {_cell(r.tests)} | {_cell(r.passing)} |"
+            for r in rows
+        ),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def verification_to_dicts(rows: tuple[Verification, ...]) -> list[dict[str, Any]]:
+    """Convert the VP -> TEST rows to JSON-ready data.
+
+    Args:
+        rows: From :func:`verification`.
+
+    Returns:
+        ``[{"vp", "block", "stage", "tests", "passing"}]``.
+    """
+    return [
+        {
+            "vp": r.vp,
+            "block": r.block,
+            "stage": r.stage,
+            "tests": list(r.tests),
+            "passing": list(r.passing),
+        }
+        for r in rows
+    ]
