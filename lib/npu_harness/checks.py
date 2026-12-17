@@ -150,6 +150,8 @@ class Snapshot:
             unreadable).
         today: The date the checks judge expiries against (``YYYY-MM-DD``,
             UTC; today by default).
+        gate: The ID of the gate being run (set by
+            :func:`npu_harness.gates.run_gate`; empty outside a gate run).
     """
 
     files: Mapping[str, str]
@@ -162,6 +164,7 @@ class Snapshot:
     params: Mapping[str, float] = field(default_factory=dict)
     inputs: Mapping[str, str] = field(default_factory=dict)
     today: str = field(default_factory=lambda: dt.datetime.now(dt.UTC).date().isoformat())
+    gate: str = ""
 
 
 CheckFn = Callable[[Snapshot, tuple[str, ...]], tuple[bool, str]]

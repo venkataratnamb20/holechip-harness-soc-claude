@@ -95,7 +95,8 @@ def test_failing_tests_findings_and_a_big_tile(kit):
     rewrite_run(kit, "sim", fail)
     unwaived = {"tool": "verilator", "rule": "WIDTH", "severity": "warning", "waived_by": None}
     rewrite_run(kit, "lint", lambda d: d["results"]["findings"].append(unwaived))
-    error = {"rule": "comb-loop", "severity": "error", "object": "u", "waived_by": None}
+    # WAIV-001 waives verilator findings, not DFT rules.
+    error = {"rule": "comb-loop", "severity": "error", "object": "u", "waived_by": "WAIV-001"}
     warning = {"rule": "clock-gating", "severity": "warning", "object": "u", "waived_by": None}
     rewrite_run(kit, "dftcheck", lambda d: d["results"].update(findings=[error, warning]))
     rewrite_run(kit, "synth", lambda d: d["results"].update(area_um2=21643.2))

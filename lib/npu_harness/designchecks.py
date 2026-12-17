@@ -17,7 +17,11 @@ Every check has the gate-check signature ``check(snapshot, artifacts) ->
   record (an input changed) or one of an older or non-numeric engine version
   is not evidence.
 * **Waivers.** A finding is waived when its ``waived_by`` names a waiver of
-  waivers.md whose Status is ``Approved`` (:func:`approved_waivers`).
+  waivers.md whose Status is ``Approved`` and whose Tool is the finding's: the
+  finding's ``tool`` for a lint run, ``dft`` for a dftcheck run
+  (:func:`waived`). A waiver whose Expiry is a gate cannot carry a finding
+  through that gate: it is expired once the gate is passed or waived, and
+  while that gate or a later one is being judged.
 * **Sources.** A target's sources are the snapshot files its globs match
   (:func:`npu_harness.rtlfiles.target_files`); a module or instance is present
   when one of them declares the module (and, for ``<module>.<instance>``, the
@@ -246,9 +250,35 @@ def approved_waivers(snap: Snapshot) -> dict[str, Mapping[str, str]]:
     return {row["ID"]: row for row in waiver_rows(snap) if row["Status"] == "Approved"}
 
 
-def _waived(finding: Mapping[str, Any], approved: Mapping[str, Mapping[str, str]]) -> bool:
-    """Tell whether a finding's ``waived_by`` names an Approved waiver."""
-    return finding.get("waived_by") in approved
+def waived(
+    finding: Mapping[str, Any], approved: Mapping[str, Mapping[str, str]], tool: str
+) -> bool:
+    """Tell whether a finding is waived.
+
+    Args:
+        finding: A finding of a lint or dftcheck run.
+        approved: The Approved waivers (:func:`approved_waivers`).
+        tool: The waiver Tool that may waive it: the finding's ``tool`` for
+            lint, ``dft`` for dftcheck.
+
+    Returns:
+        True when its ``waived_by`` names an Approved waiver of that tool.
+    """
+    row = approved.get(str(finding.get("waived_by")))
+    return row is not None and row["Tool"] == tool
+
+
+def finding_tool(kind: str, finding: Mapping[str, Any]) -> str:
+    """Return the waiver Tool that may waive a finding of a run kind.
+
+    Args:
+        kind: ``lint`` or ``dftcheck``.
+        finding: The finding.
+
+    Returns:
+        The finding's ``tool`` for lint, else ``dft``.
+    """
+    return str(finding.get("tool")) if kind == "lint" else "dft"
 
 
 def _approved_of(snap: Snapshot, waiver: str, tool: str) -> bool:
@@ -436,16 +466,27 @@ def ip_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
 # --------------------------------------------------------------------------
 
 
-def _unwaived(
+def unwaived(
     snap: Snapshot, record: runs.RunRecord, errors_only: bool
 ) -> tuple[list[Mapping[str, Any]] | None, int]:
-    """Return a run's unwaived findings (errors only, or all) and its finding count."""
+    """Return a lint or dftcheck run's unwaived findings and its finding count.
+
+    Args:
+        snap: Project snapshot (for the waivers).
+        record: The run.
+        errors_only: Judge only findings of severity ``error``.
+
+    Returns:
+        ``(unwaived findings, number of findings)``; ``(None, 0)`` when
+        ``results.findings`` is not a list.
+    """
     findings = _findings(record)
     if findings is None:
         return None, 0
     approved = approved_waivers(snap)
     judged = (f for f in findings if not errors_only or f.get("severity") == "error")
-    return [f for f in judged if not _waived(f, approved)], len(findings)
+    left = [f for f in judged if not waived(f, approved, finding_tool(record.kind, f))]
+    return left, len(findings)
 
 
 def _where(finding: Mapping[str, Any]) -> str:
@@ -468,7 +509,7 @@ def _finding_check(snap: Snapshot, kind: str, errors_only: bool) -> tuple[list[s
         if record is None:
             problems.append(_no_run(snap, kind, target.name))
             continue
-        left, total = _unwaived(snap, record, errors_only)
+        left, total = unwaived(snap, record, errors_only)
         if left is None:
             problems.append(f"{record.id}: results.findings is not a list")
         elif left:
@@ -497,7 +538,7 @@ def dft_rules_clean(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
 
 
 def _expired(snap: Snapshot, row: Mapping[str, str]) -> str | None:
-    """Explain why an open waiver is past its expiry (a recorded gate or a date), or None."""
+    """Explain why an open waiver is past its expiry (a gate or a date), or return None."""
     expiry = row["Expiry"]
     if expiry.startswith("G"):
         gates = checks.state_data(snap.files).get("gates")
@@ -505,6 +546,11 @@ def _expired(snap: Snapshot, row: Mapping[str, str]) -> str | None:
         status = entry.get("status") if isinstance(entry, dict) else None
         if status in ("passed", "waived"):
             return f"{row['ID']} expired when {expiry} was recorded ({status})"
+        if snap.gate and int(expiry[1:]) <= int(snap.gate[1:]):
+            return (
+                f"{row['ID']} expires at {expiry}, which {snap.gate} reaches; "
+                "fix the finding or renew it"
+            )
         return None
     if expiry < snap.today:
         return f"{row['ID']} expired on {expiry} (today is {snap.today})"
@@ -836,11 +882,11 @@ def _latch_problem(snap: Snapshot, record: runs.RunRecord, target: str) -> str |
     check = latest_run(snap, "dftcheck", target)
     found = [f for f in (_findings(check) or []) if f.get("rule") == "latch"] if check else []
     approved = approved_waivers(snap)
-    waived = sum(_waived(f, approved) for f in found)
-    if waived >= latches and waived == len(found):
+    count = sum(waived(f, approved, "dft") for f in found)
+    if count >= latches and count == len(found):
         return None
     return (
-        f"{record.id}: {latches:g} latches; the latest dftcheck run waives {waived} "
+        f"{record.id}: {latches:g} latches; the latest dftcheck run waives {count} "
         "latch findings (waive each latch, or remove it)"
     )
 

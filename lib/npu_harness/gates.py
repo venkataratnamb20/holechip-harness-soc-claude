@@ -515,7 +515,8 @@ def run_gate(
         snap: Project snapshot.
         partial: Run only checks whose inputs belong to this sub-stage, with
             scoped checks limited to that stage's artifacts. The checks see
-            the gate's ``params`` in ``snap.params``.
+            the gate's ``params`` in ``snap.params`` and its ID in
+            ``snap.gate``.
         registry: Check registry (injectable for tests).
 
     Returns:
@@ -523,7 +524,7 @@ def run_gate(
         check that raises fails with the exception text; an advisory check
         that misses passes with a ``warning:`` detail.
     """
-    snap = replace(snap, params=MappingProxyType(dict(gate.params)))
+    snap = replace(snap, params=MappingProxyType(dict(gate.params)), gate=gate.id)
     stage_files = set(snap.layout.stage_artifacts(partial)) if partial else set()
     stage_keys = set(snap.layout.keys_for_stage(partial)) if partial else set()
     scope = tuple(a for a in gate.artifacts if not partial or a in stage_files)

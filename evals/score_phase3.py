@@ -272,13 +272,11 @@ def clean_share(snap: checks.Snapshot) -> dict[str, Any]:
         The component (numerator: unwaived findings; denominator: runs read),
         with ``runs``.
     """
-    approved = designchecks.approved_waivers(snap)
     lint, dft = _latest(snap, "lint"), _latest(snap, "dftcheck")
 
     def unwaived(records: list[runs.RunRecord], errors_only: bool) -> int:
-        found = (f for r in records for f in designchecks._findings(r) or [])
-        judged = (f for f in found if not errors_only or f.get("severity") == "error")
-        return sum(1 for f in judged if f.get("waived_by") not in approved)
+        found = (designchecks.unwaived(snap, r, errors_only)[0] for r in records)
+        return sum(len(left or []) for left in found)
 
     count = unwaived(lint, False) + unwaived(dft, True)
     read = [r.id for r in (*lint, *dft)]

@@ -320,6 +320,17 @@ def test_lint_clean(snap):
     fails(broken, "lint_clean", "results.findings is not a list")
 
 
+def test_a_waiver_waives_only_its_own_tool(snap):
+    other = edit(snap, WAIVERS, "| verilator | UNUSEDSIGNAL |", "| verible | UNUSEDSIGNAL |")
+    fails(other, "lint_clean", "1 unwaived findings: UNUSEDSIGNAL")
+    assert designchecks.waived(
+        {"waived_by": "WAIV-001"}, designchecks.approved_waivers(snap), "verilator"
+    )
+    assert not designchecks.waived(
+        {"waived_by": None}, designchecks.approved_waivers(snap), "verilator"
+    )
+
+
 def test_lint_needs_a_fresh_current_run(snap):
     gone = phase3kit.remove_run(snap, "lint")
     fails(
@@ -343,7 +354,16 @@ def test_dft_rules_clean(snap):
     noisy = results(snap, "dftcheck", lambda d: d["results"].update(findings=[warning]))
     assert run(noisy, "dft_rules_clean")[0]
     looped = results(snap, "dftcheck", lambda d: d["results"].update(findings=[error]))
-    assert run(looped, "dft_rules_clean")[0]
+    # WAIV-001 is a verilator waiver: it cannot waive a DFT rule.
+    fails(looped, "dft_rules_clean", "1 unwaived errors: comb-loop at u_mac/acc")
+    row = waiver("WAIV-008", "dft", "comb-loop", "pilot/tt/src/mac_array.v", "ring oscillator")
+    dft_waived = edit(looped, WAIVERS, "| WAIV-002 |", row + "| WAIV-002 |")
+    dft_waived = results(
+        dft_waived,
+        "dftcheck",
+        lambda d: d["results"].update(findings=[{**error, "waived_by": "WAIV-008"}]),
+    )
+    assert run(dft_waived, "dft_rules_clean")[0]
     unwaived = results(
         snap,
         "dftcheck",
@@ -391,6 +411,28 @@ def test_waivers_expire(snap):
     assert run(future, "waivers_valid")[0]
     no_gates = with_state(g4, gates="broken")
     assert run(no_gates, "waivers_valid")[0]
+
+
+def test_a_waiver_cannot_carry_a_finding_through_its_expiry_gate(snap):
+    at_g5 = edit(snap, WAIVERS, "| G7 | Approved |", "| G5 | Approved |")
+    assert run(at_g5, "waivers_valid")[0]
+    judged = dataclasses.replace(at_g5, gate="G5")
+    fails(
+        judged,
+        "waivers_valid",
+        "WAIV-001 expires at G5, which G5 reaches; fix the finding or renew it",
+    )
+    assert run(dataclasses.replace(snap, gate="G5"), "waivers_valid")[0]
+    seen = {}
+
+    def spy(found, _artifacts):
+        seen["gate"] = found.gate
+        return True, "seen"
+
+    registry = {"spy": checks.CheckSpec("spy", spy)}
+    gate = gates.GateDef("G5", "RTL freeze", "S8", "S9", "auto", (), ("spy",), ())
+    gates.run_gate(gate, snap, registry=registry)
+    assert seen == {"gate": "G5"}
 
 
 def test_a_waiver_that_waives_nothing_is_stale(snap):
