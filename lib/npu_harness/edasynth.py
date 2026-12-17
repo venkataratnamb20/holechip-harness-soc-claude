@@ -161,7 +161,8 @@ _CLASS_RULES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
         (r"\$_SR_[NP]{2}_", ("latch",)),
     )
 )
-_FLOP = re.compile(r"^\$_(?:DFF|DFFE|SDFF|SDFFE|SDFFCE|DFFSR|DFFSRE|ALDFF|ALDFFE)_")
+#: A gate-level Yosys flop type.
+FLOP_TYPE = re.compile(r"^\$_(?:DFF|DFFE|SDFF|SDFFE|SDFFCE|DFFSR|DFFSRE|ALDFF|ALDFFE)_")
 _COARSE_FLOPS = frozenset(
     {"$dff", "$dffe", "$adff", "$adffe", "$sdff", "$sdffe", "$sdffce", "$dffsr", "$dffsre"}
     | {"$aldff", "$aldffe"}
@@ -214,7 +215,7 @@ def generic_cells(stat: Mapping[str, Any]) -> dict[str, int]:
 
 def flop_count(cells: Mapping[str, int]) -> int:
     """Count the flops among cells (one per cell of a flop type)."""
-    return sum(n for kind, n in cells.items() if _FLOP.match(kind) or kind in _COARSE_FLOPS)
+    return sum(n for kind, n in cells.items() if FLOP_TYPE.match(kind) or kind in _COARSE_FLOPS)
 
 
 def latch_count(cells: Mapping[str, int]) -> int:
@@ -284,9 +285,32 @@ def synth_results(
     }
 
 
-def _arg(text: str) -> str:
-    """Quote a Yosys argument that holds a space."""
+def quote_arg(text: str) -> str:
+    """Quote a Yosys script argument that holds a space.
+
+    Args:
+        text: The argument.
+
+    Returns:
+        The argument, in double quotes when it holds white space.
+    """
     return f'"{text}"' if any(char.isspace() for char in text) else text
+
+
+def read_command(target: ec.Target, sources: Sequence[str]) -> str:
+    """Write the ``read_verilog`` command of a target.
+
+    Args:
+        target: The target (language, defines, include folders).
+        sources: Its sources, project-relative.
+
+    Returns:
+        ``read_verilog [-sv] -D… -I… <sources>``.
+    """
+    read = ["read_verilog", *(["-sv"] if target.language == "systemverilog" else [])]
+    read += [f"-D{define}" for define in target.defines]
+    read += [f"-I{folder}" for folder in target.include_dirs]
+    return " ".join(quote_arg(part) for part in (*read, *sources))
 
 
 def yosys_script(
@@ -308,21 +332,18 @@ def yosys_script(
     Returns:
         The script.
     """
-    read = ["read_verilog", *(["-sv"] if target.language == "systemverilog" else [])]
-    read += [f"-D{define}" for define in target.defines]
-    read += [f"-I{folder}" for folder in target.include_dirs]
     lines = [
-        " ".join(_arg(part) for part in (*read, *sources)),
+        read_command(target, sources),
         f"synth -flatten -top {target.top}",
-        f"tee -q -o {_arg(generic)} stat -json",
+        f"tee -q -o {quote_arg(generic)} stat -json",
     ]
     if mapped and liberty:
-        lib = _arg(liberty)
+        lib = quote_arg(liberty)
         lines += [
             f"dfflibmap -liberty {lib}",
             f"abc -liberty {lib}",
             "opt_clean",
-            f"tee -q -o {_arg(mapped)} stat -json -liberty {lib}",
+            f"tee -q -o {quote_arg(mapped)} stat -json -liberty {lib}",
         ]
     return "\n".join(lines) + "\n"
 
@@ -396,10 +417,23 @@ def _read_json(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     return (data, None) if isinstance(data, dict) else (None, "yosys stat output is not an object")
 
 
-def _yosys(
+def run_yosys(
     root: Path, exe: str, script: str, scratch: Path, env: Mapping[str, str], timeout: float
 ) -> tuple[bool, list[str]]:
-    """Run a Yosys script; return whether it succeeded and the messages."""
+    """Run a Yosys script in the project root.
+
+    Args:
+        root: Project root (the working directory: sources are relative).
+        exe: The yosys program.
+        script: The script, written to ``<scratch>/synth.ys``.
+        scratch: A temporary folder.
+        env: Environment.
+        timeout: Seconds Yosys may run.
+
+    Returns:
+        ``(succeeded, messages)``: Yosys's warnings (at most 20) and, on
+        failure, why.
+    """
     (scratch / "synth.ys").write_text(script, encoding="utf-8")
     done = et.run([exe, "-q", "-s", str(scratch / "synth.ys")], root, env, timeout)
     if done is None:
@@ -448,7 +482,7 @@ def run_synth(
         scratch = Path(folder)
         generic, mapped = scratch / "generic.json", scratch / "mapped.json"
         script = yosys_script(target, sources, str(generic), str(mapped) if lib else None, lib)
-        ran, notes = _yosys(root, exe, script, scratch, box.env, timeout)
+        ran, notes = run_yosys(root, exe, script, scratch, box.env, timeout)
         messages += notes
         stat, problem = _read_json(generic) if ran else (None, None)
         mapped_stat, mapped_problem = _read_json(mapped) if ran and lib else (None, None)
