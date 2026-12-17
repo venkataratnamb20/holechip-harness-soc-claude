@@ -1,4 +1,4 @@
-"""Validation rules for the Phase 1 and Phase 2 machine tables (contracts, section 4).
+"""Validation rules for the Phase 1 to Phase 3 machine tables (contracts, section 4).
 
 Rules are data: each table kind has a :class:`TableRules` value listing its
 required columns, per-column checks and whole-table checks. The validators are
@@ -28,7 +28,12 @@ Rule names used in :attr:`Issue.rule`:
   ``overlap``;
 * selection matrix: ``selection-column``, ``score-range``, ``weights-sum``,
   and at document level ``weighted-totals``, ``selection-columns`` and
-  ``selection-total``.
+  ``selection-total``;
+* Phase 3 cells and rows: ``verilog-name``, ``path`` (an RTL file),
+  ``license`` (SPDX), ``pin-direction``, ``instance``, ``location`` (a
+  waiver's path or glob), ``expiry``, ``approver`` (not the owner), ``note``
+  (a Deferred or Not applicable row's reason), ``implementation`` (an
+  Implemented DFT row names its RTL) and ``test-ref``.
 """
 
 from __future__ import annotations
@@ -856,6 +861,133 @@ def _date_check(cell: str) -> str | None:
 
 
 # --------------------------------------------------------------------------
+# Phase 3 cell and row checks (Phase 3 contract §4)
+# --------------------------------------------------------------------------
+
+#: A Verilog or SystemVerilog identifier (simple, not escaped).
+VERILOG_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
+#: A hierarchical name: a module, or ``<module>.<instance>`` (more levels allowed).
+_INSTANCE = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*(?:\.[A-Za-z_][A-Za-z0-9_$]*)*$")
+#: A project-relative path or glob: no spaces or pipes, not absolute, no ``..`` part.
+_PROJECT_PATH = re.compile(r"^(?![/\\~])(?!.*(?:^|/)\.\.(?:/|$))[^\s|]+$")
+_RTL_SUFFIXES = (".v", ".sv")
+#: An SPDX licence expression: identifiers joined by ``AND``, ``OR`` or ``WITH``.
+_SPDX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]*(?: (?:AND|OR|WITH) [A-Za-z0-9][A-Za-z0-9.+-]*)*$")
+_GATE_ID = re.compile(r"^G(?:[0-9]|1[0-2])$")
+#: The direction each Tiny Tapeout pin must have (``uio`` pins may be any).
+_PIN_DIRECTIONS: Mapping[str, str] = MappingProxyType(
+    {
+        **{pin: "in" for pin in layout.TT_PINS if pin.startswith("ui_in")},
+        **{pin: "out" for pin in layout.TT_PINS if pin.startswith("uo_out")},
+        "clk": "in",
+        "rst_n": "in",
+        "ena": "in",
+    }
+)
+
+
+def _verilog_name_check(cell: str) -> str | None:
+    """Check a Verilog identifier (a Module-table module name)."""
+    return None if VERILOG_NAME.match(cell) else f"'{cell}' is not a Verilog module name"
+
+
+def _rtl_path_check(cell: str) -> str | None:
+    """Check an RTL File cell: a project-relative ``.v`` or ``.sv`` path."""
+    if _PROJECT_PATH.match(cell) and cell.endswith(_RTL_SUFFIXES):
+        return None
+    return f"'{cell}' must be a project-relative .v or .sv path"
+
+
+def _note_needed(statuses: tuple[str, ...]) -> RowCheck:
+    """Build a row check: a row whose Status is one of ``statuses`` needs a Note."""
+
+    def check(cell: str, row: Mapping[str, str]) -> str | None:
+        if cell in statuses and _is_empty_value(row["Note"]):
+            return f"a {cell} row needs a Note (the reason)"
+        return None
+
+    return check
+
+
+def _license_check(cell: str) -> str | None:
+    """Check an IP licence: an SPDX identifier or expression."""
+    if _SPDX.match(cell):
+        return None
+    return f"'{cell}' must be an SPDX identifier such as Apache-2.0 (or an SPDX expression)"
+
+
+def _pin_direction_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check a pin's direction: ``ui_in``, ``clk``, ``rst_n`` and ``ena`` in, ``uo_out`` out."""
+    wanted = _PIN_DIRECTIONS.get(row["Pin"])
+    if wanted is None or cell not in layout.DIRECTIONS or cell == wanted:
+        return None
+    return f"{row['Pin']} is an {wanted} pin"
+
+
+def _instance_check(cell: str) -> str | None:
+    """Check an RTL instance: a module name or ``<module>.<instance>``."""
+    if _INSTANCE.match(cell):
+        return None
+    return f"'{cell}' must be a module name or <module>.<instance>"
+
+
+def _instances_check(cell: str) -> str | None:
+    """Check an Implementation cell: comma-separated modules or instances, or a dash."""
+    if _is_empty_value(cell):
+        return None
+    bad = [item for item in ids.split_refs(cell) if not _INSTANCE.match(item)]
+    if bad:
+        return f"'{', '.join(bad)}' must be module names or <module>.<instance>"
+    return None
+
+
+def _review_status_check(cell: str) -> str | None:
+    """Check a CDC-review Status: ``Reviewed`` or a ``WAIV-`` ID."""
+    if cell == layout.REVIEWED or ids.is_id("WAIV", cell):
+        return None
+    return f"'{cell}' must be {layout.REVIEWED} or a WAIV- ID"
+
+
+def _location_check(cell: str) -> str | None:
+    """Check a waiver Location: ``path``, ``path:line`` or a glob, project-relative."""
+    if _PROJECT_PATH.match(cell):
+        return None
+    return f"'{cell}' must be a project-relative path, path:line or glob (no spaces)"
+
+
+def _approver_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that a waiver's Approver is not its Owner."""
+    if cell.strip().casefold() == row["Owner"].strip().casefold():
+        return "the Approver must differ from the Owner"
+    return None
+
+
+def _expiry_check(cell: str) -> str | None:
+    """Check a waiver Expiry: a gate ID (G0 to G12) or a date ``YYYY-MM-DD``."""
+    if _GATE_ID.match(cell) or _date_check(cell) is None:
+        return None
+    return f"'{cell}' must be a gate ID (G0 to G12) or a date YYYY-MM-DD"
+
+
+def _implemented_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that an Implemented DFT row names the RTL that implements it."""
+    if cell == "Implemented" and _is_empty_value(row["Implementation"]):
+        return "an Implemented row names the modules or instances that implement it"
+    return None
+
+
+def _test_ref_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check a Test cell: ``path::function`` (cocotb) or ``path`` (formal and other checks)."""
+    path, sep, function = cell.partition("::")
+    shaped = bool(_PROJECT_PATH.match(path)) and (not sep or bool(VERILOG_NAME.match(function)))
+    if not shaped:
+        return f"'{cell}' must be path::function or path (project-relative, no spaces)"
+    if row["Kind"] == "cocotb" and not sep:
+        return "a cocotb test is named path::function (the test file and its test function)"
+    return None
+
+
+# --------------------------------------------------------------------------
 # Whole-table checks
 # --------------------------------------------------------------------------
 
@@ -1302,6 +1434,94 @@ _PHASE2_RULES: dict[str, TableRules] = {
     ),
 }
 
+#: Phase 3 rules (Phase 3 contract §4); cross-document rules are the G5 checks'.
+_PHASE3_RULES: dict[str, TableRules] = {
+    "module": TableRules(
+        "module",
+        required=_ALL["module"][:-1],
+        columns=(
+            ColumnRule("Module", "verilog-name", _verilog_name_check),
+            ColumnRule("File", "path", _rtl_path_check),
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Target", "enum", _enum_check(layout.MODULE_TARGETS)),
+            ColumnRule("Status", "enum", _enum_check(layout.MODULE_STATUSES)),
+        ),
+        table_checks=(_unique_rows("Module"),),
+        row_rules=(RowRule("Status", "note", _note_needed(("Deferred",))),),
+    ),
+    "ip": TableRules(
+        "ip",
+        required=_ALL["ip"][:-1],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("IP")),
+            ColumnRule("Source", "source", _source_check),
+            ColumnRule("License", "license", _license_check),
+            ColumnRule("Blocks", "refs", _refs_check(("BLK",))),
+        ),
+        table_checks=(_unique_ids,),
+    ),
+    "pin": TableRules(
+        "pin",
+        required=_ALL["pin"][:-1],
+        columns=(
+            ColumnRule("Pin", "enum", _enum_check(layout.TT_PINS)),
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Direction", "enum", _enum_check(layout.DIRECTIONS)),
+        ),
+        table_checks=(_unique_rows("Pin"),),
+        row_rules=(RowRule("Direction", "pin-direction", _pin_direction_check),),
+    ),
+    "cdc_review": TableRules(
+        "cdc_review",
+        required=_ALL["cdc_review"],
+        columns=(
+            ColumnRule("Synchronizer", "enum", _enum_check(layout.SYNCHRONIZERS)),
+            ColumnRule("Instance", "instance", _instance_check),
+            ColumnRule("Status", "enum", _review_status_check),
+        ),
+        row_rules=(RowRule("To clock", "cdc", _cdc_check),),
+    ),
+    "waiver": TableRules(
+        "waiver",
+        required=_ALL["waiver"],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("WAIV")),
+            ColumnRule("Tool", "enum", _enum_check(layout.WAIVER_TOOLS)),
+            ColumnRule("Location", "location", _location_check),
+            ColumnRule("Expiry", "expiry", _expiry_check),
+            ColumnRule("Status", "enum", _enum_check(layout.WAIVER_STATUSES)),
+        ),
+        table_checks=(_unique_ids,),
+        row_rules=(RowRule("Approver", "approver", _approver_check),),
+    ),
+    "dft_impl": TableRules(
+        "dft_impl",
+        required=("Item", "Approach", "Blocks", "Status"),
+        columns=(
+            ColumnRule("Implementation", "instance", _instances_check),
+            ColumnRule("Blocks", "refs", _blocks_or_all_check),
+            ColumnRule("Status", "enum", _enum_check(layout.DFT_IMPL_STATUSES)),
+        ),
+        row_rules=(
+            RowRule("Status", "implementation", _implemented_check),
+            RowRule("Status", "note", _note_needed(("Deferred", "Not applicable"))),
+        ),
+    ),
+    "test": TableRules(
+        "test",
+        required=_ALL["test"],
+        columns=(
+            ColumnRule("ID", "bad-id", _id_check("TEST")),
+            ColumnRule("VP", "refs", _refs_check(("VP",))),
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Kind", "enum", _enum_check(layout.TEST_KINDS)),
+            ColumnRule("Status", "enum", _enum_check(layout.TEST_STATUSES)),
+        ),
+        table_checks=(_unique_ids,),
+        row_rules=(RowRule("Test", "test-ref", _test_ref_check),),
+    ),
+}
+
 RULES: Mapping[str, TableRules] = MappingProxyType(
     {
         "idea": TableRules(
@@ -1426,6 +1646,7 @@ RULES: Mapping[str, TableRules] = MappingProxyType(
             table_checks=(_unique_ids,),
         ),
         **_PHASE2_RULES,
+        **_PHASE3_RULES,
     }
 )
 
