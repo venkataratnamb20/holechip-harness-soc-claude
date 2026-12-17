@@ -3,7 +3,7 @@
 Subcommands (contract section 7):
 
 * ``check G1 [--partial S1] [--json]``: run the checks; exit 1 if any fail.
-  Gates without checks (G5-G12 in this version) are refused as not built.
+  Gates without checks (G6-G12 in this version) are refused as not built.
   While an earlier gate the gate needs (G3 for G4) is not passed or waived,
   a ``warning:`` line says the gate cannot be recorded as passed until then
   (the exit code does not change); ``--json`` lists it under ``warnings``.
@@ -27,8 +27,8 @@ Subcommands (contract section 7):
   stage's gate checks fail (never when ``stop_hook_active`` is true). The
   active stage is the latest begun: S6 runs G5 ``--partial S6``, S8 runs G5,
   and S7 (whose exit gate G6 is not built) is never blocked.
-* ``ci [--summary FILE] [--json]``: validate every product-research and
-  architecture-and-plan document,
+* ``ci [--summary FILE] [--json]``: validate every product-research,
+  architecture-and-plan, design and verification document,
   run ``state_valid``, re-run every passed or waived gate (a failure fails;
   failures a waiver accepted do not) and the next open gate for information;
   write a Markdown summary (to ``$GITHUB_STEP_SUMMARY`` in GitHub Actions).
