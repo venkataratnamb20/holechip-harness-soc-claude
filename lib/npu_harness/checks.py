@@ -977,7 +977,9 @@ def sota_survey_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool
     minimum = int(snap.params.get("min_references", 0))
     if len(refs) < minimum:
         problems.append(f"{len(refs)} reference architectures; survey at least {minimum}")
-    as_of = str(state_data(snap.files).get("as_of") or "")
+    from npu_harness.state import as_of_for_data  # S4's own as-of date, else the project's
+
+    as_of = str(as_of_for_data(state_data(snap.files), "S4") or "")
     if as_of[:4].isdigit():
         later = [row["ID"] for row in refs if int(row["Year"]) > int(as_of[:4])]
         if later:

@@ -9,8 +9,13 @@ Subcommands (contract section 7):
 * ``set [--pdk] [--pilot] [--business-model] [--as-of] [--profile]``: amend
   the concept's fixed choices while G1 is open (refused once G1 is passed or
   waived); each change is appended to ``.npu/logs/state-changes.jsonl``
-* ``begin S1 --command /npu:concept`` (refused while a decided gate's record
-  is missing, invalid or disagrees with the state) and ``end``
+* ``begin S1 --command /npu:concept [--as-of DATE|today]`` (refused while a
+  decided gate's record is missing, invalid or disagrees with the state) and
+  ``end``
+* ``as-of [STAGE [DATE|today]] [--clear] [--json]``: show the project's and
+  the stages' as-of dates, print the date a stage uses, or record or clear a
+  stage's own date (between the project's ``as_of`` and today, refused once
+  the stage's exit gate has passed); logged like ``set``
 * ``doctor [--pilot P] [--write-lock] [--json]``: tools for the pilot's
   profile (``asic-shuttle`` or ``fpga``)
 * ``eco open --paths P [P ...] --reason TEXT`` (``--path P`` is a repeatable
@@ -96,6 +101,21 @@ def stage_id(text: str) -> str:
     if text not in st.STAGES:
         raise argparse.ArgumentTypeError(f"invalid stage '{text}': use S0 to S16")
     return text
+
+
+def date_or_today(text: str) -> str:
+    """Validate a stage's as-of date: ``today`` or a calendar date ``YYYY-MM-DD``.
+
+    Args:
+        text: The value.
+
+    Returns:
+        ``today`` (resolved by the command with its clock) or the date.
+
+    Raises:
+        argparse.ArgumentTypeError: For anything else.
+    """
+    return text if text == "today" else iso_date(text)
 
 
 def tile_size(text: str) -> st.Tile:
@@ -242,6 +262,19 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="slash command, for example /npu:concept",
     )
+    begin.add_argument(
+        "--as-of",
+        type=date_or_today,
+        help="also record the stage's as-of date (YYYY-MM-DD or today)",
+    )
+
+    as_of = sub.add_parser(
+        "as-of", help="show, record or clear the as-of date a stage's research is pinned to"
+    )
+    as_of.add_argument("stage", nargs="?", type=stage_id, help="sub-stage, for example S4")
+    as_of.add_argument("date", nargs="?", type=date_or_today, help="YYYY-MM-DD or today")
+    as_of.add_argument("--clear", action="store_true", help="drop the stage's own date")
+    as_of.add_argument("--json", action="store_true")
 
     sub.add_parser("end", help="clear the running stage command")
 
@@ -262,7 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
     eco_close = eco_sub.add_parser("close", help="close an ECO and re-hash what it changed")
     eco_close.add_argument("eco_id")
 
-    for subparser in (init, show, context, begin, amend, doc, eco_open, eco_close):
+    for subparser in (init, show, context, begin, as_of, amend, doc, eco_open, eco_close):
         add_project_dir(subparser)
     add_project_dir(sub.choices["end"])
     return parser
@@ -279,6 +312,11 @@ def _concept_line(state: st.State) -> str:
         f"As of: {state.as_of or 'not set'}; pilot: {state.pilot}; "
         f"business model: {state.business_model}"
     )
+
+
+def _stage_dates(state: st.State) -> str:
+    """List the recorded stage as-of dates (``S4 2026-12-16, S5 …``)."""
+    return ", ".join(f"{stage} {date}" for stage, date in state.stage_as_of)
 
 
 def _flag(value: bool) -> str:
@@ -318,6 +356,7 @@ def render_show(state: st.State, names: dict[str, str]) -> str:
     lines = [
         f"Project: {state.project} ({state.profile}, {state.pdk}, {state.flow} flow)",
         _concept_line(state),
+        *([f"Stage as-of dates: {_stage_dates(state)}"] if state.stage_as_of else []),
         _decisions_line(state),
         f"Stage: {state.stage}",
         f"Active: {active.command} ({active.stage}, since {active.started_at})"
@@ -382,9 +421,11 @@ def render_context(
     vendor = state.eda_vendor
     if vendor == "undecided":
         vendor = "undecided (ask the user which vendor they prefer)"
+    own = dict(state.stage_as_of).get(stage)
+    pinned = f" ({stage} research as of {own})" if own else ""
     lines = [
         f"npu chip project '{state.project}': stage {state.stage}{running}; "
-        f"as of {state.as_of or 'not set'}, pilot {state.pilot}, "
+        f"as of {state.as_of or 'not set'}{pinned}, pilot {state.pilot}, "
         f"business model {state.business_model}.",
         f"Decisions: {state.profile} segment, PDK {state.pdk}, shuttle "
         f"{state.shuttle or 'not chosen'}, tile {st.describe_tile(state.tile)}, tracker "
@@ -544,8 +585,77 @@ def cmd_begin(args: argparse.Namespace, io: Io) -> int:
         exit_gate=fed[0].id if fed else None,
         built=fed is not None and gates.is_built(fed[0]),
     )
+    pinned = ""
+    if args.as_of:
+        today = io.now()[:10]
+        date = today if args.as_of == "today" else args.as_of
+        before = dict(new.stage_as_of).get(args.stage)
+        new = st.set_stage_as_of(new, args.stage, date, today)
+        _log_change(root, io, "begin --as-of", {f"stage_as_of.{args.stage}": [before, date]})
+        pinned = f" {args.stage} as of {date}."
     st.write_state(root, new)
-    emit(io, f"{args.stage} started with {args.slash_command}; stage is now {new.stage}.")
+    emit(io, f"{args.stage} started with {args.slash_command}; stage is now {new.stage}.{pinned}")
+    return 0
+
+
+def _log_change(root: Path, io: Io, command: str, changes: dict[str, list[Any]]) -> None:
+    """Append one change entry to ``.npu/logs/state-changes.jsonl``."""
+    log = root / _LOG_PATH
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"at": io.now(), "command": command, "changes": changes}) + "\n")
+
+
+def _show_as_of(state: st.State, args: argparse.Namespace, io: Io) -> int:
+    """Print the project's as-of date and every stage's, or the one a stage uses."""
+    if args.stage is None:
+        if args.json:
+            data = {"as_of": state.as_of, "stage_as_of": dict(state.stage_as_of)}
+            emit(io, json.dumps(data, indent=2))
+            return 0
+        emit(io, f"Project as of: {state.as_of or 'not set'}")
+        listed = _stage_dates(state) or "none (every stage uses the project's)"
+        emit(io, f"Stage as-of dates: {listed}")
+        return 0
+    own = dict(state.stage_as_of).get(args.stage)
+    date = st.as_of_for(state, args.stage)
+    origin = "stage" if own else ("project" if date else None)
+    if args.json:
+        emit(io, json.dumps({"stage": args.stage, "as_of": date, "from": origin}, indent=2))
+    else:
+        label = {"stage": "stage date", "project": "project as_of"}.get(origin or "", "")
+        emit(io, f"{args.stage}: {date} ({label})" if date else f"{args.stage}: not set")
+    return 0
+
+
+def cmd_as_of(args: argparse.Namespace, io: Io) -> int:
+    """Show, record or clear the as-of date a stage's research is pinned to."""
+    if args.clear and args.date is not None:
+        warn(io, "npu-state as-of: --clear takes no DATE")
+        return 2
+    if args.clear and args.stage is None:
+        warn(io, "npu-state as-of: --clear needs a STAGE")
+        return 2
+    root, state = _load(args, io)
+    if args.date is None and not args.clear:
+        return _show_as_of(state, args, io)
+    fed = gates.feeding_gate(args.stage, gates.read_gates(root, io.plugin_root))
+    today = io.now()[:10]
+    wanted = None if args.clear else (today if args.date == "today" else args.date)
+    new = st.set_stage_as_of(state, args.stage, wanted, today, fed[0].id if fed else None)
+    old_date = dict(state.stage_as_of).get(args.stage)
+    new_date = dict(new.stage_as_of).get(args.stage)
+    if new_date == old_date:
+        emit(io, f"Nothing changed: {args.stage} is already as of {old_date or 'the project'}.")
+        return 0
+    st.write_state(root, new)
+    _log_change(root, io, "as-of", {f"stage_as_of.{args.stage}": [old_date, new_date]})
+    emit(
+        io,
+        f"{args.stage} as-of date: {old_date or 'none'} -> {new_date or 'none'} "
+        f"(project as of {state.as_of or 'not set'})",
+    )
+    emit(io, f"Logged in {_LOG_PATH}.")
     return 0
 
 
@@ -761,6 +871,7 @@ _COMMANDS = {
     "context": cmd_context,
     "env": cmd_env,
     "begin": cmd_begin,
+    "as-of": cmd_as_of,
     "end": cmd_end,
     "set": cmd_set,
     "doctor": cmd_doctor,
