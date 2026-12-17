@@ -15,8 +15,10 @@ draft to ``constraints/upf/top.upf``:
 
 * the first always-on domain is the top domain (``-include_scope``); every
   other domain lists its blocks as instances ``u_<slug>``;
-* one supply port and net per always-on supply, a switched net per
-  switchable domain with ``create_power_switch`` fed from the top supply;
+* one supply port and net per supply that enters the die (always-on, or
+  switched off-chip), a switched net per other switchable domain with
+  ``create_power_switch`` fed from the top supply (or the supply its Supply
+  cell names);
 * ``set_isolation``/``set_isolation_control`` with ``-domain`` for every
   switchable domain (clamp 0 unless the Isolation cell says clamp 1), then one
   ``set_isolation ... -elements`` strategy per exception the Isolation cell
@@ -25,14 +27,32 @@ draft to ``constraints/upf/top.upf``:
   ``# Retention:`` comment and no retention strategy);
 * the device power states in which each domain is on, as comments.
 
+**Supply notes.** The Supply cell is a net name, optionally followed by one
+note in parentheses on a switchable row:
+
+* ``VDD_CORE (PMIC-switched)`` (also ``(off-chip)`` or ``(external)``): the
+  rail is switched outside the die, so it enters the die on its own supply
+  port and the domain gets no ``create_power_switch``; its isolation and
+  retention stay;
+* ``VDD_NPU (from VDD_CORE)``: the domain's on-die switch takes that supply
+  (the Supply of an always-on row, or of a row switched off-chip) as its
+  input instead of the top supply.
+
+**Ground net.** ``--ground NET`` names the ground net of every supply set
+(default ``VSS``; the Tiny Tapeout harness uses ``VGND``); a draft with
+another ground says so in its header.
+
 **Isolation exceptions.** The Isolation cell is prose, optionally followed by
 exceptions, separated by ``;``. An exception is
 ``<kind>[@<SUPPLY>]: BLK-<id>/<port>[, BLK-<id>/<port> ...]`` where kind is
 ``clamp0``, ``clamp1``, ``latch`` (hold the last value), ``io-retention``
 (the pads keep driving their last value while the domain is off; latch
-isolation with its own control signal ``<domain>_ioret``) or
-``no-isolation``. ``@SUPPLY`` names the always-on supply of those isolation
-cells (default: the top domain's supply). Example::
+isolation with its own control signal ``<domain>_ioret``), ``no-isolation``
+(every receiver is off whenever the domain is) or ``analog`` (a net with no
+logic level, such as an antenna, that no isolation cell may clamp; both are
+drafted as ``-no_isolation`` element lists, which isolate nothing).
+``@SUPPLY`` names the always-on supply of those isolation cells (default: the
+top domain's supply). Example::
 
     clamp 0 on outputs into PD_AON; clamp1: BLK-ddr/ddr_reset_n;
     io-retention@VDDIO: BLK-ddr/ddr_cke
@@ -54,7 +74,8 @@ reads only the ``create_power_domain``, ``set_isolation`` and
 
 Usage::
 
-    upf_draft.py [PATH] [--project-dir DIR] [--pilot] [--out FILE] [--check] [--json]
+    upf_draft.py [PATH] [--project-dir DIR] [--pilot] [--out FILE] [--ground NET]
+                 [--check] [--json]
 
 Exit codes: 0 when there are no errors (warnings allowed), 1 when there are
 errors (nothing is written), 2 on a usage error. Only the Python standard
@@ -109,7 +130,8 @@ _CLAMP_HIGH = re.compile(r"clamp[\s_-]*(?:to[\s_-]*)?(?:1|high)\b", re.IGNORECAS
 _DECLARED = re.compile(r"^\s*create_power_domain\s+([A-Za-z_][A-Za-z0-9_]*)")
 _REQUIRED = ("Domain", "Supply", "Voltage (V)", "States", "Switchable", "Blocks")
 _DIRECTIVE = re.compile(
-    r"^(clamp[\s_-]?[01]|latch|io[\s_-]?retention|no[\s_-]?isolation)\s*(@\s*([^:]*?))?\s*:(.*)$",
+    r"^(clamp[\s_-]?[01]|latch|io[\s_-]?retention|no[\s_-]?isolation|analog)"
+    r"\s*(@\s*([^:]*?))?\s*:(.*)$",
     re.IGNORECASE | re.DOTALL,
 )
 _KINDS = {
@@ -118,9 +140,12 @@ _KINDS = {
     "latch": "latch",
     "ioretention": "io-retention",
     "noisolation": "no-isolation",
+    "analog": "analog",
 }
-#: Clamp value of each exception kind (``no-isolation`` has none).
+#: Clamp value of each exception kind (the unisolated kinds have none).
 _VALUES = {"clamp0": "0", "clamp1": "1", "latch": "latch", "io-retention": "latch"}
+#: Exception kinds drafted as ``-no_isolation`` (no isolation cell, no supply).
+_UNISOLATED = frozenset({"no-isolation", "analog"})
 #: Strategy-name suffix of each exception kind.
 _SUFFIX = {
     "clamp0": "clamp0",
@@ -128,7 +153,27 @@ _SUFFIX = {
     "latch": "latch",
     "io-retention": "ioret",
     "no-isolation": "none",
+    "analog": "analog",
 }
+#: A Supply cell: a net name and an optional note in parentheses.
+_SUPPLY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\((.*)\))?$", re.DOTALL)
+#: Notes (lower case, words joined by ``-``) that mean the rail is switched off-chip.
+_OFF_CHIP = frozenset(
+    {
+        "pmic",
+        "pmic-switched",
+        "off-chip",
+        "off-chip-switched",
+        "switched-off-chip",
+        "external",
+        "external-switched",
+        "externally-switched",
+        "switched-externally",
+    }
+)
+#: A note naming the input supply of the domain's on-die switch.
+_FROM = re.compile(r"^(?:switched[\s_-]+)?from(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
+_NOTE_HELP = "write (PMIC-switched) for a rail switched off-chip, or (from <NET>)"
 _PORT = re.compile(r"^(BLK-[a-z0-9]+(?:-[a-z0-9]+)*)/([A-Za-z_][A-Za-z0-9_]*)$")
 #: Prose in an Isolation cell that describes an exception without stating it.
 _PROSE_EXCEPTION = re.compile(
@@ -180,7 +225,7 @@ class Domain:
 
     Attributes:
         name: Domain name.
-        supply: Primary supply net.
+        supply: Primary supply net (the Supply cell without its note).
         voltage: Nominal voltage in volts.
         states: Device power states in which the domain is on.
         switchable: Whether the domain can be powered off.
@@ -189,6 +234,9 @@ class Domain:
         blocks: ``BLK-`` IDs in the domain.
         line: Line of the row.
         exceptions: Isolation exceptions stated in the Isolation cell.
+        external: The supply is switched outside the die (``(PMIC-switched)``).
+        source: Input supply of the domain's on-die switch (``(from <NET>)``;
+            ``""``: the top domain's supply).
     """
 
     name: str
@@ -201,6 +249,8 @@ class Domain:
     blocks: tuple[str, ...]
     line: int
     exceptions: tuple[IsolationRule, ...] = ()
+    external: bool = False
+    source: str = ""
 
 
 @dataclass(frozen=True)
@@ -395,6 +445,40 @@ def parse_isolation(cell: str) -> tuple[str, tuple[IsolationRule, ...], tuple[st
     return "; ".join(prose), tuple(found), tuple(problems)
 
 
+def parse_supply(cell: str) -> tuple[str, bool, str, tuple[str, ...]]:
+    """Split a Supply cell into its net and its note.
+
+    The cell is ``<NET>`` or ``<NET> (<note>)`` where the note is
+    ``PMIC-switched`` (also ``PMIC``, ``off-chip``, ``external``, with or
+    without ``switched``, any case) for a rail switched outside the die, or
+    ``from <NET>`` for the input supply of the domain's on-die switch.
+
+    Args:
+        cell: The Supply cell.
+
+    Returns:
+        ``(net, external, source, problems)``: the net (``""`` when the cell
+        is not a net name), whether the rail is switched off-chip, the input
+        supply named by ``from`` (``""`` when none) and syntax problems.
+    """
+    match = _SUPPLY.match(cell.strip())
+    if match is None:
+        return "", False, "", (f"'{cell}' not a net name",)
+    net, note = match.group(1), match.group(2)
+    if note is None:
+        return net, False, "", ()
+    words = "-".join(re.split(r"[\s_-]+", note.strip().lower()))
+    if words in _OFF_CHIP:
+        return net, True, "", ()
+    found = _FROM.match(note.strip())
+    source = (found.group(1) or "").strip() if found else ""
+    if not source:
+        return net, False, "", (f"'({note})' is not a supply note: {_NOTE_HELP}",)
+    if not _NAME.match(source):
+        return net, False, "", (f"(from {source}): '{source}' is not a net name",)
+    return net, False, source, ()
+
+
 def default_clamp(isolation: str) -> str:
     """Return the domain-wide clamp value of an Isolation cell (its prose only)."""
     return clamp_value(parse_isolation(isolation)[0])
@@ -449,9 +533,10 @@ def parse_row(raw: RawRow) -> tuple[Domain | None, tuple[Finding, ...]]:
     states = _items(cells["States"])
     blocks = _items(cells["Blocks"])
     reqs = _items(cells["Req"])
+    supply, external, source, supply_problems = parse_supply(cells["Supply"])
     checks = (
         (bool(_NAME.match(cells["Domain"])), "domain-name", f"'{cells['Domain']}' not a name"),
-        (bool(_NAME.match(cells["Supply"])), "supply", f"'{cells['Supply']}' not a net name"),
+        *((False, "supply", problem) for problem in supply_problems),
         (voltage is not None and voltage > 0, "voltage", "Voltage (V) must be a number > 0"),
         (cells["Switchable"] in ("Yes", "No"), "switchable", "Switchable must be Yes or No"),
         (bool(states), "states", "States must list the device states the domain is on in"),
@@ -467,7 +552,7 @@ def parse_row(raw: RawRow) -> tuple[Domain | None, tuple[Finding, ...]]:
         return None, tuple(problems)
     domain = Domain(
         cells["Domain"],
-        cells["Supply"],
+        supply,
         voltage or 0.0,
         states,
         cells["Switchable"] == "Yes",
@@ -476,6 +561,8 @@ def parse_row(raw: RawRow) -> tuple[Domain | None, tuple[Finding, ...]]:
         blocks,
         raw.line,
         exceptions,
+        external,
+        source,
     )
     return domain, ()
 
@@ -488,8 +575,8 @@ def _exception_findings(domain: Domain, always_on: frozenset[str]) -> list[Findi
     found: list[Finding] = []
     seen: set[str] = set()
     for rule in domain.exceptions:
-        if rule.supply and rule.kind == "no-isolation":
-            message = f"{domain.name}: no-isolation@{rule.supply} takes no supply"
+        if rule.supply and rule.kind in _UNISOLATED:
+            message = f"{domain.name}: {rule.kind}@{rule.supply} takes no supply"
             found.append(Finding("isolation-supply", domain.line, message))
         elif rule.supply and rule.supply not in always_on:
             message = (
@@ -519,9 +606,39 @@ def _prose_finding(domain: Domain) -> list[Finding]:
     message = (
         f"{domain.name}: the Isolation cell names an exception in prose ('{match.group(1)}'), "
         f"but the UPF clamps every output to {default_clamp(domain.isolation)}; state it as a "
-        "clamp1:, latch:, io-retention: or no-isolation: exception with BLK-<id>/<port> items"
+        "clamp1:, latch:, io-retention:, no-isolation: or analog: exception with "
+        "BLK-<id>/<port> items"
     )
     return [Finding("isolation-prose", domain.line, message, WARNING)]
+
+
+def _supply_findings(domains: Sequence[Domain]) -> list[Finding]:
+    """Check the Supply notes: switchable rows only, and nets that enter the die."""
+    entering = {d.supply for d in domains if not d.switchable or d.external}
+    off_chip = {d.supply: d.name for d in reversed(domains) if d.switchable and d.external}
+    found: list[Finding] = []
+    for domain in domains:
+        if not domain.switchable and (domain.external or domain.source):
+            message = (
+                f"{domain.name} is always on (Switchable No): a supply note belongs to a "
+                "switchable domain"
+            )
+            found.append(Finding("supply-note", domain.line, message))
+            continue
+        if domain.source and domain.source not in entering:
+            message = (
+                f"{domain.name}: (from {domain.source}): {domain.source} is not a supply port of "
+                "the die: name the Supply of an always-on row or of a row switched off-chip"
+            )
+            found.append(Finding("supply-source", domain.line, message))
+        if domain.supply in off_chip and not domain.external:
+            message = (
+                f"{domain.name}: {domain.supply} is switched off-chip ({off_chip[domain.supply]}), "
+                "so every domain on it is switchable and marked (PMIC-switched) too; give "
+                f"{domain.name} its own supply otherwise"
+            )
+            found.append(Finding("supply-shared", domain.line, message))
+    return found
 
 
 def _table_findings(domains: Sequence[Domain]) -> list[Finding]:
@@ -551,6 +668,7 @@ def _table_findings(domains: Sequence[Domain]) -> list[Finding]:
         if domain.exceptions:
             found += _exception_findings(domain, always_on)
         found += _prose_finding(domain)
+    found += _supply_findings(domains)
     if domains and all(d.switchable for d in domains):
         found.append(Finding("always-on", 0, "list at least one always-on domain (Switchable No)"))
     return found
@@ -665,31 +783,31 @@ def _domain_lines(domain: Domain, top: Domain) -> list[str]:
     return [f"create_power_domain {domain.name} -elements {{{elements}}}"]
 
 
-def _supply_lines(domains: Sequence[Domain]) -> list[str]:
-    """Ports and nets: one per always-on supply, a switched net per switchable domain."""
-    ports = list(dict.fromkeys(d.supply for d in domains if not d.switchable))
-    lines = [f"create_supply_port {port}" for port in (*ports, GROUND)]
-    lines += [f"create_supply_net {net}" for net in (*ports, GROUND)]
-    lines += [f"connect_supply_net {port} -ports {port}" for port in (*ports, GROUND)]
+def _supply_lines(domains: Sequence[Domain], ground: str) -> list[str]:
+    """Ports and nets: one per supply entering the die, a switched net per on-die switch."""
+    ports = list(dict.fromkeys(d.supply for d in domains if not d.switchable or d.external))
+    lines = [f"create_supply_port {port}" for port in (*ports, ground)]
+    lines += [f"create_supply_net {net}" for net in (*ports, ground)]
+    lines += [f"connect_supply_net {port} -ports {port}" for port in (*ports, ground)]
     switched = dict.fromkeys(d.supply for d in domains if d.switchable and d.supply not in ports)
     lines += [f"create_supply_net {net}" for net in switched]
     return lines
 
 
 def _isolation_lines(
-    strategy: str, domain: str, elements: str, net: str, value: str, signal: str
+    strategy: str, domain: str, elements: str, net: str, value: str, signal: str, ground: str
 ) -> list[str]:
     """One ``set_isolation`` strategy (``-elements`` when given) and its control line."""
     scope = f" -elements {{{elements}}}" if elements else ""
     return [
         f"set_isolation {strategy} -domain {domain}{scope} -isolation_power_net {net} "
-        f"-isolation_ground_net {GROUND} -clamp_value {value} -applies_to outputs",
+        f"-isolation_ground_net {ground} -clamp_value {value} -applies_to outputs",
         f"set_isolation_control {strategy} -domain {domain} -isolation_signal {signal} "
         "-isolation_sense high -location parent",
     ]
 
 
-def _exception_lines(domain: Domain, top: Domain) -> list[str]:
+def _exception_lines(domain: Domain, top: Domain, ground: str) -> list[str]:
     """One ``set_isolation ... -elements`` strategy per exception kind and supply."""
     groups: dict[tuple[str, str], list[str]] = {}
     for rule in domain.exceptions:
@@ -698,7 +816,8 @@ def _exception_lines(domain: Domain, top: Domain) -> list[str]:
     for (kind, supply), ports in groups.items():
         strategy = f"iso_{domain.name}_{_SUFFIX[kind]}" + (f"_{supply}" if supply else "")
         elements = " ".join(port_path(port) for port in ports)
-        if kind == "no-isolation":
+        if kind in _UNISOLATED:
+            # No isolation cell on these ports; this strategy does not isolate the domain.
             lines.append(
                 f"set_isolation {strategy} -domain {domain.name} -elements {{{elements}}} "
                 "-no_isolation"
@@ -706,26 +825,42 @@ def _exception_lines(domain: Domain, top: Domain) -> list[str]:
             continue
         signal = domain.name.lower() + ("_ioret" if kind == "io-retention" else "_iso")
         net = supply or top.supply
-        lines += _isolation_lines(strategy, domain.name, elements, net, _VALUES[kind], signal)
+        lines += _isolation_lines(
+            strategy, domain.name, elements, net, _VALUES[kind], signal, ground
+        )
     return lines
 
 
-def _strategy_lines(domain: Domain, top: Domain) -> list[str]:
+def _switch_line(domain: Domain, top: Domain) -> str:
+    """The domain's ``create_power_switch``, or a comment when its rail is switched off-chip."""
+    name = domain.name
+    if domain.external:
+        return (
+            f"# No create_power_switch: {domain.supply} is switched off-chip and enters the die "
+            "on its own supply port"
+        )
+    return (
+        f"create_power_switch sw_{name} -domain {name} "
+        f"-input_supply_port {{vin {domain.source or top.supply}}} "
+        f"-output_supply_port {{vout {domain.supply}}} -control_port {{en {name.lower()}_en}} "
+        "-on_state {on vin {en}}"
+    )
+
+
+def _strategy_lines(domain: Domain, top: Domain, ground: str) -> list[str]:
     """Switch, isolation (default and exceptions) and retention for one switchable domain."""
     name, signal = domain.name, domain.name.lower()
     clamp = default_clamp(domain.isolation)
     lines = [
-        f"create_power_switch sw_{name} -domain {name} -input_supply_port {{vin {top.supply}}} "
-        f"-output_supply_port {{vout {domain.supply}}} -control_port {{en {signal}_en}} "
-        "-on_state {on vin {en}}",
-        *_isolation_lines(f"iso_{name}", name, "", top.supply, clamp, f"{signal}_iso"),
+        _switch_line(domain, top),
+        *_isolation_lines(f"iso_{name}", name, "", top.supply, clamp, f"{signal}_iso", ground),
     ]
     if domain.exceptions:
-        lines += _exception_lines(domain, top)
+        lines += _exception_lines(domain, top, ground)
     if retains(domain.retention):
         lines += [
             f"set_retention ret_{name} -domain {name} -retention_power_net {top.supply} "
-            f"-retention_ground_net {GROUND}",
+            f"-retention_ground_net {ground}",
             f"set_retention_control ret_{name} -domain {name} -save_signal {{{signal}_save high}} "
             f"-restore_signal {{{signal}_restore low}}",
         ]
@@ -734,13 +869,15 @@ def _strategy_lines(domain: Domain, top: Domain) -> list[str]:
     return lines
 
 
-def render_upf(report: Report, source: str, *, pilot: bool = False) -> str:
+def render_upf(report: Report, source: str, *, pilot: bool = False, ground: str = GROUND) -> str:
     """Render a UPF 2.1 draft from an error-free report.
 
     Args:
         report: A report without errors (it must have a top domain).
         source: Document path named in the header.
         pilot: Mark the file as the pilot die's.
+        ground: Ground net of every supply set (``VSS`` by default; the header
+            names any other).
 
     Returns:
         The UPF text.
@@ -755,17 +892,18 @@ def render_upf(report: Report, source: str, *, pilot: bool = False) -> str:
             if pilot
             else []
         ),
+        *([f"# Ground net {ground} (drafted with --ground {ground})."] if ground != GROUND else []),
         "upf_version 2.1",
         "",
         "# Power domains",
     ]
     for domain in report.domains:
         lines += _domain_lines(domain, top)
-    lines += ["", "# Supplies", *_supply_lines(report.domains)]
+    lines += ["", "# Supplies", *_supply_lines(report.domains, ground)]
     for domain in report.domains:
         lines.append(
             f"set_domain_supply_net {domain.name} -primary_power_net {domain.supply} "
-            f"-primary_ground_net {GROUND}"
+            f"-primary_ground_net {ground}"
         )
     lines += ["", "# Power states (from the Power-domain table)"]
     lines += [
@@ -773,7 +911,7 @@ def render_upf(report: Report, source: str, *, pilot: bool = False) -> str:
         for d in report.domains
     ]
     for domain in (d for d in report.domains if d.switchable):
-        lines += ["", f"# Switchable domain {domain.name}", *_strategy_lines(domain, top)]
+        lines += ["", f"# Switchable domain {domain.name}", *_strategy_lines(domain, top, ground)]
     return "\n".join(lines) + "\n"
 
 
@@ -841,9 +979,32 @@ def _parser() -> argparse.ArgumentParser:
         "--out",
         help="UPF file (default: constraints/upf/top.upf, or pilot.upf with --pilot)",
     )
+    parser.add_argument(
+        "--ground",
+        type=_net_name,
+        default=GROUND,
+        help=f"ground net of every supply set (default {GROUND}; Tiny Tapeout: VGND)",
+    )
     parser.add_argument("--check", action="store_true", help="check only; write nothing")
     parser.add_argument("--json", action="store_true", help="print JSON instead of text")
     return parser
+
+
+def _net_name(text: str) -> str:
+    """Parse ``--ground``: a UPF net name.
+
+    Args:
+        text: The option value.
+
+    Returns:
+        The name.
+
+    Raises:
+        argparse.ArgumentTypeError: When it is not an identifier.
+    """
+    if not _NAME.match(text):
+        raise argparse.ArgumentTypeError(f"'{text}' is not a net name")
+    return text
 
 
 def _resolve(project_dir: str, path: str) -> Path:
@@ -888,7 +1049,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         target = _resolve(args.project_dir, out)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
-            render_upf(report, shown, pilot=args.pilot or legacy_pilot), encoding="utf-8"
+            render_upf(report, shown, pilot=args.pilot or legacy_pilot, ground=args.ground),
+            encoding="utf-8",
         )
         written = out
     if args.json:

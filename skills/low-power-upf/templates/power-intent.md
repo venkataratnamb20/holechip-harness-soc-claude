@@ -8,7 +8,7 @@
 **Inputs:** `docs/product-research/requirements/power-states.md` (device states, frozen at G2), `docs/architecture-and-plan/micro-architecture/microarch-spec.md`
 **UPF:** `constraints/upf/top.upf`, drafted from the table below with `upf_draft.py`
 
-> Template from the `low-power-upf` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. States are the device power states (from `power-states.md`) in which the domain is powered. The Isolation cell is prose for the domain-wide clamp, then `;`-separated exceptions such as `clamp1: BLK-<id>/<port>` (see the skill's `references/isolation-and-paths.md`). Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
+> Template from the `low-power-upf` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. States are the device power states (from `power-states.md`) in which the domain is powered. The Isolation cell is prose for the domain-wide clamp, then `;`-separated exceptions such as `clamp1: BLK-<id>/<port>`; a switchable row's Supply may add `(PMIC-switched)` for a rail switched off the die or `(from <NET>)` for its switch's input (see the skill's `references/isolation-and-paths.md`). Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Power domains
 
