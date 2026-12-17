@@ -42,6 +42,11 @@ from tests.unit.test_perfmodel import ENCODER, OPS, TINY
         ("max pool", "npu_golden.conv.maxpool2d_i8", None),
         ("convert", "npu_golden.quant.convert_fp16", None),
         ("conv as GEMM (im2col)", "", "conv"),
+        # secure-iot R2-03: a 1x1 ("pointwise") layer is a convolution by its own name.
+        ("pointwise layer", "npu_golden.conv.pointwise_layer_i8", "conv"),
+        ("x", "pkg.cnn.pointwise_i8", "conv"),
+        ("Pointwise", "", "conv"),
+        ("pointwiseadd", "", None),
     ],
 )
 def test_op_class(op, function, expected):

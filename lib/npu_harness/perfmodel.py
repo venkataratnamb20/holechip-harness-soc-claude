@@ -386,9 +386,11 @@ def engine_area_mm2(engine: pi.Engine, tech: pi.Tech) -> float:
 
     Returns:
         ``macs × area_per_mac_um2 / 1e6 + extra_area_mm2`` with the engine's
-        area per MAC, else the point's.
+        area per MAC when it states one (0 included: an engine that reuses
+        the main array adds only its fixed area), else the point's.
     """
-    per_mac = engine.area_per_mac_um2 or tech.area_per_mac_um2
+    own = engine.area_per_mac_um2
+    per_mac = tech.area_per_mac_um2 if own is None else own
     return engine.macs * per_mac / 1e6 + engine.extra_area_mm2
 
 
@@ -445,13 +447,13 @@ def evaluate_operator(point: pi.Point, tech: pi.Tech, workload: str, row: OpRow)
         point: The design point.
         tech: The point's technology constants (:func:`npu_harness.perfinputs.point_tech`).
         workload: The operator's ``WL-`` ID (engines may select by workload).
-        row: The operator.
+        row: The operator (engines may also select by its phase).
 
     Returns:
         Its engine, precision, roof, time ``max(gop / (peak × utilisation),
         mb / bandwidth)`` and core-rail dynamic energy.
     """
-    engine = pi.engine_for(point, workload, row.operator)
+    engine = pi.engine_for(point, workload, row.operator, row.phase)
     precision = row.precision or engine.precision
     peak = engine_peak_gops(engine, precision)
     utilization = engine.utilization or tech.utilization

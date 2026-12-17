@@ -26,8 +26,9 @@ Class       A word that                                           Production dim
             ``normalisation``
 ``conv``    is ``conv``, ``conv1d``, ``conv2d``, ``conv3d``,          stated only: the reduction
             ``convolution``, ``convolutional``, ``depthwise``,    ``Cin × kh × kw`` (``kh ×
-            or ``dwconv`` / ``pwconv`` (an optional ``NxN`` or    kw`` for a depthwise
-            ``Nd`` suffix: ``dwconv3x3``)                          convolution)
+            ``pointwise`` (a 1 × 1 layer), or ``dwconv`` /        kw`` for a depthwise
+            ``pwconv`` (an optional ``NxN`` or ``Nd`` suffix:     convolution)
+            ``dwconv3x3``)
 ``gemm``    is ``gemm``, ``gemv``, ``matmul``, ``mmul``,            reduction ``K``:
             ``linear``, ``dense``, ``fc``, ``projection``,          ``max(hidden, ffn)``
             ``proj``, ``ffn`` or ``mlp``
@@ -92,7 +93,7 @@ DIMENSIONS: Mapping[str, str] = MappingProxyType(
 
 _WORD = re.compile(r"[a-z0-9]+")
 _CONV_WORD = re.compile(
-    r"^(?:(?:dw|pw)?conv(?:\d+d|\d+x\d+)?|convolution|convolutional|depthwise)$"
+    r"^(?:(?:dw|pw)?conv(?:\d+d|\d+x\d+)?|convolution|convolutional|depthwise|pointwise)$"
 )
 _GEMM_WORDS = frozenset(
     {"gemm", "gemv", "matmul", "mmul", "linear", "dense", "fc", "projection", "proj", "ffn", "mlp"}

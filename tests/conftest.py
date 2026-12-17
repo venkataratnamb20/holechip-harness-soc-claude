@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
+
+# The suite imports and runs code from the plugin tree (the golden-model
+# template, skill scripts), in-process and in subprocesses. Byte code written
+# there would sit in skills/python-golden-model/templates/model/, which
+# projects copy into model/ (frozen at G3), and in skills/*/scripts/. Neither
+# this process nor any subprocess that inherits the environment writes it.
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = PLUGIN_ROOT / "tests" / "fixtures"

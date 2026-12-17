@@ -17,7 +17,7 @@ from npu_harness import runs
 from npu_harness.tables import find_tables
 from tests.cli.test_cli_perf import make_project, perf, record, run_of
 from tests.unit.test_goldenrun import make_model
-from tests.unit.test_perfmodel import KPI_TEXT
+from tests.unit.test_perfmodel import ARCH_TEXT, KPI_TEXT
 
 
 @pytest.fixture
@@ -167,3 +167,84 @@ def test_golden_tables_show_a_stated_reduction():
     tests = {"runner": "unittest", "passed": 1, "failed": 0, "errors": 0, "skipped": 0}
     text = cli_perf.render_golden({"tests": tests, "functions": [function]}, True)
     assert "| conv2d | npu_golden.ops.double | 1 | 8 (reduction 72) | 0 | 0.5 | abs |" in text
+
+
+# --------------------------------------------------------------------------
+# Engines that share the main array (round 2 defect R2-2)
+# --------------------------------------------------------------------------
+
+#: An engine on DP-01 that is another mode of the main array: no MAC area of its own.
+MODE_ENGINE = """precision = "INT8"
+[[point.engine]]
+name = "gemv"
+macs = 4
+area_per_mac_um2 = 0
+extra_area_mm2 = {extra}
+runs = ["{runs}"]
+"""
+
+
+def with_engine(project, extra: float = 0.0, runs: str = "softmax") -> None:
+    """Give DP-01 of the project's perf/arch.toml the mode engine."""
+    path = project / "perf" / "arch.toml"
+    text = ARCH_TEXT.replace('precision = "INT8"\n', MODE_ENGINE.format(extra=extra, runs=runs), 1)
+    path.write_text(text, encoding="utf-8")
+
+
+def sweep_json(run_cli, project) -> dict:
+    """Run ``npu-perf sweep --no-record --format json`` and return its results."""
+    done = perf(run_cli, project, "sweep", "--no-record", "--format", "json")
+    assert done.code == 0, done.err
+    return json.loads(done.out)["results"]
+
+
+def test_sweep_accepts_an_engine_with_no_area_per_mac(run_cli, project):
+    plain = sweep_json(run_cli, project)["points"][0]
+    with_engine(project)
+    point = sweep_json(run_cli, project)["points"][0]
+    gemv = point["engines"][1]
+    assert (gemv["name"], gemv["area_mm2"]) == ("gemv", 0.0)
+    assert point["area_mm2"] == plain["area_mm2"]
+    with_engine(project, extra=0.25)
+    point = sweep_json(run_cli, project)["points"][0]
+    assert point["engines"][1]["area_mm2"] == 0.25
+    assert point["area_mm2"] == pytest.approx(plain["area_mm2"] + 0.25)
+
+
+# --------------------------------------------------------------------------
+# Selectors by phase (round 2 defect R2-3)
+# --------------------------------------------------------------------------
+
+
+def test_sweep_runs_a_decoder_phase_on_its_own_engine(run_cli, project):
+    with_engine(project, runs="WL-01:decode")
+    roofline = sweep_json(run_cli, project)["roofline"]
+    engines = {
+        row["phase"]: {op["engine"] for op in row["operators"]}
+        for row in roofline
+        if row["point"] == "DP-01"
+    }
+    assert engines == {"prefill": {"main"}, "decode": {"gemv"}}
+    shown = perf(run_cli, project, "sweep", "--no-record")
+    assert shown.code == 0, shown.err
+
+
+def test_sweep_refuses_a_phase_selector_that_matches_nothing(run_cli, project):
+    with_engine(project, runs="WL-01:single")
+    done = perf(run_cli, project, "sweep", "--no-record")
+    assert done.code == 1
+    assert (
+        "npu-perf sweep: point DP-01 engine gemv: runs 'WL-01:single' matches no operator "
+        "in perf/model.toml"
+    ) in done.err
+
+
+def test_sweep_refuses_a_phase_selector_on_two_engines(run_cli, project):
+    with_engine(project, runs="WL-01:decode")
+    path = project / "perf" / "arch.toml"
+    twin = '[[point.engine]]\nname = "twin"\nmacs = 2\nruns = ["WL-01: decode"]\n'
+    gemv = 'runs = ["WL-01:decode"]\n'
+    path.write_text(path.read_text().replace(gemv, gemv + twin, 1))
+    done = perf(run_cli, project, "sweep", "--no-record")
+    assert done.code == 1
+    assert "point[0].engine[1].runs 'WL-01: decode' is also run by engine 'gemv'" in done.err

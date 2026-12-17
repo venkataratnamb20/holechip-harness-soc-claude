@@ -170,6 +170,53 @@ def test_engines_add_their_area():
     assert pm.area_mm2(plain, TECH) == pytest.approx(0.1014 + 2 * 100 / 1e6 + 0.01)
 
 
+def test_a_phase_selector_moves_only_that_phase():
+    """``WL-01:decode`` puts the decode on its engine and leaves the prefill on main (R2-3)."""
+    prefill, decode = pm.analyse(TINY)
+    gemv = pi.Engine("gemv", 2, 500.0, 2.0, "INT8", utilization=1.0, runs=("WL-01:decode",))
+    split = dataclasses.replace(POINT, engines=(gemv,))
+    whole = dataclasses.replace(POINT, engines=(dataclasses.replace(gemv, runs=("WL-01",)),))
+    assert pm.evaluate_phase(split, TECH, prefill) == pm.evaluate_phase(POINT, TECH, prefill)
+    assert pm.evaluate_phase(split, TECH, decode) == pm.evaluate_phase(whole, TECH, decode)
+    assert {o.engine for o in pm.evaluate_phase(split, TECH, decode).operators} == {"gemv"}
+    ffn = dataclasses.replace(gemv, runs=("WL-01:decode:FFN",))
+    ffn_only = dataclasses.replace(POINT, engines=(ffn,))
+    engines = {o.operator: o.engine for o in pm.evaluate_phase(ffn_only, TECH, decode).operators}
+    assert engines.pop("FFN") == "gemv" and set(engines.values()) == {"main"}
+
+
+def test_an_engine_with_zero_area_per_mac_adds_only_its_own_fixed_area():
+    """0 per MAC is the engine's own value, not a fallback to the point's (R2-2)."""
+    point = vector_point(area_per_mac_um2=0.0)
+    (engine,) = point.engines
+    assert pm.engine_area_mm2(engine, TECH) == pytest.approx(0.01)
+    assert pm.area_mm2(point, TECH) == pytest.approx(0.1014 + 0.01)
+
+
+@given(
+    point=_points,
+    macs=st.integers(1, 65536),
+    extra=st.floats(0, 50),
+    runs=st.sets(st.sampled_from(pi.TRANSFORMER_OPERATORS), min_size=1),
+)
+def test_a_zero_area_engine_adds_nothing_but_its_fixed_area(point, macs, extra, runs):
+    """An engine that reuses the main array (0 per MAC, no fixed area) leaves the area unchanged."""
+    mode = pi.Engine(
+        "mode",
+        macs,
+        point.clock_mhz,
+        2.0,
+        "INT8",
+        area_per_mac_um2=0.0,
+        extra_area_mm2=extra,
+        runs=tuple(sorted(runs)),
+    )
+    with_mode = dataclasses.replace(point, engines=(mode,))
+    assert pm.area_mm2(with_mode, TECH) == pytest.approx(pm.area_mm2(point, TECH) + extra)
+    bare = dataclasses.replace(with_mode, engines=(dataclasses.replace(mode, extra_area_mm2=0.0),))
+    assert pm.area_mm2(bare, TECH) == pm.area_mm2(point, TECH)
+
+
 def test_an_engine_uses_the_points_constants_unless_it_states_its_own():
     _, decode = pm.analyse(TINY)
     point = vector_point(utilization=None, energy_per_op_pj=None)
