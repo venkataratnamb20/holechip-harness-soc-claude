@@ -85,6 +85,8 @@ def test_template_constrains_inputs_and_outputs():
         "`# WAIV-NNN`",
         "clk",
         "OpenSTA",
+        "directly above",
+        "`io-delay`",
     ],
 )
 def test_skill_teaches_the_constraint_rules(needle):

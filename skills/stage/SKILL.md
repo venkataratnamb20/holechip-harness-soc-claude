@@ -71,7 +71,7 @@ The outputs of each sub-stage it runs (see `/npu:init`, `/npu:concept`, `/npu:co
    | --- | --- | --- |
    | No state, or G4 not passed | nothing | stop: main stage 2 must finish first (`/npu:stage 2`, then `/npu:gate G4`) |
    | G4 passed, G5 not passed | S6 (`rtl`): `npu-eda doctor`, the tile and targets, register RTL, the RTL, IP, crossings, SDC, lint, the S6 tests, quick synthesis, sign-offs; then S7 (`verify`): the remaining plan rows of the implemented blocks and the formal rows; then S8 (`dft`): scan-ready RTL and the DFT implementation | stop at G5 |
-   | G5 passed | nothing | report the RTL frozen; S7 continues with `/npu:verify` to G6; main stage 4 is not built yet |
+   | G5 passed | nothing | report the RTL frozen (the pass closes S6 and S8); S7 continues with `/npu:verify` to G6; main stage 4 is not built yet |
 
    `/npu:arch` runs the survey itself; `/npu:arch-research` only refreshes it or researches one topic. Tell the user the plan (which sub-stages will run and where it will stop) before starting.
 
@@ -80,7 +80,7 @@ The outputs of each sub-stage it runs (see `/npu:init`, `/npu:concept`, `/npu:co
    2. Follow its `## Procedure` exactly, every step (for `init` that includes asking the missing settings with `AskUserQuestion`). Run its step 1 yourself with the Bash tool (`npu-state show`), because the state-injection line in that file only runs when the user types the command. Wherever that file says `\$ARGUMENTS`, use the notes from this command's arguments (everything after the stage number); for `init`, pass on any `/npu:init` flags the user gave here (`--kind`, `--profile`, `--pdk`, `--pilot`, `--business-model`, `--as-of`, `--tracker`) and otherwise its defaults.
    3. If a sub-stage's entry check (`npu-state begin`) refuses (entry gate open, stage already closed, stage not built, or a different command active), stop and report its reason. A rerun of the same interrupted command resumes.
    4. S1 has no gate, so after `concept` finishes, go straight on to `compete`. If the partial S1 check is still red after the fix rounds, stop instead and report it.
-   5. In main stage 3, `rtl`, `verify` and `dft` each begin their own sub-stage (S6, S7, S8 may be active together); run them in that order, each to its close step, then stop at G5.
+   5. In main stage 3, `rtl`, `verify` and `dft` each begin their own sub-stage (S6, S7, S8 may be active together; `npu-state show` prints `Running together: …`); run them in that order, each to its close step, then stop at G5. Each closes its own stage by name (`npu-state end S6`, `npu-state end S7`, `npu-state end S8`): a plain `npu-state end` exits 1 while several run and lists them. The Stop hook (`npu-gate exit-check`) checks the S6 share of G5 (`--partial S6`) while S6 is the latest running stage and the whole of G5 for S8; S7 never blocks, because it feeds G6.
 
 5. **Stop at the gate.** After the last sub-stage before a gate, stop. Do not run `npu-gate record` and do not review the gate yourself. Tell the user:
    - what ran and the files written;

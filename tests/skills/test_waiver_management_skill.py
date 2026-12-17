@@ -75,7 +75,22 @@ def test_template_shows_every_status():
         "`ip`",
         "`sdc`",
         "`gate`",
+        "only findings of its own Tool",
+        "through its expiry gate",
+        "`io-delay`",
     ],
 )
 def test_skill_states_the_waiver_rules(needle):
     assert needle in SPEC.skill_text, needle
+
+
+def test_latches_are_waived_as_dft_findings():
+    """synth_fits passes a latch only through waived dftcheck `latch` findings."""
+    latch = [row for row in ROWS if row["Rule"] == "latch"]
+    assert latch and all(row["Tool"] == "dft" for row in latch)
+    assert not any(row["Tool"] == "yosys" and row["Rule"] == "latch" for row in ROWS)
+
+
+def test_ip_waiver_names_the_ip_row():
+    ip = [row for row in ROWS if row["Tool"] == "ip"]
+    assert ip and all(re.fullmatch(r"IP-\d{3,}", row["Rule"]) for row in ip)

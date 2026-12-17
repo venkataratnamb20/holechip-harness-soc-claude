@@ -5,9 +5,10 @@
 # - one create_clock -name <Clock> per Clock-table row (clock-reset.md) whose blocks the target
 #   builds, with -period = 1000 / Frequency (MHz) in ns;
 # - every set_false_path, set_multicycle_path and set_max_delay (and here set_clock_groups)
-#   ends its Tcl command with ';' and carries '# reason: ...' or '# WAIV-NNN' on the same line;
+#   ends its Tcl command with ';' and carries '# reason: ...' or '# WAIV-NNN' on the same line
+#   (a comment line directly above the command is accepted too);
 # - every top-level input and output except the clocks and the reset has an input or output
-#   delay, or an Approved sdc waiver.
+#   delay, or an Approved sdc waiver (Rule io-delay, Location the port).
 # The Tiny Tapeout flow (LibreLane) times the tile with its own default SDC and the
 # CLOCK_PERIOD of src/config.json; to make it use this file, set PNR_SDC_FILE and
 # SIGNOFF_SDC_FILE in src/config.json (Tiny Tapeout FAQ). This file then replaces the default
@@ -31,7 +32,7 @@ set_false_path -from [get_ports rst_n] ;# reason: asserted asynchronously, relea
 set_input_delay -clock clk_spi 20.000 [get_ports {ui_in[1] ui_in[2]}]
 set_input_delay -clock clk_core 4.000 [get_ports {ui_in[3] ui_in[4] ui_in[5] ui_in[6] ui_in[7]}]
 set_input_delay -clock clk_core 4.000 [get_ports {uio_in[*]}]
-set_input_delay -clock clk_core 4.000 [get_ports ena]
+# ena is held high whenever the tile is powered: no input delay, waived as io-delay (WAIV-002).
 
 # ---------------------------------------------------------------- outputs
 set_output_delay -clock clk_spi 20.000 [get_ports {uo_out[0]}]

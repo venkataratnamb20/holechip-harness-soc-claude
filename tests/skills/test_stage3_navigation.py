@@ -203,6 +203,53 @@ def test_rules_cover_stage_three():
         assert needle in RULES, needle
 
 
+# ------------------------------------------------------------------ G4 freeze, stage end
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "skills/gate/SKILL.md",
+        "skills/uarch/SKILL.md",
+        "skills/next/SKILL.md",
+        "skills/harness-setup/SKILL.md",
+        "skills/harness-setup/templates/CLAUDE.md",
+        "agents/rtl-designer.md",
+        "rules/npu-harness.mdc",
+    ],
+)
+def test_g4_freezes_only_the_systemrdl(rel):
+    """S6 writes generated register RTL under rtl/regs/, so G4 freezes rtl/regs/*.rdl only."""
+    text = read(rel)
+    assert "rtl/regs/**" not in text
+    assert "`rtl/regs/*.rdl`" in text
+
+
+def test_phase2_contract_records_the_g4_freeze_change():
+    contract = read("docs/dev/phase2-contract.md")
+    row = next(
+        line for line in contract.splitlines() if line.startswith("| G4 Micro-architecture review")
+    )
+    assert "`rtl/regs/*.rdl` (changed in 0.7.0: was `rtl/regs/**`;" in row
+    assert "rtl/regs/gen/" in row  # why: S6 writes the generated register RTL there
+
+
+@pytest.mark.parametrize("name", ["next", "stage", "status", "CLAUDE.md"])
+def test_running_design_stages_end_by_name(name):
+    """Plain `npu-state end` exits 1 while several of S6, S7, S8 run; each ends by name."""
+    text = FILES[name]
+    assert "Running together" in text, name
+    for stage in ("S6", "S7", "S8"):
+        assert f"npu-state end {stage}" in text, (name, stage)
+
+
+def test_stage_and_next_describe_the_stop_hook_and_what_g5_closes():
+    for text in (STAGE, NEXT):
+        assert "npu-gate exit-check" in text
+        assert "S7 never blocks" in text
+    assert "S6 and S8 are closed" in NEXT and "S6 and S8 are closed" in CLAUDE
+
+
 # ------------------------------------------------------------------ CLI names everywhere
 
 

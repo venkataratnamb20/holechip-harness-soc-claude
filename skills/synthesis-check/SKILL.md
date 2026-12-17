@@ -31,7 +31,7 @@ Tile sizes (contract §5.4, from the template comments): sky130 about 167 × 108
 1. **Read the state.** Run `npu-state show --json`; take the judged targets and, for the pilot, `pdk` and the `tiles` of `info.yaml`.
 2. **Run** `npu-eda synth --target pilot --json` (MCP: `mcp__plugin_npu_eda__eda_synth`). Without a liberty the area is an estimate (`area_method` `estimate`); with `--liberty <file>` or the target's `liberty` it maps to that library's cells (`liberty`), which is closer to what LibreLane will place. Exit 1 means a latch, a blackbox or a tile that does not fit.
 3. **Read the result** (`npu-eda show RUN-...`; `${CLAUDE_SKILL_DIR}/references/reading-yosys-stat.md`):
-   - `latches` must be 0, or each latch waived (`yosys` waiver, Rule `latch`): a latch is almost always an incomplete combinational assignment (Yosys printed `Latch inferred for signal ...`). Send it to the `rtl-designer` with the signal name.
+   - `latches` must be 0: a latch is almost always an incomplete combinational assignment (Yosys printed `Latch inferred for signal ...`). Send it to the `rtl-designer` with the signal name. A latch that is right by design passes only through DFT: the target's latest fresh dftcheck run must list at least as many `latch` findings as synthesis counted, each waived by an Approved `dft` waiver (`dft-implementation`, `waiver-management`).
    - `blackboxes`: a module Yosys could not find (a source missing from `eda/config.toml`) or a declared macro; only declared macros may remain.
    - `flops` against the registers the micro-architecture implies; `total_cells` far below the expectation means logic was optimized away because an output is unconnected.
    - `fill_pct` and `fits` for the tile; `area_um2` against the block budget's cell-area leaves for a production target.
@@ -47,8 +47,8 @@ npu-eda show RUN-0123456789      # cells, flops, latches, area_method, fill_pct 
 npu-gate check G5
 ```
 
-- `synth_fits`: a fresh `synth` run per judged target with 0 latches (or each waived), no blackbox other than declared macros, and for the pilot `fits` true at `tile_area_headroom_pct`; the detail names the area method.
-- `waivers_valid`: a `yosys` waiver matches a finding of the latest run, or it is stale.
+- `synth_fits`: a fresh `synth` run per judged target with 0 latches (or every latch a waived `latch` finding of the target's fresh dftcheck run), no blackbox other than declared macros, and for the pilot `fits` true at `tile_area_headroom_pct`; the detail names the area method.
+- `waivers_valid`: the `dft` waivers that cover latches must be named by findings of the latest fresh dftcheck run, or they are stale.
 
 ## Pitfalls
 

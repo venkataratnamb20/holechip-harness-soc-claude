@@ -26,7 +26,7 @@ EXAMPLE: Tile sources are Verilog-2005 in `pilot/tt/src/`, one module per file n
 | EXAMPLE: nx1_jtag_tap | pilot/tt/src/nx1_jtag_tap.v | BLK-ctrl | pilot | Implemented | IEEE 1149.1 TAP on shared pins under test mode (dft-implementation.md) |
 | EXAMPLE: nx1_mac_lane | pilot/tt/src/nx1_mac_lane.v | BLK-mac-array | pilot | Implemented | One INT8 lane; four instances form the array |
 | EXAMPLE: nx1_nonlinear | pilot/tt/src/nx1_nonlinear.v | BLK-nonlinear | pilot | Implemented | Softmax, RMSNorm and GELU per the numerics table |
-| EXAMPLE: nx1_latch_bank | pilot/tt/src/nx1_latch_bank.v | BLK-sram | pilot | Implemented | Latch memory by design; latches waived (WAIV-002, WAIV-003) |
+| EXAMPLE: nx1_latch_bank | pilot/tt/src/nx1_latch_bank.v | BLK-sram | pilot | Implemented | Latch memory by design; its latches are waived as DFT findings (WAIV-003) |
 
 ## 3. IP
 

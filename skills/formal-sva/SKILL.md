@@ -24,8 +24,8 @@ Prove what simulation can only sample: that a FIFO never reorders or loses a wor
 
 ## Outputs
 
-- `formal/<name>.sby` and `formal/<name>_formal.sv` per verified module (the work folders `formal/<name>_<task>/` are outputs, not sources).
-- Rows in the Test table of `docs/verification/verification-status.md`: `| TEST-NNN | formal/<name>.sby | VP-NNN | BLK-... | formal | Pass |`, `Pass` only when every task of the job ended `DONE (PASS, rc=0)`; the date and the `DONE` lines go in `## 1. Regression`.
+- `formal/<name>.sby` and `formal/<name>_formal.sv` per verified module. Sources stay directly in `formal/` (`formal/*.sby`, `formal/*.sv`), never in a subfolder whose name contains `_`: SymbiYosys writes its work folders there (`formal/<name>_<task>/`), and the gate ignores every such folder, as it ignores `sim_build/` and `results.xml`, so a source placed in one is invisible to it.
+- Rows in the Test table of `docs/verification/verification-status.md`: `| TEST-NNN | formal/<name>.sby | VP-NNN | BLK-... | formal | Pass |`, `Pass` only when every task of the job ended `DONE (PASS, rc=0)`; the date and the `DONE` lines go in `## 1. Regression`. No run records a proof, so the gate reviewer judges each `formal` row (checklist item G5-H13: dated `DONE (PASS, rc=0)` lines that match the current RTL).
 
 ## Procedure
 
@@ -48,7 +48,7 @@ npu-gate check G5
 
 - `tests_pass`: Test table rules hold for `formal` rows too; a VP row with Stage `S6` of a judged block needs a `Pass` row, which may be a formal job.
 - `cdc_reviewed`: the formal proofs of crossings are evidence the review cites; the review row itself is the `rtl-designer`'s.
-- No `npu-eda` run records formal results; the Test row and the `DONE` lines are the evidence, so re-run the jobs after any RTL change before the gate.
+- No `npu-eda` run records formal results; the Test row and the dated `DONE` lines are the evidence the reviewer reads at G5-H13, so re-run the jobs after any RTL change before the gate and update the date.
 
 ## Pitfalls
 
@@ -56,6 +56,7 @@ npu-gate check G5
 - **A vacuous proof**: an `assume` that excludes the interesting inputs, or a reset held forever; the covers catch it.
 - **`$past` in the first cycle**: without `f_past_valid` the property reads an undefined past value.
 - **k-induction failing on unreachable states**: the solver starts the induction from any state that satisfies the asserts; add invariants or use `abc pdr`, never weaken the property.
+- **Sources in a work folder**: a harness saved as `formal/fifo_props/harness.sv` sits in a folder the gate skips; keep sources at `formal/*.sby` and `formal/*.sv`.
 - **Deep `bmc` on wide arithmetic**: multipliers make SMT slow; prove with a narrower parameter (the template uses a 20-bit accumulator) when the logic does not depend on the width.
 
 ## References
