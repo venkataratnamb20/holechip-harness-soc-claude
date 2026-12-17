@@ -13,3 +13,5 @@ bound = 0.0045                              # the error bound the function promi
 metric = "abs"                              # abs | rel | lsb | ulp
 sum_error = 0.0234375                       # probability outputs only: worst |row sum - 1|
 sum_tolerance = 0.251953125                 # its promise: (n / 2 + 1) LSB at the longest row
+# A case with a reduction function (a convolution) also has
+# reduction = 4608                          # the longest dot product its vectors compute (Cin x kh x kw)

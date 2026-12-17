@@ -44,5 +44,7 @@ name = "conv stack"     # operator name as it appears in the Operator table
 gop = 3.9               # giga-operations (one MAC is two operations)
 mb = 25.0               # megabytes moved to and from external memory
 # precision = "INT8"    # optional, per operator: overrides the workload's precision
+# dims = { conv = 4608, gemm = 2048 }  # optional: production reductions (Cin x kh x kw of a
+                        # convolution, K of a GEMM) or rows the golden vectors must reach
 # A real-time load names its required rate on the workload (after `source`):
 # rate = 30             # frames or inferences per second: avg_power_w and duty_cycle

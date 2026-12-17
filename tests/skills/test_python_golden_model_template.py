@@ -98,9 +98,9 @@ def test_package_version_and_modules():
 def test_template_version_marker_matches_the_harness():
     """npu-perf golden compares a project's marker with this one (backlog item 1)."""
     package = importlib.import_module("npu_golden")
-    assert package.__template_version__ == goldenrun.TEMPLATE_VERSION == 3
+    assert package.__template_version__ == goldenrun.TEMPLATE_VERSION == 4
     text = (MODEL / "npu_golden" / "__init__.py").read_text(encoding="utf-8")
-    assert goldenrun.parse_template_version(text) == 3
+    assert goldenrun.parse_template_version(text) == 4
 
 
 def test_default_vectors_reach_the_sizes_their_constants_name(tmp_path):

@@ -5,8 +5,9 @@ Golden vectors that stop at toy sizes (GEMM reductions of 16, softmax rows of
 8,192-long reductions: a UINT8 softmax loses all its probability mass there
 while every element stays within one LSB of its tiny true value. This module
 compares the largest dimension each golden function's vectors reach with the
-production dimension the workloads of ``perf/model.toml`` imply, per operator
-class. Everything here is pure; ``npu-perf golden`` and the G3 checks call it.
+production dimension the workloads of ``perf/model.toml`` imply or state, per
+operator class. Everything here is pure; ``npu-perf golden`` and the G3 checks
+call it.
 
 **Operator classes.** A golden function belongs to a class by the words of
 its manifest ``op`` and the last part of its dotted ``function`` name
@@ -23,21 +24,41 @@ Class       A word that                                           Production dim
 ``rope``    is ``rope`` or ``rotary``                               ``head_dim``
 ``norm``    is or ends in ``norm``; is ``normalization`` or      ``hidden``
             ``normalisation``
+``conv``    is ``conv``, ``conv1d``, ``conv2d``, ``conv3d``,          stated only: the reduction
+            ``convolution``, ``convolutional``, ``depthwise``,    ``Cin × kh × kw`` (``kh ×
+            or ``dwconv`` / ``pwconv`` (an optional ``NxN`` or    kw`` for a depthwise
+            ``Nd`` suffix: ``dwconv3x3``)                          convolution)
 ``gemm``    is ``gemm``, ``gemv``, ``matmul``, ``mmul``,            reduction ``K``:
             ``linear``, ``dense``, ``fc``, ``projection``,          ``max(hidden, ffn)``
             ``proj``, ``ffn`` or ``mlp``
 =========== ===================================================== ==========================
 
-Any other function (activations, requantisation, convolutions, crypto) has
-no production requirement here, and only ``decoder`` and ``encoder``
-workloads imply one: ``ops`` workloads state no dimensions.
+Any other function (activations, pooling, requantisation, crypto) has no
+production requirement here. ``decoder`` and ``encoder`` workloads imply the
+dimensions in the last column (none for ``conv``); an ``ops`` workload
+operator states its own in ``dims`` (``dims = { conv = 4608, gemm = 2048 }``,
+contract §5.2), and the production dimension of a class is the largest of
+all of them (:func:`production_dims`).
 
 **Coverage.** A class is covered when at least one of its functions reaches
 the production dimension, so a short-row variant (the template's UINT8
 ``softmax_i8``, which refuses rows over 127) beside a long-row one is not a
-gap. A function's reach is its golden run entry's ``max_dim``: the largest
-list length at any nesting depth of any vector's ``in`` value (:func:`max_dim`);
-an entry without ``max_dim`` (a golden run of engine version 1) reaches 0.
+gap. A function's reach (:func:`reach`) is the larger of two figures of its
+golden run entry:
+
+* ``max_dim``: the largest list length at any nesting depth of any vector's
+  ``in`` value (:func:`max_dim`). It sees a row length, a GEMM's ``K`` (the
+  length of a row of ``a``) and a head dimension, but not the reduction of a
+  convolution, which multiplies several axes (``Cin × kh × kw``) whose layout
+  differs per project;
+* ``reduction``: the longest dot product its vectors exercise, stated by the
+  manifest entry (written by the generator from each vector's shape). The
+  golden run refuses a ``reduction`` larger than :func:`max_elements` of the
+  vectors (the scalars of the largest input argument), since a dot product of
+  N terms reads N values of each operand.
+
+An entry with neither (a golden run of engine version 1 has no ``max_dim``)
+reaches 0.
 
 **Probability outputs.** A function whose output rows are probabilities
 (:func:`is_probability`: a word ending in ``softmax``, or ``sparsemax`` or
@@ -55,19 +76,24 @@ from typing import Any
 
 from npu_harness import perfinputs as pi
 
-#: Operator classes with a production dimension, in matching order.
-CLASSES: tuple[str, ...] = ("softmax", "rope", "norm", "gemm")
+#: Operator classes with a production dimension, in matching order (the keys
+#: an ``ops`` operator's ``dims`` may use).
+CLASSES: tuple[str, ...] = pi.DIMENSION_CLASSES
 #: What the production dimension of each class is, for messages.
 DIMENSIONS: Mapping[str, str] = MappingProxyType(
     {
         "softmax": "row length (the longest context)",
         "rope": "head dimension (head_dim)",
         "norm": "row length (hidden)",
-        "gemm": "reduction length K (max of hidden and ffn)",
+        "conv": "reduction length (Cin x kh x kw)",
+        "gemm": "reduction length K",
     }
 )
 
 _WORD = re.compile(r"[a-z0-9]+")
+_CONV_WORD = re.compile(
+    r"^(?:(?:dw|pw)?conv(?:\d+d|\d+x\d+)?|convolution|convolutional|depthwise)$"
+)
 _GEMM_WORDS = frozenset(
     {"gemm", "gemv", "matmul", "mmul", "linear", "dense", "fc", "projection", "proj", "ffn", "mlp"}
 )
@@ -105,14 +131,15 @@ def op_class(op: str, function: str = "") -> str | None:
         function: The dotted function name (only its last part is read).
 
     Returns:
-        ``softmax``, ``rope``, ``norm``, ``gemm`` or None (see the module
-        docstring for the words each class matches).
+        ``softmax``, ``rope``, ``norm``, ``conv``, ``gemm`` or None (see the
+        module docstring for the words each class matches).
     """
     words = _words(op, function)
     tests = (
         ("softmax", lambda w: w.endswith(_PROBABILITY_ENDS) or w in ("attention", "attn")),
         ("rope", lambda w: w in ("rope", "rotary")),
         ("norm", lambda w: w.endswith("norm") or w in ("normalization", "normalisation")),
+        ("conv", lambda w: _CONV_WORD.match(w) is not None),
         ("gemm", lambda w: w in _GEMM_WORDS),
     )
     return next((name for name, test in tests if any(test(w) for w in words)), None)
@@ -150,20 +177,36 @@ def max_dim(value: Any) -> int:
     return 0
 
 
-def production_dims(model: pi.Model) -> dict[str, int]:
-    """Derive the production dimension of each operator class from the workloads.
+def _scalars(value: Any) -> int:
+    """The number of scalars in a JSON value (a string or a scalar counts one)."""
+    if isinstance(value, list):
+        return sum(_scalars(item) for item in value)
+    if isinstance(value, dict):
+        return sum(_scalars(item) for item in value.values())
+    return 1
+
+
+def max_elements(value: Any) -> int:
+    """Return the scalars of the largest argument of a vector's input.
 
     Args:
-        model: Parsed ``perf/model.toml``.
+        value: A vector's ``in`` value: an object of named arguments, or one
+            argument.
 
     Returns:
-        Class to dimension over every ``decoder`` and ``encoder`` workload:
-        ``softmax`` the longest context (``seq_in + seq_out`` for a decoder,
-        ``seq_in`` for an encoder), ``gemm`` the largest of ``hidden`` and
-        ``ffn``, ``norm`` the largest ``hidden``, ``rope`` the largest
-        ``head_dim``. Empty without a transformer workload.
+        For an object, the largest number of scalars in one of its values
+        (nested lists and objects counted through); otherwise the scalars of
+        the value itself. A dot product of N terms reads N values of each
+        operand, so a stated ``reduction`` cannot exceed this.
     """
-    transformers = [w for w in model.workloads if w.kind in ("decoder", "encoder")]
+    if isinstance(value, dict):
+        return max((0, *(_scalars(item) for item in value.values())))
+    return _scalars(value)
+
+
+def _transformer_dims(workloads: Sequence[pi.Workload]) -> dict[str, int]:
+    """The dimensions the decoder and encoder workloads imply."""
+    transformers = [w for w in workloads if w.kind in ("decoder", "encoder")]
     if not transformers:
         return {}
     return {
@@ -174,10 +217,44 @@ def production_dims(model: pi.Model) -> dict[str, int]:
     }
 
 
-def _reach(entry: Mapping[str, Any]) -> int:
-    """A golden run entry's ``max_dim`` (0 when absent or not an integer)."""
-    value = entry.get("max_dim")
+def production_dims(model: pi.Model) -> dict[str, int]:
+    """Derive the production dimension of each operator class from the workloads.
+
+    Args:
+        model: Parsed ``perf/model.toml``.
+
+    Returns:
+        Class to dimension: per class the largest of what the ``decoder`` and
+        ``encoder`` workloads imply (``softmax`` the longest context,
+        ``seq_in + seq_out`` for a decoder and ``seq_in`` for an encoder;
+        ``gemm`` the largest of ``hidden`` and ``ffn``; ``norm`` the largest
+        ``hidden``; ``rope`` the largest ``head_dim``) and what the operators
+        of ``ops`` workloads state in their ``dims``. A class nobody implies
+        or states is absent; empty for a model with neither.
+    """
+    dims = _transformer_dims(model.workloads)
+    stated = (pair for workload in model.workloads for op in workload.ops for pair in op.dims)
+    for name, dim in stated:
+        dims[name] = max(dims.get(name, 0), dim)
+    return dims
+
+
+def _integer(value: Any) -> int:
+    """A JSON integer, or 0 for anything else (a bool included)."""
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def reach(entry: Mapping[str, Any]) -> int:
+    """Return how far a golden function's vectors reach.
+
+    Args:
+        entry: A golden run ``functions`` entry.
+
+    Returns:
+        The larger of its ``max_dim`` and its stated ``reduction`` (each 0
+        when absent or not an integer).
+    """
+    return max(_integer(entry.get("max_dim")), _integer(entry.get("reduction")))
 
 
 def size_gaps(
@@ -187,13 +264,14 @@ def size_gaps(
 
     Args:
         functions: The ``functions`` of a golden run (``op``, ``function``,
-            ``max_dim``).
+            ``max_dim``, optionally ``reduction``).
         dims: Production dimension per class (:func:`production_dims`).
 
     Returns:
         One gap per class (in :data:`CLASSES` order) that has a production
         dimension and at least one function, and none of whose functions
-        reaches it. A class without functions is not a size gap.
+        reaches it (:func:`reach`). A class without functions is not a size
+        gap.
     """
     gaps = []
     for name in CLASSES:
@@ -204,7 +282,7 @@ def size_gaps(
         ]
         if name not in dims or not members:
             continue
-        reached = max(_reach(f) for f in members)
+        reached = max(reach(f) for f in members)
         if reached < dims[name]:
             names = tuple(str(f.get("function")) for f in members)
             gaps.append(SizeGap(name, dims[name], reached, names))

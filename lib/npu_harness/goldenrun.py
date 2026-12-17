@@ -11,8 +11,10 @@ vectors are the ones it promises. :func:`run_golden`:
 2. reads ``model/vectors/manifest.toml``, checks every vector file's SHA-256
    and that each measured ``max_error`` is within its ``bound`` (and, for a
    row-wise probability output, ``sum_error`` within ``sum_tolerance``), and
-   records each function's ``max_dim``: the largest list length at any depth
-   of its vectors' ``in`` values;
+   records each function's ``max_dim`` (the largest list length at any depth
+   of its vectors' ``in`` values) and its stated ``reduction`` (the longest dot
+   product, for a convolution ``Cin × kh × kw``; refused when larger than the
+   scalars of the largest input argument);
 3. warns (never fails) when a probability output has no row-sum check, when
    an operator class's vectors stop short of the production size
    ``perf/model.toml`` implies (:mod:`npu_harness.goldencov`), and when the
@@ -52,7 +54,7 @@ METRICS: tuple[str, ...] = ("abs", "rel", "lsb", "ulp")
 #: (``skills/python-golden-model/templates/model/npu_golden/__init__.py``,
 #: ``__template_version__``); the skill's "Template versions" section says what
 #: each version changed and how a project migrates.
-TEMPLATE_VERSION = 3
+TEMPLATE_VERSION = 4
 _TEMPLATE_LINE = re.compile(
     r"^__template_version__\s*(?::\s*int\s*)?=\s*(\d+)\s*(?:#.*)?$", re.MULTILINE
 )
@@ -103,6 +105,8 @@ class Vector:
         sum_error: Worst row-sum error ``|sum - 1|`` of a function whose output
             rows are probabilities (softmax), else None.
         sum_tolerance: The row-sum tolerance it promises (with ``sum_error``).
+        reduction: The longest dot product its vectors exercise, stated by the
+            generator (for a convolution ``Cin × kh × kw``), else None.
     """
 
     op: str
@@ -115,6 +119,7 @@ class Vector:
     metric: str
     sum_error: float | None = None
     sum_tolerance: float | None = None
+    reduction: int | None = None
 
 
 _VECTOR = (
@@ -128,6 +133,7 @@ _VECTOR = (
     pi.Field("metric", "choice", choices=METRICS),
     pi.Field("sum_error", "number", required=False, low=0),
     pi.Field("sum_tolerance", "number", required=False, low=0),
+    pi.Field("reduction", "int", required=False, low=1),
 )
 _SUM_KEYS = ("sum_error", "sum_tolerance")
 
@@ -413,19 +419,21 @@ def model_files(model_dir: Path) -> tuple[Path, ...]:
     return tuple(sorted(found))
 
 
-def vector_dims(text: str, rel: str) -> tuple[int, tuple[str, ...]]:
-    """Measure the largest input dimension of a JSON-lines vector file.
+def vector_sizes(text: str, rel: str) -> tuple[int, int, tuple[str, ...]]:
+    """Measure the inputs of a JSON-lines vector file.
 
     Args:
         text: The file's text: one ``{"in": …, "out": …}`` object per line.
         rel: Its project-relative path, for messages.
 
     Returns:
-        ``(max_dim, problems)``: the largest :func:`npu_harness.goldencov.max_dim`
-        of any line's ``in`` value, and one problem per non-blank line that is
-        not a JSON object with an ``in`` value.
+        ``(max_dim, max_elements, problems)``: the largest
+        :func:`npu_harness.goldencov.max_dim` and
+        :func:`npu_harness.goldencov.max_elements` of any line's ``in`` value,
+        and one problem per non-blank line that is not a JSON object with an
+        ``in`` value.
     """
-    best, problems = 0, []
+    dim, elements, problems = 0, 0, []
     for number, line in enumerate(text.splitlines(), 1):
         if not line.strip():
             continue
@@ -436,8 +444,23 @@ def vector_dims(text: str, rel: str) -> tuple[int, tuple[str, ...]]:
         if not isinstance(record, dict) or "in" not in record:
             problems.append(f"{rel} line {number} is not a JSON object with an 'in' value")
             continue
-        best = max(best, goldencov.max_dim(record["in"]))
-    return best, tuple(problems)
+        dim = max(dim, goldencov.max_dim(record["in"]))
+        elements = max(elements, goldencov.max_elements(record["in"]))
+    return dim, elements, tuple(problems)
+
+
+def vector_dims(text: str, rel: str) -> tuple[int, tuple[str, ...]]:
+    """Measure the largest input dimension of a JSON-lines vector file.
+
+    Args:
+        text: The file's text: one ``{"in": …, "out": …}`` object per line.
+        rel: Its project-relative path, for messages.
+
+    Returns:
+        ``(max_dim, problems)`` of :func:`vector_sizes`.
+    """
+    dim, _, problems = vector_sizes(text, rel)
+    return dim, problems
 
 
 def check_vectors(
@@ -451,9 +474,10 @@ def check_vectors(
 
     Returns:
         ``(functions, problems)``: one JSON entry per vector for the run
-        record (with its ``max_dim``, 0 for a missing or changed file), and
-        every missing file, changed file, malformed vector line, bound
-        exceeded or row-sum tolerance exceeded.
+        record (with its ``max_dim``, 0 for a missing or changed file, and its
+        stated ``reduction``), and every missing file, changed file, malformed
+        vector line, stated reduction larger than the largest input argument,
+        bound exceeded or row-sum tolerance exceeded.
     """
     problems: list[str] = []
     dims: dict[str, int] = {}
@@ -465,8 +489,13 @@ def check_vectors(
             problems.append(f"{vector.file} does not match its manifest sha256")
         else:
             text = (project_dir / vector.file).read_text(encoding="utf-8", errors="replace")
-            dims[vector.file], found = vector_dims(text, vector.file)
+            dims[vector.file], elements, found = vector_sizes(text, vector.file)
             problems += found
+            if vector.reduction is not None and vector.reduction > elements:
+                problems.append(
+                    f"{vector.function}: reduction {vector.reduction} exceeds the {elements} "
+                    "values of its largest vector input"
+                )
         if vector.max_error > vector.bound:
             problems.append(
                 f"{vector.function}: max_error {pi.format_number(vector.max_error)} exceeds "
@@ -491,6 +520,7 @@ def check_vectors(
             "metric": v.metric,
             "file": v.file,
             "max_dim": dims.get(v.file, 0),
+            **({"reduction": v.reduction} if v.reduction is not None else {}),
             **(
                 {"sum_error": v.sum_error, "sum_tolerance": v.sum_tolerance}
                 if v.sum_error is not None

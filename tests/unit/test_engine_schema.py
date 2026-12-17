@@ -20,6 +20,7 @@ from npu_harness import perfinputs as pi
 from npu_harness import perfmodel as pm
 from tests.unit.test_goldenrun import make_model
 from tests.unit.test_goldenrun_coverage import (
+    CONV,
     GEMM,
     LONG_SOFTMAX,
     MODEL_TOML,
@@ -191,30 +192,35 @@ def _listed(prefix: str, keys: set[str]) -> frozenset[str]:
     return frozenset({prefix, *(f"{prefix}[].{key}" for key in keys)})
 
 
-#: The key paths of each run kind's ``results``, by engine version.
+_V2 = {
+    "workload": _listed("rows", _WORKLOAD_ROW)
+    | _listed("totals", {"workload", "phase", "gop", "mb", "intensity", "tokens"}),
+    "sweep": frozenset({"utilization", "best"})
+    | _listed("points", _POINT)
+    | _listed("roofline", _ROOFLINE)
+    | _nested(
+        "objective",
+        {
+            "metric",
+            "workload",
+            "phase",
+            "goal",
+            "constraints",
+            *(f"constraints[].{key}" for key in ("metric", "op", "value", "workload", "phase")),
+        },
+    ),
+    "kpi": frozenset({"point"}) | _listed("rows", _KPI_ROW),
+    "golden": _nested("tests", {"runner", "passed", "failed", "errors", "skipped", "detail"})
+    | _listed("functions", _FUNCTION)
+    | frozenset({"problems", "warnings", "template_version"}),
+}
+
+#: The key paths of each run kind's ``results``, by engine version. Version 3
+#: adds the optional ``functions[].reduction`` of golden runs (a stated
+#: convolution reduction); the other kinds keep the version-2 shape.
 SCHEMAS: Mapping[str, Mapping[str, frozenset[str]]] = {
-    "2": {
-        "workload": _listed("rows", _WORKLOAD_ROW)
-        | _listed("totals", {"workload", "phase", "gop", "mb", "intensity", "tokens"}),
-        "sweep": frozenset({"utilization", "best"})
-        | _listed("points", _POINT)
-        | _listed("roofline", _ROOFLINE)
-        | _nested(
-            "objective",
-            {
-                "metric",
-                "workload",
-                "phase",
-                "goal",
-                "constraints",
-                *(f"constraints[].{key}" for key in ("metric", "op", "value", "workload", "phase")),
-            },
-        ),
-        "kpi": frozenset({"point"}) | _listed("rows", _KPI_ROW),
-        "golden": _nested("tests", {"runner", "passed", "failed", "errors", "skipped", "detail"})
-        | _listed("functions", _FUNCTION)
-        | frozenset({"problems", "warnings", "template_version"}),
-    },
+    "2": _V2,
+    "3": {**_V2, "golden": _V2["golden"] | {"functions[].reduction"}},
 }
 
 
@@ -250,6 +256,7 @@ def computed(tmp_path) -> dict[str, Mapping[str, Any]]:
         [
             ("softmax", "npu_golden.softmax.softmax_i8", SOFTMAX + LONG_SOFTMAX, SUMS),
             ("GEMM", "npu_golden.gemm.gemm_i8", GEMM, ""),
+            ("conv2d", "npu_golden.conv.conv2d_i8", CONV, "reduction = 72\n"),
         ],
     )
     (tmp_path / "perf").mkdir()

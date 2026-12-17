@@ -84,6 +84,40 @@ class RowSumTest(unittest.TestCase):
                 self.assertLessEqual(worst, case.sum_tolerance, case.name)
 
 
+class ReductionTest(unittest.TestCase):
+    """A case may state the longest dot product its vectors exercise (template version 4).
+
+    A convolution reduces over Cin x kh x kw terms spread over several axes of
+    its inputs, which no single list length shows; its case gives a
+    ``reduction(inputs)`` function, and the manifest records the largest value
+    as ``reduction`` for ``npu-perf golden`` to compare with the production
+    size.
+    """
+
+    def test_a_stated_reduction_is_the_largest_over_the_vectors(self) -> None:
+        """The manifest's ``reduction`` is the case's largest reduction; None without one."""
+        case = dataclasses.replace(
+            vectors.CASES[0], name="reduced", reduction=lambda inputs: 3 + len(str(inputs)) % 2
+        )
+        records, _ = vectors.generate(case, 4, 1)
+        expected = max(3 + len(str(r["in"])) % 2 for r in records)
+        self.assertEqual(vectors.max_reduction(case, records), expected)
+        self.assertIsNone(vectors.max_reduction(vectors.CASES[0], records))
+
+    def test_the_manifest_carries_the_reduction(self) -> None:
+        """Only a case with a reduction function writes the ``reduction`` key."""
+        case = dataclasses.replace(vectors.CASES[0], name="reduced", reduction=lambda _: 9)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "vectors"
+            (entry,) = vectors.write_vectors(out, "model/vectors", 2, 1, (case,))
+            (row,) = tomllib.loads((out / "manifest.toml").read_text(encoding="utf-8"))["vector"]
+        self.assertEqual(entry.reduction, 9)
+        self.assertEqual(row["reduction"], 9)
+        self.assertNotIn(
+            "reduction", vectors.render_manifest([dataclasses.replace(entry, reduction=None)], 1, 2)
+        )
+
+
 class WriteTest(unittest.TestCase):
     """Files on disk and the manifest."""
 

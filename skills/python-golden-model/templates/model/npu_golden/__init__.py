@@ -22,4 +22,4 @@ version's migration steps.
 """
 
 __version__ = "1.1.0"
-__template_version__ = 3
+__template_version__ = 4

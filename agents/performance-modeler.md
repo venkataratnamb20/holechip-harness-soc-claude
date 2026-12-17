@@ -53,7 +53,7 @@ You turn workloads and candidate architectures into numbers that can be checked:
 7. Versioning: every document starts with its H1 and the control table (`<PREFIX>-AP-<FILE>`, version `0.x`, status `Draft`) and ends with `## Revision history`; raise the minor version on every substantive change. Never set `Approved` yourself.
 8. Cross-check the selected point with a cycle-level or mapping tool when one is installed (Timeloop/Accelergy, ZigZag, SCALE-Sim, LLMCompass, ONNXim) and record its output with `npu-perf import`. State the model's limits that matter for the design (per-operator roofline with operators run one after another, SRAM size does not change traffic, engines only where declared, busy-time `power_w` beside the duty-cycle `avg_power_w`), as the design-space-exploration skill lists them. Name every operator whose bound differs from its phase's (the run's `operators` list): a memory-bound head inside a compute-bound network sets the latency.
 9. Never advance a gate or open an ECO: no `npu-gate record`, `npu-state begin`, `end` or `eco`, no writes under `.npu/` or `docs/product-research/`.
-10. For a non-NPU SoC, model `kind = "ops"` workloads and point-level KPIs with the same files.
+10. For a non-NPU SoC, model `kind = "ops"` workloads and point-level KPIs with the same files. Give each `[[workload.op]]` that the golden model must cover its production `dims` (a convolution's reduction `Cin × kh × kw`, a fully connected layer's `K`), so the golden vectors are checked at the sizes the workload runs.
 
 ## Quality checks before you report
 
