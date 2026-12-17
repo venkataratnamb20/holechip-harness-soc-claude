@@ -232,10 +232,14 @@ def test_a_run_named_in_the_history_is_not_a_dangling_citation():
     known = citations.defined({}, V2, (), ("RUN-0123456789.json",))
     text = "# Doc\n\n" + CONTROL + "\nNow RUN-0123456789.\n\n" + history("Used RUN-fedcba9876")
     assert citations.dangling(text, known) == ()
-    # Other kinds in the history are still citations, and a deleted run in prose dangles.
+    # Every kind in the history is history; a deleted run or a missing ID in prose dangles.
     known = citations.defined({SPEC: spec_doc("SPEC-001")}, V2, (), ())
-    text = "Prose cites RUN-fedcba9876.\n\n" + history("Added SPEC-517, dropped RUN-1111111111")
-    assert [c.ref for c in citations.dangling(text, known)] == ["RUN-fedcba9876", "SPEC-517"]
+    text = "Prose cites RUN-fedcba9876 and SPEC-518.\n\n" + history(
+        "Merged SPEC-517 into SPEC-001, dropped RUN-1111111111"
+    )
+    assert [c.ref for c in citations.dangling(text, known)] == ["RUN-fedcba9876", "SPEC-518"]
+    control = CONTROL.replace("X-AP-DOC", "X-AP-DOC (was SPEC-519)")
+    assert citations.dangling(control, known) == ()
 
 
 @given(st.text(alphabet="0123456789abcdef", min_size=10, max_size=10), st.booleans())

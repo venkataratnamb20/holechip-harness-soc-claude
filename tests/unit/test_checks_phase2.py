@@ -1280,6 +1280,19 @@ def test_partition_states_are_s3_power_states(snap):
     assert check("arch_spec_valid", without) == (False, f"{path(snap, 'power_states')} is missing")
 
 
+def test_blocks_named_in_the_history_need_not_exist(snap):
+    merged = FIRST_DRAFT[:-2] + "; BLK-dma merged into BLK-host-if |"
+    history = edit(snap, "arch_spec", FIRST_DRAFT, merged)
+    assert check("arch_spec_valid", history)[0]
+    body = edit(
+        snap,
+        "arch_spec",
+        "The selected design point",
+        "| A | B |\n| --- | --- |\n| BLK-dma | x |\n\nThe selected design point",
+    )
+    failing("arch_spec_valid", body, f"{path(snap, 'arch_spec')} cites undefined blocks: BLK-dma")
+
+
 def test_the_spec_names_the_selected_point(snap):
     unnamed = edit(snap, "arch_spec", "The selected design point is DP-02.", "See the DSE.")
     failing("arch_spec_valid", unnamed, "must name the selected design point (DP-02)")

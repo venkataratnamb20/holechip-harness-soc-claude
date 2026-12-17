@@ -1831,7 +1831,8 @@ def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
     """Check the architecture spec: its tables, the selected point, every BLK- defined.
 
     Every power state a Partition row names must be a state of the S3
-    power-state table.
+    power-state table. A block a revision-history row names (merged or
+    removed since) need not exist.
     """
     texts, missing = _require(snap, "arch_spec", "design_space", "power_states")
     if missing:
@@ -1853,7 +1854,8 @@ def arch_spec_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
         )
     blocks = _defined_blocks(snap)
     for path in _stage2_documents(snap):
-        tables = iter_tables(snap.files[path])
+        # The control table and the revision history are history, not references.
+        tables = iter_tables(citations.without_records(snap.files[path]))
         cells = (cell for table in tables for row in table.rows for cell in row)
         unknown = sorted({ref for cell in cells for ref in ids.find_ids(cell, ("BLK",))} - blocks)
         if unknown:

@@ -18,11 +18,13 @@ gate still passed (review finding R1). This module finds such citations:
 Two kinds of mention are not citations of a missing ID:
 
 * **History.** The rows of the document control table and of the
-  revision-history table (:func:`record_lines`) record what a version used, so
-  a ``RUN-`` ID there may name a run that was deleted or went stale since.
-  :func:`without_records` blanks those rows for the run-based gate checks
-  (``perf_runs_intact`` and the golden-run lookups), and :func:`dangling`
-  does not report a ``RUN-`` ID on them.
+  revision-history table (:func:`record_lines`) record what earlier versions
+  used, so an ID there may name a run that was deleted or went stale, or a
+  block, KPI or row that was merged or removed since. They are history, not
+  references: :func:`without_records` blanks those rows for the run-based
+  gate checks (``perf_runs_intact`` and the golden-run lookups) and the
+  block check of ``arch_spec_valid``, and :func:`dangling` reports no ID on
+  them.
 * **Retired IDs.** An ID is retired in prose, on the line that names it, with
   the word ``retired`` or ``withdrawn`` (any case): "KPI-02 is retired". Every
   ID on such a line (:func:`retired_lines`) is exempt from :func:`dangling`;
@@ -276,16 +278,15 @@ def dangling(text: str, known: Known) -> tuple[Citation, ...]:
 
     Returns:
         The citations whose kind is in ``known`` and whose ID is not, except
-        those on a line that retires its IDs (:func:`retired_lines`) and
-        ``RUN-`` IDs in the control or revision-history table
-        (:func:`record_lines`), which may name deleted runs.
+        those on a line that retires its IDs (:func:`retired_lines`) and those
+        in the control or revision-history table (:func:`record_lines`), which
+        are history and may name deleted runs or removed rows.
     """
-    retired, history = retired_lines(text), record_lines(text)
+    exempt = retired_lines(text) | record_lines(text)
     return tuple(
         found
         for found in cited(text)
         if found.kind in known
         and found.ref not in known[found.kind][1]
-        and found.line not in retired
-        and not (found.kind == "RUN" and found.line in history)
+        and found.line not in exempt
     )

@@ -136,11 +136,11 @@ def test_retired_ids_and_runs_in_the_history_do_not_dangle(run_cli, kit):
         for i in result.json()["issues"]
         if i["rule"] == "dangling-reference"
     ]
-    # KPI-07 is a live citation in the history row; only RUN- IDs there are history.
-    assert dangling == [(rel, "KPI-07"), (rel, "KPI-08")]
+    # The history row (KPI-07, RUN-eeeeeeeeee) is history; KPI-08 in prose is a citation.
+    assert dangling == [(rel, "KPI-08")]
     matrix = trace(run_cli, kit, "matrix")
     assert "cites KPI-08" in matrix.err and "KPI-09" not in matrix.err
-    assert "RUN-eeeeeeeeee" not in matrix.err
+    assert "RUN-eeeeeeeeee" not in matrix.err and "KPI-07" not in matrix.err
     ci = run_cli(cli_gate.main, ["ci", "--json", "--project-dir", str(kit)]).json()
     messages = [i["message"] for i in ci["validation"]["issues"]]
     assert not any("KPI-09" in m or "RUN-eeeeeeeeee" in m for m in messages)
