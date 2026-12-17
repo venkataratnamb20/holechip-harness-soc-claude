@@ -1,8 +1,9 @@
-"""Build hook: ship ``config/gates.toml`` and ``schemas/`` inside the package.
+"""Build hook: ship ``config/gates.toml``, ``schemas/`` and the Tiny Tapeout templates.
 
 The CLIs read the default gate configuration and the JSON schemas from the
-plugin root. A source checkout or an installed plugin has both at the top
-level; a wheel cannot, so they are copied to ``npu_harness/_data/`` and
+plugin root, and ``npu-eda tt init`` the vendored Tiny Tapeout templates
+(``skills/tiny-tapeout-tile/templates/``). A source checkout or an installed
+plugin has them at the top level; a wheel cannot, so they are copied to ``npu_harness/_data/`` and
 ``npu_harness.cli_common.find_plugin_root`` falls back to that folder.
 """
 
@@ -13,7 +14,7 @@ from setuptools import setup
 from setuptools.command.build_py import build_py
 
 ROOT = Path(__file__).resolve().parent
-DATA = ("config/gates.toml", "schemas")
+DATA = ("config/gates.toml", "schemas", "skills/tiny-tapeout-tile/templates")
 
 
 class BuildWithData(build_py):

@@ -197,6 +197,10 @@ def kind_of(rel: str) -> str | None:
         :data:`HDL`, :data:`GOLDEN`, :data:`UPF`, :data:`RDL`, :data:`PERF`,
         :data:`SDC` or None for files no linter handles.
     """
+    from npu_harness import edahook  # hook 15 (Phase 3 contract §11)
+
+    if edahook.is_tile_file(rel):
+        return edahook.TILE
     if rel.endswith(_HDL_SUFFIXES):
         return HDL
     if rel.startswith("model/") and rel.endswith(".py"):
@@ -619,7 +623,11 @@ def golden_tests(root: Path, rel: str) -> tuple[str, ...]:
 
 
 def _lint_hdl(root: Path, rel: str, tools: Tools) -> tuple[Problem, ...]:
-    """Hook 7: run the installed HDL linters on one file."""
+    """Hook 7: run the installed HDL linters on one file (RTL: hook 13, by its target)."""
+    from npu_harness import edahook  # hook 13 (Phase 3 contract §11)
+
+    if edahook.is_rtl(rel):
+        return edahook.lint_rtl(root, rel, tools)
     target = str(root / rel)
     found: list[Problem] = []
     for name, args in (
@@ -693,6 +701,10 @@ def lint_file(
     text, problem = _read(path)
     if text is None:
         return (Problem(rel, "read", f"cannot read: {problem}"),)
+    if kind == "tile":  # hook 15 (Phase 3 contract §11)
+        from npu_harness import edahook
+
+        return edahook.lint_tile(rel, text)
     if kind == UPF:
         intent, _ = (None, None) if rel == PILOT_UPF else _read(root / POWER_INTENT)
         return upf_problems(rel, text, intent)

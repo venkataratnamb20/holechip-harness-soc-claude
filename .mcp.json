@@ -9,6 +9,11 @@
       "type": "stdio",
       "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-perf",
       "args": ["mcp"]
+    },
+    "eda": {
+      "type": "stdio",
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/cli/npu-eda",
+      "args": ["mcp"]
     }
   }
 }

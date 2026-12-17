@@ -1,0 +1,177 @@
+# Tiny Tapeout tiles of the example projects (phase 3 contract, section 12).
+#
+# test: on every push, for each examples/*/pilot/tt, Icarus Verilog from the OS
+#       and cocotb from pip (the tile's test/requirements.txt), as the Tiny
+#       Tapeout test.yaml does, then `npu-eda sim --target pilot --no-record`.
+#       Passes when no example has a tile yet.
+# gds:  on workflow_dispatch only, one matrix job per example tile (or the one
+#       named in the `example` input): the tile is copied to the workspace root
+#       and TinyTapeout/tt-gds-action builds it with the PDK of its pilot
+#       target, then runs the precheck and the gate-level test, all at the
+#       action tag of that PDK's template (`uses:` cannot take an expression,
+#       so each tag has its own steps). The action uploads fixed artifact names
+#       (tt_submission, GDS_logs), so with several examples dispatch one at a time.
+name: tt-examples
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      example:
+        description: "Example folder name (default: every example with a tile)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: cocotb tests of the example tiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Icarus Verilog and cocotb when a tile exists
+        run: |
+          shopt -s nullglob
+          tiles=(examples/*/pilot/tt)
+          if [ ${#tiles[@]} -eq 0 ]; then
+            echo "No example has pilot/tt/ yet; nothing to install."
+            exit 0
+          fi
+          sudo apt-get update && sudo apt-get install -y iverilog
+          for tile in "${tiles[@]}"; do
+            python -m pip install -r "${tile}/test/requirements.txt"
+          done
+
+      - name: npu-eda sim on every example tile
+        run: |
+          shopt -s nullglob
+          tiles=(examples/*/pilot/tt)
+          if [ ${#tiles[@]} -eq 0 ]; then
+            echo "No example has pilot/tt/ yet; skipping."
+            exit 0
+          fi
+          status=0
+          for tile in "${tiles[@]}"; do
+            project="${tile%/pilot/tt}"
+            echo "::group::npu-eda sim ${project}"
+            scripts/cli/npu-eda sim --target pilot --no-record --project-dir "${project}" || status=1
+            echo "::endgroup::"
+          done
+          exit "${status}"
+
+  list:
+    name: list the example tiles
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      tiles: ${{ steps.find.outputs.tiles }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Find the tiles and their PDKs
+        id: find
+        env:
+          EXAMPLE: ${{ inputs.example }}
+        run: |
+          tiles=$(PYTHONPATH=lib python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from npu_harness import edaconfig, tttile
+          wanted = os.environ.get("EXAMPLE", "")
+          found = []
+          for tile in sorted(Path("examples").glob("*/pilot/tt")):
+              project = tile.parent.parent
+              if wanted and project.name != wanted:
+                  continue
+              try:
+                  targets = edaconfig.read_config(project).targets
+              except edaconfig.ConfigError:
+                  targets = ()
+              pdk = next((t.pdk for t in targets if t.name == "pilot"), "")
+              name = tttile.normalise_pdk(pdk)
+              if name is None:
+                  print(f"::warning::{project}: the pilot target has no Tiny Tapeout pdk")
+                  continue
+              spec = tttile.PDKS[name]
+              found.append(
+                  {"example": project.name, "pdk": name, "tag": spec.tag, "runner": spec.runner}
+              )
+          print(json.dumps(found))
+          PY
+          )
+          echo "tiles=${tiles}" >> "$GITHUB_OUTPUT"
+
+  gds:
+    name: GDS, precheck and gate-level test (${{ matrix.example }})
+    needs: list
+    if: needs.list.outputs.tiles != '[]'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.list.outputs.tiles) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Copy the tile to the workspace root
+        shell: bash
+        run: |
+          rm -rf src test docs info.yaml
+          tile="examples/${{ matrix.example }}/pilot/tt"
+          cp -R "${tile}/info.yaml" "${tile}/src" "${tile}/test" "${tile}/docs" .
+          cp "${tile}/LICENSE" LICENSE
+
+      - name: Build GDS (sky130)
+        if: matrix.tag == 'ttsky27a'
+        uses: TinyTapeout/tt-gds-action@ttsky27a
+        with:
+          pdk: ${{ matrix.pdk }}
+
+      - name: Precheck (sky130)
+        if: matrix.tag == 'ttsky27a'
+        uses: TinyTapeout/tt-gds-action/precheck@ttsky27a
+
+      - name: Gate-level test (sky130)
+        if: matrix.tag == 'ttsky27a'
+        uses: TinyTapeout/tt-gds-action/gl_test@ttsky27a
+
+      - name: Build GDS (IHP)
+        if: matrix.tag == 'ttihp27a'
+        uses: TinyTapeout/tt-gds-action@ttihp27a
+        with:
+          pdk: ${{ matrix.pdk }}
+
+      - name: Precheck (IHP)
+        if: matrix.tag == 'ttihp27a'
+        uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
+
+      - name: Gate-level test (IHP)
+        if: matrix.tag == 'ttihp27a'
+        uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
+
+      - name: Build GDS (GF180)
+        if: matrix.tag == 'ttgf26c'
+        uses: TinyTapeout/tt-gds-action@ttgf26c
+        with:
+          pdk: ${{ matrix.pdk }}
+
+      - name: Precheck (GF180)
+        if: matrix.tag == 'ttgf26c'
+        uses: TinyTapeout/tt-gds-action/precheck@ttgf26c
+
+      - name: Gate-level test (GF180)
+        if: matrix.tag == 'ttgf26c'
+        uses: TinyTapeout/tt-gds-action/gl_test@ttgf26c

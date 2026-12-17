@@ -1,0 +1,13 @@
+Tiny Tapeout Verilog project template (ihp)
+
+Source:  https://github.com/TinyTapeout/ttihp-verilog-template
+Commit:  3b87b05b738e62103995470f655c4d218d6407fb (2026-12-03)
+Action:  TinyTapeout/tt-gds-action@ttihp27a
+Licence: Apache License 2.0, see LICENSE in this folder.
+
+Copied unchanged: info.yaml, src/, test/, docs/info.md, .github/workflows/*.yaml,
+LICENSE and .gitignore. Left out: .devcontainer/, .vscode/, README.md and .git/.
+
+`npu-eda tt init` copies this folder into a project's pilot/tt/ and replaces
+the example top module name tt_um_example with the project's own in info.yaml,
+src/project.v and test/tb.v. This NOTICE travels with the copy.

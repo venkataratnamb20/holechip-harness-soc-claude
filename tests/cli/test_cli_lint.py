@@ -171,7 +171,7 @@ def test_hook_shortens_long_reports(run_cli, good_project):
 
 
 def test_hook_indents_multi_line_messages(run_cli, good_project, monkeypatch):
-    make(good_project, "rtl/top.sv", "module top; endmodule\n")
+    make(good_project, "tb/top.sv", "module top; endmodule\n")
     fake = lint.Tools(
         lambda argv, cwd, env, timeout: lint.Done(1, "%Error: a\n%Error: b"),
         lambda name: "/bin/verilator" if name == "verilator" else None,
@@ -180,8 +180,8 @@ def test_hook_indents_multi_line_messages(run_cli, good_project, monkeypatch):
         {},
     )
     monkeypatch.setattr(cli_lint, "make_tools", lambda io: fake)
-    out = run_cli(cli_lint.main, ["--hook"], stdin=write_payload(good_project, "rtl/top.sv")).json()
-    assert "- rtl/top.sv: [verilator] exit 1:\n  %Error: a\n  %Error: b" in out["reason"]
+    out = run_cli(cli_lint.main, ["--hook"], stdin=write_payload(good_project, "tb/top.sv")).json()
+    assert "- tb/top.sv: [verilator] exit 1:\n  %Error: a\n  %Error: b" in out["reason"]
 
 
 @pytest.mark.parametrize("rel", ["docs/notes.md", "rtl/regs/ok.rdl"])

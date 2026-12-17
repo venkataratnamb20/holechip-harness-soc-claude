@@ -1,19 +1,20 @@
 ---
 name: eda-env-doctor
-description: Use when npu-state doctor reports a missing or old tool, when config/toolchain.lock must be written or compared with the installed tools, when the user asks how to install the open EDA tools or a PDK (IIC-OSIC-TOOLS container) or the FPGA flow for an FPGA pilot (Yosys, nextpnr, optional vendor tools), or when /npu:init or /npu:doctor needs its output explained.
+description: Use when npu-state doctor or npu-eda doctor reports a missing or old tool, when an npu-eda run stops with "not found; see npu-eda doctor", when config/toolchain.lock must be written or compared with the installed tools, when the user asks how to install the open EDA tools (the OSS CAD Suite with Icarus, Verilator, Yosys, SymbiYosys, EQY and cocotb; the IIC-OSIC-TOOLS container for a PDK) or the FPGA flow for an FPGA pilot, or when /npu:init or /npu:doctor needs its output explained.
 ---
 
 # EDA environment doctor
 
 ## Purpose
 
-Explain what `npu-state doctor` found, decide what must be fixed now and what can wait, and plan installs for the project's pilot kind: the open ASIC tools through the IIC-OSIC-TOOLS container for a shuttle pilot, or the open FPGA flow for an FPGA pilot, rather than one tool at a time on the host. Keep `config/toolchain.lock` as the record of the versions the project uses. Phase 1 (S0 to S3) writes documents only, so it needs Python and git; the EDA tools matter from Phase 2 onward.
+Explain what `npu-state doctor` and `npu-eda doctor` found, decide what must be fixed now and what can wait, and plan installs for the project's pilot kind: the OSS CAD Suite for the RTL flow of S6 to S8 (lint, cocotb simulation, quick synthesis, DFT rules, formal), the IIC-OSIC-TOOLS container for the PDK and the physical flow, or the open FPGA flow for an FPGA pilot, rather than one tool at a time on the host. Keep `config/toolchain.lock` as the record of the versions the project uses. Phase 1 (S0 to S3) writes documents only, so it needs Python and git; the RTL tools matter from S6 (`${CLAUDE_PLUGIN_ROOT}/docs/dev/phase3-contract.md` §5.3).
 
 **Other SoCs:** the same checks apply; the pilot kind, not the product kind, decides which optional tools matter.
 
 ## Inputs
 
 - `npu-state doctor` (human output) or `npu-state doctor --json` (machine output).
+- `npu-eda doctor` or `npu-eda doctor --json` (S6 onward): path and version of `iverilog`/`vvp`, `verilator`, `yosys`, `sby`, `eqy`, `verible-verilog-lint`, `nextpnr-ice40` and `cocotb-config`, found on `PATH`, then in `$NPU_EDA_HOME/bin`, then in `[tools] home` + `/bin` of `eda/config.toml`.
 - `config/toolchain.lock` (TOML), if it exists.
 - `npu-state show --json` for the PDK (`sky130` by default, `ihp-sg13g2`, `gf180mcu`, `other` or `none`), shuttle, flow (`open`), `pilot` (`open-shuttle`, `fpga`, `commercial-shuttle` or `none`) and `eda_vendor`.
 - Whether Docker or Podman is available on the host.
@@ -62,7 +63,12 @@ Never write or edit `config/toolchain.lock` by hand.
    - Open flow (recommended): `yosys` (synthesis) and `nextpnr` for the device family (for example `nextpnr-ecp5`, `nextpnr-ice40`), with the family's bitstream tools (Project Trellis for ECP5, Project IceStorm for iCE40) and a programmer such as `openFPGALoader`. The OSS CAD Suite packages these as one download: extract the archive and `source` its `environment` script [S2].
    - Vendor tools (optional, only if the chosen board's device is not supported by the open flow): `vivado`, `quartus_sh`, and HLS tools such as `vitis_hls`. Report them as detected or not; never mark their absence as a failure, and never install or licence them.
    - Record the board, device and the flow chosen in a toolchain ADR; `config/toolchain.lock` holds what `npu-state doctor` found.
-7. **Explain the result** in three parts: what blocks G0, what is fine for Phase 1, and what to install before S4 for this pilot kind.
+7. **RTL tools for S6 to S8 (`npu-eda doctor`).** The flow needs a simulator (Icarus Verilog or Verilator), Yosys and cocotb; `npu-eda doctor` exits 1 without them, and every `npu-eda` run that needs a missing tool stops with exit 2 ("<tool> not found; see npu-eda doctor"). SymbiYosys and EQY are recommended (formal and equivalence), Verible and nextpnr optional.
+   1. **OSS CAD Suite (recommended).** YosysHQ's nightly archive holds Icarus, Verilator, Yosys, SymbiYosys, EQY, nextpnr and cocotb with their own Python [S2]. Download the release for the host from https://github.com/YosysHQ/oss-cad-suite-build/releases, extract it (for example to `/opt/oss-cad-suite`), and point the harness at it without changing the shell: `export NPU_EDA_HOME=/opt/oss-cad-suite`, or `[tools] home = "/opt/oss-cad-suite"` in `eda/config.toml`. Record the release date in the toolchain ADR.
+   2. **Mixing with system Python.** The suite's simulators run its own Python (its `vvp` sets `PYTHONHOME`), so cocotb must come from the same suite: `npu-eda sim` puts the simulator's folder first on `PATH` when the simulator came from the suite. With a simulator from the OS instead (as in CI), install cocotb with pip; Tiny Tapeout's `test/requirements.txt` pins `cocotb==2.1.0` and `pytest==8.4.2`.
+   3. **CI.** The plugin's and the project's workflows install Icarus from the OS (`apt-get install iverilog`) and cocotb from pip, as the Tiny Tapeout `test.yaml` does; the GDS action brings LibreLane and the PDK itself.
+   4. Verible is not in the suite; install it from https://github.com/chipsalliance/verible/releases only if the project wants style lint (`npu-eda lint` uses it when found).
+8. **Explain the result** in three parts: what blocks G0, what is fine for Phase 1, and what to install before S4 (models) and S6 (RTL) for this pilot kind.
 
 ## Quality checks
 
@@ -72,6 +78,8 @@ npu-state doctor --json
 test -f config/toolchain.lock && echo "lock present"
 npu-gate check G0          # toolchain_lock must pass
 for t in yosys nextpnr-ecp5 nextpnr-ice40 openFPGALoader vivado quartus_sh vitis_hls; do command -v "$t" >/dev/null && echo "found $t" || echo "missing $t"; done   # FPGA profile only
+npu-eda doctor                 # S6 onward: a simulator, Yosys and cocotb (exit 1 when missing)
+npu-eda doctor --json
 ```
 
 ## Pitfalls
@@ -82,11 +90,14 @@ for t in yosys nextpnr-ecp5 nextpnr-ice40 openFPGALoader vivado quartus_sh vitis
 - A Python older than 3.11 lacks `tomllib`, so the harness CLIs fail before they can report anything useful; check `python3 --version` first if the doctor crashes.
 - Installing tools, pulling images and changing `PATH` in shell profiles are user decisions; propose them, do not do them.
 - Vendor FPGA and HLS tools need licences and large installs; an FPGA pilot does not require them when the open flow supports the device.
+- Prepending the whole OSS CAD Suite `bin/` to `PATH` in a shell profile also replaces the host's `python3`; prefer `NPU_EDA_HOME` or `[tools] home`, which the harness appends after `PATH`.
+- A cocotb test that fails with "Failed to import encodings module" ran system cocotb inside the suite's simulator: use the suite's `cocotb-config` (first on `PATH`), or a simulator from the OS.
 - Treating the EDA vendor preference as a Phase 1 requirement sends users chasing licences they do not need yet; it is recorded for the deferred track only.
 
 ## References
 
 - [S1] IIC-OSIC-TOOLS repository and README (image `hpretl/iic-osic-tools`, start scripts, `DESIGNS`, `DOCKER_TAG`, `sak-pdk`, PDK names), Johannes Kepler University, https://github.com/iic-jku/IIC-OSIC-TOOLS, accessed 2026-12-13.
-- [S2] OSS CAD Suite (Yosys, nextpnr, Project IceStorm, Project Trellis, openFPGALoader; archive plus `environment` script), YosysHQ, https://github.com/YosysHQ/oss-cad-suite-build, accessed 2026-12-14.
+- [S2] OSS CAD Suite (Yosys, nextpnr, Project IceStorm, Project Trellis, openFPGALoader, Icarus Verilog, Verilator, SymbiYosys, EQY, cocotb; archive plus `environment` script), YosysHQ, https://github.com/YosysHQ/oss-cad-suite-build, accessed 2026-12-17.
+- cocotb: https://docs.cocotb.org/en/stable/install.html; Tiny Tapeout test requirements: https://github.com/TinyTapeout/ttsky-verilog-template/blob/main/test/requirements.txt
 - nextpnr: https://github.com/YosysHQ/nextpnr
 - Open PDKs: IHP SG13G2 https://github.com/IHP-GmbH/IHP-Open-PDK, GF180MCU https://github.com/google/gf180mcu-pdk, sky130 https://github.com/google/skywater-pdk.

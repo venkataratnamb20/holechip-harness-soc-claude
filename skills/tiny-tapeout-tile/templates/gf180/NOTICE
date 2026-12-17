@@ -1,0 +1,13 @@
+Tiny Tapeout Verilog project template (gf180)
+
+Source:  https://github.com/TinyTapeout/ttgf-verilog-template
+Commit:  e0d770f2c5683019858465324f6a4c36e94504db (2026-09-30)
+Action:  TinyTapeout/tt-gds-action@ttgf26c
+Licence: Apache License 2.0, see LICENSE in this folder.
+
+Copied unchanged: info.yaml, src/, test/, docs/info.md, .github/workflows/*.yaml,
+LICENSE and .gitignore. Left out: .devcontainer/, .vscode/, README.md and .git/.
+
+`npu-eda tt init` copies this folder into a project's pilot/tt/ and replaces
+the example top module name tt_um_example with the project's own in info.yaml,
+src/project.v and test/tb.v. This NOTICE travels with the copy.
