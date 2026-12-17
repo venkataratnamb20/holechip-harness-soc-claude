@@ -538,9 +538,38 @@ _GATE_RECORD = "npu-gate record changes a gate decision; the user must approve i
 _ECO = "npu-state eco {action} changes what is frozen; the user must approve it"
 _INIT_FORCE = "npu-state init --force overwrites the project state; the user must approve it"
 _SET = "npu-state set changes the project's fixed choices (PDK, pilot); the user must approve it"
+_AS_OF = (
+    "npu-state {command} changes a stage's as-of date, the cutoff its sources are judged by; "
+    "the user must approve it"
+)
 _NPU_MODULES = MappingProxyType(
     {"npu_harness.cli_gate": "npu-gate", "npu_harness.cli_state": "npu-state"}
 )
+# A stage date as `npu-state as-of STAGE DATE` takes it: YYYY-MM-DD or `today`.
+_DATE_WORD = re.compile(r"\d{4}-\d{2}-\d{2}|today")
+
+
+def _has_option(args: tuple[str, ...], option: str) -> bool:
+    """Tell whether ``args`` give ``option``, as argparse would read it.
+
+    argparse accepts any unique prefix of a long option (``--forc`` for
+    ``--force``) and an ``=value`` suffix, so a guard that only looks for the
+    full spelling can be walked around. A prefix of at least three characters
+    (``--`` and one letter) counts; an ambiguous prefix makes argparse refuse
+    the command, so treating it as the option is safe.
+
+    Args:
+        args: The command's arguments.
+        option: The full long option, for example ``--force``.
+
+    Returns:
+        True when any argument names ``option`` or a prefix of it.
+    """
+    return any(
+        len(word) >= 3 and option.startswith(word)
+        for word in (arg.split("=", 1)[0] for arg in args)
+        if word.startswith("--")
+    )
 
 
 def _npu_approval(name: str, args: tuple[str, ...]) -> tuple[str, ...]:
@@ -549,10 +578,16 @@ def _npu_approval(name: str, args: tuple[str, ...]) -> tuple[str, ...]:
         return (_GATE_RECORD,)
     if name == "npu-state" and args[:1] == ("eco",) and args[1:2] in (("open",), ("close",)):
         return (_ECO.format(action=args[1]),)
-    if name == "npu-state" and args[:1] == ("init",) and "--force" in args:
+    if name == "npu-state" and args[:1] == ("init",) and _has_option(args, "--force"):
         return (_INIT_FORCE,)
     if name == "npu-state" and args[:1] == ("set",):
         return (_SET,)
+    if name == "npu-state" and args[:1] == ("as-of",):
+        # Showing the dates is free; recording or clearing one needs a human.
+        changes = _has_option(args, "--clear") or any(_DATE_WORD.fullmatch(a) for a in args)
+        return (_AS_OF.format(command="as-of"),) if changes else ()
+    if name == "npu-state" and args[:1] == ("begin",) and _has_option(args, "--as-of"):
+        return (_AS_OF.format(command="begin --as-of"),)
     return ()
 
 
@@ -567,6 +602,27 @@ _TEXT_APPROVALS: tuple[tuple[re.Pattern[str], tuple[re.Pattern[str], ...], str],
     (re.compile(r"npu-state|cli_state"), (_arg("eco"), _arg("close")), _ECO.format(action="close")),
     (re.compile(r"npu-state|cli_state"), (_arg("init"), _arg("--force")), _INIT_FORCE),
     (re.compile(r"npu-state|cli_state"), (_arg("set"),), _SET),
+    (
+        re.compile(r"npu-state|cli_state"),
+        (
+            _arg("as-of"),
+            # a date, `today` or --clear (any prefix argparse accepts) as its own word
+            re.compile(
+                r"(?:^|[\s'\"\[,(])(?:\d{4}-\d{2}-\d{2}|today|--c(?:l(?:e(?:a(?:r)?)?)?)?)"
+                r"(?=$|[\s'\"\],)])"
+            ),
+        ),
+        _AS_OF.format(command="as-of"),
+    ),
+    (
+        re.compile(r"npu-state|cli_state"),
+        (
+            _arg("begin"),
+            # --as-of, or any prefix of it argparse accepts, with or without =value
+            re.compile(r"(?:^|[\s'\"\[,(])--a(?:s(?:-(?:o(?:f)?)?)?)?(?=$|[\s'\"\],)=])"),
+        ),
+        _AS_OF.format(command="begin --as-of"),
+    ),
 )
 
 

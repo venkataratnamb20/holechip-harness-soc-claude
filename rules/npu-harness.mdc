@@ -25,7 +25,7 @@ The skills were written for Claude Code. Read their notation like this:
 
 - Never edit `.npu/**` or `config/gates.toml` by hand. Only `npu-state` and `npu-gate` change them.
 - Never edit a frozen path (listed by `npu-state show`) unless an open ECO covers it. An ECO needs the user's approval: `npu-state eco open --paths … --reason …`.
-- Never record a gate decision (`npu-gate record`), open or close an ECO, run `npu-state set` or `npu-state init --force` without the user's explicit approval in this conversation.
+- Never record a gate decision (`npu-gate record`), open or close an ECO, run `npu-state set` or `npu-state init --force`, or record or clear a stage's as-of date (`npu-state as-of STAGE DATE`, `--clear`, `begin --as-of`) without the user's explicit approval in this conversation.
 - Never weaken a check or a gate configuration to make a gate pass; fix the documents.
 
 ## Always
