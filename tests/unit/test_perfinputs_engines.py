@@ -324,3 +324,36 @@ def test_rate_metrics_need_a_rate_on_their_phase():
         "kpi[0]: metric duty_cycle needs a required rate on WL-02 for its single phase: "
         "set rate in perf/model.toml (a decoder's rate is its decode tokens/s)",
     )
+
+
+# --------------------------------------------------------------------------
+# model.toml: production dimensions of explicit operators
+# --------------------------------------------------------------------------
+
+
+def test_ops_operators_may_state_production_dimensions():
+    text = MODEL.replace("mb = 25.0", "mb = 25.0\ndims = { conv = 4608, gemm = 2048 }")
+    ops = pi.parse_model(data(text)).workloads[2]
+    assert ops.ops[0].dims == (("conv", 4608), ("gemm", 2048))
+    assert pi.parse_model(data(MODEL)).workloads[2].ops[0].dims == ()
+    assert pi.DIMENSION_CLASSES == ("softmax", "rope", "norm", "conv", "gemm")
+
+
+@pytest.mark.parametrize(
+    ("dims", "message"),
+    [
+        ("dims = 3", "workload[2].op[0].dims must be a table of class = dimension"),
+        ("dims = { fft = 64 }", "workload[2].op[0].dims.fft is not one of: softmax, rope"),
+        ("dims = { conv = 0 }", "workload[2].op[0].dims.conv must be an integer >= 1"),
+        ("dims = { conv = 72.5 }", "workload[2].op[0].dims.conv must be an integer >= 1"),
+        ("dims = { conv = true }", "workload[2].op[0].dims.conv must be an integer >= 1"),
+    ],
+)
+def test_operator_dimension_problems(dims, message):
+    found = problems_of(pi.parse_model, data(MODEL.replace("mb = 25.0", f"mb = 25.0\n{dims}")))
+    assert any(problem.startswith(message) for problem in found), found
+
+
+def test_transformer_workloads_take_no_stated_dimensions():
+    text = MODEL.replace("weight_bits = 4\n", "weight_bits = 4\ndims = { gemm = 8 }\n")
+    assert "workload[0].dims is not a known key" in problems_of(pi.parse_model, data(text))

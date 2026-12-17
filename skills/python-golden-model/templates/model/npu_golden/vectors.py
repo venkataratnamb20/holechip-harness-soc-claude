@@ -33,6 +33,12 @@ measured row-sum error (``sum_error``) and the tolerance (``sum_tolerance``),
 and a run whose row-sum error exceeds its tolerance exits 1. A per-element
 absolute bound alone cannot see a row that loses its probability mass.
 
+**Reductions.** A case whose dot products run over several input axes (a
+convolution reduces over Cin x kh x kw terms) has a ``reduction(inputs)``
+function; the manifest records the largest value over its vectors as
+``reduction``, which ``npu-perf golden`` compares with the production
+reduction ``perf/model.toml`` states (no single list length shows it).
+
 Vectors are seeded per function (``random.Random(f"{seed}:{name}")``), so
 adding a function never changes the others' files.
 """
@@ -84,6 +90,8 @@ class Case:
         row_sum: ``output -> |sum - 1|`` for an output row of probabilities,
             else None.
         sum_tolerance: The row-sum error the function promises (with ``row_sum``).
+        reduction: ``inputs -> `` the length of the longest dot product one
+            vector computes (Cin x kh x kw for a convolution), else None.
     """
 
     name: str
@@ -94,6 +102,7 @@ class Case:
     build: Callable[[random.Random, int], Vector]
     row_sum: Callable[[Any], float] | None = None
     sum_tolerance: float | None = None
+    reduction: Callable[[dict[str, Any]], int] | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +120,8 @@ class Entry:
         metric: Error metric.
         sum_error: Worst row-sum error (row-wise probability outputs only).
         sum_tolerance: Promised row-sum tolerance (with ``sum_error``).
+        reduction: Longest dot product over the vectors (cases with a
+            ``reduction`` function only).
     """
 
     op: str
@@ -123,6 +134,7 @@ class Entry:
     metric: str
     sum_error: float | None = None
     sum_tolerance: float | None = None
+    reduction: int | None = None
 
 
 def _i8(rng: random.Random, count: int) -> list[int]:
@@ -358,6 +370,22 @@ def row_sum_worst(case: Case, records: Sequence[dict[str, Any]]) -> float | None
     return max(case.row_sum(record["out"]) for record in records)
 
 
+def max_reduction(case: Case, records: Sequence[dict[str, Any]]) -> int | None:
+    """Return the longest dot product a case's vectors compute.
+
+    Args:
+        case: The function.
+        records: Its vectors (``{"in": …, "out": …}``).
+
+    Returns:
+        The largest ``case.reduction(inputs)`` over the vectors, or None when
+        the case has no reduction function.
+    """
+    if case.reduction is None:
+        return None
+    return max(case.reduction(record["in"]) for record in records)
+
+
 def render_jsonl(records: Sequence[dict[str, Any]]) -> str:
     """Render records as canonical JSON lines (sorted keys, no spaces).
 
@@ -408,6 +436,8 @@ def render_manifest(entries: Sequence[Entry], seed: int, count: int) -> str:
                 f"sum_error = {_toml_float(entry.sum_error)}",
                 f"sum_tolerance = {_toml_float(entry.sum_tolerance)}",
             ]
+        if entry.reduction is not None:
+            lines.append(f"reduction = {entry.reduction}")
     return "\n".join(lines) + "\n"
 
 
@@ -448,6 +478,7 @@ def write_vectors(
                 case.metric,
                 row_sum_worst(case, records),
                 case.sum_tolerance,
+                max_reduction(case, records),
             )
         )
     text = render_manifest(entries, seed, count)

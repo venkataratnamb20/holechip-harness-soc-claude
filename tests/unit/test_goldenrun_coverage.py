@@ -171,8 +171,8 @@ def test_coverage_warnings_name_every_gap():
         "sum_tolerance in the manifest; add a row-sum check (template version 2)",
         "softmax: no golden vector reaches the production row length (the longest context) 48 "
         "that perf/model.toml implies (longest: 32; npu_golden.softmax.softmax_i8)",
-        "gemm: no golden vector reaches the production reduction length K (max of hidden and "
-        "ffn) 128 that perf/model.toml implies (longest: 16; npu_golden.gemm.gemm_i8)",
+        "gemm: no golden vector reaches the production reduction length K 128 that "
+        "perf/model.toml implies (longest: 16; npu_golden.gemm.gemm_i8)",
     )
 
 
@@ -205,8 +205,8 @@ def test_a_golden_run_warns_against_the_workloads(tmp_path):
     assert result.warnings == (
         "npu_golden.softmax.softmax_i8 (softmax): a probability output without sum_error and "
         "sum_tolerance in the manifest; add a row-sum check (template version 2)",
-        "gemm: no golden vector reaches the production reduction length K (max of hidden and "
-        "ffn) 128 that perf/model.toml implies (longest: 16; npu_golden.gemm.gemm_i8)",
+        "gemm: no golden vector reaches the production reduction length K 128 that "
+        "perf/model.toml implies (longest: 16; npu_golden.gemm.gemm_i8)",
     )
     assert "perf/model.toml" in result.inputs
     results = gr.results(result)
@@ -233,3 +233,90 @@ def test_missing_or_invalid_workloads_are_warnings(tmp_path):
     (tmp_path / "perf/model.toml").write_text("x = [", encoding="utf-8")
     (warning,) = golden(tmp_path).warnings
     assert warning.startswith("perf/model.toml is invalid (")
+
+
+# --------------------------------------------------------------------------
+# Convolutions: a stated reduction (Cin x kh x kw)
+# --------------------------------------------------------------------------
+
+#: One conv vector: x is [Cin=8][4][4], w is [Cout=2][Cin=8][kh=3][kw=3], a reduction of 72.
+CONV = [{"in": {"x": [[[1] * 4] * 4] * 8, "w": [[[[1] * 3] * 3] * 8] * 2, "stride": 1}, "out": 0}]
+CONV_MODEL = """
+[[workload]]
+id = "WL-03"
+kind = "ops"
+source = "[A1]"
+[[workload.op]]
+name = "lane head"
+gop = 1.0
+mb = 33.0
+dims = { conv = 4608, gemm = 2048 }
+"""
+
+
+def test_the_manifest_may_state_a_reduction():
+    entry = {
+        "op": "conv2d",
+        "function": "npu_golden.conv.conv2d_i8",
+        "file": "model/vectors/conv2d_i8.jsonl",
+        "sha256": "a" * 64,
+        "count": 1,
+        "max_error": 0.0,
+        "bound": 0.0,
+        "metric": "abs",
+    }
+    (vector,) = gr.parse_manifest({"vector": [{**entry, "reduction": 72}]})
+    assert vector.reduction == 72
+    assert gr.parse_manifest({"vector": [entry]})[0].reduction is None
+    for bad in (0, 1.5, True):
+        with pytest.raises(gr.GoldenError) as caught:
+            gr.parse_manifest({"vector": [{**entry, "reduction": bad}]})
+        assert caught.value.problems == ("vector[0].reduction must be an integer >= 1",)
+
+
+def test_vector_sizes_measure_dimension_and_elements():
+    text = "".join(json.dumps(r) + "\n" for r in CONV) + "\n[]\n"
+    assert gr.vector_sizes(text, "v.jsonl") == (
+        8,
+        144,
+        ("v.jsonl line 3 is not a JSON object with an 'in' value",),
+    )
+    assert gr.vector_dims(text, "v.jsonl")[0] == 8
+
+
+def test_a_stated_reduction_is_recorded_and_bounded_by_the_vectors(tmp_path):
+    make_model(tmp_path)
+    add_vectors(tmp_path, [("conv2d", "npu_golden.conv.conv2d_i8", CONV, "reduction = 72\n")])
+    result = golden(tmp_path, workloads=None)
+    assert result.ok, result.problems
+    (function,) = result.functions
+    assert (function["max_dim"], function["reduction"]) == (8, 72)
+    add_vectors(tmp_path, [("conv2d", "npu_golden.conv.conv2d_i8", CONV, "reduction = 4608\n")])
+    result = golden(tmp_path, workloads=None)
+    assert not result.ok
+    assert result.problems == (
+        "npu_golden.conv.conv2d_i8: reduction 4608 exceeds the 144 values of its largest "
+        "vector input",
+    )
+    add_vectors(tmp_path, [("conv2d", "npu_golden.conv.conv2d_i8", CONV, "")])
+    assert "reduction" not in golden(tmp_path, workloads=None).functions[0]
+
+
+def test_convolutions_and_gemms_are_checked_against_stated_dimensions(tmp_path):
+    make_model(tmp_path)
+    mark(tmp_path, gr.TEMPLATE_VERSION)
+    add_vectors(
+        tmp_path,
+        [
+            ("conv2d", "npu_golden.conv.conv2d_i8", CONV, "reduction = 72\n"),
+            ("GEMM", "npu_golden.gemm.gemm_i8", GEMM, ""),
+        ],
+    )
+    (tmp_path / "perf").mkdir()
+    (tmp_path / "perf/model.toml").write_text(CONV_MODEL, encoding="utf-8")
+    assert golden(tmp_path).warnings == (
+        "conv: no golden vector reaches the production reduction length (Cin x kh x kw) 4608 "
+        "that perf/model.toml implies (longest: 72; npu_golden.conv.conv2d_i8)",
+        "gemm: no golden vector reaches the production reduction length K 2048 that "
+        "perf/model.toml implies (longest: 16; npu_golden.gemm.gemm_i8)",
+    )

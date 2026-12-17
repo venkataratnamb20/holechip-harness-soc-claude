@@ -1,6 +1,6 @@
 """Builtin analytical performance, power and area model (Phase 2 contract §5).
 
-The engine (``builtin``, version ``2``) does three things, all pure:
+The engine (``builtin``, version ``3``) does three things, all pure:
 
 1. **Workload analysis** (:func:`analyse`): operations and external-memory
    bytes per operator for each phase of a workload. A decoder has a
@@ -34,7 +34,9 @@ The ``*_results`` functions give the JSON ``results`` of the run records
 (contract §5.1) and the ``render_*`` functions turn those results into the
 exact machine tables of contract §4.1, so a stored run renders the same way
 as a fresh one. :data:`ENGINE_VERSION` changes whenever results change
-meaning or shape (version 1: phase-total roofline, one engine per point).
+meaning or shape (version 1: phase-total roofline, one engine per point;
+version 2: per-operator time, engines, plane; version 3: a golden function's
+stated ``reduction``).
 """
 
 from __future__ import annotations
@@ -50,7 +52,7 @@ from npu_harness.tables import render_table
 ENGINE = "builtin"
 #: Bumped whenever run results change meaning or shape (contract §5.1); the
 #: result keys of each version are pinned by tests/unit/test_engine_schema.py.
-ENGINE_VERSION = "2"
+ENGINE_VERSION = "3"
 _DASH = "—"
 
 #: Machine-table headers, verbatim from contract §4.1.

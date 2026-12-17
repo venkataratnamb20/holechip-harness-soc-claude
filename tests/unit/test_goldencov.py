@@ -33,7 +33,15 @@ from tests.unit.test_perfmodel import ENCODER, OPS, TINY
         ("GELU", "npu_golden.activation.gelu_i8", None),
         ("requantize", "npu_golden.gemm.requantize", None),
         ("AES-128 encrypt", "npu_golden.aes.aes_encrypt", None),
-        ("conv2d", "npu_golden.conv.conv2d_i8", None),
+        ("conv2d", "npu_golden.conv.conv2d_i8", "conv"),
+        ("convolution (pilot WL-12)", "npu_golden.conv.pilot_layer_i8", "conv"),
+        ("depthwise convolution", "npu_golden.conv.depthwise_conv_i8", "conv"),
+        ("conv layer", "npu_golden.conv.conv_layer_i8", "conv"),
+        ("x", "pkg.cnn.dwconv3x3_i8", "conv"),
+        ("x", "pkg.cnn.pwconv_i8", "conv"),
+        ("max pool", "npu_golden.conv.maxpool2d_i8", None),
+        ("convert", "npu_golden.quant.convert_fp16", None),
+        ("conv as GEMM (im2col)", "", "conv"),
     ],
 )
 def test_op_class(op, function, expected):
@@ -107,6 +115,50 @@ def test_production_dims_from_the_workloads():
     assert gc.production_dims(pi.Model((OPS,))) == {}
 
 
+def test_production_dims_take_the_largest_of_derived_and_stated():
+    conv = dataclasses.replace(OPS.ops[0], dims=(("conv", 4608), ("gemm", 2048)))
+    stated = dataclasses.replace(
+        OPS, ops=(conv, dataclasses.replace(OPS.ops[1], dims=(("conv", 72),)))
+    )
+    assert gc.production_dims(pi.Model((stated,))) == {"conv": 4608, "gemm": 2048}
+    # TINY implies gemm 8; the stated 2048 is larger, the stated norm 3 smaller than 4.
+    small = dataclasses.replace(OPS, ops=(dataclasses.replace(conv, dims=(("norm", 3),)),))
+    assert gc.production_dims(pi.Model((TINY, stated, small))) == {
+        "softmax": 5,
+        "gemm": 2048,
+        "norm": 4,
+        "rope": 2,
+        "conv": 4608,
+    }
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (3, 1),
+        ("3243f6a8", 1),
+        ([], 0),
+        ([[1, 2], [3]], 3),
+        ({"w": [[[1] * 3] * 3] * 8, "x": [1] * 50, "stride": 2}, 72),
+        ({"a": {"b": [1, 2], "c": 3}}, 3),
+        (None, 1),
+    ],
+)
+def test_max_elements(value, expected):
+    """The largest number of scalars in one input argument (a reduction reads that many)."""
+    assert gc.max_elements(value) == expected
+
+
+@given(value=_json, extra=_json, n=st.integers(1, 4))
+def test_max_elements_adds_up(value, extra, n):
+    """Scalars add up inside an argument; arguments are compared, never added."""
+    one = gc.max_elements({"x": value})
+    assert gc.max_elements({"x": [value] * n}) == n * one
+    assert gc.max_elements({"x": [value, extra]}) >= one
+    other = gc.max_elements({"y": extra})
+    assert gc.max_elements({"x": value, "y": extra}) == max(one, other)
+
+
 FUNCTIONS = [
     {"op": "softmax", "function": "npu_golden.softmax.softmax_i8", "max_dim": 32},
     {
@@ -148,4 +200,19 @@ def test_missing_row_sums():
 
 
 def test_class_labels_cover_every_class():
-    assert set(gc.DIMENSIONS) == set(gc.CLASSES) == {"softmax", "gemm", "norm", "rope"}
+    assert gc.CLASSES == pi.DIMENSION_CLASSES
+    assert set(gc.DIMENSIONS) == set(gc.CLASSES) == {"softmax", "gemm", "norm", "rope", "conv"}
+
+
+def test_a_stated_reduction_counts_as_reach():
+    """A convolution reaches its stated reduction (Cin x kh x kw), not its list length."""
+    functions = [
+        {"op": "conv2d", "function": "npu_golden.conv.conv2d_i8", "max_dim": 7, "reduction": 4608},
+        {"op": "conv layer", "function": "npu_golden.conv.conv_layer_i8", "max_dim": 16},
+        {"op": "GEMM", "function": "npu_golden.gemm.gemm_i8", "max_dim": 16, "reduction": 8},
+    ]
+    assert gc.size_gaps(functions, {"conv": 4608, "gemm": 2048}) == (
+        gc.SizeGap("gemm", 2048, 16, ("npu_golden.gemm.gemm_i8",)),
+    )
+    assert gc.reach(functions[0]) == 4608 and gc.reach(functions[2]) == 16
+    assert gc.reach({"max_dim": True, "reduction": "x"}) == 0

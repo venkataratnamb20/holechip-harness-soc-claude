@@ -158,3 +158,12 @@ def test_version_1_records_parse_render_and_go_stale(run_cli, project):
     assert f"{kpi}: stale: perf/kpis.toml changed; re-run npu-perf kpi" in done.out
     listed = json.loads(perf(run_cli, project, "runs", "--json").out)["runs"]
     assert {r["id"] for r in listed} == {golden, kpi}
+
+
+def test_golden_tables_show_a_stated_reduction():
+    from npu_harness import cli_perf
+
+    function = {**V1_FUNCTIONS[0], "op": "conv2d", "max_dim": 8, "reduction": 72}
+    tests = {"runner": "unittest", "passed": 1, "failed": 0, "errors": 0, "skipped": 0}
+    text = cli_perf.render_golden({"tests": tests, "functions": [function]}, True)
+    assert "| conv2d | npu_golden.ops.double | 1 | 8 (reduction 72) | 0 | 0.5 | abs |" in text

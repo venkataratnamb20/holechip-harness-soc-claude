@@ -263,6 +263,15 @@ def _print(args: argparse.Namespace, io: Io, record: runs.RunRecord, body: str) 
     io.stdout.write(body)
 
 
+def _reach_cell(function: Mapping[str, Any]) -> str:
+    """The Max dim cell: the dimension, with a stated reduction; a dash for a version-1 run."""
+    if "max_dim" not in function:
+        return "—"
+    reduction = function.get("reduction")
+    suffix = f" (reduction {reduction})" if reduction is not None else ""
+    return f"{function['max_dim']}{suffix}"
+
+
 def render_golden(results: Mapping[str, Any], ok: bool) -> str:
     """Render a golden run: verdict, test counts, vectors, problems and warnings.
 
@@ -288,7 +297,7 @@ def render_golden(results: Mapping[str, Any], ok: bool) -> str:
                 f["op"],
                 f["function"],
                 str(f["vectors"]),
-                str(f["max_dim"]) if "max_dim" in f else "—",
+                _reach_cell(f),
                 pi.format_number(f["max_error"]),
                 pi.format_number(f["bound"]),
                 f["metric"],

@@ -122,6 +122,10 @@ PLANE_METRICS: tuple[str, ...] = (
 )
 #: Metrics that exist only for a workload phase with a required ``rate``.
 RATE_METRICS: tuple[str, ...] = ("avg_power_w", "duty_cycle")
+#: Golden-model operator classes with a production dimension (contract §5.5), in
+#: the order :func:`npu_harness.goldencov.op_class` matches them; the keys of an
+#: ``ops`` operator's ``dims``.
+DIMENSION_CLASSES: tuple[str, ...] = ("softmax", "rope", "norm", "conv", "gemm")
 #: Operator names of a transformer phase (contract §5.2), for engine selectors.
 TRANSFORMER_OPERATORS: tuple[str, ...] = (
     "QKV projection",
@@ -389,12 +393,17 @@ class OpSpec:
         mb: Megabytes moved to and from external memory.
         precision: Precision it runs at (an engine ``rates`` key), or None
             for the workload's.
+        dims: ``(class, dimension)`` pairs: the production dimension of each
+            golden-model operator class (:data:`DIMENSION_CLASSES`) the
+            operator needs, for example ``("conv", 4608)`` for a convolution
+            reducing over Cin × kh × kw = 4608 terms.
     """
 
     name: str
     gop: float
     mb: float
     precision: str | None = None
+    dims: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -514,13 +523,35 @@ _OP = (
 )
 
 
+def _parse_dims(value: Any, where: str) -> tuple[tuple[tuple[str, int], ...], list[str]]:
+    """Read an operator's ``dims``: golden-model class to production dimension (>= 1)."""
+    if value is None:
+        return (), []
+    if not isinstance(value, dict):
+        return (), [f"{where}.dims must be a table of class = dimension, such as {{ conv = 4608 }}"]
+    rule = Field("dimension", "int", low=1)
+    problems = [
+        f"{where}.dims.{key} is not one of: {', '.join(DIMENSION_CLASSES)}"
+        for key in value
+        if key not in DIMENSION_CLASSES
+    ]
+    problems += [
+        f"{where}.dims.{key} must be {describe(rule)}"
+        for key, dim in value.items()
+        if key in DIMENSION_CLASSES and not fits(rule, dim)
+    ]
+    return tuple(value.items()), problems
+
+
 def _parse_ops(table: Mapping[str, Any], where: str) -> tuple[tuple[OpSpec, ...], list[str]]:
     """Read the ``op`` array of an ``ops`` workload."""
     entries, problems = _tables(table.get("op"), f"{where}.op")
     ops: list[OpSpec] = []
     seen: set[str] = set()
     for index, entry in enumerate(entries):
-        values, found = read_fields(entry, _OP, f"{where}.op[{index}]")
+        values, found = read_fields(entry, _OP, f"{where}.op[{index}]", extra=("dims",))
+        dims, more = _parse_dims(entry.get("dims"), f"{where}.op[{index}]")
+        found += more
         problems += found
         name = values.get("name")
         if name == _RESERVED_OP:
@@ -531,7 +562,7 @@ def _parse_ops(table: Mapping[str, Any], where: str) -> tuple[tuple[OpSpec, ...]
             seen.add(name)
             continue
         seen.add(name)
-        ops.append(OpSpec(name, values["gop"], values["mb"], values["precision"]))
+        ops.append(OpSpec(name, values["gop"], values["mb"], values["precision"], dims))
     if entries and not problems and not any(op.gop > 0 for op in ops):
         problems.append(f"{where}.op needs at least one operator with gop > 0")
     return tuple(ops), problems
