@@ -228,6 +228,66 @@ def checks_gates():
     return gates.read_gates(PLUGIN_ROOT / "nowhere", PLUGIN_ROOT)
 
 
+# ---------------------------------------------------------------- numerics_valid: datapath (G3)
+
+GEMM_DATAPATH = phase2kit.DATAPATH[0]
+
+
+def datapath(snap, **cells):
+    """Replace cells of the kit's GEMM Datapath row (by header)."""
+    header = checks.HEADERS["datapath"]
+    assert set(cells) <= set(header), cells
+    new = tuple(cells.get(column, old) for column, old in zip(header, GEMM_DATAPATH, strict=True))
+    return edit(snap, "numerics", " | ".join(GEMM_DATAPATH), " | ".join(new))
+
+
+def test_numerics_valid_passes_with_the_datapath_stated(snap):
+    passing("numerics_valid", snap, "2 accumulating ops state their bias, zero point, clamp")
+
+
+def test_every_accumulating_op_states_its_datapath(snap):
+    """A convolution or GEMM with no word on its bias was reviewed as 'no bias anywhere'."""
+    silent = drop_lines(snap, "numerics", "| softmax | none:")
+    failing("numerics_valid", silent, "softmax", "no row in the Datapath table")
+    untabled = drop_lines(silent, "numerics", "| GEMM | none:")
+    failing("numerics_valid", untabled, "GEMM", "softmax", "Datapath table")
+
+
+def test_an_op_without_an_accumulator_needs_no_datapath_row(snap):
+    lookup = edit(snap, "numerics", "| softmax | — | INT8 | INT32 |", "| softmax | — | INT8 | — |")
+    passing("numerics_valid", drop_lines(lookup, "numerics", "| softmax | none:"), "1 accumulating")
+
+
+def test_a_datapath_row_names_a_numerics_op(snap):
+    stray = edit(snap, "numerics", "| softmax | none:", "| tanh | none:")
+    failing("numerics_valid", stray, "tanh", "not an Op of the Numerics table")
+
+
+@pytest.mark.parametrize("column", ["Bias", "Zero point", "Clamp"])
+def test_a_datapath_cell_names_a_golden_parameter_or_says_none_with_the_reason(snap, column):
+    passing("numerics_valid", datapath(snap, **{column: "`packed_b`, n: carried with the weights"}))
+    passing("numerics_valid", datapath(snap, **{column: "in softmax: applied by the softmax unit"}))
+    for cell, part in (
+        ("bias: per-channel, added before the shift", "bias is not a parameter of"),
+        ("none", "none needs its reason"),
+        ("none: no", "none needs its reason"),
+        ("in requantize: after the shift", "requantize has no row in the Datapath table"),
+        ("added before the shift", "must start with"),
+    ):
+        failing("numerics_valid", datapath(snap, **{column: cell}), "GEMM", column, part)
+
+
+def test_rounding_is_stated_in_words(snap):
+    passing("numerics_valid", datapath(snap, Rounding="ties away from zero after the shift"))
+    failing("numerics_valid", datapath(snap, Rounding="—"), "[datapath]", "states nothing")
+
+
+def test_an_unreadable_golden_function_is_left_to_the_operand_check(snap):
+    gone = checks.with_files(snap, {GEMM_SOURCE: None})
+    named = datapath(gone, Bias="bias: per-channel, added before the shift")
+    passing("numerics_valid", named)
+
+
 # ---------------------------------------------------------------- isa_operands_complete (G3)
 
 GEMM_SOURCE = "model/npu_golden/gemm.py"
@@ -484,6 +544,40 @@ def test_roots_that_no_power_state_cites_need_no_split(snap):
     """The SRAM-capacity root of S3 belongs to no power state."""
     assert "On-chip SRAM capacity" not in snap.files[path(snap, "block_budget")]
     passing("block_budget_valid", snap)
+
+
+def test_only_power_energy_current_and_latency_roots_belong_to_a_state(snap):
+    """A capacity root that cites a state's requirement is no power-state budget."""
+    states = path(snap, "power_states")
+    shared = snap.files[states].replace("| Host power-on | REQ-PWR-002 |", "| x | REQ-MEM-001 |")
+    assert shared != snap.files[states]
+    passing("block_budget_valid", checks.with_files(snap, {states: shared}))
+    wake = "| Wake | Retention exit latency (production) | 2 | ms | 10% | — | REQ-PWR-002 |\n"
+    s3 = snap.files[phase2kit.PPA].replace(phase2kit.AREA_ROOT, wake + phase2kit.AREA_ROOT)
+    timed = checks.with_files(snap, {phase2kit.PPA: s3})
+    failing("block_budget_valid", timed, "Retention exit latency (production)", "Retention, Off")
+
+
+@pytest.mark.parametrize(
+    ("unit", "expected"),
+    [
+        ("mW", True),
+        ("µW [A2]", True),
+        ("mJ/token", True),
+        ("mA", True),
+        ("µs", True),
+        ("us", True),
+        ("ms", True),
+        ("s", True),
+        ("KiB", False),
+        ("GB/s", False),
+        ("mm²", False),
+        ("cycles", False),
+        ("tokens/s", False),
+    ],
+)
+def test_state_units(unit, expected):
+    assert checks.is_state_unit(unit) is expected
 
 
 def test_block_budget_needs_the_power_states(snap):

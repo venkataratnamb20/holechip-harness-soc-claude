@@ -633,6 +633,24 @@ ACCURACY = [
         "REQ-NUM-001",
     ),
 ]
+#: What each accumulating op does besides multiply and add (contract §4.1, 0.7.0):
+#: a golden parameter that carries it, or ``none:`` with the reason.
+DATAPATH = [
+    (
+        "GEMM",
+        "none: the reference decoder's projections carry no bias term",
+        "none: weights and activations are symmetric, zero point fixed at zero",
+        "acc_bits: the accumulator saturates at its width",
+        "none: integer accumulation is exact",
+    ),
+    (
+        "softmax",
+        "none: a softmax adds no bias",
+        "none: the logits are symmetric",
+        "none: probabilities stay inside the output range",
+        "half up at the output LSB; frac_bits sets the binary point",
+    ),
+]
 #: Golden parameters no ISA operand carries, each with its reason (contract §4.1).
 NOT_CARRIED = ["- GEMM: acc_bits is fixed by the width of the hardware accumulator."]
 NO_ACCURACY = [
@@ -792,6 +810,8 @@ def _s4_docs(root: Path, ids: dict[str, str]) -> None:
     ]
     body = (
         table("numerics", numerics)
+        + "\n## Datapath semantics\n\n"
+        + table("datapath", DATAPATH)
         + "\n## Model-level accuracy\n\n"
         + table("accuracy", ACCURACY)
         + "\n## No accuracy target\n\n"

@@ -871,6 +871,62 @@ def _date_check(cell: str) -> str | None:
     return None if is_iso_date(cell) else f"'{cell}' must be a date written YYYY-MM-DD"
 
 
+#: The Datapath-table columns that name a golden parameter or say ``none:``.
+DATAPATH_TERMS: tuple[str, ...] = ("Bias", "Zero point", "Clamp")
+_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_REASON_WORD = re.compile(r"[A-Za-z]{2,}")
+#: Words a ``none:`` reason needs.
+_MIN_REASON_WORDS = 3
+
+
+def parse_datapath(cell: str) -> tuple[str, tuple[str, ...]] | None:
+    """Parse a Bias, Zero point or Clamp cell of the Datapath table.
+
+    Args:
+        cell: ``none: <reason>``, ``in <Op>: <text>`` or
+            ``<parameter>[, <parameter>]: <text>`` (names may be in backticks).
+
+    Returns:
+        ``("none", ())`` when the op has none and says why (at least three
+        words); ``("in", (op,))`` when another Numerics op applies it;
+        ``("names", parameters)`` when golden-function parameters carry it;
+        None for any other text.
+    """
+    head, colon, rest = cell.partition(":")
+    head = head.replace("`", "").strip()
+    if not colon:
+        return None
+    if head.casefold() == "none":
+        return ("none", ()) if len(_REASON_WORD.findall(rest)) >= _MIN_REASON_WORDS else None
+    if head.casefold().startswith("in ") and rest.strip():
+        return "in", (head[3:].strip(),)
+    names = tuple(name.strip() for name in head.split(","))
+    if rest.strip() and all(_NAME.match(name) for name in names):
+        return "names", names
+    return None
+
+
+def _datapath_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check the form of a Bias, Zero point or Clamp cell (:func:`parse_datapath`)."""
+    if parse_datapath(cell) is not None:
+        return None
+    op = row.get("Op", "")
+    if cell.replace("`", "").strip().casefold().startswith("none"):
+        return f"{op}: none needs its reason, 'none: <why the op has none>' (three words or more)"
+    return (
+        f"{op}: '{cell}' must start with the golden-function parameter that carries it "
+        "('bias: <what it does>'), with 'in <Op>:' when another Numerics op applies it, or "
+        "with 'none: <reason>'"
+    )
+
+
+def _stated_check(cell: str) -> str | None:
+    """Check that a cell says something: a dash or n/a states nothing."""
+    if _is_empty_value(cell):
+        return f"'{cell}' states nothing: name the rounding, or write 'none: <reason>'"
+    return None
+
+
 def _accuracy_evidence_check(cell: str, row: Mapping[str, str]) -> str | None:
     """Check an Accuracy-table Evidence cell against the row's Kind.
 
@@ -1317,6 +1373,14 @@ _PHASE2_RULES: dict[str, TableRules] = {
             ColumnRule("Golden", "golden", _golden_check),
             ColumnRule("Req", "refs", _REQ),
         ),
+    ),
+    "datapath": TableRules(
+        "datapath",
+        required=_ALL["datapath"],
+        columns=(ColumnRule("Rounding", "datapath", _stated_check),),
+        table_checks=(_unique_rows("Op"),),
+        blank_hint=" (write 'none: <reason>' when the op has none)",
+        row_rules=tuple(RowRule(column, "datapath", _datapath_check) for column in DATAPATH_TERMS),
     ),
     "accuracy": TableRules(
         "accuracy",

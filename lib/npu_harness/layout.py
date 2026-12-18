@@ -745,6 +745,8 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
             "Golden",
             "Req",
         ),
+        # What each accumulating op adds, offsets, clamps and rounds (numerics.md; 0.7.0).
+        "datapath": ("Op", "Bias", "Zero point", "Clamp", "Rounding"),
         # Accuracy evidence per workload (numerics.md; contract §4.1, added in 0.7.0).
         "accuracy": (
             "Workload",

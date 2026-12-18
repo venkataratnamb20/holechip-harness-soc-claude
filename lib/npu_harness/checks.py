@@ -1666,9 +1666,64 @@ def numerics_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
             problems.append(
                 f"{row['Op']}: measured error {found.get('max_error')} exceeds {row['Max error']}"
             )
+    unstated, stated = _datapath_problems(snap, texts["numerics"], rows)
     return _verdict(
-        problems, f"{len(rows)} numerics rows within their golden-model bounds ({record.id})"
+        problems + unstated,
+        f"{len(rows)} numerics rows within their golden-model bounds ({record.id}); {stated} "
+        "accumulating ops state their bias, zero point, clamp and rounding",
     )
+
+
+def _datapath_problems(
+    snap: Snapshot, text: str, rows: tuple[Mapping[str, str], ...]
+) -> tuple[list[str], int]:
+    """Check the Datapath table of numerics.md against the Numerics table.
+
+    Every Numerics row with an accumulator (Accumulator not ``—``) has a row
+    in the Datapath table saying what the op does besides multiply and add:
+    its bias, its zero points or input offsets, its clamp and its rounding. A
+    Bias, Zero point or Clamp cell names the parameters of the row's golden
+    function that carry it, names the Numerics op that applies it
+    (``in <Op>:``, an op with a Datapath row of its own), or says ``none:``
+    with the reason, so a layer cannot lack a bias or a zero point silently.
+
+    Returns:
+        The problems and the number of accumulating ops.
+    """
+    golden = {op_key(row["Op"]): row["Golden"] for row in rows}
+    wanted = [row["Op"] for row in rows if row["Accumulator"].strip() not in _ROOTS]
+    stated = _rows_of(text, "datapath")
+    known = {op_key(row["Op"]) for row in stated}
+    problems = [
+        f"Datapath row '{row['Op']}' is not an Op of the Numerics table"
+        for row in stated
+        if op_key(row["Op"]) not in golden
+    ]
+    silent = [op for op in wanted if op_key(op) not in known]
+    if silent:
+        problems.append(
+            "accumulating ops with no row in the Datapath table (Op, Bias, Zero point, Clamp, "
+            f"Rounding; 'none: <reason>' where the op has none): {', '.join(silent)}"
+        )
+    for row in (r for r in stated if op_key(r["Op"]) in golden):
+        function = golden[op_key(row["Op"])]
+        source = snap.files.get(goldencov.source_path(function) or "")
+        found = goldencov.parameters(source, function.rsplit(".", 1)[-1]) if source else None
+        for column in validators.DATAPATH_TERMS:
+            kind, names = validators.parse_datapath(row[column]) or ("none", ())
+            if kind == "in" and op_key(names[0]) not in known:
+                problems.append(
+                    f"{row['Op']}: {column} is applied 'in {names[0]}', but {names[0]} has no row "
+                    "in the Datapath table"
+                )
+            absent = [n for n in names if kind == "names" and found is not None and n not in found]
+            if absent:
+                problems.append(
+                    f"{row['Op']}: {column} names {', '.join(absent)}, but "
+                    f"{absent[0]} is not a parameter of {function} "
+                    f"({', '.join(found or ())})"
+                )
+    return problems, len(wanted)
 
 
 _MANIFEST_KEYS = ("op", "function", "file", "sha256", "count", "max_error", "bound", "metric")
@@ -3012,6 +3067,25 @@ def is_off_chip(block: str) -> bool:
 
 #: Section of block-budget.md that names the S3 power-state roots it does not split.
 _NOT_SPLIT = "Roots not split"
+#: A time unit of an entry or exit latency: ``s``, ``ms``, ``µs`` (``us``), ``ns``.
+_TIME_UNIT = re.compile(r"^[mµμun]?s$")
+
+
+def is_state_unit(unit: str) -> bool:
+    """Tell whether a budget unit measures what a power state budgets.
+
+    Args:
+        unit: A Budget-table Unit cell, such as ``mW``, ``µJ``, ``mA`` or ``µs``.
+
+    Returns:
+        True for power, energy and current (:func:`allocation.kpi_area` reads
+        them as ``PWR``) and for a time; False for an area, a capacity, a rate
+        or a cycle count.
+    """
+    text = _EVIDENCE_TAG.sub("", unit).strip().lower()
+    return allocation.kpi_area(text) == "PWR" or bool(_TIME_UNIT.match(text))
+
+
 _PILOT_AREA = "area (pilot)"
 
 
@@ -3117,7 +3191,9 @@ def _state_roots(
     wanted = [
         row
         for row in s3
-        if row.parent.strip() in _ROOTS and cited & set(ids.find_ids(row.req, ("REQ",)))
+        if row.parent.strip() in _ROOTS
+        and cited & set(ids.find_ids(row.req, ("REQ",)))
+        and is_state_unit(row.unit)
     ]
     split = {(row.parent, row.metric) for row in rows if row.parent.strip() not in _ROOTS}
     reasons = (validators.section_text(text, _NOT_SPLIT) or "").casefold().splitlines()
