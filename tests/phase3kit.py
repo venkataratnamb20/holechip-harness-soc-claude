@@ -322,9 +322,15 @@ TEST_FILES = {
     "pilot/tt/test/test_softmax.py": (
         "import cocotb\n\n\n@cocotb.test()\nasync def test_softmax_vectors(dut):\n    pass\n"
     ),
+    "pilot/tt/test/test_tile.py": (
+        "import cocotb\n\n\n@cocotb.test()\nasync def test_sram_readback(dut):\n    pass\n"
+        "\n\n@cocotb.test()\nasync def test_host_frames(dut):\n    pass\n"
+    ),
 }
 GEMM_TEST = "pilot/tt/test/test_gemm.py::test_gemm_vectors"
 SOFTMAX_TEST = "pilot/tt/test/test_softmax.py::test_softmax_vectors"
+SRAM_TEST = "pilot/tt/test/test_tile.py::test_sram_readback"
+HOST_TEST = "pilot/tt/test/test_tile.py::test_host_frames"
 VECTORS = ("model/vectors/gemm_w4a8.jsonl", "model/vectors/softmax_i8.jsonl")
 
 
@@ -453,13 +459,15 @@ def _runs(root: Path) -> dict[str, str]:
     tests = [
         {"name": GEMM_TEST, "status": "pass", "sim_time_ns": 1200.0, "seed": 1},
         {"name": SOFTMAX_TEST, "status": "pass", "sim_time_ns": 800.0, "seed": 1},
+        {"name": SRAM_TEST, "status": "pass", "sim_time_ns": 400.0, "seed": 1},
+        {"name": HOST_TEST, "status": "pass", "sim_time_ns": 300.0, "seed": 1},
     ]
     sim = eda_record(
         "sim",
         digests(*sources, *TEST_FILES, *VECTORS),
         {
             "tests": tests,
-            "passed": 2,
+            "passed": 4,
             "failed": 0,
             "skipped": 0,
             "vectors": list(VECTORS),
@@ -549,6 +557,8 @@ TESTS = [
     ("TEST-001", GEMM_TEST, "VP-001", "BLK-mac-array", "cocotb", "Pass"),
     ("TEST-002", SOFTMAX_TEST, "VP-002", "BLK-softmax", "cocotb", "Pass"),
     ("TEST-003", "formal/host_if.sby", "VP-005", "BLK-host-if", "formal", "Planned"),
+    ("TEST-004", SRAM_TEST, "VP-003", "BLK-sram", "cocotb", "Pass"),
+    ("TEST-005", HOST_TEST, "VP-005", "BLK-host-if", "cocotb", "Pass"),
 ]
 TEST_SIGNOFFS = [("dv-engineer", "tests", "2026-12-17", "S6 rows bit-exact")]
 

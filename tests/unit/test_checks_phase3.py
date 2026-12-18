@@ -897,8 +897,47 @@ def test_synth_of_a_production_target(snap):
 # ---------------------------------------------------------------- tests_pass
 
 
+HOST_ROW = "| VP-005 | BLK-host-if | cocotb | Pass |"
+PLAN = UARCH + "verification-plan.md"
+
+
+def test_every_judged_block_has_a_passing_cocotb_test(snap):
+    """Finding P-14: a plan without S6 rows asks nothing, so every judged block is tested."""
+    formal_only = edit(snap, STATUS, HOST_ROW, "| VP-005 | BLK-mac-array | cocotb | Pass |")
+    fails(
+        formal_only,
+        "tests_pass",
+        "BLK-host-if has no Pass cocotb test in the latest fresh sim run of target pilot",
+    )
+    planned = edit(snap, STATUS, HOST_ROW, "| VP-005 | BLK-host-if | cocotb | Planned |")
+    detail = fails(planned, "tests_pass", "TEST-005 is Planned but RUN-")
+    assert "BLK-host-if has no Pass cocotb test" in detail
+
+    def drop(data):
+        data["results"]["tests"] = data["results"]["tests"][:3]
+
+    not_run = results(snap, "sim", drop)
+    detail = fails(not_run, "tests_pass", "TEST-005 is Pass but", "did not run it")
+    assert "BLK-host-if has no Pass cocotb test" in detail
+    assert designchecks.tested_blocks(not_run) == {"BLK-mac-array", "BLK-softmax", "BLK-sram"}
+    assert designchecks.tested_blocks(phase3kit.remove_run(snap, "sim")) == set()
+
+
+def test_the_detail_counts_the_tested_blocks_and_the_s6_rows(snap):
+    """The rule on S6 rows is vacuous for a plan written before Phase 3: say so in the detail."""
+    assert run(snap, "tests_pass") == (
+        True,
+        "5 tests agree with the sim runs; 4 judged blocks tested; 2 S6 rows covered",
+    )
+    no_s6 = edit(snap, PLAN, "| S6 |", "| S7 |", count=2)
+    assert run(no_s6, "tests_pass") == (
+        True,
+        "5 tests agree with the sim runs; 4 judged blocks tested; 0 S6 rows covered",
+    )
+
+
 def test_tests_pass(snap):
-    assert run(snap, "tests_pass") == (True, "3 tests agree with the sim runs; S6 rows covered")
+    assert run(snap, "tests_pass")[0]
     fails(checks.with_files(snap, {STATUS: None}), "tests_pass", f"{STATUS} is missing")
     fails(edit(snap, STATUS, "| cocotb | Pass |", "| cocotb | Passed |"), "tests_pass", "[enum]")
     unknown = edit(snap, STATUS, "| VP-005 | BLK-host-if |", "| VP-099 | BLK-dsp |")

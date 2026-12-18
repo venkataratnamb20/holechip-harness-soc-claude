@@ -1114,14 +1114,45 @@ def _cocotb_problems(
     return problems
 
 
+def tested_blocks(snap: Snapshot) -> set[str]:
+    """Return the blocks a passing cocotb test of a judged target's sim run covers.
+
+    Args:
+        snap: Project snapshot.
+
+    Returns:
+        The Block cells of the Test rows of Kind ``cocotb`` and Status
+        ``Pass`` whose test the latest fresh ``sim`` run of a judged target
+        ran and passed (judged or not: the caller picks the judged ones).
+    """
+    status = snap.files.get(snap.layout.path("verification_status"), "")
+    latest = (latest_run(snap, "sim", name) for name in judged_targets(snap))
+    passed = {
+        name
+        for record in latest
+        if record is not None
+        for name, result in _test_results(record).items()
+        if result == "pass"
+    }
+    return {
+        row["Block"]
+        for row in _rows_of(status, "test")
+        if row["Kind"] == "cocotb" and row["Status"] == "Pass" and row["Test"] in passed
+    }
+
+
 def tests_pass(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the Test table against the sim runs and the S6 verification-plan rows.
+    """Check the Test table against the sim runs, the judged blocks and the S6 rows.
 
     Every ``cocotb`` row's Status agrees with the latest fresh sim run of the
     target whose ``sim_dirs`` hold its file (``Pass``: run and passed;
     ``Fail``: run and failed; ``Planned``: not run); each judged target has a
-    latest fresh sim run in which no test fails; every VP row with Stage
-    ``S6`` on a judged block has a ``Pass`` test row.
+    latest fresh sim run in which no test fails; every judged block has a
+    ``Pass`` ``cocotb`` row that such a run passed (:func:`tested_blocks`);
+    every VP row with Stage ``S6`` on a judged block has a ``Pass`` test row.
+    A plan written before Phase 3 may hold no ``S6`` row at all: the block
+    rule is what then keeps the check from passing on nothing, and the detail
+    gives both counts.
     """
     texts, missing = _require(snap, "verification_status", "verification_plan")
     if missing:
@@ -1149,13 +1180,23 @@ def tests_pass(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     passed = {
         vp for row in rows if row["Status"] == "Pass" for vp in ids.find_ids(row["VP"], ("VP",))
     }
-    judged = set(judged_blocks(snap))
+    judged = judged_blocks(snap)
+    tested = tested_blocks(snap)
+    names = ", ".join(judged_targets(snap))
     problems += [
-        f"{vp['ID']} (S6, {vp['Block']}) has no Pass test"
-        for vp in vps
-        if vp["Stage"] == "S6" and vp["Block"] in judged and vp["ID"] not in passed
+        f"{block} has no Pass cocotb test in the latest fresh sim run of target {names}"
+        for block in judged
+        if block not in tested
     ]
-    return _verdict(problems, f"{len(rows)} tests agree with the sim runs; S6 rows covered")
+    s6 = [vp for vp in vps if vp["Stage"] == "S6" and vp["Block"] in judged]
+    problems += [
+        f"{vp['ID']} (S6, {vp['Block']}) has no Pass test" for vp in s6 if vp["ID"] not in passed
+    ]
+    return _verdict(
+        problems,
+        f"{len(rows)} tests agree with the sim runs; {len(judged)} judged blocks tested; "
+        f"{len(s6)} S6 rows covered",
+    )
 
 
 def _executed_ops(snap: Snapshot) -> list[str]:

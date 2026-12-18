@@ -75,8 +75,14 @@ def test_the_kit_scores_its_components(kit):
     result = sp.score_project(kit)
     comps = result["components"]
     assert comps["gates"] == {"ratio": 1.0, "numerator": 19, "denominator": 19, "failing": {}}
-    assert comps["tests"]["numerator"] == 2 and comps["tests"]["ratio"] == 1.0
-    assert comps["s6_rows"] == {"ratio": 1.0, "numerator": 2, "denominator": 2, "uncovered": []}
+    assert comps["tests"]["numerator"] == 4 and comps["tests"]["ratio"] == 1.0
+    assert comps["s6_rows"] == {
+        "ratio": 1.0,
+        "numerator": 2,
+        "denominator": 2,
+        "uncovered": [],
+        "basis": "S6 rows",
+    }
     assert comps["clean"]["ratio"] == 1.0 and len(comps["clean"]["runs"]) == 2
     assert comps["tile"]["ratio"] == 1.0 and comps["tile"]["fill_pct"] == pytest.approx(49.9, 0.01)
     lines = result["reported"]["rtl_lines"]
@@ -101,10 +107,38 @@ def test_failing_tests_findings_and_a_big_tile(kit):
     rewrite_run(kit, "dftcheck", lambda d: d["results"].update(findings=[error, warning]))
     rewrite_run(kit, "synth", lambda d: d["results"].update(area_um2=21643.2))
     comps = sp.score_project(kit)["components"]
-    assert comps["tests"]["numerator"] == 1 and comps["tests"]["denominator"] == 2
+    assert comps["tests"]["numerator"] == 3 and comps["tests"]["denominator"] == 4
     assert comps["clean"]["numerator"] == 2 and comps["clean"]["ratio"] == pytest.approx(0.8)
     assert comps["tile"]["ratio"] == pytest.approx(0.5)
     assert "tests_pass" in comps["gates"]["failing"]
+
+
+def test_a_plan_without_s6_rows_is_scored_on_the_judged_blocks_tested(kit):
+    """Finding P-14: 0 of 0 S6 rows used to score 0 of 15 with every test passing."""
+    plan = kit / phase3kit.UARCH / "verification-plan.md"
+    plan.write_text(plan.read_text().replace("| S6 |", "| S7 |"))
+    result = sp.score_project(kit)
+    assert result["components"]["s6_rows"] == {
+        "ratio": 1.0,
+        "numerator": 4,
+        "denominator": 4,
+        "uncovered": [],
+        "basis": "judged blocks",
+    }
+    text = sp.render_project(result)
+    assert "| S6 VP rows with a passing test | 15 | 4 | 4 | 1.00 | 15.0 |" in text
+    assert (
+        "- No S6 VP row on a judged block: scored on the judged blocks with a passing cocotb "
+        "test; without one: none." in text
+    )
+
+    def drop(data):
+        data["results"]["tests"] = data["results"]["tests"][:2]
+
+    rewrite_run(kit, "sim", drop)
+    part = sp.score_project(kit)["components"]["s6_rows"]
+    assert (part["numerator"], part["denominator"]) == (2, 4)
+    assert part["uncovered"] == ["BLK-sram", "BLK-host-if"]
 
 
 def test_missing_runs_and_documents_score_zero(kit):

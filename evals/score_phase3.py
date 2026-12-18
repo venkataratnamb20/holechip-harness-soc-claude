@@ -22,7 +22,9 @@ Component     Weight  Ratio
 ``tests``     15      tests that pass / tests run, in the judged targets' sim
                       runs
 ``s6_rows``   15      VP rows with Stage ``S6`` on a judged block that have a
-                      ``Pass`` test row / such VP rows
+                      ``Pass`` test row / such VP rows; when the plan has no
+                      such row: judged blocks with a ``Pass`` cocotb test the
+                      latest fresh sim run passed / judged blocks
 ``clean``     15      ``max(0, 1 - unwaived / 10)``; *unwaived* counts the lint
                       findings and DFT-rule errors without an ``Approved``
                       waiver; 0 without a lint or dftcheck run
@@ -242,16 +244,28 @@ def test_share(snap: checks.Snapshot) -> dict[str, Any]:
 def s6_share(snap: checks.Snapshot) -> dict[str, Any]:
     """Score the S6 VP rows of judged blocks that have a passing test.
 
+    A plan written before Phase 3 may hold no ``S6`` row on a judged block.
+    The component is then scored on what G5 ``tests_pass`` asks of every
+    judged block instead: a ``Pass`` cocotb test that the latest fresh sim
+    run passed (:func:`npu_harness.designchecks.tested_blocks`).
+
     Args:
         snap: The project's snapshot.
 
     Returns:
-        The component, with ``uncovered`` (the VP IDs without a ``Pass`` test).
+        The component, with ``basis`` (``S6 rows`` or ``judged blocks``) and
+        ``uncovered`` (the VP IDs without a ``Pass`` test, or the judged
+        blocks without a passing cocotb test).
     """
     plan = snap.files.get(snap.layout.path("verification_plan"), "")
     status = snap.files.get(snap.layout.path("verification_status"), "")
-    judged = set(designchecks.judged_blocks(snap))
+    judged = designchecks.judged_blocks(snap)
     rows = [r for r in checks._rows_of(plan, "vp") if r["Stage"] == "S6" and r["Block"] in judged]
+    if not rows:
+        tested = designchecks.tested_blocks(snap)
+        untested = [block for block in judged if block not in tested]
+        share = part(len(judged) - len(untested), len(judged))
+        return {**share, "uncovered": untested, "basis": "judged blocks"}
     passing = {
         vp
         for row in checks._rows_of(status, "test")
@@ -259,7 +273,8 @@ def s6_share(snap: checks.Snapshot) -> dict[str, Any]:
         for vp in ids.find_ids(row["VP"], ("VP",))
     }
     uncovered = [r["ID"] for r in rows if r["ID"] not in passing]
-    return {**part(len(rows) - len(uncovered), len(rows)), "uncovered": uncovered}
+    share = part(len(rows) - len(uncovered), len(rows))
+    return {**share, "uncovered": uncovered, "basis": "S6 rows"}
 
 
 def clean_share(snap: checks.Snapshot) -> dict[str, Any]:
@@ -418,9 +433,16 @@ def _detail_lines(result: Mapping[str, Any]) -> list[str]:
     comps, reported = result["components"], result["reported"]
     failing = (f"{cid} ({detail})" for cid, detail in comps["gates"]["failing"].items())
     fill = comps["tile"]["fill_pct"]
+    uncovered = _listed(comps["s6_rows"]["uncovered"])
+    s6 = (
+        f"- S6 VP rows without a passing test: {uncovered}."
+        if comps["s6_rows"]["basis"] == "S6 rows"
+        else "- No S6 VP row on a judged block: scored on the judged blocks with a passing "
+        f"cocotb test; without one: {uncovered}."
+    )
     return [
         f"- Failing G5 checks: {_listed(list(failing))}.",
-        f"- S6 VP rows without a passing test: {_listed(comps['s6_rows']['uncovered'])}.",
+        s6,
         f"- Runs read: sim {_listed(comps['tests']['runs'])}; lint and DFT "
         f"{_listed(comps['clean']['runs'])}; synth {comps['tile']['run'] or 'none'}.",
         f"- Tile fill: {'n/a' if fill is None else f'{fill:.1f} %'}; waivers per thousand RTL "

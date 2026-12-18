@@ -69,7 +69,7 @@ npu-eda check                         # every cited run fresh and current
 npu-gate check G5
 ```
 
-- `tests_pass`: Test table rules; every `cocotb` row's Status agrees with the latest fresh `sim` run of its target; no test of those runs fails; every VP row with Stage `S6` of a judged block has a `Pass` row.
+- `tests_pass`: Test table rules; every `cocotb` row's Status agrees with the latest fresh `sim` run of its target; no test of those runs fails; every judged block has a `Pass` row of Kind `cocotb`, with that block in its Block cell, that the latest fresh `sim` run of the judged target passed; every VP row with Stage `S6` of a judged block has a `Pass` row. A plan frozen before stage 3 may hold no `S6` row, so the block rule is the one that always asks something: give each pilot block its own test row (the detail reads "3 judged blocks tested; 0 S6 rows covered").
 - `golden_compared`: for every Numerics op an implemented judged block executes, a passing fresh `sim` run read that op's vector file.
 
 ## Pitfalls
