@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "id": "RUN-699c3d5857",
+  "kind": "sim",
+  "engine": "npu-eda",
+  "engine_version": "1",
+  "created": "2026-12-18T00:19:53Z",
+  "inputs": {
+    "eda/config.toml": "021846fbf50a08d12c34ca0c08ba07bc5f21d684513486f05873258dd571abf8",
+    "pilot/tt/src/pilot_hostif_regs.sv": "d2201ecd3ac71f50c7349b1f957f44d7233f1c39256e7769f64ae6413d1e4414",
+    "pilot/tt/src/sim1_aes.v": "a2e17fde00c0cb448b6dc103f4a8dbcd76b740e449fbee66bfb98c11373c5ea5",
+    "pilot/tt/src/sim1_aes_mixcol.v": "014255092d9385325d67def9d8a939674171f5110105696de00c382cbaa68ea8",
+    "pilot/tt/src/sim1_aes_sbox.v": "4749d5255c00235e932f33428894efd56c11b9fe70efe899f41c5efadf63de1e",
+    "pilot/tt/src/sim1_hostif.v": "ac31d6e954e0ebd7f13e0b0314d7cb2cbcd682b9cd5c309371d1c94455ef20f1",
+    "pilot/tt/src/sim1_mac.v": "6c6ee39fb97f894185eedafba4923c2b2b789a02046f8ef35cd376e3528a9425",
+    "pilot/tt/src/sim1_mac_buf.v": "d4790b82b3e38cc0ab90ff4ff40545da991d801ec607abbf2ced58f4c6ceb5a7",
+    "pilot/tt/src/sim1_mac_lanes.v": "6e8c1b042ec86aef33d1f237b9e3902cd56411f481816324e7c53cd1ec71d522",
+    "pilot/tt/src/sim1_mac_rq.v": "a5ab81a1e38ab5fc458891f2cf3dfe292690d1d54d98e14aab3ef3c5a30e9941",
+    "pilot/tt/src/sim1_reset_sync.v": "fd57ae2a93eea283e689cf768586e2628735593325d428880b764c880c1789eb",
+    "pilot/tt/src/tt_um_secure_iot_mcu.v": "8f5a653f9ac4f0d143804f4631c0cccc8456c853cb041b8a733580445305ed40",
+    "pilot/tt/test/Makefile": "fae15930fdf263512d5757fc7976f4e74ccca16041b271637feecabf8351604a",
+    "pilot/tt/test/tb.v": "3eca6df842c8fdbb9dcf08ae14ae40ab47620c4163b92e8df3a758763ef89beb",
+    "pilot/tt/test/test.py": "27ac971a39debc8807bac2555f6cd973ea14f258a85040da472684cd2f632bbd",
+    "model/vectors/aes_encrypt.jsonl": "68beb590e1e48627ba825c59013d67e27349169f1ffde5e0b888f8afaea783ec",
+    "model/vectors/pointwise_layer_i8.jsonl": "87441cd465d07d81bca6eb9ee04a440990da59d091ed78d3274c74fda6323d4e",
+    "model/vectors/requantize.jsonl": "5b776f90300282d9acc2d5999baffecb41178b89bed25e8eda566d5f8325025a",
+    "model/vectors/gemm_i8.jsonl": "168108d5d517d4741dc8414e90440bd9e2232b65be515dafada66f2288292b65"
+  },
+  "params": {
+    "target": "pilot",
+    "tool": "cocotb",
+    "tool_version": "2.1.0",
+    "simulator": "icarus",
+    "simulator_version": "Icarus Verilog version 14.0 (devel) (s20260301-1632-g0c81e8efc-dirty)",
+    "seed": null,
+    "test": null,
+    "dirs": [
+      "pilot/tt/test"
+    ]
+  },
+  "ok": true,
+  "results": {
+    "tests": [
+      {
+        "name": "pilot/tt/test/test.py::test_reset_state",
+        "status": "pass",
+        "sim_time_ns": 640.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_pointwise_layer_vectors",
+        "status": "pass",
+        "sim_time_ns": 4479560.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_pointwise_wl15_layer",
+        "status": "pass",
+        "sim_time_ns": 125723960.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_aes128_vectors",
+        "status": "pass",
+        "sim_time_ns": 446080.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_requantize_vectors",
+        "status": "pass",
+        "sim_time_ns": 13742680.000000015,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_requantize_corners",
+        "status": "pass",
+        "sim_time_ns": 171360.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_accumulator_readout_gemm_vectors",
+        "status": "pass",
+        "sim_time_ns": 3261280.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_buffer_march_and_state_readout",
+        "status": "pass",
+        "sim_time_ns": 53640.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_command_corners",
+        "status": "pass",
+        "sim_time_ns": 45480.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_handshake_stalls",
+        "status": "pass",
+        "sim_time_ns": 487240.0,
+        "seed": 1797553045
+      },
+      {
+        "name": "pilot/tt/test/test.py::test_reset_release_and_test_mode",
+        "status": "pass",
+        "sim_time_ns": 13400.0,
+        "seed": 1797553045
+      }
+    ],
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "vectors": [
+      "model/vectors/aes_encrypt.jsonl",
+      "model/vectors/gemm_i8.jsonl",
+      "model/vectors/pointwise_layer_i8.jsonl",
+      "model/vectors/requantize.jsonl"
+    ],
+    "simulator": "icarus"
+  }
+}

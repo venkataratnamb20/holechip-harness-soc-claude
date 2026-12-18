@@ -1,0 +1,34 @@
+# formal/sim1_hostif.sby: SymbiYosys job for the pilot host interface (sim1_hostif with the
+# generated pilot_hostif_regs; BLK-pilot-hostif; the pin protocol of VP-047).
+# Run from formal/:  sby -f sim1_hostif.sby          (all tasks)
+#                    sby -f sim1_hostif.sby prove    (one task)
+# Each task writes formal/sim1_hostif_<task>/ with a status file and, on failure, a trace.
+# Test-table row: | TEST-013 | formal/sim1_hostif.sby | VP-047 | BLK-pilot-hostif | formal | Pass |
+
+[tasks]
+bmc
+prove
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 24
+prove: mode prove
+cover: mode cover
+cover: depth 24
+
+[engines]
+bmc: smtbmc
+prove: abc pdr
+cover: smtbmc
+
+[script]
+read -formal pilot_hostif_regs.sv
+read -formal sim1_hostif.v
+read -formal sim1_hostif_formal.sv
+prep -top sim1_hostif_formal
+
+[files]
+../pilot/tt/src/pilot_hostif_regs.sv
+../pilot/tt/src/sim1_hostif.v
+sim1_hostif_formal.sv

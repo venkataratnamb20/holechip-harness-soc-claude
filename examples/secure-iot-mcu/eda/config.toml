@@ -1,0 +1,12 @@
+[[target]]
+name = "pilot"
+top = "tt_um_secure_iot_mcu"
+sources = ["pilot/tt/src/*.sv", "pilot/tt/src/*.v"]
+include_dirs = ["pilot/tt/src"]
+defines = []
+language = "systemverilog"
+sdc = "constraints/sdc/pilot.sdc"
+sim_dirs = ["pilot/tt/test"]
+liberty = ""
+pdk = "sky130A"
+macros = []
