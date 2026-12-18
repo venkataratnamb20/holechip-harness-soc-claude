@@ -283,6 +283,9 @@ def test_run_sim_dir_option_and_missing_tools(tmp_path):
     assert outcome.params["dirs"] == ["tb/alu"] and "tb/alu/Makefile" in outcome.inputs
     with pytest.raises(es.SimError, match="tb/none is not a folder"):
         es.run_sim(root, target, et.toolbox(env, None), dirs=("tb/none",))
+    write(root, "tb/my alu/Makefile", "")
+    with pytest.raises(es.SimError, match="sim folder 'tb/my alu' must not hold white space"):
+        es.run_sim(root, target, et.toolbox(env, None), dirs=("tb/my alu",))
     no_dirs = ec.Target("t", "top", ("pilot/tt/src/*.v",))
     with pytest.raises(es.SimError, match="target t has no sim_dirs"):
         es.run_sim(root, no_dirs, et.toolbox(env, None))

@@ -67,31 +67,32 @@ def test_a_config_without_tools_has_no_home():
         ("x = 1", "needs at least one [[target]] table"),
         ("tools = 1\n[[target]]\nname='a'\ntop='t'\nsources=['a.v']", "[tools] must be a table"),
         ("[tools]\nhome = 3\n[[target]]\nname='a'\ntop='t'\nsources=['a.v']", "[tools].home"),
-        ("[[target]]\ntop='t'\nsources=['a.v']", "target[0].name is required"),
-        ("[[target]]\nname='a b'\ntop='t'\nsources=['a.v']", "target[0].name 'a b'"),
-        ("[[target]]\nname='a'\nsources=['a.v']", "target[0].top is required"),
-        ("[[target]]\nname='a'\ntop='1x'\nsources=['a.v']", "target[0].top '1x'"),
-        ("[[target]]\nname='a'\ntop='t'", "target[0].sources must be a non-empty list"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=[]", "target[0].sources must be a non-empty list"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=[1]", "target[0].sources must be a non-empty"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=['/abs.v']", "target[0].sources: '/abs.v'"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=['../x.v']", "target[0].sources: '../x.v'"),
-        ('[[target]]\nname="a"\ntop="t"\nsources=["a\\\\b.v"]', "target[0].sources: 'a\\b.v'"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=['']", "target[0].sources: '' is empty"),
+        ("[[target]]\ntop='t'\nsources=['a.v']", "target 1: name is required"),
+        ("[[target]]\nname='a b'\ntop='t'\nsources=['a.v']", "target 1: name 'a b'"),
+        ("[[target]]\nname='a'\nsources=['a.v']", "target 1: top is required"),
+        ("[[target]]\nname='a'\ntop='1x'\nsources=['a.v']", "target 1: top '1x'"),
+        ("[[target]]\nname='a'\ntop='t'", "target 1: sources must be a non-empty list"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=[]", "target 1: sources must be a non-empty list"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=[1]", "target 1: sources must be a non-empty"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['/abs.v']", "target 1: sources '/abs.v'"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['../x.v']", "target 1: sources '../x.v'"),
+        ('[[target]]\nname="a"\ntop="t"\nsources=["a\\\\b.v"]', "target 1: sources 'a\\b.v'"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['']", "target 1: sources '' is empty"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['a b.v']", "'a b.v' must not hold white space"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\ndefines='X'", "defines must be a list"),
-        ("target = [1]", "target[0] must be a table"),
+        ("target = [1]", "target 1 must be a table"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nmacros=['1m']", "macros must be"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\ninclude_dirs='x'", "include_dirs must"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\ndefines=['1A']", "defines: '1A'"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\ndefines=['1A']", "defines '1A'"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nlanguage='vhdl'", "language 'vhdl'"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nsdc=3", "target[0].sdc must be"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nsdc='/x.sdc'", "target[0].sdc: '/x.sdc'"),
-        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nsim_dirs=['..']", "sim_dirs: '..'"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nsdc=3", "target 1: sdc must be"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nsdc='/x.sdc'", "target 1: sdc '/x.sdc'"),
+        ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nsim_dirs=['..']", "sim_dirs '..'"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\nweird=1", "unknown key 'weird'"),
         (
             "[[target]]\nname='a'\ntop='t'\nsources=['a.v']\n[[target]]\nname='a'\ntop='u'\n"
             "sources=['b.v']",
-            "target[1].name 'a' is used twice",
+            "target 2: name 'a' is used twice",
         ),
         ("target = 1", "needs at least one [[target]] table"),
         ("[[target]]\nname='a'\ntop='t'\nsources=['a.v']\n[extra]\nx=1", "unknown table [extra]"),
@@ -145,6 +146,40 @@ def test_expand_sources_reports_patterns_that_match_nothing(tmp_path):
         "target t: sources pattern 'rtl/*.sv' matches no file",
         "target t: sources pattern 'x.v' matches no file",
     )
+
+
+def test_path_problem_names_each_rule():
+    assert ec.path_problem("rtl/a.v") is None and ec.path_problem("rtl/**/*.sv") is None
+    assert ec.path_problem("") == "is empty"
+    assert ec.path_problem("a\\b.v") == "must use forward slashes"
+    assert ec.path_problem("/a.v") == "must be project-relative, not absolute"
+    assert ec.path_problem("a/../b.v") == "must stay inside the project (no '..')"
+    for spaced in ("my file.v", "a\tb.v", "a.v ", "a\nb.v", "a\u00a0b.v"):
+        assert ec.path_problem(spaced) == "must not hold white space", spaced
+
+
+def test_match_sources_is_the_pure_expansion():
+    target = ec.Target("t", "top", ("top.sv", "rtl/**/*.sv", "rtl/a.sv", "rtl/[!a].v", "x/*"))
+    paths = ["rtl/b.sv", "rtl/a.sv", "rtl/a.sv", "rtl/sub/c.sv", "top.sv", "rtl/a.v", "rtl/b.v"]
+    paths += ["rtl/sim_build/d.sv", "rtl/.git/e.sv", "x/results.xml", "docs/x.md"]
+    assert ec.match_sources(target, paths) == (
+        ("top.sv", "rtl/a.sv", "rtl/b.sv", "rtl/sub/c.sv", "rtl/b.v"),
+        ("target t: sources pattern 'x/*' matches no file",),
+    )
+    assert ec.match_sources(target, iter(())) == (
+        (),
+        tuple(f"target t: sources pattern '{glob}' matches no file" for glob in target.sources),
+    )
+
+
+def test_source_files_are_files_that_exist(tmp_path):
+    write(tmp_path, "rtl/a.sv", "")
+    (tmp_path / "rtl" / "dir.sv").mkdir()
+    (tmp_path / "rtl" / "dangling.sv").symlink_to(tmp_path / "rtl" / "gone.sv")
+    (tmp_path / "rtl" / "linked.sv").symlink_to(tmp_path / "rtl" / "a.sv")
+    target = ec.Target("t", "top", ("rtl/*.sv",))
+    assert ec.source_files(tmp_path, target) == (("rtl/a.sv", "rtl/linked.sv"), ())
+    assert ec.expand_sources(tmp_path, target) == ("rtl/a.sv", "rtl/linked.sv")
 
 
 def test_target_toml_round_trips():

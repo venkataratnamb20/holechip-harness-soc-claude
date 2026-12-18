@@ -403,7 +403,10 @@ def _liberty(root: Path, target: ec.Target, liberty: str | None) -> str | None:
                 f"{known} in {ec.CONFIG_PATH}"
             )
         return None
-    if ec.path_problem(chosen) or not (root / chosen).is_file():
+    problem = ec.path_problem(chosen)
+    if problem:
+        raise SynthError(f"liberty '{chosen}' {problem}")
+    if not (root / chosen).is_file():
         raise SynthError(f"liberty {chosen} is missing (a project-relative file)")
     return chosen
 

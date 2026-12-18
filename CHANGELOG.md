@@ -57,6 +57,15 @@ Main stage 3, design (S6–S8, gate G5): RTL and IP integration, the start of ve
 - **One Verilator run per target.** When one `npu-lint` invocation lints several RTL files of a target (named paths, no path, a hook payload naming several files), hook 13 lints the target once instead of once per file: each file keeps its findings and an error of the target is reported once. A single written file is linted as before.
 - `npu-trace validate` and `npu-trace evidence` include the stage-3 documents that exist; `npu-state show` and `npu-state context` report the design stages begun and running together.
 
+### Fixed
+
+- **The gate and `npu-eda` read `eda/config.toml` the same way.** The G5 checks and the gate snapshot now use `npu-eda`'s own parser and source expansion (`npu_harness.edaconfig`), so the gate judges the files the tools ran on. No run-result shape and no engine version changes.
+  - Work output (`sim_build/` folders, `results.xml`, `formal/<name>_<task>/`) is never a target source, an included file or a cocotb-folder input of a run: a leftover `pilot/tt/test/sim_build/dump.v` under `sources = ["pilot/tt/**/*.v"]` is no longer linted and synthesised.
+  - A file `npu-eda` rejects (no or empty `sources`, an unknown key or table, a bad `name`, `top`, `language`, `macros`, `pdk` or `[tools]`, a name used twice) gives the gate no target: the G5 checks that read the judged targets fail with `eda/config.toml: ` and the message `npu-eda` prints, instead of judging what they could still make out. Messages count the `[[target]]` tables from 1 (`target 1: name is required`; they were `target[0].name is required` in `npu-eda`).
+  - A source glob that matches no file is a problem at the gate too (`target pilot: sources pattern '<glob>' matches no file`), and a judged source the gate cannot read fails the checks instead of being dropped.
+  - A path with white space is refused by both (`must not hold white space`): a Yosys script cannot name an include folder that holds a space and a cocotb Makefile cannot list such a source. `--liberty` and `--dirs` follow the same rule.
+  - Source globs follow the freeze globs' rules on both sides: `**` at the end of a glob matches every file below, a character class lists its characters (no ranges), and files in `.git`, `.npu` and tool caches are never sources (contract §5.2).
+
 ## 0.6.0 — 2026-12-17
 
 Stricter architecture gates. Five independent architecture reviews of the examples ([summary](evals/reports/phase2/architecture-review/README.md)) failed every project on judgement items that all 31 automated checks had passed, and listed 16 harness defects. This release fixes them. Projects made with 0.5.0 must migrate (see "Migrating a 0.5.0 project" below).

@@ -36,24 +36,28 @@ def test_targets_read_the_target_tables():
     assert problems == ()
     pilot = found["pilot"]
     assert pilot == rtlfiles.Target(
-        "pilot",
-        "tt_um_acme_npu",
-        ("pilot/tt/src/*.v", "rtl/common/*.sv"),
-        ("pilot/tt/src",),
-        "constraints/sdc/pilot.sdc",
-        ("pilot/tt/test",),
-        "verilog",
+        name="pilot",
+        top="tt_um_acme_npu",
+        sources=("pilot/tt/src/*.v", "rtl/common/*.sv"),
+        include_dirs=("pilot/tt/src",),
+        sdc="constraints/sdc/pilot.sdc",
+        sim_dirs=("pilot/tt/test",),
+        language="verilog",
     )
     assert found["production"].sdc == "" and found["production"].sim_dirs == ()
     assert list(found) == ["pilot", "production"]
 
 
 def test_targets_report_problems():
+    """A file with any problem gives no target: the engines reject it too."""
     assert rtlfiles.targets("[[target]\n")[1][0].startswith("eda/config.toml is not valid TOML")
-    assert rtlfiles.targets("x = 1\n") == ({}, ("eda/config.toml has no [[target]] table",))
+    none = ({}, ("eda/config.toml: needs at least one [[target]] table",))
+    assert rtlfiles.targets("x = 1\n") == none
+    assert rtlfiles.targets("target = 1\n") == none
     bad = """
 [[target]]
 top = "a"
+sources = ["a.v"]
 [[target]]
 name = "p"
 top = 3
@@ -65,17 +69,18 @@ sources = ["../outside/*.v", "/abs/*.v"]
 sim_dirs = [1]
 """
     found, problems = rtlfiles.targets(bad)
+    assert found == {}
     assert problems == (
-        "eda/config.toml target 1 has no name",
-        "eda/config.toml target p: top must be a module name",
-        "eda/config.toml target p: sources must be a list of strings",
-        "eda/config.toml target p: source glob '../outside/*.v' is not project-relative",
-        "eda/config.toml target p: source glob '/abs/*.v' is not project-relative",
-        "eda/config.toml target p: sim_dirs must be a list of strings",
-        "eda/config.toml target p is defined twice",
+        "eda/config.toml: target 1: name is required",
+        "eda/config.toml: target 2: top '3' must be a Verilog module name",
+        "eda/config.toml: target 2: sources must be a non-empty list of strings",
+        "eda/config.toml: target 3: sources '../outside/*.v' must stay inside the project "
+        "(no '..')",
+        "eda/config.toml: target 3: sources '/abs/*.v' must be project-relative, not absolute",
+        "eda/config.toml: target 3: sim_dirs must be a list of strings",
+        "eda/config.toml: target 3: name 'p' is used twice",
     )
-    assert list(found) == ["p"] and found["p"].sources == ()
-    assert rtlfiles.targets("target = 1\n")[1] == ("eda/config.toml has no [[target]] table",)
+    assert rtlfiles.config_problem("eda/config.toml is missing") == "eda/config.toml is missing"
 
 
 @given(
@@ -92,7 +97,7 @@ sim_dirs = [1]
 )
 def test_work_files_are_never_design_inputs(path):
     assert rtlfiles.is_work_file(path)
-    wide = rtlfiles.targets('[[target]]\nname = "w"\nsources = ["**"]\n')[0]["w"]
+    wide = rtlfiles.targets('[[target]]\nname = "w"\ntop = "t"\nsources = ["**"]\n')[0]["w"]
     assert rtlfiles.target_files(wide, [path, "rtl/a.sv"]) == ("rtl/a.sv",)
 
 

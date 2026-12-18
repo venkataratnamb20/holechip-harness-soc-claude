@@ -24,21 +24,31 @@ for the area estimate and the tile size, ``tt check`` for the valid tiles and
 ``tt workflows`` for the action's ``pdk`` input. ``macros`` declares the hard
 macros (SRAM, analog) the RTL instantiates as blackboxes: quick synthesis
 lists every blackbox and fails only on undeclared ones. Every path is project-relative
-(no absolute path, no ``..``, forward slashes), so a pinned liberty file is
-copied into the project.
+(no absolute path, no ``..``, forward slashes, no white space: :func:`path_problem`),
+so a pinned liberty file is copied into the project.
 
-Parsing is pure (:func:`parse_config`, :func:`loads`); :func:`read_config`
-and :func:`expand_sources` read the file system.
+This module is the one reader of the file: ``npu-eda``, hook 13 and, through
+:mod:`npu_harness.rtlfiles`, the G5 checks and the gate snapshot all use its
+parser (:func:`loads`), its rule for work output (:func:`is_work_file`) and
+its expansion of the source globs (:func:`match_sources`), so the gate judges
+the files the tools ran on. A file with any problem gives no target at all;
+messages count the ``[[target]]`` tables from 1 (``target 1: ...``).
+
+Parsing and matching are pure (:func:`parse_config`, :func:`loads`,
+:func:`match_sources`); :func:`read_config`, :func:`source_files`,
+:func:`expand_sources` and :func:`included_files` read the file system.
 """
 
 from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+from npu_harness import guard, integrity
 
 #: The configuration file, project-relative.
 CONFIG_PATH = "eda/config.toml"
@@ -136,11 +146,17 @@ class EdaConfig:
 def path_problem(text: str) -> str | None:
     """Check a project-relative path or glob.
 
+    White space is refused because the tools split paths on it: a Yosys
+    script reads ``-I<folder with a space>`` as two words (or, quoted, as a
+    file), and the cocotb Makefiles list sources separated by spaces. The
+    Module table's File cell has the same rule.
+
     Args:
         text: The path.
 
     Returns:
-        Why it is not a project-relative POSIX path, or None.
+        Why it is not a project-relative POSIX path without white space, or
+        None.
     """
     if not text:
         return "is empty"
@@ -150,7 +166,28 @@ def path_problem(text: str) -> str | None:
         return "must be project-relative, not absolute"
     if ".." in PurePosixPath(text).parts:
         return "must stay inside the project (no '..')"
+    if any(char.isspace() for char in text):
+        return "must not hold white space"
     return None
+
+
+def is_work_file(path: str) -> bool:
+    """Tell whether a path lies in a simulator's or SymbiYosys's work output.
+
+    Such files (``sim_build/`` folders, cocotb's ``results.xml``, and the
+    ``formal/<name>_<task>/`` folders SymbiYosys writes) are never design
+    inputs: no source glob matches them, no run records them, and no check
+    and no snapshot reads them.
+
+    Args:
+        path: A project-relative path.
+
+    Returns:
+        Whether it is work output.
+    """
+    parts = path.split("/")
+    formal_work = len(parts) > 2 and parts[0] == "formal" and "_" in parts[1]
+    return "sim_build" in parts[:-1] or parts[-1] == "results.xml" or formal_work
 
 
 def _strings(value: Any) -> bool:
@@ -164,9 +201,9 @@ def _path_list(where: str, key: str, value: Any, required: bool) -> list[str]:
         return []
     if not _strings(value) or (required and not value):
         need = "a non-empty list" if required else "a list"
-        return [f"{where}.{key} must be {need} of strings"]
+        return [f"{where}: {key} must be {need} of strings"]
     return [
-        f"{where}.{key}: '{item}' {problem}"
+        f"{where}: {key} '{item}' {problem}"
         for item in value
         if (problem := path_problem(item)) is not None
     ]
@@ -181,9 +218,9 @@ def _name_problems(where: str, table: Mapping[str, Any]) -> list[str]:
     ):
         value = table.get(key)
         if value is None:
-            found.append(f"{where}.{key} is required")
+            found.append(f"{where}: {key} is required")
         elif not (isinstance(value, str) and pattern.match(value)):
-            found.append(f"{where}.{key} '{value}' must be {what}")
+            found.append(f"{where}: {key} '{value}' must be {what}")
     return found
 
 
@@ -192,31 +229,31 @@ def _scalar_problems(where: str, table: Mapping[str, Any]) -> list[str]:
     found = []
     macros = table.get("macros", [])
     if not _strings(macros) or not all(_IDENT.match(name) for name in macros):
-        found.append(f"{where}.macros must be a list of Verilog module names")
+        found.append(f"{where}: macros must be a list of Verilog module names")
     defines = table.get("defines", [])
     if not _strings(defines):
-        found.append(f"{where}.defines must be a list of strings")
+        found.append(f"{where}: defines must be a list of strings")
     else:
         found += [
-            f"{where}.defines: '{item}' must be NAME or NAME=VALUE"
+            f"{where}: defines '{item}' must be NAME or NAME=VALUE"
             for item in defines
             if not _DEFINE.match(item)
         ]
     language = table.get("language", "verilog")
     if language not in LANGUAGES:
-        found.append(f"{where}.language '{language}' must be one of: {', '.join(LANGUAGES)}")
+        found.append(f"{where}: language '{language}' must be one of: {', '.join(LANGUAGES)}")
     for key in (*_PATHS, "pdk"):
         value = table.get(key, "")
         if not isinstance(value, str):
-            found.append(f"{where}.{key} must be a string")
+            found.append(f"{where}: {key} must be a string")
         elif key in _PATHS and value and (problem := path_problem(value)):
-            found.append(f"{where}.{key}: '{value}' {problem}")
+            found.append(f"{where}: {key} '{value}' {problem}")
     return found
 
 
 def _target_problems(index: int, table: Any) -> list[str]:
-    """Every problem of one ``[[target]]`` table."""
-    where = f"target[{index}]"
+    """Every problem of one ``[[target]]`` table (``index`` counts from 1)."""
+    where = f"target {index}"
     if not isinstance(table, dict):
         return [f"{where} must be a table"]
     found = [f"{where}: unknown key '{key}'" for key in table if key not in _TARGET_KEYS]
@@ -266,19 +303,20 @@ def parse_config(data: Mapping[str, Any]) -> EdaConfig:
         The configuration.
 
     Raises:
-        ConfigError: With every problem found.
+        ConfigError: With every problem found; a ``[[target]]`` table is
+            named by its place in the file, counted from 1 (``target 1``).
     """
     tables = data.get("target")
     if not isinstance(tables, list) or not tables:
         raise ConfigError(["needs at least one [[target]] table"])
     problems = _tools_problems(data)
-    for index, table in enumerate(tables):
+    for index, table in enumerate(tables, start=1):
         problems += _target_problems(index, table)
     seen: set[str] = set()
-    for index, table in enumerate(tables):
+    for index, table in enumerate(tables, start=1):
         name = table.get("name") if isinstance(table, dict) else None
         if isinstance(name, str) and name in seen:
-            problems.append(f"target[{index}].name '{name}' is used twice")
+            problems.append(f"target {index}: name '{name}' is used twice")
         seen.add(name if isinstance(name, str) else "")
     if problems:
         raise ConfigError(problems)
@@ -355,6 +393,54 @@ def read_config(root: Path) -> EdaConfig:
     return loads(text)
 
 
+def match_sources(target: Target, paths: Iterable[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Pick a target's source files among known project files.
+
+    The one meaning of ``sources``, for the tools and the gate alike. A glob
+    is matched against the whole project-relative path with the freeze globs'
+    rules (:func:`npu_harness.guard.glob_match`: ``*`` and ``?`` stay inside
+    one folder, ``**`` as a whole segment crosses folders). Work output
+    (:func:`is_work_file`) and files in ``.git``, ``.npu`` or a tool cache
+    (:func:`npu_harness.integrity.in_skipped_dir`) are never sources.
+
+    Args:
+        target: The target.
+        paths: Project-relative paths of files (those on disk, or the gate
+            snapshot's).
+
+    Returns:
+        ``(files, problems)``: the matches in pattern order (sorted within a
+        pattern), each once, and one problem per pattern that matches no
+        file.
+    """
+    known = sorted(
+        path for path in set(paths) if not is_work_file(path) and not integrity.in_skipped_dir(path)
+    )
+    found: list[str] = []
+    problems: list[str] = []
+    for pattern in target.sources:
+        files = [path for path in known if guard.glob_match(pattern, path)]
+        if not files:
+            problems.append(f"target {target.name}: sources pattern '{pattern}' matches no file")
+        found += files
+    return tuple(dict.fromkeys(found)), tuple(problems)
+
+
+def source_files(root: Path, target: Target) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Find a target's source files on disk.
+
+    Args:
+        root: Project root.
+        target: The target.
+
+    Returns:
+        What :func:`match_sources` returns for the project's files (folders
+        and dangling links are not files).
+    """
+    listed = integrity.matching_files(root, target.sources)
+    return match_sources(target, (rel for rel in listed if (root / rel).is_file()))
+
+
 def expand_sources(root: Path, target: Target) -> tuple[str, ...]:
     """Expand a target's source globs into project-relative files.
 
@@ -363,22 +449,16 @@ def expand_sources(root: Path, target: Target) -> tuple[str, ...]:
         target: The target.
 
     Returns:
-        The files, in pattern order (sorted within a pattern), each once.
+        The files, in pattern order (sorted within a pattern), each once,
+        never a work file (:func:`match_sources`).
 
     Raises:
         ConfigError: When a pattern matches no file.
     """
-    found: list[str] = []
-    problems: list[str] = []
-    for pattern in target.sources:
-        matches = sorted(path.relative_to(root).as_posix() for path in root.glob(pattern))
-        files = [rel for rel in matches if (root / rel).is_file()]
-        if not files:
-            problems.append(f"target {target.name}: sources pattern '{pattern}' matches no file")
-        found += files
+    found, problems = source_files(root, target)
     if problems:
         raise ConfigError(problems)
-    return tuple(dict.fromkeys(found))
+    return found
 
 
 def _read_text(path: Path) -> str:
@@ -403,7 +483,8 @@ def included_files(root: Path, target: Target, sources: Sequence[str]) -> tuple[
     Returns:
         The included files, project-relative, in discovery order, without the
         sources themselves; names found nowhere are left out (the tool
-        reports them).
+        reports them), and so is work output (:func:`is_work_file`), which is
+        never an input of a run.
     """
     seen = set(sources)
     found: list[str] = []
@@ -414,7 +495,7 @@ def included_files(root: Path, target: Target, sources: Sequence[str]) -> tuple[
         for name in _INCLUDE.findall(_read_text(root / rel)):
             candidates = (PurePosixPath(folder, name).as_posix() for folder in folders)
             hit = next((c for c in candidates if (root / c).is_file()), None)
-            if hit is not None and hit not in seen:
+            if hit is not None and hit not in seen and not is_work_file(hit):
                 seen.add(hit)
                 found.append(hit)
                 queue.append(hit)

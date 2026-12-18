@@ -89,6 +89,18 @@ def matching_files(root: Path, globs: Iterable[str]) -> tuple[str, ...]:
     return tuple(sorted(p for p in found if any(glob_match(g, p) for g in patterns)))
 
 
+def in_skipped_dir(path: str) -> bool:
+    """Tell whether a path lies in a folder :func:`matching_files` never enters.
+
+    Args:
+        path: A project-relative POSIX path.
+
+    Returns:
+        Whether one of its folders is ``.git``, ``.npu`` or a tool cache.
+    """
+    return not _SKIP_DIRS.isdisjoint(path.split("/")[:-1])
+
+
 def digests(root: Path, rels: Iterable[str]) -> dict[str, str]:
     """Hash project files.
 

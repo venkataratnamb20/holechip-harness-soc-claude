@@ -111,6 +111,33 @@ def test_context_follows_the_latest_design_stage(run_cli, kit):
     assert "Next gate: G5 RTL freeze [auto]." in verify and "--partial" not in verify
 
 
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        ('liberty = ""\n', "liberty = 7\n", "eda/config.toml: target 1: liberty must be a string"),
+        ('liberty = ""\n', 'macros = "sram"\n', "eda/config.toml: target 1: macros must be a list"),
+        (
+            'sources = ["pilot/tt/src/*.v"]',
+            'sources = ["pilot/tt/src/*.v", "rtl/none/*.v"]',
+            "eda/config.toml: target pilot: sources pattern 'rtl/none/*.v' matches no file",
+        ),
+        ('name = "pilot"', "name = 3", "eda/config.toml: target 1: name '3' must be a letter"),
+        ("[[target]]", "target = [1]\n[other]", "eda/config.toml: target 1 must be a table"),
+    ],
+)
+def test_g5_reports_a_bad_eda_config_and_never_crashes(run_cli, kit, old, new, problem):
+    path = kit / "eda" / "config.toml"
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new))
+    checked = gate(run_cli, kit, "check", "G5", "--json")
+    assert checked.code == 1 and "Traceback" not in checked.err
+    details = {check["id"]: check["detail"] for check in checked.json()["checks"]}
+    assert len(details) == 19
+    for name in ("rtl_plan_valid", "lint_clean", "sdc_valid", "synth_fits", "tests_pass"):
+        assert problem in details[name], (name, details[name])
+
+
 # ---------------------------------------------------------------- the Stop hook
 
 

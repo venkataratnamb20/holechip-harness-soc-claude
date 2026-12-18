@@ -1098,3 +1098,92 @@ def test_eda_runs_intact_engine_and_parse_problems(snap):
     assert run(cites_perf, "eda_runs_intact")[0]
     gone = checks.with_files(cites_perf, {runs.run_path(perf): "{"})
     fails(gone, "eda_runs_intact", f"{perf}: not valid JSON")
+
+
+# ---------------------------------------------------------------- one reader of eda/config.toml
+
+#: The checks that read the judged targets (the others read runs or documents only).
+NEED_TARGETS = (
+    "rtl_plan_valid",
+    "lint_clean",
+    "cdc_reviewed",
+    "sdc_valid",
+    "registers_implemented",
+    "synth_fits",
+    "tests_pass",
+    "dft_rules_clean",
+    "dft_implemented",
+)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        ('liberty = ""\n', 'liberty = ""\nweird = 1\n', "target 1: unknown key 'weird'"),
+        (
+            'sources = ["pilot/tt/src/*.v"]',
+            "sources = []",
+            "target 1: sources must be a non-empty list of strings",
+        ),
+        (
+            'language = "verilog"',
+            'language = "vhdl"',
+            "target 1: language 'vhdl' must be one of: verilog, systemverilog",
+        ),
+        (
+            'include_dirs = ["pilot/tt/src"]',
+            'include_dirs = ["pilot/tt/my src"]',
+            "target 1: include_dirs 'pilot/tt/my src' must not hold white space",
+        ),
+        ('liberty = ""\n', 'liberty = ""\n[extra]\nx = 1\n', "unknown table [extra]"),
+        (
+            'liberty = ""\n',
+            'liberty = ""\n[[target]]\nname = "pilot"\ntop = "t"\nsources = ["a.v"]\n',
+            "target 2: name 'pilot' is used twice",
+        ),
+    ],
+)
+def test_a_config_the_engine_rejects_fails_every_check_that_needs_targets(snap, old, new, problem):
+    broken = edit(snap, CONFIG, old, new)
+    for name in NEED_TARGETS:
+        fails(broken, name, f"eda/config.toml: {problem}")
+    for name in G5_CHECKS:
+        passed, detail = run(broken, name)
+        assert isinstance(passed, bool) and isinstance(detail, str)
+
+
+def test_a_source_glob_that_matches_nothing_fails_the_checks_that_need_targets(snap):
+    broken = edit(
+        snap,
+        CONFIG,
+        'sources = ["pilot/tt/src/*.v"]',
+        'sources = ["pilot/tt/src/*.v", "pilot/tt/none/*.v"]',
+    )
+    problem = "eda/config.toml: target pilot: sources pattern 'pilot/tt/none/*.v' matches no file"
+    for name in NEED_TARGETS:
+        fails(broken, name, problem)
+
+
+def test_an_unreadable_source_of_a_judged_target_fails_the_checks_that_need_targets(snap):
+    source = "pilot/tt/src/host_if.v"
+    assert source in snap.files
+    hidden = dataclasses.replace(
+        checks.with_files(snap, {source: None}),
+        unreadable={**snap.unreadable, source: "not valid UTF-8"},
+    )
+    for name in NEED_TARGETS:
+        fails(hidden, name, f"{source} is unreadable: not valid UTF-8")
+    only = edit(
+        hidden, CONFIG, 'sources = ["pilot/tt/src/*.v"]', f'sources = ["{source}", "rtl/**/*.sv"]'
+    )
+    detail = fails(only, "lint_clean", f"{source} is unreadable: not valid UTF-8")
+    assert "matches no file" not in detail
+
+
+def test_a_leftover_simulation_dump_is_not_a_judged_source(snap):
+    wide = edit(snap, CONFIG, 'sources = ["pilot/tt/src/*.v"]', 'sources = ["pilot/tt/**/*.v"]')
+    dump = "pilot/tt/test/sim_build/dump.v"
+    left = checks.with_files(wide, {dump: "module tt_um_hole_n1; endmodule\n"})
+    judged = designchecks._judged(left)[0]
+    assert dump not in designchecks._sources(left, judged)
+    assert set(designchecks._sources(left, judged)) == set(designchecks._sources(wide, judged))

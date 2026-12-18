@@ -269,6 +269,9 @@ def test_run_synth_without_cell_areas_or_yosys(tmp_path):
         sy.run_synth(root, ec.read_config(root).targets[0], box)
     with pytest.raises(sy.SynthError, match="liberty eda/x.lib is missing"):
         sy.run_synth(root, ec.read_config(root).targets[0], box, liberty="eda/x.lib")
+    write(root, "eda/my cells.lib", "")
+    with pytest.raises(sy.SynthError, match="liberty 'eda/my cells.lib' must not hold white space"):
+        sy.run_synth(root, ec.read_config(root).targets[0], box, liberty="eda/my cells.lib")
     with pytest.raises(et.MissingTool, match="yosys"):
         sy.run_synth(root, ec.read_config(root).targets[0], et.toolbox({"PATH": ""}, None))
 

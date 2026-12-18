@@ -23,9 +23,15 @@ Every check has the gate-check signature ``check(snapshot, artifacts) ->
   through that gate: it is expired once the gate is passed or waived, and
   while that gate or a later one is being judged.
 * **Sources.** A target's sources are the snapshot files its globs match
-  (:func:`npu_harness.rtlfiles.target_files`); a module or instance is present
-  when one of them declares the module (and, for ``<module>.<instance>``, the
-  instance name appears as an identifier in that module).
+  (:func:`npu_harness.rtlfiles.target_files`, the expansion ``npu-eda`` runs
+  its tools on); a module or instance is present when one of them declares
+  the module (and, for ``<module>.<instance>``, the instance name appears as
+  an identifier in that module).
+* **Configuration.** ``eda/config.toml`` is read with the EDA engines' parser
+  (:func:`npu_harness.rtlfiles.targets`). A file they reject, a source glob
+  of a judged target that matches no file and a judged source that cannot be
+  read each fail every check that reads the judged targets, with the problem
+  ``npu-eda`` prints (:func:`_judged`).
 
 Everything here is pure.
 """
@@ -134,7 +140,13 @@ def _config(snap: Snapshot) -> tuple[dict[str, rtlfiles.Target], list[str]]:
 
 
 def _judged(snap: Snapshot) -> tuple[list[rtlfiles.Target], list[str]]:
-    """Return the judged targets of ``eda/config.toml`` and the problems finding them."""
+    """Return the judged targets of ``eda/config.toml`` and the problems finding them.
+
+    The problems are those of the file (:func:`_config`), a judged target the
+    file does not define, a source glob of a judged target that matches no
+    file (as ``npu-eda`` reports it) and a judged source that exists but
+    cannot be read.
+    """
     found, problems = _config(snap)
     if not found:
         return [], problems
@@ -144,6 +156,12 @@ def _judged(snap: Snapshot) -> tuple[list[rtlfiles.Target], list[str]]:
         for name in judged_targets(snap)
         if name not in found
     ]
+    known = (*snap.files, *snap.unreadable)
+    for target in judged:
+        problems += rtlfiles.source_problems(target, known)
+        problems += [
+            checks._absent(snap, path) for path in rtlfiles.target_files(target, snap.unreadable)
+        ]
     return judged, problems
 
 
@@ -802,7 +820,9 @@ def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
     whose first line is the ``regmap.py`` header. That header names
     register-map.md and its version (the control table's, or ``unversioned``),
     which must be the register map's current version. Every register of a
-    judged block appears as an identifier (case aside) in them.
+    judged block appears as an identifier (case aside) in them. With judged
+    registers the judged targets must be readable (:func:`_judged`): their
+    sources may hold generated files.
     """
     texts, missing = _require(snap, "register_map")
     if missing:
@@ -811,15 +831,19 @@ def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
     registers = [r for r in _rows_of(texts["register_map"], "register") if r["Block"] in judged]
     if not registers:
         return True, "no registers on the judged blocks"
+    problems = _judged(snap)[1]
     generated = _generated_registers(snap)
     if not generated:
-        return False, (
-            f"no generated register RTL ({rtlfiles.REGS_GLOB} or a judged target's source "
-            "with the regmap.py header); run regmap.py --emit-sv"
+        return _verdict(
+            [
+                *problems,
+                f"no generated register RTL ({rtlfiles.REGS_GLOB} or a judged target's source "
+                "with the regmap.py header); run regmap.py --emit-sv",
+            ],
+            "",
         )
     source = snap.layout.path("register_map")
     version = versioning.version_of(texts["register_map"]) or "unversioned"
-    problems = []
     for path in generated:
         header = rtlfiles.regs_header(snap.files[path])
         if header is None:
@@ -1189,15 +1213,14 @@ def dft_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
         for row in plan
         if row["Blocks"].strip() == "all" or set(ids.find_ids(row["Blocks"], ("BLK",))) & judged
     ]
-    problems = [
+    targets, problems = _judged(snap)
+    problems += [
         f"S5 DFT item '{item}' has no implementation row" for item in needed if item not in rows
     ]
     items = {row["Item"] for row in plan}
     problems += [
         f"'{item}' is not an item of the S5 DFT plan" for item in rows if item not in items
     ]
-    targets, found = _judged(snap)
-    problems += found
     sources = _sources(snap, targets)
     for row in rows.values():
         if row["Status"] == "Implemented":

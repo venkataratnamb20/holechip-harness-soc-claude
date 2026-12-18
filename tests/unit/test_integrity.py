@@ -57,6 +57,13 @@ def test_matching_files(tmp_path):
     assert integrity.matching_files(tmp_path, ()) == ()
 
 
+def test_in_skipped_dir_names_the_folders_matching_files_never_enters():
+    for path in (".git/x.md", ".npu/state.json", "rtl/__pycache__/a.v", "a/.hypothesis/b/c"):
+        assert integrity.in_skipped_dir(path), path
+    for path in ("rtl/a.v", "notes.md", "docs/.npu", "__pycache__", "rtl/.gitignore"):
+        assert not integrity.in_skipped_dir(path), path
+
+
 def test_digests_skip_missing(tmp_path):
     (tmp_path / "a.md").write_text("x")
     assert integrity.digests(tmp_path, ("a.md", "b.md")) == {"a.md": digest("x")}

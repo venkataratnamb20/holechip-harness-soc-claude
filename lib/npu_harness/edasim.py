@@ -202,7 +202,8 @@ def sim_files(root: Path, sim_dir: str) -> tuple[str, ...]:
 
     Returns:
         Sorted Makefiles and Python and HDL files, build, cache and hidden
-        folders skipped.
+        folders skipped, never work output (:func:`npu_harness.edaconfig.is_work_file`,
+        the rule of the source globs and of the gate).
     """
     folder = root / sim_dir
     found = []
@@ -212,7 +213,7 @@ def sim_files(root: Path, sim_dir: str) -> tuple[str, ...]:
         for name in files:
             if name.startswith("Makefile") or name.endswith(_SIM_SUFFIXES):
                 found.append((base / name).relative_to(root).as_posix())
-    return tuple(sorted(found))
+    return tuple(sorted(rel for rel in found if not ec.is_work_file(rel)))
 
 
 def _vectors(root: Path, files: Sequence[str]) -> tuple[str, ...]:
@@ -296,7 +297,10 @@ def _folders(root: Path, target: ec.Target, dirs: Sequence[str] | None) -> tuple
     if not chosen:
         raise SimError(f"target {target.name} has no sim_dirs in {ec.CONFIG_PATH}")
     for folder in chosen:
-        if ec.path_problem(folder) or not (root / folder).is_dir():
+        problem = ec.path_problem(folder)
+        if problem:
+            raise SimError(f"sim folder '{folder}' {problem}")
+        if not (root / folder).is_dir():
             raise SimError(f"{folder} is not a folder of the project")
     return chosen
 
