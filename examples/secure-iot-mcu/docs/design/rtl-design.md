@@ -72,7 +72,7 @@ BLK-pilot-hostif is the only pilot block with registers (CMD, STATUS, TESTSEL). 
 - **Against REQ-AREA-001.** The requirement's limit is 43,286 µm² of cells, 60 % of a tile area it rounded to 72,144 µm². The estimate is 98.8 % of that limit [A6]: the tile fits, with almost no margin, and the estimate is not a layout. RISK-007 stays open until the GDS action has hardened the tile.
 - **Against the block budget.** By the same estimate, per block [A3]: BLK-pilot-mac about 23,750 µm² against a budget of 19,924 µm²; BLK-pilot-aes about 16,440 µm² against 9,009 µm²; BLK-pilot-hostif about 2,520 µm² with the reset synchronizer against 5,630 µm². Two of the three leaves are over their budget; the root still closes. The 816 flops alone are about 16,300 µm² at 20.02 µm² each, and 693 of them need an enable multiplexer [A7]. The budget's leaves need an ECO, or the tile a larger shape; the chief architect decides (finding F-07).
 - **Scan allowance.** The DFT plan's scan multiplexer on every flop would add about 9,200 µm² [A7] and does not fit; scan insertion is deferred (`dft-implementation.md`).
-- **Tiny Tapeout checks.** `npu-eda tt check` (RUN-4ebf013ef1): no error for pdk sky130A and tiles 2x2.
+- **Tiny Tapeout checks.** `npu-eda tt check` (RUN-4b971cef6b): no error for pdk sky130A and tiles 2x2.
 
 ## 6. Sign-off
 

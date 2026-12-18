@@ -36,6 +36,10 @@ count - 1 are requantised with the multiplier (a 31-bit mantissa) and the shift 
 1 x r. PILOT.TEST reads without changing anything: the four accumulators (least significant byte first), the
 AES state or the buffer.
 
+After power-up the buffer holds no defined bytes: send a PILOT.LOADW before the first PILOT.MAC (a count of 0
+fills the buffer with zeros). Reset clears the accumulators; the AES state reads as zeros until an encryption
+has finished.
+
 `uio[4]`, `uio[5]` and `uio[6]` show the STATUS register: idle, done and test read-out in progress.
 
 ## How to test
