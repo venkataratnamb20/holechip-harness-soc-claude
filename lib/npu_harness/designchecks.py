@@ -794,6 +794,29 @@ def _generated_registers(snap: Snapshot) -> list[str]:
     return sorted({*folder, *headed})
 
 
+#: Suffix of the constant ``regmap.py --emit-sv`` writes for every register (``CTRL_MASK``).
+_REGISTER_MARK = "_mask"
+
+
+def register_names(text: str) -> set[str]:
+    """Return the names, lower-cased, under which a generated file implements registers.
+
+    A register is named by an identifier of its own (``CTRL``) or by the
+    ``<NAME>_MASK`` constant that ``regmap.py --emit-sv`` writes for every
+    register; comments do not count.
+
+    Args:
+        text: A generated register file.
+
+    Returns:
+        Every identifier, lower-cased, and the stem of every ``*_MASK`` one.
+    """
+    names = {name.lower() for name in rtlfiles.identifiers(text)}
+    return names | {
+        name.removesuffix(_REGISTER_MARK) for name in names if name.endswith(_REGISTER_MARK)
+    }
+
+
 def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the generated register RTL: every judged register present, none stale.
 
@@ -802,7 +825,8 @@ def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
     whose first line is the ``regmap.py`` header. That header names
     register-map.md and its version (the control table's, or ``unversioned``),
     which must be the register map's current version. Every register of a
-    judged block appears as an identifier (case aside) in them.
+    judged block appears as an identifier (case aside) in them, or as the
+    stem of its ``<NAME>_MASK`` constant (:func:`register_names`).
     """
     texts, missing = _require(snap, "register_map")
     if missing:
@@ -831,7 +855,7 @@ def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
                 f"{path} is stale: generated from version {header[1]}, register-map.md is "
                 f"{version}; run regmap.py --emit-sv"
             )
-    names = {name.lower() for path in generated for name in rtlfiles.identifiers(snap.files[path])}
+    names = set().union(*(register_names(snap.files[path]) for path in generated))
     problems += [
         f"{row['Block']} {row['Register']} is not in the generated register RTL"
         for row in registers

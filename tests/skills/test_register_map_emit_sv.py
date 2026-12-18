@@ -190,6 +190,16 @@ def test_block_option_refuses_an_unknown_block_and_the_rdl_mode(tmp_path, capsys
     assert not (tmp_path / "rtl").exists()
 
 
+def test_the_g5_check_finds_every_register_in_the_generated_files():
+    """G5 registers_implemented reads the files this script writes: the two must agree."""
+    from npu_harness import designchecks
+
+    report = rm.analyse(ALL)
+    files = rm.render_all_sv(report, "rm.md", "1.2", PORTS)
+    names = set().union(*(designchecks.register_names(text) for text in files.values()))
+    assert {reg.name.lower() for reg in report.registers} <= names
+
+
 _ACCESS = st.sampled_from(rm.ACCESS)
 
 
