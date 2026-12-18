@@ -39,12 +39,15 @@ Protocol names APB or no register port is found, a simple register bus
 
 where the version is the register map's control-table Version
 (``unversioned`` without one). ``--check --emit-sv`` compares the ``.sv``
-files like the ``.rdl`` files (``sv-drift``).
+files like the ``.rdl`` files (``sv-drift``). ``--block BLK-ID`` (repeatable,
+with ``--emit-sv``) writes and checks only the named blocks' files: a Tiny
+Tapeout tile's ``src/`` folder takes the register blocks of the pilot blocks,
+not those of the production die.
 
 Usage::
 
     regmap.py [PATH] [--project-dir DIR] [--out DIR] [--check] [--emit-sv]
-              [--microarch PATH] [--json]
+              [--block BLK-ID ...] [--microarch PATH] [--json]
 
 Exit codes: 0 when there are no errors, 1 when there are errors or drift
 (nothing is written), 2 on a usage error (bad option, unreadable file). Only the Python
@@ -1043,6 +1046,13 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--microarch", default=DEFAULT_MICROARCH, help="micro-architecture spec (its Port table)"
     )
+    parser.add_argument(
+        "--block",
+        action="append",
+        metavar="BLK-ID",
+        help="with --emit-sv: write and check only this block's file (repeatable); "
+        "for a tile folder that builds some of the blocks",
+    )
     parser.add_argument("--json", action="store_true", help="print JSON instead of text")
     return parser
 
@@ -1077,6 +1087,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, UnicodeDecodeError) as exc:
         print(f"regmap: cannot read {source}: {exc}", file=sys.stderr)
         return 2
+    blocks = tuple(args.block or ())
+    if blocks and not args.emit_sv:
+        print(
+            "regmap: --block needs --emit-sv (the SystemRDL files cover every block)",
+            file=sys.stderr,
+        )
+        return 2
     report = analyse(text)
     shown = args.path if not Path(args.path).is_absolute() else str(source)
     out = (args.out or (DEFAULT_SV_OUT if args.emit_sv else DEFAULT_OUT)).rstrip("/")
@@ -1087,6 +1104,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.emit_sv:
             microarch = _read_optional(_resolve(args.project_dir, args.microarch))
             expected = render_all_sv(report, shown, document_version(text), microarch)
+            if blocks:
+                wanted = {f"{sv_module(block_slug(block))}.sv": block for block in blocks}
+                unknown = [block for name, block in wanted.items() if name not in expected]
+                if unknown:
+                    print(
+                        f"regmap: no register of {', '.join(unknown)} in {shown}", file=sys.stderr
+                    )
+                    return 2
+                expected = {name: body for name, body in expected.items() if name in wanted}
         else:
             expected = render_all(report, shown)
     written: list[str] = []
