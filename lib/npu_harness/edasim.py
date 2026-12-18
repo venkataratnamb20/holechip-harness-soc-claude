@@ -59,6 +59,8 @@ _SIM_SUFFIXES = (".py", ".v", ".sv", ".svh", ".vh", ".mk")
 _SKIP_DIRS = frozenset({"sim_build", "__pycache__"})
 _VECTOR = re.compile(r"model/vectors/[A-Za-z0-9_.\-/]+")
 _MAJOR = re.compile(r"^\s*v?(\d+)")
+#: A character that may not go unquoted through make and the shell in a test filter.
+_UNSAFE = re.compile(r"[^A-Za-z0-9_]")
 
 
 class SimError(ValueError):
@@ -182,10 +184,15 @@ def test_filter(name: str) -> str:
         name: A function name, or ``<file>::<function>``.
 
     Returns:
-        A regular expression matching ``<module>.<function>`` or the function.
+        A regular expression matching ``<module>.<function>``, written without
+        a shell metacharacter: cocotb's makefiles put the value on the
+        simulator's command line unquoted, where ``(``, ``|`` or a backslash
+        would break the command (the simulator then starts without
+        ``COCOTB_TEST_MODULES``). A character of the name that is not a
+        letter, a digit or ``_`` becomes ``.``.
     """
     function = name.rsplit("::", 1)[-1]
-    return rf"(^|\.){re.escape(function)}$"
+    return f"[.]{_UNSAFE.sub('.', function)}$"
 
 
 # --------------------------------------------------------------------------
