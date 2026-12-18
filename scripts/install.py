@@ -380,7 +380,7 @@ def plan(
         home: The user's home folder.
         root: The plugin checkout.
         which: Finds a program on PATH.
-        cli: Install the four CLIs first.
+        cli: Install the eight CLIs first.
 
     Returns:
         The actions, in order.

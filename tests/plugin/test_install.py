@@ -183,7 +183,7 @@ def test_cursor_plan_copies_skills_rule_and_hooks(tmp_path):
 
 
 def test_every_plan_can_install_the_clis_first(tmp_path):
-    """With cli=True, the five commands are installed before anything else."""
+    """With cli=True, the eight commands are installed before anything else."""
     actions = describe(plan("cursor", "project", tmp_path, tmp_path, found(), cli=True))
     assert actions[0] == "run: " + " ".join(install.cli_command(ROOT, found()))
 

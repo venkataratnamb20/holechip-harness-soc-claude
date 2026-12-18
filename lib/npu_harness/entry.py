@@ -1,8 +1,9 @@
-"""Console-script entry points for the five ``npu-*`` commands.
+"""Console-script entry points for the eight ``npu-*`` commands.
 
-The commands are ``npu-state``, ``npu-gate``, ``npu-trace``, ``npu-guard`` and ``npu-source``.
+The commands are ``npu-state``, ``npu-gate``, ``npu-trace``, ``npu-guard``,
+``npu-source``, ``npu-perf``, ``npu-lint`` and ``npu-eda``.
 
-``pip install`` of the repository puts these five commands on PATH for any
+``pip install`` of the repository puts these eight commands on PATH for any
 tool (Claude Code, Codex, Cursor, Antigravity). The plugin's own launchers in
 ``scripts/cli/`` call the same functions. Like :mod:`npu_harness.launcher`, this
 module must import on old Pythons, so each CLI module is loaded only after the

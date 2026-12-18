@@ -6,7 +6,7 @@ The pytest suite for the `npu` plugin. Python here is written test-first and cov
 | --- | --- |
 | `unit/` | The library in `lib/npu_harness/`: table parsing, validators, IDs, budgets, trace matrix, state, gates and checks, integrity hashes, schema subset, hook I/O, doctor, launcher |
 | `guard/` | The freeze guard and the Bash guard, including `test_guard_bypasses.py`, the regression table of every shell bypass found by the audits |
-| `cli/` | `npu-state`, `npu-gate`, `npu-guard` and `npu-trace`, run in process |
+| `cli/` | The eight CLIs, `npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf`, `npu-lint` and `npu-eda`, run in process, with the MCP servers of `npu-source`, `npu-perf` and `npu-eda` |
 | `integration/` | The `scripts/cli/` launchers as subprocesses with hook JSON on stdin, the fixture projects, and the full Phase 1 flow (init → G0 → S1–S3 → G2 → freeze → ECO) |
 | `plugin/` | `scripts/plugin_health.py` and edge paths of the eval tooling |
 | `skills/` | The helper scripts and SKILL.md files of each skill (`test_<skill>_*.py`) |

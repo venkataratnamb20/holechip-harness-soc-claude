@@ -56,6 +56,31 @@ def test_hooks_json_registers_npu_lint():
     assert HOOKS["hooks"]["SubagentStop"][0]["hooks"][0]["timeout"] == 30
 
 
+@pytest.mark.parametrize("name", ["hooks/hooks.json", "hooks/codex-hooks.json"])
+def test_hook_descriptions_cover_main_stage_3_and_hooks_13_to_15(name):
+    """The description names what the npu-lint entry checks since Phase 3 (contract §11)."""
+    description = json.loads((ROOT / name).read_text(encoding="utf-8"))["description"]
+    assert "phases 1 and 2" not in description and "hooks 7, 8 and 10)" not in description
+    for needle in (
+        "RTL with its whole eda/config.toml target",
+        "SDC",
+        "Tiny Tapeout info.yaml and docs/info.md",
+        "(npu-lint, hooks 7, 8, 10 and 13 to 15)",
+    ):
+        assert needle in description, needle
+
+
+def test_claude_hooks_description_names_the_three_phases():
+    assert HOOKS["description"].startswith("npu hooks (phases 1 to 3): ")
+
+
+@pytest.mark.parametrize("name", ["hooks/cursor-hooks.json", ".antigravity-plugin/hooks.json"])
+def test_hook_files_without_a_description_carry_no_stale_phase_text(name):
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert "description" not in json.loads(text)
+    assert "phases 1 and 2" not in text and "hooks 7, 8 and 10" not in text
+
+
 @pytest.mark.parametrize(
     ("name", "needle"),
     [

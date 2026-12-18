@@ -1,8 +1,10 @@
 # The plugin itself needs nothing but the Python >= 3.11 standard library at
 # runtime; pytest, hypothesis, pytest-cov and ruff are dev-only tools.
 # `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`
-# puts npu-state, npu-gate, npu-trace and npu-guard on PATH for any agent tool
-# (Codex, Cursor, Antigravity); Claude Code gets them from the plugin itself.
+# puts the eight CLIs (npu-state, npu-gate, npu-trace, npu-guard, npu-source,
+# npu-perf, npu-lint and npu-eda) on PATH for any agent tool (Codex, Cursor,
+# Antigravity); Claude Code gets them from the plugin itself. The EDA tools
+# npu-eda and npu-lint run are external programs found at run time.
 
 [build-system]
 requires = ["setuptools>=68"]
