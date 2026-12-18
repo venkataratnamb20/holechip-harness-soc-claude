@@ -70,6 +70,36 @@ def test_tile_skill_names_its_outputs_tables_and_commands():
         assert (TILE / "templates" / pdk / "NOTICE").read_text().startswith("Tiny Tapeout Verilog")
 
 
+def test_the_template_does_not_ask_for_a_run_id_that_would_make_the_run_stale():
+    """Finding P-07: tile-integration.md is an input of the ttcheck run that reads it."""
+    assert "run ID here" not in TEMPLATE
+    assert "this document is an input of the `ttcheck` run" in TEMPLATE
+    assert "cite the run ID in `docs/design/rtl-design.md`" in TEMPLATE
+    assert "cite the `ttcheck` run ID in `docs/design/rtl-design.md`" in TEXT
+    waivers = (s3.SKILLS / "waiver-management" / "SKILL.md").read_text(encoding="utf-8")
+    assert "never write a `RUN-` ID of a lint or dftcheck run into `waivers.md`" in waivers
+
+
+def test_tt_init_names_the_top_file_so_no_text_tells_the_author_to_rename_it():
+    """Finding P-08: `tt init` already writes src/tt_um_<name>.v."""
+    for skill in ("rtl", "sv-rtl-coding-standards", "tiny-tapeout-tile"):
+        text = (s3.SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
+        assert "rename `src/project.v`" not in text and "rename it to `src/tt_um_" not in text, skill
+        assert "src/tt_um_<name>.v" in text, skill
+    warnings = (s3.SKILLS / "rtl-lint" / "references" / "verilator-warnings.md").read_text()
+    assert "`npu-eda tt init` already names the top file after its module" in warnings
+    contract = (s3.REPO / "docs/dev/phase3-contract.md").read_text(encoding="utf-8")
+    assert "the skills rename it" not in contract
+    for pdk in ("sky130", "ihp", "gf180"):
+        notice = (TILE / "templates" / pdk / "NOTICE").read_text(encoding="utf-8")
+        assert "src/project.v and test/tb.v" not in notice, pdk
+        assert "writes src/project.v as src/tt_um_<name>.v" in notice, pdk
+        assert "In this folder of the plugin the files are byte-identical" in notice, pdk
+        for rel in tt._ADAPTED:
+            assert rel in notice, (pdk, rel)
+    assert set(tt._ADAPTED) == {"info.yaml", "src/project.v", "test/tb.v", "test/Makefile"}
+
+
 def test_template_is_versioned_with_example_rows():
     lines = [line for line in s3.body_lines(TEMPLATE) if line.strip()]
     assert lines[0].startswith("# ") and lines[1] == s3.HEADERS["doc_control"]

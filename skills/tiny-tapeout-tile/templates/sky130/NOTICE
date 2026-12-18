@@ -5,9 +5,13 @@ Commit:  9b7c4c5441c83268b3e53596b471a4e92a3e2ab5 (2026-12-04)
 Action:  TinyTapeout/tt-gds-action@ttsky27a
 Licence: Apache License 2.0, see LICENSE in this folder.
 
-Copied unchanged: info.yaml, src/, test/, docs/info.md, .github/workflows/*.yaml,
-LICENSE and .gitignore. Left out: .devcontainer/, .vscode/, README.md and .git/.
+In this folder of the plugin the files are byte-identical to that commit:
+info.yaml, src/, test/, docs/info.md, .github/workflows/*.yaml, LICENSE and
+.gitignore. Left out: .devcontainer/, .vscode/, README.md and .git/.
 
-`npu-eda tt init` copies this folder into a project's pilot/tt/ and replaces
-the example top module name tt_um_example with the project's own in info.yaml,
-src/project.v and test/tb.v. This NOTICE travels with the copy.
+`npu-eda tt init` copies this folder into a project's pilot/tt/. In that copy
+it writes src/project.v as src/tt_um_<name>.v and replaces the example top
+module name tt_um_example with the project's own in that file, in info.yaml
+(top_module, source_files), in test/Makefile (PROJECT_SOURCES) and in
+test/tb.v. Every other file of the copy is unchanged. This NOTICE travels
+with the copy.
