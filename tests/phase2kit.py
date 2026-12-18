@@ -858,8 +858,26 @@ PORTS = [
         "BLK-sram.rd_data",
         "Activations",
     ),
-    ("BLK-mac-array", "cmd_in", "in", "64", "AXI", "core_clk", "BLK-host-if.cmd_out", "Commands"),
-    ("BLK-softmax", "x_in", "in", "128", "valid/ready", "core_clk", "BLK-sram.rd_data", "Scores"),
+    (
+        "BLK-mac-array",
+        "cmd_in",
+        "in",
+        "64",
+        "AXI",
+        "core_clk",
+        "BLK-host-if.cmd_out",
+        "GEMM commands",
+    ),
+    (
+        "BLK-softmax",
+        "x_in",
+        "in",
+        "128",
+        "valid/ready",
+        "core_clk",
+        "BLK-sram.rd_data",
+        "SOFTMAX rows",
+    ),
     (
         "BLK-sram",
         "rd_data",
@@ -890,7 +908,7 @@ UARCH_SIGNOFFS = [
 ]
 REGISTER_SIGNOFFS = [("compiler-engineer", "registers", "2026-12-16", "Driver view reviewed")]
 REGISTERS = [
-    ("BLK-host-if", "CTRL", "0x00", "32", "RW", "0x0", "EN[0]; START[1]", "Control"),
+    ("BLK-host-if", "CTRL", "0x00", "32", "RW", "0x0", "EN[0]; START[1]", "starts a DMA copy"),
     ("BLK-host-if", "STATUS", "0x04", "32", "RO", "0", "BUSY[0]", "Status"),
     ("BLK-mac-array", "CFG", "0x00", "32", "RW", "0", "MODE[1:0]", "Mode"),
 ]

@@ -220,6 +220,7 @@ checks = [
   "docs_versioned",
   "microarch_valid",
   "regmap_valid",
+  "isa_delivered",
   "clocks_valid",
   "power_intent_valid",
   "block_budget_valid",

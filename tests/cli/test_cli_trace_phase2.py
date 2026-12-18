@@ -237,7 +237,9 @@ def test_gate_checks_report_the_new_rules_through_npu_gate(run_cli, kit):
     assert code == 0 and g3["isa_numerics_mapped"]["passed"] is True
     micro = kit / phase2kit.UARCH / "microarch-spec.md"
     text = micro.read_text()
-    micro.write_text(text.replace("| BLK-host-if.cmd_out | Commands |", "| external | Commands |"))
+    wired = "| BLK-host-if.cmd_out | GEMM commands |"
+    assert wired in text
+    micro.write_text(text.replace(wired, "| external | GEMM commands |"))
     code, g4 = check("G4")
     assert code == 1 and g4["microarch_valid"]["passed"] is False
     assert (

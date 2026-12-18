@@ -664,6 +664,52 @@ def test_only_an_open_shuttle_pilot_needs_cell_counts(snap):
     passing("block_budget_valid", uncounted)
 
 
+# ---------------------------------------------------------------- isa_delivered (G4)
+
+
+def test_isa_delivered_passes_on_the_built_project(snap):
+    passing("isa_delivered", snap, "3 instructions", "3 blocks")
+
+
+def test_an_instruction_is_named_at_a_port_or_register_of_its_block(snap):
+    """TOKEN.OUT on a block with no descriptor port or transfer register cannot run."""
+    orphan = edit(snap, "microarch_spec", "| GEMM commands |", "| Commands |")
+    failing("isa_delivered", orphan, "GEMM", "BLK-mac-array", "no Port or Register row")
+    # Naming it on another block's port does not deliver it.
+    elsewhere = edit(orphan, "microarch_spec", "| Commands to the core |", "| GEMM to the core |")
+    failing("isa_delivered", elsewhere, "GEMM", "BLK-mac-array")
+
+
+@pytest.mark.parametrize("cell", ["MODE[1:0]; GEMM_GO[2]", "MODE[1:0]"])
+def test_a_register_may_deliver_the_instruction(snap, cell):
+    orphan = edit(snap, "microarch_spec", "| GEMM commands |", "| Commands |")
+    by_field = edit(orphan, "register_map", "| MODE[1:0] | Mode |", f"| {cell} | Starts GEMM |")
+    passing("isa_delivered", by_field)
+
+
+def test_a_longer_mnemonic_does_not_deliver_a_shorter_one(snap):
+    longer = edit(snap, "register_map", "starts a DMA copy", "starts a DMA.LOAD or DMA_X copy")
+    failing("isa_delivered", longer, "DMA", "BLK-host-if")
+    lower = edit(snap, "register_map", "starts a DMA copy", "starts a dma copy")
+    failing("isa_delivered", lower, "DMA", "BLK-host-if")
+
+
+def test_a_family_of_instructions_is_named_with_a_wildcard(snap):
+    family = edit(snap, "isa", "| DMA |", "| DMA.LOAD |")
+    failing("isa_delivered", family, "DMA.LOAD")
+    passing(
+        "isa_delivered", edit(family, "register_map", "starts a DMA copy", "starts DMA.* copies")
+    )
+    passing("isa_delivered", edit(family, "register_map", "starts a DMA copy", "starts DMA.LOAD."))
+
+
+def test_isa_delivered_needs_its_documents(snap):
+    for key in ("isa", "microarch_spec", "register_map"):
+        gone = checks.with_files(snap, {path(snap, key): None})
+        failing("isa_delivered", gone, "is missing")
+    failing("isa_delivered", edit(snap, "isa", "| 0x02 |", "| 2 |"), "[hex]")
+
+
 def test_isa_operands_needs_its_documents(snap):
     for key in ("isa", "numerics"):
         gone = checks.with_files(snap, {path(snap, key): None})

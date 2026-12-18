@@ -3131,6 +3131,72 @@ def verification_planned(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[b
     )
 
 
+#: A family of instructions named with a wildcard: ``DMA.*``.
+_FAMILY = re.compile(r"(?<![A-Za-z0-9_.])([A-Z][A-Z0-9_.]*)\.\*")
+
+
+def names_mnemonic(text: str, mnemonic: str) -> bool:
+    """Tell whether a text names an ISA mnemonic.
+
+    Args:
+        text: Port Description cells and Register, Fields and Description
+            cells of one block.
+        mnemonic: The mnemonic, for example ``TOKEN.OUT``.
+
+    Returns:
+        True when the mnemonic stands in the text as written (upper case, not
+        inside a longer name such as ``TOKEN.OUT2``, ``XTOKEN.OUT`` or
+        ``TOKEN.OUT.RAW``), or when the text names its family with a wildcard
+        (``TOKEN.*``).
+    """
+    alone = rf"(?<![A-Za-z0-9_.]){re.escape(mnemonic)}(?![A-Za-z0-9_]|\.[A-Za-z0-9_*])"
+    if re.search(alone, text):
+        return True
+    return any(mnemonic.startswith(family + ".") for family in _FAMILY.findall(text))
+
+
+def isa_delivered(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that every instruction has a port or a register that delivers it to its block.
+
+    An ISA row's Block executes the command, so the micro-architecture says
+    how the command arrives there: a Port row of that block names the
+    mnemonic in its Description (a descriptor or command port), or a Register
+    row of that block names it in its Register, Fields or Description cell
+    (:func:`names_mnemonic`; ``DMA.*`` names a family). An instruction on a
+    block with neither cannot be issued by firmware or the compiler.
+    """
+    texts, missing = _require(snap, "isa", "microarch_spec", "register_map")
+    if missing:
+        return False, missing
+    errors = (
+        _document_errors(snap, "isa")
+        or _document_errors(snap, "microarch_spec")
+        or _document_errors(snap, "register_map")
+    )
+    if errors:
+        return False, errors
+    said: dict[str, list[str]] = {}
+    for row in _rows_of(texts["microarch_spec"], "port"):
+        said.setdefault(row["Block"], []).append(row["Description"])
+    for row in _rows_of(texts["register_map"], "register"):
+        said.setdefault(row["Block"], []).extend(
+            (row["Register"], row["Fields"], row["Description"])
+        )
+    rows = _rows_of(texts["isa"], "isa")
+    problems = [
+        f"{row['Mnemonic']} runs on {row['Block']}, but no Port or Register row of "
+        f"{row['Block']} names it: say in a Description which port or register delivers the "
+        f"command ('{row['Mnemonic'].split('.')[0]}.*' names a family)"
+        for row in rows
+        if not names_mnemonic(" | ".join(said.get(row["Block"], [])), row["Mnemonic"])
+    ]
+    blocks = len({row["Block"] for row in rows})
+    return _verdict(
+        problems,
+        f"{len(rows)} instructions are delivered by a port or register of their {blocks} blocks",
+    )
+
+
 _BIT_EXACT = re.compile(r"\bbit[- ](?:exact|for[- ]bit)\b", re.IGNORECASE)
 _GOLDEN = re.compile(r"\bgolden\b", re.IGNORECASE)
 
@@ -3567,6 +3633,7 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
                 ("microarch_spec", "arch_spec", "clock_reset", "power_intent"),
             ),
             CheckSpec("regmap_valid", regmap_valid, ("register_map", "arch_spec")),
+            CheckSpec("isa_delivered", isa_delivered, ("isa", "microarch_spec", "register_map")),
             CheckSpec(
                 "clocks_valid",
                 clocks_valid,
