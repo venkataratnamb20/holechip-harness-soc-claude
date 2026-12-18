@@ -4,8 +4,8 @@
 
 | Bench | How it dumps | File |
 | --- | --- | --- |
-| Block bench (`tb/<block>/`, the cocotb-testbench template) | `WAVES=1` (the template's default) makes cocotb's Icarus makefile add a dump module; with Verilator it adds `--trace` | `sim_build/<toplevel>.fst` (Icarus) |
-| Tiny Tapeout tile test (`pilot/tt/test/`) | `tb.v` calls `$dumpfile("tb.fst"); $dumpvars(0, tb);` and the Makefile passes `-fst` | `pilot/tt/test/tb.fst` |
+| Block bench (`tb/<block>/`, the cocotb-testbench template) | `WAVES=1` (off by default in the template) makes cocotb's Icarus makefile add a dump module; run `make WAVES=1` in the folder, because `npu-eda sim` builds in a scratch `SIM_BUILD` that it removes, the dump with it; with Verilator it adds `--trace` | `sim_build/<toplevel>.fst` (Icarus) |
+| Tiny Tapeout tile test (`pilot/tt/test/`) | `tb.v` calls `$dumpfile("tb.fst"); $dumpvars(0, tb);` and the Makefile passes `-fst`: on every run in the unchanged template, or only with `npu-eda sim --target pilot --set WAVES=1` once the calls are under `+waves` (cocotb-testbench skill) | `pilot/tt/test/tb.fst` |
 | Formal counterexample (`formal/`) | SymbiYosys writes it on a failed assertion or a reached cover | `formal/<name>_<task>/engine_0/trace.vcd` |
 
 FST is compact and the default; to get VCD from the tile test, change `tb.v` to `$dumpfile("tb.vcd")` and run `make -B FST=` (the template's README says so). Waveform files are build outputs: the project `.gitignore` excludes `*.fst` and `*.vcd`.

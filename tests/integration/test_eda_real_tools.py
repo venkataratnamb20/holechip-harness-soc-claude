@@ -315,6 +315,67 @@ def test_hook_13_icarus_reads_a_verilog_target_as_verilog_2005(tmp_path, monkeyp
     assert found and "tt_um_demo.v:12: syntax error" in found[0].message
 
 
+PENDING_WRITE = '''
+
+@cocotb.test()
+async def test_ends_on_a_pin_write(dut):
+    """The last test of the run: it fails with a pin write still pending."""
+    cocotb.start_soon(Clock(dut.clk, 10, unit="us").start())
+    await ClockCycles(dut.clk, 2)
+    dut.ui_in.value = 1
+    assert dut.uo_out.value == 99, "first divergence: expected 99"
+'''
+
+
+@needs("iverilog", "vvp", "cocotb-config")
+def test_sim_reports_what_a_crashed_simulator_said(run_cli, tmp_path):
+    """Finding P-11, reproduced: Icarus crashes at exit and make deletes results.xml."""
+    root = tmp_path / "crash"
+    assert eda(run_cli, root, "tt", "init", "--pdk", "sky130", "--name", "crash").code == 0
+    test = root / "pilot/tt/test/test.py"
+    test.write_text(test.read_text() + PENDING_WRITE)
+    done = eda(run_cli, root, "sim", "--no-record")
+    assert done.code == 1, done.out
+    assert "pilot/tt/test: make exited 2 without results.xml" in done.out
+    assert "the simulator stopped after reporting 2 tests (1 passed, 1 failed)" in done.out
+    assert "test.test_ends_on_a_pin_write failed" in done.out
+    assert "AssertionError: first divergence: expected 99" in done.out
+    assert "the simulator crashed at exit" in done.out
+    settled = PENDING_WRITE.replace(
+        '    assert dut.uo_out.value == 99, "first divergence: expected 99"\n',
+        "    try:\n"
+        '        assert dut.uo_out.value == 99, "first divergence: expected 99"\n'
+        "    finally:\n"
+        "        await ClockCycles(dut.clk, 1)\n",
+    )
+    test.write_text(test.read_text().replace(PENDING_WRITE, settled))
+    done = eda(run_cli, root, "sim", "--no-record")
+    assert done.code == 1 and "without results.xml" not in done.out, done.out
+    assert "FAIL pilot/tt/test/test.py::test_ends_on_a_pin_write" in done.out
+    assert "sim: 1 passed, 1 failed" in done.out
+
+
+@needs("iverilog", "vvp", "cocotb-config")
+def test_sim_set_switches_the_tile_waveform_on(run_cli, tmp_path):
+    """Finding P-10: the project's copy of tb.v dumps only when asked, as the skill says."""
+    root = tmp_path / "waves"
+    assert eda(run_cli, root, "tt", "init", "--pdk", "sky130", "--name", "waves").code == 0
+    bench = root / "pilot/tt/test/tb.v"
+    dump = '    $dumpfile("tb.fst");\n    $dumpvars(0, tb);\n'
+    assert dump in bench.read_text()
+    guarded = '    if ($test$plusargs("waves")) begin\n  ' + dump.replace("\n    ", "\n      ")
+    bench.write_text(bench.read_text().replace(dump, guarded + "    end\n"))
+    makefile = root / "pilot/tt/test/Makefile"
+    switch = "ifeq ($(WAVES),1)\nPLUSARGS += +waves\nendif\n\n# include cocotb's make rules"
+    makefile.write_text(makefile.read_text().replace("# include cocotb's make rules", switch))
+    done = eda(run_cli, root, "sim", "--json")
+    assert done.code == 0 and record(done)["params"]["set"] == [], done.out
+    assert not (root / "pilot/tt/test/tb.fst").exists()
+    done = eda(run_cli, root, "sim", "--set", "WAVES=1", "--json")
+    assert done.code == 0 and record(done)["params"]["set"] == ["WAVES=1"], done.out
+    assert (root / "pilot/tt/test/tb.fst").stat().st_size > 0
+
+
 @needs("verilator", "cocotb-config")
 def test_cocotb_on_verilator(run_cli, tmp_path):
     root = tmp_path / "v"

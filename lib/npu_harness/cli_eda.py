@@ -106,6 +106,25 @@ def tool_arg(text: str) -> str:
     raise argparse.ArgumentTypeError(f"invalid tool name '{text}': letters, digits, . _ + -")
 
 
+def variable_arg(text: str) -> str:
+    """Parse a ``--set`` value of ``npu-eda sim``.
+
+    Args:
+        text: ``NAME=VALUE``.
+
+    Returns:
+        The text.
+
+    Raises:
+        argparse.ArgumentTypeError: When make may not get it
+            (:func:`npu_harness.edasim.variable_problem`).
+    """
+    problem = es.variable_problem(text)
+    if problem:
+        raise argparse.ArgumentTypeError(problem)
+    return text
+
+
 def percent_arg(text: str) -> float:
     """Validate a percentage in [0, 100).
 
@@ -155,6 +174,14 @@ def build_parser() -> argparse.ArgumentParser:
     sim.add_argument("--test", help="run one test (function or file::function)")
     sim.add_argument("--seed", type=int, help="random seed")
     sim.add_argument("--simulator", choices=tuple(es.SIMULATORS), default="icarus")
+    sim.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        type=variable_arg,
+        metavar="NAME=VALUE",
+        help="make variable for every folder, such as WAVES=1 (repeat); recorded in the run",
+    )
     _record_options(sim)
     synth = sub.add_parser("synth", help="quick synthesis, area and tile fit")
     synth.add_argument("--liberty", help="liberty file (project-relative)")
@@ -340,6 +367,7 @@ def cmd_sim(args: argparse.Namespace, io: Io) -> int:
         seed=args.seed,
         test=args.test,
         dirs=dirs or None,
+        variables=tuple(args.set),
     )
     return _report(args, io, root, outcome)
 

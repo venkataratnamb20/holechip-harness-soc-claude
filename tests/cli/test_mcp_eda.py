@@ -114,6 +114,8 @@ def test_argv_for_maps_options_flags_and_positionals():
     ]
     sim = mcp.TOOLS["eda_sim"]
     assert mcp.argv_for(sim, {"seed": 3, "dir": "tb/a"}) == ["sim", "--dir=tb/a", "--seed=3"]
+    assert mcp.argv_for(sim, {"set": "WAVES=1"}) == ["sim", "--set=WAVES=1"]
+    assert "NAME=VALUE" in sim.definition()["inputSchema"]["properties"]["set"]["description"]
 
 
 def test_tool_results_verdicts_and_errors(tmp_path):

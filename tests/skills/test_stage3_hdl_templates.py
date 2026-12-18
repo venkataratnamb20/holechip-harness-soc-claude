@@ -96,7 +96,9 @@ def _dot(a: list[int], b: list[int]) -> int:
     return sum(x * y for x, y in zip(a, b, strict=True))
 
 
-def _bench(tmp_path: Path, corrupt: bool) -> tuple[subprocess.CompletedProcess, Path]:
+def _bench(
+    tmp_path: Path, corrupt: bool, env: dict[str, str] | None = None
+) -> tuple[subprocess.CompletedProcess, Path]:
     """Lay out a small project with the mac_lane RTL, golden vectors and the bench; run it."""
     project = tmp_path / "proj"
     (project / "rtl" / "mac").mkdir(parents=True)
@@ -118,7 +120,7 @@ def _bench(tmp_path: Path, corrupt: bool) -> tuple[subprocess.CompletedProcess, 
     result = subprocess.run(
         ["make", "-s"],
         cwd=project / "tb" / "mac",
-        env={**tool_env(tools), "WAVES": "0"},
+        env={**tool_env(tools), "WAVES": "0", **(env or {})},
         capture_output=True,
         text=True,
         check=False,
@@ -144,6 +146,30 @@ def test_cocotb_bench_reports_the_first_divergence(tmp_path):
     assert "<failure" in xml
     log = result.stdout + result.stderr + xml
     assert "first divergence" in log and "line 8" in log, log[-3000:]
+
+
+@pytest.mark.parametrize("corrupt", [False, True], ids=["passing", "failing"])
+def test_cocotb_bench_keeps_its_results_when_the_last_test_ends_on_a_pin_write(tmp_path, corrupt):
+    """Finding P-11: the bench must survive a last test that ends on a pin write.
+
+    Icarus 14 with cocotb 2.1 crashes at exit when the last test of a run returns, or
+    raises, with a pin write of its own still pending (no trigger awaited after the
+    assignment). The golden test's ``dot()`` ends on two pin writes, so with the filter it
+    is the last test: make then deleted results.xml, passing tests and the first-divergence
+    message with it.
+    """
+    if shutil.which("make") is None:
+        pytest.skip("make not found")
+    only = {"COCOTB_TEST_FILTER": "test_dot_i8_golden_vectors"}
+    result, results = _bench(tmp_path, corrupt=corrupt, env=only)
+    log = result.stdout[-3000:] + result.stderr[-2000:]
+    assert "Segmentation fault" not in log, log
+    assert results.is_file(), log
+    xml = results.read_text(encoding="utf-8")
+    assert xml.count("<testcase") == 2 and xml.count("<skipped") == 1, "the other test is skipped"
+    assert ("<failure" in xml) is corrupt, xml
+    if corrupt:
+        assert "first divergence" in xml and "line 8" in xml, xml
 
 
 #: Dual-clock cocotb checks of the multi-bit CDC templates: words cross in order, none lost.

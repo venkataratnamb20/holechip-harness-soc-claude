@@ -106,6 +106,22 @@ def test_sim_runs_make_and_records(run_cli, tmp_path):
     assert done.code == 1 and "missing is not a folder" in done.err
 
 
+def test_sim_set_passes_make_variables(run_cli, tmp_path):
+    """Finding P-10: a make variable (a waveform switch, a plusarg) reaches the bench."""
+    root = _project(tmp_path)
+    log = tmp_path / "make.log"
+    bin_dir = _tools(tmp_path, {"test": RESULTS})
+    env = {"PATH": str(bin_dir), "MAKE_LOG": str(log), "ROOT": str(root)}
+    done = eda(run_cli, root, "sim", "--set", "WAVES=1", "--set", "DEPTH=4", "--json", env=env)
+    assert json.loads(done.out)["params"]["set"] == ["WAVES=1", "DEPTH=4"]
+    call = json.loads(log.read_text())
+    assert call["args"]["WAVES"] == "1" and call["args"]["DEPTH"] == "4"
+    refused = eda(run_cli, root, "sim", "--set", "GATES=yes", env=env)
+    assert refused.code == 2 and "GATES is not allowed" in refused.err
+    refused = eda(run_cli, root, "sim", "--set", "WAVES", env=env)
+    assert refused.code == 2 and "must be NAME=VALUE" in refused.err
+
+
 def test_synth_headroom_rules_and_liberty_path(run_cli, tmp_path):
     root = make_project(tmp_path / "chip")
     write(root, "pilot/tt/info.yaml", 'project:\n  tiles: "1x1"\n')
