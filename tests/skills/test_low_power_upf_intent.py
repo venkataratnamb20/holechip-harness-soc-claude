@@ -330,13 +330,23 @@ def test_no_block_in_two_domains_is_ever_accepted(blocks, owners, twice):
     assert "block-twice" in rules(report.errors)
 
 
+#: Port names the script reads as placeholder words, in any case: not port names.
+_PLACEHOLDER_WORDS = ("tbd", "tbc", "todo", "xxx")
 _ports = st.lists(
     st.tuples(st.sampled_from(["clamp0", "clamp1", "latch", "io-retention", "no-isolation"]),
-              st.from_regex(r"[a-z][a-z0-9_]{0,6}", fullmatch=True)),
+              st.from_regex(r"[a-z][a-z0-9_]{0,6}", fullmatch=True)
+              .filter(lambda name: name not in _PLACEHOLDER_WORDS)),
     min_size=1,
     max_size=6,
     unique_by=lambda item: item[1],
 )  # fmt: skip
+
+
+@pytest.mark.parametrize("word", _PLACEHOLDER_WORDS)
+def test_an_exception_port_named_like_a_placeholder_is_a_placeholder(word):
+    """The script refuses the cell, so the property below draws no such port name."""
+    report = up.analyse(doc(AON, soc(f"clamp 0; clamp0: BLK-ddr/{word}")))
+    assert "placeholder" in rules(report.errors)
 
 
 @given(ports=_ports)
