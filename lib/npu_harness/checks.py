@@ -59,6 +59,15 @@ margins are judged at the specified operating point (the frozen clock and MAC
 count of the engine), ports are wired to named counterparts, and the
 micro-architecture and register map carry dated sign-offs.
 
+The 0.7.0 hardening adds ``accuracy_evidenced`` and ``isa_operands_complete``
+(G3), ``isa_delivered`` and ``issued_after_architecture`` (G4) and
+``adrs_decided`` (both), and rules inside ``numerics_valid`` (the Datapath
+table), ``clocks_valid`` (resets per block and clock, asynchronous inputs,
+buses, return paths), ``power_intent_valid`` (a sequence per power state),
+``block_budget_valid`` (power-state roots, the pilot cell-count floor) and
+``verification_planned`` (the pilot's S6 rows). For them the snapshot also
+reads the golden functions' source files and the decision records.
+
 Phase 3 (Phase 3 contract §6) adds the G5 checks ``rtl_plan_valid``,
 ``ip_valid``, ``lint_clean``, ``waivers_valid``, ``cdc_reviewed``,
 ``sdc_valid``, ``registers_implemented``, ``tile_valid``, ``synth_fits``,

@@ -57,6 +57,30 @@ Main stage 3, design (S6–S8, gate G5): RTL and IP integration, the start of ve
 - **One Verilator run per target.** When one `npu-lint` invocation lints several RTL files of a target (named paths, no path, a hook payload naming several files), hook 13 lints the target once instead of once per file: each file keeps its findings and an error of the target is reported once. A single written file is linted as before.
 - `npu-trace validate` and `npu-trace evidence` include the stage-3 documents that exist; `npu-state show` and `npu-state context` report the design stages begun and running together.
 
+### Hardened: G3 and G4
+
+Five example projects passed every automated check of G3 and G4 and failed both gates in independent review. These rules close what project data can decide; [docs/dev/phase2-hardening-0.7.0.md](docs/dev/phase2-hardening-0.7.0.md) says what an existing project must add and what stays the reviewer's judgement. A project whose G3 or G4 is already recorded keeps its record: `npu-gate ci` reports new checks on a decided gate as `new`, never as a failure.
+
+- **G3 has 22 checks (was 19) and G4 has 17 (was 14).**
+  - `accuracy_evidenced` (G3): every `WL-` has a `measured` or `cited` row of the new Accuracy table whose Result meets its Target, or a reason under `## No accuracy target`; a `measured` row cites one fresh `import` or `golden` run, a `cited` row sources listed in the document, and a `proxy` row proves nothing.
+  - `isa_operands_complete` (G3): every parameter of the golden function behind an ISA row is named in its Operands cell or listed under `## Operands not carried` with a reason. The gate reads the function signatures from `model/` with `ast` and never runs them.
+  - `adrs_decided` (G3 and G4): every `ADR-` the stage's documents cite has a record whose Status is `Accepted`. Only the user accepts a decision, so the Stop hook does not hold a stage on this check.
+  - `isa_delivered` (G4): every ISA mnemonic is named at a port or register of the block that executes it.
+  - `issued_after_architecture` (G4): G3 is passed or waived and every S5 document is dated on or after that decision.
+- **Three machine tables**, validated wherever they appear, never reported as missing by `npu-trace validate`, and required by the gate:
+  - Datapath in `numerics.md` (`| Op | Bias | Zero point | Clamp | Rounding |`): one row per accumulating Numerics op; each term names the golden-function parameter that carries it, the op that applies it (`in <Op>:`) or `none: <reason>`. `numerics_valid` checks the rows and the parameter names.
+  - Accuracy in `numerics.md` (`| Workload | Quality metric | Reference | Target | Result | Scheme | Kind | Evidence | Fallback | Req |`).
+  - Pilot cell count in `block-budget.md` (`| Block | Flops | Gates (NAND2) | Macros (um2) | Basis |`): for an open-shuttle pilot, `block_budget_valid` requires a row per pilot area leaf and a leaf budget at or above the count at the PDK's cell areas.
+- **New rules inside existing G4 checks.**
+  - `clocks_valid`: a reset for every block on each of its clocks; no reset shared between a switchable power domain and another domain; a CDC row for every asynchronous input port; no bus on a `2-flop` or `pulse` synchroniser; a return-path row for AXI, AHB, APB, OBI, TL-UL and Wishbone connections across clocks. The check now also reads `power-intent.md`.
+  - `power_intent_valid`: a `Sequences` section names every S3 power state.
+  - `block_budget_valid`: every S3 power, energy, current or time root that belongs to a power state is split by block or listed under `## Roots not split` with a reason.
+  - `verification_planned`: for an open-shuttle pilot, every pilot block has a Stage `S6` row, and every pilot block that runs a Numerics op has an `S6` simulation row that is bit-exact against the golden model.
+- **The G3 and G4 checklists** list the new automated items (G3-A20 to A22, G4-A15 to A17), sharpen the items five reviews failed (accuracy scheme against the evidence, datapath terms, operands, ports that reach a command's data, register widths, resets and crossings, power sequences, counted pilot area, verification rows the pilot can run) and add G3-H20, the pilot defined at S4.
+- **Authoring skills, templates and agents for S4 and S5** carry the rules: `numerics-quantization`, `python-golden-model`, `test-vector-generation`, `npu-isa-design`, `architecture-spec-writer`, `architecture-research`, `decision-record`, `interface-spec`, `microarch-spec-writer`, `register-map`, `clock-reset-cdc`, `low-power-upf`, `block-budget`, `verification-plan`, `dft-architecture`, `physical-design-plan`, `arch`, `uarch`, `gate` and `gate-review`; the agents `chief-architect`, `ml-numerics-engineer`, `compiler-engineer`, `rtl-designer`, `dv-engineer`, `dft-engineer`, `physical-design-engineer`, `architecture-researcher` and `gate-reviewer`.
+- **`/npu:uarch` does not pre-draft S5** while G3 is open unless the user asks for it; `npu-state begin S5` already refused, and the skill now says what a pre-draft costs.
+- **The five example projects fail the new checks** until their S4 and S5 documents are reworked; they have no recorded G3 or G4, so `npu-gate ci` still passes on them.
+
 ### Fixed
 
 - **The gate and `npu-eda` read `eda/config.toml` the same way.** The G5 checks and the gate snapshot now use `npu-eda`'s own parser and source expansion (`npu_harness.edaconfig`), so the gate judges the files the tools ran on. No run-result shape and no engine version changes.
