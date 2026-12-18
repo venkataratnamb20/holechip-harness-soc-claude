@@ -5,8 +5,8 @@ Usage::
 
     python3 evals/score_phase1.py <run-dir> <soc-dir> [--json] [--out REPORT.md]
 
-``<run-dir>`` is a mini chip project produced by following ``/npu:init``,
-``/npu:concept``, ``/npu:compete`` and ``/npu:requirements`` for the blind
+``<run-dir>`` is a mini chip project produced by following ``/soc:init``,
+``/soc:concept``, ``/soc:compete`` and ``/soc:requirements`` for the blind
 brief in ``<soc-dir>/brief.md``; ``<soc-dir>/ground_truth.toml`` holds the
 published facts (contract section 12).
 

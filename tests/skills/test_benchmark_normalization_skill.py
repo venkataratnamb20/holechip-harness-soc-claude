@@ -101,7 +101,7 @@ def test_plugin_files_are_referenced_through_the_plugin_root():
         text = path.read_text(encoding="utf-8")
         for match in plugin_paths.finditer(text):
             assert text[: match.start()].endswith("${CLAUDE_PLUGIN_ROOT}/"), path.name
-        assert "npu plugin plan" not in text, path.name
+        assert "soc plugin plan" not in text, path.name
 
 
 def test_references_are_dated_and_cite_sources():

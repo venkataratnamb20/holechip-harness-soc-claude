@@ -1,4 +1,4 @@
-"""Conformance tests for the /npu:rtl command skill (phase3-contract §2, §6, §7, §8, §9)."""
+"""Conformance tests for the /soc:rtl command skill (phase3-contract §2, §6, §7, §8, §9)."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def test_frontmatter_makes_a_user_invoked_command():
     meta = _meta()
     assert set(meta) <= COMMAND_KEYS
     assert meta["name"] == "rtl"
-    assert str(meta["description"]).startswith("Use when the user runs /npu:rtl")
+    assert str(meta["description"]).startswith("Use when the user runs /soc:rtl")
     assert str(meta["disable-model-invocation"]).lower() == "true"
     assert meta["argument-hint"] == "[block|top] [focus or notes]"
     assert len(TEXT.splitlines()) < 500
@@ -97,7 +97,7 @@ def test_five_steps_in_order():
     positions = [TEXT.index(step) for step in steps]
     assert positions == sorted(positions)
     assert "!`npu-state show" in TEXT
-    assert "npu-state begin S6 --command /npu:rtl" in TEXT and "npu-state end" in TEXT
+    assert "npu-state begin S6 --command /soc:rtl" in TEXT and "npu-state end" in TEXT
 
 
 def test_sections_in_order():
@@ -108,12 +108,12 @@ def test_sections_in_order():
 @pytest.mark.parametrize(
     "agent",
     [
-        "npu:rtl-designer",
-        "npu:compiler-engineer",
-        "npu:dv-engineer",
-        "npu:physical-design-engineer",
-        "npu:security-architect",
-        "npu:chief-architect",
+        "soc:rtl-designer",
+        "soc:compiler-engineer",
+        "soc:dv-engineer",
+        "soc:physical-design-engineer",
+        "soc:security-architect",
+        "soc:chief-architect",
     ],
 )
 def test_delegates_to_named_subagents(agent):
@@ -129,8 +129,8 @@ def test_order_of_work():
         "npu-eda lint",
         "npu-eda sim",
         "npu-eda synth",
-        'subagent_type: "npu:security-architect"',
-        'subagent_type: "npu:chief-architect"',
+        'subagent_type: "soc:security-architect"',
+        'subagent_type: "soc:chief-architect"',
     ]
     procedure = TEXT[TEXT.index("## Procedure") : TEXT.index("4. **Validate.**")]
     positions = [procedure.index(item) for item in order]
@@ -158,13 +158,13 @@ def test_validates_with_the_g5_commands():
 
 def test_names_the_lead_the_gate_and_the_freeze():
     for needle in (
-        "`npu:rtl-designer`",
-        "`npu:chief-architect`",
+        "`soc:rtl-designer`",
+        "`soc:chief-architect`",
         "G4",
         "G5",
-        "/npu:gate G5",
-        "/npu:verify",
-        "/npu:dft",
+        "/soc:gate G5",
+        "/soc:verify",
+        "/soc:dft",
         *chk.G5_FROZEN,
         "docs/design/waivers.md",
         "ECO",

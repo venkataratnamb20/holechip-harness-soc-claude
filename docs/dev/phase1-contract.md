@@ -6,10 +6,10 @@ Main stage 1 (product research) covers four sub-stages and three gates:
 
 | Sub-stage | Command | Lead subagent | Exit gate |
 | --- | --- | --- | --- |
-| S0 Harness & program setup | `/npu:init` | `cad-engineer` | G0 Kickoff |
-| S1 Concept & business case (ideation, market, workloads, NRE) | `/npu:concept` | `product-manager` | judged at G1 |
-| S2 Competitor analysis | `/npu:compete` | `competitive-analyst` | G1 Concept approval |
-| S3 Requirements and target spec sheet | `/npu:requirements` | `requirements-engineer` | G2 Spec freeze |
+| S0 Harness & program setup | `/soc:init` | `cad-engineer` | G0 Kickoff |
+| S1 Concept & business case (ideation, market, workloads, NRE) | `/soc:concept` | `product-manager` | judged at G1 |
+| S2 Competitor analysis | `/soc:compete` | `competitive-analyst` | G1 Concept approval |
+| S3 Requirements and target spec sheet | `/soc:requirements` | `requirements-engineer` | G2 Spec freeze |
 
 ## 1. Repository layout (the repo root is the plugin root)
 
@@ -41,7 +41,7 @@ Templates live with the skill that owns them (`${CLAUDE_SKILL_DIR}/templates/...
 
 ## 2. Project artifact layout (inside the user's chip project)
 
-`/npu:init` creates the project. Every Phase 1 artifact has a stable **key** and one fixed path per document layout. New projects use **layout 2** (`layout_version: 2` in `state.json`): every product-research document lives under `docs/product-research/`. **Layout 1** (`layout_version` missing or `1`; the eval runs under `evals/runs/`) keeps `docs/business/` for the concept documents, `docs/competition/` and `docs/requirements/`. The library resolves every path from the layout (`npu_harness.layout.for_project(root).path("mrd")`), so both layouts keep working; skills, templates, commands and agents use layout-2 paths only.
+`/soc:init` creates the project. Every Phase 1 artifact has a stable **key** and one fixed path per document layout. New projects use **layout 2** (`layout_version: 2` in `state.json`): every product-research document lives under `docs/product-research/`. **Layout 1** (`layout_version` missing or `1`; the eval runs under `evals/runs/`) keeps `docs/business/` for the concept documents, `docs/competition/` and `docs/requirements/`. The library resolves every path from the layout (`npu_harness.layout.for_project(root).path("mrd")`), so both layouts keep working; skills, templates, commands and agents use layout-2 paths only.
 
 | Key | Layout-2 path | Layout-1 path | Written by (skill) | Sub-stage | Machine table |
 | --- | --- | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ Templates live with the skill that owns them (`${CLAUDE_SKILL_DIR}/templates/...
 | `toolchain_lock` | `config/toolchain.lock` | same | `npu-state doctor --write-lock` | S0 | TOML |
 | `risk_register` | `docs/program/risk-register.md` | same | `risk-register` | any | Risk table |
 | — | `docs/decisions/ADR-NNNN-<slug>.md` | same | `decision-record` | any | none |
-| — | `docs/research/<slug>.md` | same | `/npu:research` | any | none |
+| — | `docs/research/<slug>.md` | same | `/soc:research` | any | none |
 | — | `docs/research/sources/sources.toml` plus the downloaded files and their `.txt` text (only `sources.toml` is committed) | same | `npu-source` | any | TOML `[[source]]` tables |
 | `ideation` | `docs/product-research/concept/ideation.md` | `docs/business/ideation.md` | `product-ideation` | S1 | Idea table |
 | `market_sizing` | `docs/product-research/concept/market-sizing.md` | `docs/business/market-sizing.md` | `market-sizing` | S1 | none (evidence-tagged numbers) |
@@ -198,10 +198,10 @@ A machine table is a GitHub pipe table whose header row matches one of the heade
 - Update-1 decision fields, all optional; a state without them reads the defaults:
   - `shuttle`: free text such as `tinytapeout-sky130`, `tinytapeout-ihp`, `ihp-free-mpw`, `wafer-space-gf180`, `chipfoundry-sky130` or `none` (1–64 letters, digits, `.`, `_`, `+`, `-`); default `null` (chosen in S1). "FPGA only" is `pdk: none`, `pilot: fpga`, `shuttle: none`.
   - `tile`: `{"mode": "estimate"}` (default), `{"mode": "fixed", "tiles": "2x2"}` (Tiny Tapeout notation, columns x rows) or `{"mode": "fixed", "area_mm2": 0.5}`; optional `"slots": N` (≥ 1). Fixed mode needs exactly one of `tiles` and `area_mm2`. The shapes are those the PDK's Tiny Tapeout shuttle offers (`lib/npu_harness/tiles.py`, with each shape's die size and the sources): `sky130` (TTSKY) and `ihp-sg13g2` (TTIHP) `1x1`, `1x2`, `2x2`, `3x2`, `4x2`, `6x2`, `8x2`; `gf180mcu` (TTGF) `1x1`, `1x2`, `2x2`, `3x2`, `4x2`, `3x4`, `4x4`; `other` and `none` keep the Sky130 list. The schema accepts any of these shapes; `npu-state init` and `set` check the shape against the PDK.
-  - `tracker`: `markdown` (default), `linear` or `github`. `automotive`: `false` (default) or `true`. `ci`: `github` (default) or `none`. `eda_vendor`: `synopsys`, `cadence`, `siemens` or `undecided` (default; `/npu:init` asks and confirms).
+  - `tracker`: `markdown` (default), `linear` or `github`. `automotive`: `false` (default) or `true`. `ci`: `github` (default) or `none`. `eda_vendor`: `synopsys`, `cadence`, `siemens` or `undecided` (default; `/soc:init` asks and confirms).
   - `layout_version`: `1` or `2` (§2); `npu-state init` writes `2`; a missing field means `1`. It cannot be changed with `npu-state set`.
 - `as_of` (optional): the concept date `YYYY-MM-DD` that research is pinned to; `npu-state init` defaults it to today. `stage_as_of` (optional, written only when set): `{"S4": "2026-12-16", …}`, a stage's own as-of date when its research is pinned to a later date than `as_of` (a live project whose S4 runs after the concept date), set with `npu-state as-of STAGE DATE` or `npu-state begin --as-of`; it lies between `as_of` and the day it was set, and is fixed once the stage's exit gate passes. A stage without one uses `as_of` (`npu_harness.state.as_of_for`, or `as_of_for_data` on raw state data); G3's `sota_survey_valid` judges reference years against S4's date. A state without the field is valid and reads no stage dates. `pilot` (optional): `open-shuttle`, `fpga`, `commercial-shuttle` or `none`; default `open-shuttle`. `business_model` (optional): `commercial`, `open-source`, `academic`, `internal` or `ip-licensing` (the product is licensed as IP: licence fees and royalties); default `commercial`. State files written before these fields existed stay valid; the defaults apply on read (`as_of` reads as `null`).
-- `stage`: current sub-stage `S0`…`S16`. `active`: `null` or `{"stage": "S1", "command": "/npu:concept", "started_at": "..."}` while a stage command runs.
+- `stage`: current sub-stage `S0`…`S16`. `active`: `null` or `{"stage": "S1", "command": "/soc:concept", "started_at": "..."}` while a stage command runs.
 - `gates.*.status`: `open`, `passed`, `failed` or `waived`. `mode`: `auto`, `review` or `approve` (`init` copies the configured mode: `auto` for every gate by default). A gate that is `passed` or `waived` must have `.npu/gates/G<n>.json` that matches the gate-record schema and records the matching decision (`pass` or `waive`); `state_valid` fails otherwise.
 - `gates.*.frozen_digest` (optional, 64 hex): SHA-256 of the record's `freeze` list and `frozen_hashes` map (canonical JSON: sorted keys, no spaces). `npu-gate record` writes it on pass or waive, and `npu-state eco close` updates it when it re-hashes. `state_valid` fails when a record with a `freeze` field, or a gate with a stored digest, disagrees, so a hand-edited hash list shows up. Records and states written before round 2 (no `freeze`, no digest) stay valid. This is **tamper evidence, not a security boundary**: whoever can write both files can make them agree. The guard and these checks are guard rails against mistakes and shortcuts.
 - `frozen`: glob patterns relative to the project root. `eco`: list of `{"id": "ECO-001", "paths": ["docs/requirements/srs.md"], "status": "open|closed", "reason": "..."}`; paths are stored project-relative (POSIX), never absolute.
@@ -243,7 +243,7 @@ The artifacts are the §2 paths of the project's layout. Every check finds its d
 - `no_placeholders` flags `TBD`, `TBC`, `TODO`, `XXX` (any case), `<placeholder>`, `(placeholder)`, `{{` and a lone `?` table cell, and the template sample markers: the upper-case token `EXAMPLE` (as in `EXAMPLE:`, `(EXAMPLE)`, `(…, EXAMPLE)`) and a machine-table cell that is exactly `example`. Ordinary prose is not a marker: "the MLPerf example workload", or an author cell "product owner (example)". Text inside double quotes (quoted vendor wording such as a datasheet's "TBD") is not a placeholder.
 - **Stub gates.** G3–G12 exist with `name`, `closes`, `next_stage` and `mode`, but no artifacts or checks, so `npu-state init` lists every gate. A gate without checks is *not built*: `npu-gate check` and `record` refuse it, `npu-state begin` refuses the stages it would judge (S4 and later), and after G2 passes `npu-state context` says "Main stage 1 (product research) complete; stage 2 is not built yet".
 
-S1 has no gate of its own; `/npu:concept` ends with `npu-gate check G1 --partial S1`, which runs only the checks whose artifacts belong to S1 (ideation, market, workloads, NRE, business case, MRD), including `docs_versioned` for the concept documents.
+S1 has no gate of its own; `/soc:concept` ends with `npu-gate check G1 --partial S1`, which runs only the checks whose artifacts belong to S1 (ideation, market, workloads, NRE, business case, MRD), including `docs_versioned` for the concept documents.
 
 Check IDs are implemented in `lib/npu_harness/checks.py`; each returns `(passed: bool, detail: str)`. A file that exists but cannot be read is reported as `unreadable: <reason>`, not as missing.
 
@@ -256,7 +256,7 @@ All CLIs: `--project-dir DIR` (default: `$CLAUDE_PROJECT_DIR`, else the nearest 
 | `npu-state init --project NAME [--profile\|--segment edge\|client\|datacenter\|embedded] [--pdk sky130\|ihp-sg13g2\|gf180mcu\|other\|none] [--flow open] [--as-of YYYY-MM-DD] [--pilot open-shuttle\|fpga\|commercial-shuttle\|none] [--business-model commercial\|open-source\|academic\|internal\|ip-licensing] [--shuttle NAME] [--tile estimate\|<WxH>\|<n>mm2] [--slots N] [--tracker markdown\|linear\|github] [--automotive on\|off] [--ci github\|none] [--eda-vendor synopsys\|cadence\|siemens\|undecided] [--force]` | Create `.npu/` (state.json, gates/, eco/, logs/) with G0–G12 open (mode from `gates.toml`, `auto` by default), stage S0 and `layout_version: 2`; `--as-of` defaults to today; the other defaults are in §5. `--tile` takes `estimate`, a Tiny Tapeout size that the PDK's shuttle offers (§5: `1x1` … `8x2` on Sky130 and IHP, `1x1` … `4x4` on GF180MCU; a shape the PDK does not offer is a usage error naming the ones it does) or an area such as `0.5mm2`; `--slots` adds the shuttle slot count. "FPGA only" is `--pdk none --pilot fpga --shuttle none`. A bad value is a usage error (exit 2). NAME is 1–64 letters, digits, `.`, `_` or `-`, starting with a letter or digit. The new state is checked against its schema before it is written. Refuse to overwrite without `--force`. |
 | `npu-state show [--json]` | Print project, profile, PDK, flow, as-of date, pilot, business model, a `Pilot: shuttle …; tile …; tracker …; automotive on\|off; CI …; EDA vendor …; layout N` line, stage, active command, gate statuses, frozen globs and open ECOs. `--json` prints the whole `state.json` data with every field (§5). |
 | `npu-state context [--hook]` | Print a short context block (≤ 2,000 characters): project, stage, as-of date, pilot and business model, a `Decisions:` line (segment, PDK, shuttle, tile, tracker, automotive, CI, EDA vendor, with "ask the user" while the vendor is undecided, and the document layout), next gate, missing artifacts and failing checks for that gate, frozen files changed without an ECO, frozen paths. After G2 passes it says main stage 1 is complete and stage 2 is not built yet. In `--hook` mode for SessionStart (`startup`, `resume`, `clear`, `compact`) print `hookSpecificOutput.additionalContext` plus absolute `watchPaths` for `.npu/state.json` and `config/gates.toml`. FileChanged cannot inject context (Claude Code reads only `watchPaths` and `systemMessage` from it), so for FileChanged it prints a one-line `systemMessage` only. |
-| `npu-state begin S1 --command /npu:concept [--as-of YYYY-MM-DD\|today]` | Set `active`; with `--as-of`, also record the stage's as-of date (rules as for `npu-state as-of`, logged). Refuse (exit 1) in any of these cases: <br>• a passed or waived gate's record is missing or invalid, records another decision, or disagrees with its `frozen_digest` ("cannot begin S3: G0 is passed but .npu/gates/G0.json is missing"); <br>• the entry gate for that sub-stage is not passed (S1 needs G0, S2 needs G0, S3 needs G1); <br>• the stage's exit gate has already passed (the stage is closed); <br>• the stage is not built (S4 and later in this version); <br>• a different command is active. Re-running the active command resumes it. |
+| `npu-state begin S1 --command /soc:concept [--as-of YYYY-MM-DD\|today]` | Set `active`; with `--as-of`, also record the stage's as-of date (rules as for `npu-state as-of`, logged). Refuse (exit 1) in any of these cases: <br>• a passed or waived gate's record is missing or invalid, records another decision, or disagrees with its `frozen_digest` ("cannot begin S3: G0 is passed but .npu/gates/G0.json is missing"); <br>• the entry gate for that sub-stage is not passed (S1 needs G0, S2 needs G0, S3 needs G1); <br>• the stage's exit gate has already passed (the stage is closed); <br>• the stage is not built (S4 and later in this version); <br>• a different command is active. Re-running the active command resumes it. |
 | `npu-state set [--profile\|--segment P] [--pdk P] [--pilot P] [--business-model M] [--as-of YYYY-MM-DD] [--shuttle NAME] [--tile estimate\|<WxH>\|<n>mm2] [--slots N] [--tracker T] [--automotive on\|off] [--ci C] [--eda-vendor V]` | Amend the concept's decisions after `init`, for example when shuttle selection recommends another PDK. <br>• Give at least one flag (else exit 2); values are checked as in `init`, the tile against the new or current PDK (`--pdk gf180mcu` with a kept `6x2` tile is a usage error asking for `--tile` too). `--tile` alone keeps the slot count; `--slots` alone keeps the size. `layout_version` cannot be changed. <br>• Allowed only while G1 is open or failed. Once G1 is passed or waived it is refused (exit 1), with advice to have the user reopen G1 (`npu-gate record G1 --reopen --cascade --notes …`). We chose refusal over an ECO because ECOs cover frozen files, not state fields. <br>• Prints `field: old -> new` and appends the change to `.npu/logs/state-changes.jsonl`. When the values are already set it prints "Nothing changed" and logs nothing. <br>• Needs the user's approval: the Bash guard answers `ask`. |
 | `npu-state end` | Clear `active`. |
 | `npu-state as-of [STAGE [YYYY-MM-DD\|today]] [--clear] [--json]` | Without STAGE: print the project's `as_of` and the recorded stage dates (`Stage as-of dates: S4 2026-12-16`, or none). With STAGE: print the date that stage uses (`S4: 2026-12-16 (stage date)` or `(project as_of)`). With STAGE and a date: record it in `stage_as_of`; `--clear` drops it. Refused (exit 1) when the date is before `as_of` or after today, or the stage's exit gate has passed; `--clear` with a date or without a stage, a malformed stage or date, is a usage error (exit 2). Prints `S4 as-of date: old -> new (project as of …)` and appends `{"at", "command": "as-of", "changes": {"stage_as_of.S4": [old, new]}}` to `.npu/logs/state-changes.jsonl`; "Nothing changed" when the date is already recorded. `show` and `context` mention a stage's date only when one is recorded. |
@@ -286,7 +286,7 @@ All CLIs: `--project-dir DIR` (default: `$CLAUDE_PROJECT_DIR`, else the nearest 
 | `gate-reviewer` | opus | gate-review, traceability-matrix | Independent gate reviews; reads evidence only |
 | `research-librarian` | sonnet | datasheet-mining, pdf-reading | Cited research notes |
 
-Agent files: frontmatter `name`, `description`, `model`, `skills` (list); optional `tools`, `memory: project` (chief-architect only). No `hooks`, `mcpServers` or `permissionMode` (plugin agents ignore them). Commands delegate to them as `npu:<name>`.
+Agent files: frontmatter `name`, `description`, `model`, `skills` (list); optional `tools`, `memory: project` (chief-architect only). No `hooks`, `mcpServers` or `permissionMode` (plugin agents ignore them). Commands delegate to them as `soc:<name>`.
 
 ## 9. Skill conventions
 
@@ -302,10 +302,10 @@ Agent files: frontmatter `name`, `description`, `model`, `skills` (list); option
 Each stage command (`init`, `concept`, `compete`, `requirements`) follows the same five steps:
 
 1. Show state: `` !`npu-state show` `` (the `!` injection runs when the command loads).
-2. Check the entry gate: run `npu-state begin <S#> --command /npu:<name>`; if it exits 1, stop and tell the user which gate is open.
-3. Delegate to the lead subagent (`npu:<lead>`) with the artifact list and the arguments (`$ARGUMENTS`).
+2. Check the entry gate: run `npu-state begin <S#> --command /soc:<name>`; if it exits 1, stop and tell the user which gate is open.
+3. Delegate to the lead subagent (`soc:<lead>`) with the artifact list and the arguments (`$ARGUMENTS`).
 4. Validate: `npu-trace validate` and `npu-gate check <G#>` (or `--partial`); fix and repeat until green or report what is still red.
-5. Close: `npu-state end`; tell the user to run `/npu:gate G<n>` (review or approve mode) or run it directly in `auto` mode.
+5. Close: `npu-state end`; tell the user to run `/soc:gate G<n>` (review or approve mode) or run it directly in `auto` mode.
 
 Utility commands in Phase 1: `stage`, `status`, `next`, `gate`, `trace`, `risk`, `research`, `sources`, `review`, `doctor`.
 
@@ -336,7 +336,7 @@ Utility commands in Phase 1: `stage`, `status`, `next`, `gate`, `trace`, `risk`,
   post_concept = true   # optional: a fact a concept-date team could not have known
   post_concept_note = "..."
   ```
-- `evals/runs/round<N>/<soc-id>/`: a mini project produced by following `/npu:init`, `/npu:concept`, `/npu:compete` and `/npu:requirements` for that brief, plus `comparison.md` (spec sheet vs ground truth, one table with a `GT parameter` and a `Verdict` column) and `findings.md` (skill defects found, with file and line).
+- `evals/runs/round<N>/<soc-id>/`: a mini project produced by following `/soc:init`, `/soc:concept`, `/soc:compete` and `/soc:requirements` for that brief, plus `comparison.md` (spec sheet vs ground truth, one table with a `GT parameter` and a `Verdict` column) and `findings.md` (skill defects found, with file and line).
 - `evals/score_phase1.py <run-dir> <soc-dir> [--json] [--out REPORT.md]` prints a 0–100 score, the weighted sum of five ratios:
 
   | Component | Weight | Ratio |

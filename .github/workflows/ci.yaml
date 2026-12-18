@@ -1,4 +1,4 @@
-# CI for the npu plugin repository (update 1, section 6).
+# CI for the soc plugin repository (update 1, section 6).
 #
 # test:     ruff, pytest at 100% line and branch coverage, the plugin
 #           self-check, and `npu-gate ci` on every example project.

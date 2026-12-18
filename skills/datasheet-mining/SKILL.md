@@ -1,6 +1,6 @@
 ---
 name: datasheet-mining
-description: Use when competitor or reference-product specs must be found, extracted or checked - S2 competitor analysis (/npu:compete) filling the Competitor table in docs/product-research/competition/competitors.md, a cited research note that needs a datasheet value, or any time a vendor number (TOPS, TOPS/W, eTOPS, sparse TOPS, typical power, memory, interfaces) is about to be quoted. Mines vendor datasheets, product briefs, web pages, MLPerf result tables, papers and press releases into normalised units, writes n/a for unknowns, gives every row a Source and a High/Medium/Low confidence, dedupes products and flags marketing figures.
+description: Use when competitor or reference-product specs must be found, extracted or checked - S2 competitor analysis (/soc:compete) filling the Competitor table in docs/product-research/competition/competitors.md, a cited research note that needs a datasheet value, or any time a vendor number (TOPS, TOPS/W, eTOPS, sparse TOPS, typical power, memory, interfaces) is about to be quoted. Mines vendor datasheets, product briefs, web pages, MLPerf result tables, papers and press releases into normalised units, writes n/a for unknowns, gives every row a Source and a High/Medium/Low confidence, dedupes products and flags marketing figures.
 argument-hint: "[segment, product list or research question]"
 paths: "docs/product-research/competition/competitors.md"
 context: fork

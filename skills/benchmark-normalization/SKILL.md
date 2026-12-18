@@ -1,6 +1,6 @@
 ---
 name: benchmark-normalization
-description: Use when MLPerf results or vendor performance claims (tokens/s, TTFT, TOPS, inferences/s, power) must be compared with each other or with our target - S2 competitor analysis under /npu:compete, writing or updating docs/product-research/competition/benchmarks.md, or whenever a benchmark number is about to be quoted. Puts each result on a fixed basis (model, sequence lengths, precision, accuracy target, scenario, SLO), derives tokens/s, TTFT, tokens/J, TOPS/W, inferences/s/W, per-mm2 and per-dollar figures and utilisation, and marks what cannot be compared.
+description: Use when MLPerf results or vendor performance claims (tokens/s, TTFT, TOPS, inferences/s, power) must be compared with each other or with our target - S2 competitor analysis under /soc:compete, writing or updating docs/product-research/competition/benchmarks.md, or whenever a benchmark number is about to be quoted. Puts each result on a fixed basis (model, sequence lengths, precision, accuracy target, scenario, SLO), derives tokens/s, TTFT, tokens/J, TOPS/W, inferences/s/W, per-mm2 and per-dollar figures and utilisation, and marks what cannot be compared.
 paths: "docs/product-research/competition/benchmarks.md"
 ---
 

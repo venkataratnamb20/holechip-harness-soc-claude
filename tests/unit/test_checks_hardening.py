@@ -937,7 +937,7 @@ def test_the_stop_hook_does_not_hold_a_stage_on_the_users_decision(kit, snap):
     from npu_harness import state as st
 
     defs = gates.read_gates(kit, PLUGIN_ROOT)
-    busy = st.begin(st.read_state(kit, PLUGIN_ROOT), "S4", "/npu:arch", "2026-12-16T10:00:00Z", ())
+    busy = st.begin(st.read_state(kit, PLUGIN_ROOT), "S4", "/soc:arch", "2026-12-16T10:00:00Z", ())
     gate = gates.gate_by_id(defs, "G3")
     assert cli_gate.blocking_reason(busy, defs, snap) is None
     proposed = cited(snap, "Proposed")

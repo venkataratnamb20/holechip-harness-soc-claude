@@ -62,7 +62,7 @@ _DEFINED_TAG = re.compile(r"^\s*-\s*(\[[SA]\d+\])")
 _ALIGN = re.compile(r"^:?-+:?$")
 #: Template sample marker (shared interface decision: every sample row carries "EXAMPLE").
 _EXAMPLE_MARK = re.compile(r"\bEXAMPLE\b:?\s*")
-#: Document-ID prefix marker of the templates (phase1-update-1 §4); /npu:init records it.
+#: Document-ID prefix marker of the templates (phase1-update-1 §4); /soc:init records it.
 DOC_PREFIX = "{{DOC_PREFIX}}"
 #: Prefix a filled-in sample project uses in place of ``{{DOC_PREFIX}}``.
 SAMPLE_PREFIX = "NX1"

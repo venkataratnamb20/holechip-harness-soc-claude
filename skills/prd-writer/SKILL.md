@@ -9,7 +9,7 @@ paths: docs/product-research/requirements/prd.md
 
 ## Purpose
 
-Write the product requirements document: what the product must do for its users, in measurable terms, with every row traced to the market requirements (`MR-`) it satisfies. The PRD is the first S3 artifact; `/npu:requirements` then runs the SRS, the PPA budget, power states and interfaces, the target spec sheet and the trace matrix, in that order. It states product scope, users and use cases, non-goals, product requirements (`PR-NNN`) and release criteria, for the **production** target and for the **pilot** when the project has one.
+Write the product requirements document: what the product must do for its users, in measurable terms, with every row traced to the market requirements (`MR-`) it satisfies. The PRD is the first S3 artifact; `/soc:requirements` then runs the SRS, the PPA budget, power states and interfaces, the target spec sheet and the trace matrix, in that order. It states product scope, users and use cases, non-goals, product requirements (`PR-NNN`) and release criteria, for the **production** target and for the **pilot** when the project has one.
 
 The `requirements-engineer` writes it; the `product-manager` confirms scope and priorities; the `chief-architect` is accountable for S3 (contract §8).
 

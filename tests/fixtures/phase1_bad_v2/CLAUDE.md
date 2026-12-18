@@ -1,3 +1,3 @@
 # Bad fixture project
 
-Uses the npu plugin; documents are deliberately defective.
+Uses the soc plugin; documents are deliberately defective.

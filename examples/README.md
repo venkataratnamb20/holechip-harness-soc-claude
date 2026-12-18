@@ -1,8 +1,8 @@
 # Examples
 
-Five projects made with the `npu` plugin. Each one is a minimum viable or scaled-down version of a product class on the market. Each passed G0, G1 and G2 and is scored against a market quality bar drawn from real datasheets. The results are in [evals/reports/phase1/examples-quality.md](../evals/reports/phase1/examples-quality.md).
+Five projects made with the `soc` plugin. Each one is a minimum viable or scaled-down version of a product class on the market. Each passed G0, G1 and G2 and is scored against a market quality bar drawn from real datasheets. The results are in [evals/reports/phase1/examples-quality.md](../evals/reports/phase1/examples-quality.md).
 
-Each project has also been taken through main stage 2 (architecture and plan) with `/npu:arch` and `/npu:uarch`. It has a state-of-the-art survey, a scored architecture selection, performance-model runs, a golden model, and the micro-architecture documents. Every G3 and G4 check passes (`npu-gate check G3` and `G4`). The gates themselves are recorded only when the user approves them. The Phase 2 results are in [evals/reports/phase2/report.md](../evals/reports/phase2/report.md).
+Each project has also been taken through main stage 2 (architecture and plan) with `/soc:arch` and `/soc:uarch`. It has a state-of-the-art survey, a scored architecture selection, performance-model runs, a golden model, and the micro-architecture documents. Every G3 and G4 check passes (`npu-gate check G3` and `G4`). The gates themselves are recorded only when the user approves them. The Phase 2 results are in [evals/reports/phase2/report.md](../evals/reports/phase2/report.md).
 
 | Example | Product | Settings | Quality score |
 | --- | --- | --- | --- |

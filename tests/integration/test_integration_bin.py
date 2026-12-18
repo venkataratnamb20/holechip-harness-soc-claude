@@ -39,7 +39,7 @@ def test_hooks_json_shape():
     assert HOOKS["hooks"]["PreToolUse"][1]["hooks"] == HOOKS["hooks"]["PreToolUse"][0]["hooks"]
     assert HOOKS["hooks"]["PostToolUse"][0]["matcher"] == "Write|Edit"
     assert HOOKS["hooks"]["PostToolUse"][1]["matcher"] == "Write|Edit"
-    assert HOOKS["hooks"]["SubagentStop"][0]["matcher"] == "^npu:"
+    assert HOOKS["hooks"]["SubagentStop"][0]["matcher"] == "^soc:"
     assert "matcher" not in HOOKS["hooks"]["Stop"][0]
     assert HOOKS["hooks"]["FileChanged"][0]["matcher"] == "state.json|gates.toml"
 
@@ -111,7 +111,7 @@ def test_stop_blocks_unfinished_stage(bad_project):
     done = run_hook("Stop", payload, project=bad_project)
     data = json.loads(done.stdout)
     assert data["decision"] == "block"
-    assert "/npu:requirements (S3)" in data["reason"]
+    assert "/soc:requirements (S3)" in data["reason"]
 
 
 def test_sessionstart_injects_context(good_project):

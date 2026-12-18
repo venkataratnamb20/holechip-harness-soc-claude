@@ -48,20 +48,20 @@ def break_lint(root):
 
 
 def test_s7_and_s8_start_after_s6_and_run_together(run_cli, kit):
-    early = state(run_cli, kit, "begin", "S7", "--command", "/npu:verify")
+    early = state(run_cli, kit, "begin", "S7", "--command", "/soc:verify")
     assert early.code == 1 and "S7 cannot start before S6 has begun" in early.err
-    rtl = state(run_cli, kit, "begin", "S6", "--command", "/npu:rtl")
-    assert rtl.code == 0 and rtl.out == "S6 started with /npu:rtl; stage is now S6.\n"
-    verify = state(run_cli, kit, "begin", "S7", "--command", "/npu:verify")
+    rtl = state(run_cli, kit, "begin", "S6", "--command", "/soc:rtl")
+    assert rtl.code == 0 and rtl.out == "S6 started with /soc:rtl; stage is now S6.\n"
+    verify = state(run_cli, kit, "begin", "S7", "--command", "/soc:verify")
     assert verify.code == 0, verify.err
     assert "Design stages begun: S6 since 2026-12-14T10:00:00Z, S7 since" in verify.out
     assert "the Stop hook follows S7" in verify.out
     shown = state(run_cli, kit, "show").out
-    assert "Active: /npu:verify (S7, since 2026-12-14T10:00:00Z)" in shown
+    assert "Active: /soc:verify (S7, since 2026-12-14T10:00:00Z)" in shown
     assert "Design stages begun: S6 since 2026-12-14T10:00:00Z, S7 since" in shown
     data = json.loads(state(run_cli, kit, "show", "--json").out)
     assert set(data["begun"]) == {"S6", "S7"}
-    unbuilt = state(run_cli, kit, "begin", "S9", "--command", "/npu:synth")
+    unbuilt = state(run_cli, kit, "begin", "S9", "--command", "/soc:synth")
     assert unbuilt.code == 1 and "S9 is not built" in unbuilt.err
 
 
@@ -85,28 +85,28 @@ def test_g5_passes_on_the_kit_and_records(run_cli, kit):
         "Main stage 3 (design) RTL frozen; S7 verification continues to G6; "
         "stage 4 is not built yet." in context
     )
-    closed = state(run_cli, kit, "begin", "S6", "--command", "/npu:rtl")
+    closed = state(run_cli, kit, "begin", "S6", "--command", "/soc:rtl")
     assert closed.code == 1 and "G5 has passed" in closed.err
 
 
 def test_s7_continues_after_g5(run_cli, kit):
-    assert state(run_cli, kit, "begin", "S6", "--command", "/npu:rtl").code == 0
+    assert state(run_cli, kit, "begin", "S6", "--command", "/soc:rtl").code == 0
     assert state(run_cli, kit, "end").code == 0
     phase3kit.record_gate(kit, "G5")
-    verify = state(run_cli, kit, "begin", "S7", "--command", "/npu:verify")
+    verify = state(run_cli, kit, "begin", "S7", "--command", "/soc:verify")
     assert verify.code == 0, verify.err
     context = state(run_cli, kit, "context").out
     assert "RTL frozen; S7 verification continues to G6" in context
-    dft = state(run_cli, kit, "begin", "S8", "--command", "/npu:dft")
+    dft = state(run_cli, kit, "begin", "S8", "--command", "/soc:dft")
     assert dft.code == 1 and "G5 has passed" in dft.err
 
 
 def test_context_follows_the_latest_design_stage(run_cli, kit):
-    state(run_cli, kit, "begin", "S6", "--command", "/npu:rtl")
+    state(run_cli, kit, "begin", "S6", "--command", "/soc:rtl")
     rtl = state(run_cli, kit, "context").out
     assert "Next gate: G5 RTL freeze [auto], checked with --partial S6." in rtl
-    assert "checks pass; run /npu:gate G5 to decide." in rtl
-    state(run_cli, kit, "begin", "S7", "--command", "/npu:verify")
+    assert "checks pass; run /soc:gate G5 to decide." in rtl
+    state(run_cli, kit, "begin", "S7", "--command", "/soc:verify")
     verify = state(run_cli, kit, "context").out
     assert "Next gate: G5 RTL freeze [auto]." in verify and "--partial" not in verify
 
@@ -143,15 +143,15 @@ def test_g5_reports_a_bad_eda_config_and_never_crashes(run_cli, kit, old, new, p
 
 def test_exit_check_runs_g5_for_s6_and_s8_but_not_s7(run_cli, kit):
     break_lint(kit)
-    state(run_cli, kit, "begin", "S6", "--command", "/npu:rtl")
+    state(run_cli, kit, "begin", "S6", "--command", "/soc:rtl")
     rtl = gate(run_cli, kit, "exit-check")
     assert rtl.code == 1 and "`npu-gate check G5 --partial S6` fails: lint_clean" in rtl.out
-    state(run_cli, kit, "begin", "S7", "--command", "/npu:verify")
+    state(run_cli, kit, "begin", "S7", "--command", "/soc:verify")
     verify = gate(run_cli, kit, "exit-check")
     assert verify.code == 0 and "Nothing blocks stopping" in verify.out
     hooked = run_cli(cli_gate.main, ["exit-check", "--hook"], stdin=json.dumps({"cwd": str(kit)}))
     assert hooked.code == 0 and hooked.out == ""
-    state(run_cli, kit, "begin", "S8", "--command", "/npu:dft")
+    state(run_cli, kit, "begin", "S8", "--command", "/soc:dft")
     dft = gate(run_cli, kit, "exit-check")
     assert dft.code == 1 and "`npu-gate check G5` fails: lint_clean" in dft.out
 
@@ -239,18 +239,18 @@ def test_ci_checks_the_stage3_documents(run_cli, kit):
 
 
 def test_end_one_design_stage_or_all(run_cli, kit):
-    state(run_cli, kit, "begin", "S6", "--command", "/npu:rtl")
-    state(run_cli, kit, "begin", "S8", "--command", "/npu:dft")
-    assert "Running together: /npu:rtl (S6), /npu:dft (S8)" in state(run_cli, kit, "show").out
+    state(run_cli, kit, "begin", "S6", "--command", "/soc:rtl")
+    state(run_cli, kit, "begin", "S8", "--command", "/soc:dft")
+    assert "Running together: /soc:rtl (S6), /soc:dft (S8)" in state(run_cli, kit, "show").out
     refused = state(run_cli, kit, "end")
-    assert refused.code == 1 and "several design stages are running: S6 (/npu:rtl), S8" in (
+    assert refused.code == 1 and "several design stages are running: S6 (/soc:rtl), S8" in (
         refused.err
     )
     one = state(run_cli, kit, "end", "S8")
     assert one.code == 0 and one.out == (
-        "Ended /npu:dft (S8). Still running: /npu:rtl (S6); the Stop hook follows S6.\n"
+        "Ended /soc:dft (S8). Still running: /soc:rtl (S6); the Stop hook follows S6.\n"
     )
     assert state(run_cli, kit, "end", "S7").code == 1
     last = state(run_cli, kit, "end")
-    assert last.out == "Ended /npu:rtl (S6). No stage command is running now.\n"
+    assert last.out == "Ended /soc:rtl (S6). No stage command is running now.\n"
     assert state(run_cli, kit, "end").out == "No stage command was running.\n"

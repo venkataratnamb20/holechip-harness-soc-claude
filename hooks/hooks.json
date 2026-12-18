@@ -64,7 +64,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^npu:",
+        "matcher": "^soc:",
         "hooks": [
           {
             "type": "command",

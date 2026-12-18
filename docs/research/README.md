@@ -28,4 +28,4 @@ docs/research/
 | [harness/mcp-servers.md](harness/mcp-servers.md) | Chip-design MCP servers, literature and general servers, commercial agentic EDA | MCP servers and external tools |
 | [harness/eda-tools.md](harness/eda-tools.md) | Open-source tools by stage, open PDKs, 2026 shuttles, commercial equivalents | MCP servers; build roadmap |
 
-New notes go in the folder that matches their topic. The `/npu:research` command in the plan writes to `docs/research/`; extend this index when it does.
+New notes go in the folder that matches their topic. The `/soc:research` command in the plan writes to `docs/research/`; extend this index when it does.

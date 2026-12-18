@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-14
-- Deciders: program-manager, product-manager; the product owner preset Sky130 and TTSKY27a at `/npu:init`, which this decision confirms
+- Deciders: program-manager, product-manager; the product owner preset Sky130 and TTSKY27a at `/soc:init`, which this decision confirms
 - Stage: S1
 - Related: RISK-004, RISK-009, ADR-0001, IDEA-01
 

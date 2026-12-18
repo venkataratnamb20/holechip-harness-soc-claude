@@ -1,6 +1,6 @@
 # client-npu-ip: IP block on the npu harness
 
-Created 2026-12-14 by `/npu:init`. This project uses the `npu` Claude Code plugin to take this IP block from concept to silicon, or to its pilot, through gated stages. The project state in `.npu/state.json` is the source of truth for the current stage, gate results, frozen paths, change orders (ECOs) and the project settings below. Check it with `npu-state show` before you start work. Only the `npu-state` and `npu-gate` CLIs write `.npu/` files and `config/gates.toml`; the `npu-guard` hook denies Write and Edit there. While G1 is open, change a setting with `npu-state set` (for example `npu-state set --shuttle tinytapeout-sky130`), then update this section.
+Created 2026-12-14 by `/soc:init`. This project uses the `npu` Claude Code plugin to take this IP block from concept to silicon, or to its pilot, through gated stages. The project state in `.npu/state.json` is the source of truth for the current stage, gate results, frozen paths, change orders (ECOs) and the project settings below. Check it with `npu-state show` before you start work. Only the `npu-state` and `npu-gate` CLIs write `.npu/` files and `config/gates.toml`; the `npu-guard` hook denies Write and Edit there. While G1 is open, change a setting with `npu-state set` (for example `npu-state set --shuttle tinytapeout-sky130`), then update this section.
 
 ## Project settings
 
@@ -21,7 +21,7 @@ Created 2026-12-14 by `/npu:init`. This project uses the `npu` Claude Code plugi
 | CI | github | `github`: `.github/workflows/npu-product-research.yaml` runs `npu-gate ci` on every push and pull request |
 | Flow | open | Open-source tools only in main stages 1 to 3 (Icarus, Verilator, Yosys, SymbiYosys, cocotb; LibreLane in the Tiny Tapeout CI); commercial tools wait for the deferred track |
 
-**Preset settings (example project).** This project is one of the plugin's `examples/`. No user was asked the `/npu:init` questions: the example's product owner preset every setting and passed it as a flag (`--project client-npu-ip --segment client --pdk sky130 --pilot open-shuttle --shuttle TTSKY27a --tile 4x2 --tracker markdown --automotive off --eda-vendor cadence --ci github --business-model commercial --as-of 2026-12-14`). `commercial` is the business-model value that fits IP licensing (licence fee plus per-unit royalty). The tile is **fixed** at 4x2 Tiny Tapeout tiles by the owner, so S3 must produce a fit plan and an ADR, and the pilot area root in the PPA budget equals the 4x2 area. EDA vendor preference: cadence (deferred commercial track only). The research as-of date is the creation date, so the project is not in as-of mode.
+**Preset settings (example project).** This project is one of the plugin's `examples/`. No user was asked the `/soc:init` questions: the example's product owner preset every setting and passed it as a flag (`--project client-npu-ip --segment client --pdk sky130 --pilot open-shuttle --shuttle TTSKY27a --tile 4x2 --tracker markdown --automotive off --eda-vendor cadence --ci github --business-model commercial --as-of 2026-12-14`). `commercial` is the business-model value that fits IP licensing (licence fee plus per-unit royalty). The tile is **fixed** at 4x2 Tiny Tapeout tiles by the owner, so S3 must produce a fit plan and an ADR, and the pilot area root in the PPA budget equals the 4x2 area. EDA vendor preference: cadence (deferred commercial track only). The research as-of date is the creation date, so the project is not in as-of mode.
 
 **Concept brief (all the team was given).** A licensable NPU IP block for client laptop and desktop SoCs, aimed at on-device AI features (Copilot+-class assistants, camera and audio effects, local small LLMs). The company licenses the IP to SoC vendors. The MVP is a minimum viable, scaled-down configuration of the IP.
 
@@ -31,36 +31,36 @@ Main stage 1 (product research), main stage 2 (architecture and plan) and main s
 
 | Sub-stage | Command | Lead subagent | Exit gate | Entry needs |
 | --- | --- | --- | --- | --- |
-| S0 Harness and program setup | `/npu:init` | `npu:cad-engineer` | G0 Kickoff | — |
-| S1 Concept and business case | `/npu:concept` | `npu:product-manager` | judged at G1 | G0 passed |
-| S2 Competitor analysis | `/npu:compete` | `npu:competitive-analyst` | G1 Concept approval | G0 passed |
-| S3 Requirements and target spec sheet | `/npu:requirements` | `npu:requirements-engineer` (chief architect accountable) | G2 Spec freeze | G1 passed |
-| S4 Architecture and performance model (research-led) | `/npu:arch` | `npu:chief-architect`, with `npu:architecture-researcher`, `npu:performance-modeler`, `npu:ml-numerics-engineer` and `npu:compiler-engineer` | G3 Architecture review | G2 passed |
-| S5 Micro-architecture | `/npu:uarch` | `npu:rtl-designer` (chief architect accountable), with `npu:dv-engineer`, `npu:dft-engineer` and `npu:physical-design-engineer` | G4 Micro-architecture review | G3 passed |
-| S6 RTL and IP integration | `/npu:rtl` | `npu:rtl-designer` (chief architect accountable), with `npu:compiler-engineer`, `npu:dv-engineer`, `npu:physical-design-engineer` and `npu:security-architect` | G5 RTL freeze (with S8) | G4 passed |
-| S7 Functional verification (starts in stage 3, closes at G6) | `/npu:verify` | `npu:dv-engineer`, with `npu:formal-engineer` | G6 (not built yet); its S6 rows count at G5 | S6 begun |
-| S8 DFT | `/npu:dft` | `npu:dft-engineer`, with `npu:security-architect` | G5 RTL freeze | S6 begun |
-| S9 onward | `/npu:synth` and later | — | G6 to G12 | not built yet |
+| S0 Harness and program setup | `/soc:init` | `soc:cad-engineer` | G0 Kickoff | — |
+| S1 Concept and business case | `/soc:concept` | `soc:product-manager` | judged at G1 | G0 passed |
+| S2 Competitor analysis | `/soc:compete` | `soc:competitive-analyst` | G1 Concept approval | G0 passed |
+| S3 Requirements and target spec sheet | `/soc:requirements` | `soc:requirements-engineer` (chief architect accountable) | G2 Spec freeze | G1 passed |
+| S4 Architecture and performance model (research-led) | `/soc:arch` | `soc:chief-architect`, with `soc:architecture-researcher`, `soc:performance-modeler`, `soc:ml-numerics-engineer` and `soc:compiler-engineer` | G3 Architecture review | G2 passed |
+| S5 Micro-architecture | `/soc:uarch` | `soc:rtl-designer` (chief architect accountable), with `soc:dv-engineer`, `soc:dft-engineer` and `soc:physical-design-engineer` | G4 Micro-architecture review | G3 passed |
+| S6 RTL and IP integration | `/soc:rtl` | `soc:rtl-designer` (chief architect accountable), with `soc:compiler-engineer`, `soc:dv-engineer`, `soc:physical-design-engineer` and `soc:security-architect` | G5 RTL freeze (with S8) | G4 passed |
+| S7 Functional verification (starts in stage 3, closes at G6) | `/soc:verify` | `soc:dv-engineer`, with `soc:formal-engineer` | G6 (not built yet); its S6 rows count at G5 | S6 begun |
+| S8 DFT | `/soc:dft` | `soc:dft-engineer`, with `soc:security-architect` | G5 RTL freeze | S6 begun |
+| S9 onward | `/soc:synth` and later | — | G6 to G12 | not built yet |
 
-S4 chooses the architecture from the state of the art rather than inventing it in isolation: `npu:architecture-researcher` surveys published, open-source and shipping NPU and accelerator architectures and techniques into `sota-survey.md` with every source pinned in the source pack; `npu:performance-modeler` analyses what the SRS workloads demand; `npu:chief-architect` builds at least three candidate architectures from the survey, models them with `npu-perf sweep`, scores them against the frozen `REQ-` IDs in `architecture-selection.md` and records the choice in an ADR; then the selected design point is proven (roofline, KPIs with margin at prefill and decode, numerics, golden model, ISA, architecture spec).
+S4 chooses the architecture from the state of the art rather than inventing it in isolation: `soc:architecture-researcher` surveys published, open-source and shipping NPU and accelerator architectures and techniques into `sota-survey.md` with every source pinned in the source pack; `soc:performance-modeler` analyses what the SRS workloads demand; `soc:chief-architect` builds at least three candidate architectures from the survey, models them with `npu-perf sweep`, scores them against the frozen `REQ-` IDs in `architecture-selection.md` and records the choice in an ADR; then the selected design point is proven (roofline, KPIs with margin at prefill and decode, numerics, golden model, ISA, architecture spec).
 
-Main stage 3 runs on open-source EDA tools that `npu-eda doctor` checks (Icarus Verilog, Verilator, Yosys, SymbiYosys, cocotb; the OSS CAD Suite provides them): `/npu:rtl` writes the RTL from the frozen micro-architecture, `/npu:verify` tests it bit-exactly against the golden vectors from the first block on, `/npu:dft` makes it scan-ready, and G5 RTL freeze judges all three. With an open-shuttle pilot, `/npu:rtl` builds the pilot tile from the official Tiny Tapeout template for the PDK (`npu-eda tt init`) in `pilot/tt/`, a valid Tiny Tapeout project when copied to a repository root; `.github/workflows/tt-test.yaml` and `tt-gds.yaml` (from `npu-eda tt workflows --write`) run the template's cocotb test and the GDS action in CI. Every `npu-eda` run (`lint`, `sim`, `synth`, `dftcheck`, `tt check`) writes a record in `eda/runs/`, the evidence G5 reads. S6, S7 and S8 may run at once (`npu-state show` prints `Running together: …`); each command closes its own stage by name (`npu-state end S6`, `npu-state end S7`, `npu-state end S8`), and a plain `npu-state end` exits 1 while several run. When G5 passes, S6 and S8 are closed and S7 continues to G6.
+Main stage 3 runs on open-source EDA tools that `npu-eda doctor` checks (Icarus Verilog, Verilator, Yosys, SymbiYosys, cocotb; the OSS CAD Suite provides them): `/soc:rtl` writes the RTL from the frozen micro-architecture, `/soc:verify` tests it bit-exactly against the golden vectors from the first block on, `/soc:dft` makes it scan-ready, and G5 RTL freeze judges all three. With an open-shuttle pilot, `/soc:rtl` builds the pilot tile from the official Tiny Tapeout template for the PDK (`npu-eda tt init`) in `pilot/tt/`, a valid Tiny Tapeout project when copied to a repository root; `.github/workflows/tt-test.yaml` and `tt-gds.yaml` (from `npu-eda tt workflows --write`) run the template's cocotb test and the GDS action in CI. Every `npu-eda` run (`lint`, `sim`, `synth`, `dftcheck`, `tt check`) writes a record in `eda/runs/`, the evidence G5 reads. S6, S7 and S8 may run at once (`npu-state show` prints `Running together: …`); each command closes its own stage by name (`npu-state end S6`, `npu-state end S7`, `npu-state end S8`), and a plain `npu-state end` exits 1 while several run. When G5 passes, S6 and S8 are closed and S7 continues to G6.
 
 Utility commands:
 
 | Command | Use it to |
 | --- | --- |
-| `/npu:stage 1`, `/npu:stage 2`, `/npu:stage 3` | Run S0 to S3, S4 and S5, or S6 to S8, in order, stopping at each gate |
-| `/npu:arch-research [topic] [--refresh]` | Refresh the state-of-the-art survey (while S4 is open) or write a research note on one architecture topic |
-| `/npu:status` | See the stage, gate results, next-gate blockers and top risks (`--write` saves a weekly report) |
-| `/npu:next` | Get the next action and the command for it |
-| `/npu:gate G<n> [--mode auto\|review\|approve]` | Review, version, commit and record a gate (default mode `auto`) |
-| `/npu:trace [ID]` | Check the MR → PR → REQ → SPEC chain |
-| `/npu:risk [add\|review\|close RISK-NNN]` | Update the risk register |
-| `/npu:research <topic>` | Write a cited note into `docs/research/` |
-| `/npu:review <path>` | Get an adversarial fresh-eyes review of one file |
-| `/npu:doctor [--write-lock]` | Check tools (the optional stage-2 tools, and the stage-3 EDA tools through `npu-eda doctor`) and refresh the toolchain lock |
-| `/npu:sources [plan\|fetch\|add\|find\|read\|list\|check]` | Plan, download and read the datasheets and papers of the source pack |
+| `/soc:stage 1`, `/soc:stage 2`, `/soc:stage 3` | Run S0 to S3, S4 and S5, or S6 to S8, in order, stopping at each gate |
+| `/soc:arch-research [topic] [--refresh]` | Refresh the state-of-the-art survey (while S4 is open) or write a research note on one architecture topic |
+| `/soc:status` | See the stage, gate results, next-gate blockers and top risks (`--write` saves a weekly report) |
+| `/soc:next` | Get the next action and the command for it |
+| `/soc:gate G<n> [--mode auto\|review\|approve]` | Review, version, commit and record a gate (default mode `auto`) |
+| `/soc:trace [ID]` | Check the MR → PR → REQ → SPEC chain |
+| `/soc:risk [add\|review\|close RISK-NNN]` | Update the risk register |
+| `/soc:research <topic>` | Write a cited note into `docs/research/` |
+| `/soc:review <path>` | Get an adversarial fresh-eyes review of one file |
+| `/soc:doctor [--write-lock]` | Check tools (the optional stage-2 tools, and the stage-3 EDA tools through `npu-eda doctor`) and refresh the toolchain lock |
+| `/soc:sources [plan\|fetch\|add\|find\|read\|list\|check]` | Plan, download and read the datasheets and papers of the source pack |
 
 Stage commands are user-invoked only. Do not start a stage's work without its command, and do not skip a gate.
 
@@ -155,8 +155,8 @@ Every markdown document under `docs/product-research/`, `docs/architecture-and-p
 
 - **Document ID:** `CLIENTNPUIP-<AREA>-<FILE>`, with AREA `PR` for `docs/product-research/`, `AP` for `docs/architecture-and-plan/`, `DE` for `docs/design/`, `VE` for `docs/verification/` and `PRG` for `docs/program/`, and FILE the file name upper-cased without its extension, for example `CLIENTNPUIP-PR-TARGET-SPEC-SHEET` or `CLIENTNPUIP-PRG-RISK-REGISTER`.
 - **Version:** `0.x` while drafting (raise the minor number on every substantive change), `1.0` at first approval, then `1.1`, `2.0` and so on. The control table's version always has a matching revision-history row.
-- **Status:** `Draft` while written, `Review` while a gate reviews it, `Approved` once `/npu:gate` passes it, `Frozen` only if the team marks frozen documents explicitly.
-- **At a gate:** `/npu:gate` runs `npu-gate approve-docs`, which sets each of the gate's versioned documents (the stage's documents and the risk register; at G2 also any concept document edited after G1) to `Approved` with the next major version and a revision row. In any git work tree it then commits the project path (`git add -- .` and `git commit -m "docs(client-npu-ip): approve for G<n>" -- .` from the project root), runs `npu-gate record`, which stores the document versions and the commit and tags the latest commit that touched the project path `npu/client-npu-ip/G<n>`, and commits the files the record wrote (`chore(client-npu-ip): record G<n>`). The `docs_versioned` check enforces the tables. Pushing commits and tags is the user's decision.
+- **Status:** `Draft` while written, `Review` while a gate reviews it, `Approved` once `/soc:gate` passes it, `Frozen` only if the team marks frozen documents explicitly.
+- **At a gate:** `/soc:gate` runs `npu-gate approve-docs`, which sets each of the gate's versioned documents (the stage's documents and the risk register; at G2 also any concept document edited after G1) to `Approved` with the next major version and a revision row. In any git work tree it then commits the project path (`git add -- .` and `git commit -m "docs(client-npu-ip): approve for G<n>" -- .` from the project root), runs `npu-gate record`, which stores the document versions and the commit and tags the latest commit that touched the project path `npu/client-npu-ip/G<n>`, and commits the files the record wrote (`chore(client-npu-ip): record G<n>`). The `docs_versioned` check enforces the tables. Pushing commits and tags is the user's decision.
 
 ## IDs and the trace chain
 
@@ -173,19 +173,19 @@ Main stage 3 adds `IP-NNN` (integrated or reused IP), `WAIV-NNN` (a waiver of a 
 - Cite another document by its document ID or a row ID (`CLIENTNPUIP-PR-SRS`, `REQ-PERF-001`), not by version: versions change at every approval and the citation goes stale.
 - `npu-trace evidence [PATH ...]` lists numbers that carry neither a tag nor a trace ID; run it before G1 and G2 (checklist items G1-H11 and G2-H14).
 - Sources are documents a reader can open (URLs, standards, datasheets, the project's own files). Plugin files are guidance, not sources.
-- Keep datasheets and references in the source pack (`/npu:sources` plans and fills it; the plugin's `sources` MCP tools do the same as the CLI): `npu-source fetch <url>` downloads one into `docs/research/sources/` and prints its `[S#]` line; `npu-source text <name> --pages N` and `npu-source find <regex>` read it page by page, so cite the page (`[S3] p. 4`). Never install software to read a PDF. When a site refuses a download, the user saves the file and runs `npu-source add <file> --url <url>`. `npu-source check` before a gate.
+- Keep datasheets and references in the source pack (`/soc:sources` plans and fills it; the plugin's `sources` MCP tools do the same as the CLI): `npu-source fetch <url>` downloads one into `docs/research/sources/` and prints its `[S#]` line; `npu-source text <name> --pages N` and `npu-source find <regex>` read it page by page, so cite the page (`[S3] p. 4`). Never install software to read a PDF. When a site refuses a download, the user saves the file and runs `npu-source add <file> --url <url>`. `npu-source check` before a gate.
 - In as-of mode, a source dated after the as-of date does not count as evidence.
 - Competitor and spec rows carry a confidence: `High`, `Medium` or `Low`.
 - No `TBD`, `TBC`, `TODO`, `XXX` or lone `?` in a machine table. Write `n/a` for an unknown competitor value and `—` for an empty spec cell.
 - Numbers produced by `npu-perf` (operators, roofline, design points, KPIs) and by the golden model cite their `RUN-` ID; a run whose inputs changed is stale and is not evidence (`npu-perf check`), so re-run it after editing `perf/*.toml` or `model/`.
 - Numbers produced by `npu-eda` (lint counts, tests passed, cells, area, fill, DFT findings) cite their `RUN-` ID; editing a source, `eda/config.toml`, the SDC or `waivers.md` makes the runs that read it stale (`npu-eda check`). Only `Approved` waivers in `docs/design/waivers.md` waive a finding, and the approver is never the owner.
 - In S4 the survey's references are sourced, pinned with `npu-source`, and dated on or before the as-of date; candidates are scored only on criteria that cite `REQ-` IDs.
-- Report numbers in chat only with their source, a file citation or a run ID. A hook blocks an `npu:` subagent's final report once when a prose line states a number with neither.
+- Report numbers in chat only with their source, a file citation or a run ID. A hook blocks a `soc:` subagent's final report once when a prose line states a number with neither.
 
 ## Gates
 
-- Default mode is `auto` for every gate. `auto`: checks green → recorded; for G1 and G2, which freeze files, the user first answers the human-judgement items. `review`: an independent `npu:gate-reviewer` scores the evidence. `approve`: review plus the user's explicit approval.
-- Run gates with `/npu:gate`. Claude never records a gate decision outside that command. Recording asks the user for permission every time; that prompt is intended.
+- Default mode is `auto` for every gate. `auto`: checks green → recorded; for G1 and G2, which freeze files, the user first answers the human-judgement items. `review`: an independent `soc:gate-reviewer` scores the evidence. `approve`: review plus the user's explicit approval.
+- Run gates with `/soc:gate`. Claude never records a gate decision outside that command. Recording asks the user for permission every time; that prompt is intended.
 - `npu-gate record` refuses a pass while any automated check fails. A waiver needs a written reason and the user's decision. Re-deciding a gate that is not open needs `--reopen --notes "<why>"` and the user's explicit request; its tag gets an `-r<N>` suffix.
 - Gate records live in `.npu/gates/G<n>.json`; each pass also has a git tag when the project is inside a git work tree (its own repository or nested in another).
 - When no user can answer (a scheduled run, an example build), a gate runs unattended: auto mode passes on the automated checks only, the reviewer is recorded as `"<role> (unattended)"` and the human-judgement items are listed as "pending human confirmation" until an attended run confirms them.
@@ -212,7 +212,7 @@ Never create, post or update tracker items without the user's go-ahead.
 ## Working rules for Claude in this project
 
 1. Start with `npu-state show`; follow the stage commands; never skip a gate.
-2. Delegate stage work to the named lead subagent; use `npu:gate-reviewer` for reviews, never a fork.
+2. Delegate stage work to the named lead subagent; use `soc:gate-reviewer` for reviews, never a fork.
 3. After editing anything under `docs/`, raise the document's version, add a revision row and run `npu-trace validate <file>`.
 4. Record decisions as ADRs with the decision-record skill.
 5. Do not install tools, push to remotes, post to the tracker, open ECOs or change settings without asking.

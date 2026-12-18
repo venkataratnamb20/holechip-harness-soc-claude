@@ -1,16 +1,16 @@
 ---
 name: doctor
-description: Use when the user runs /npu:doctor to check the harness environment - Python, git, the optional open EDA tools and the optional stage-2 tools (lint hooks, golden-model tests, PeakRDL, performance engines) - explain what blocks gate G0 and what can wait, and with --write-lock refresh config/toolchain.lock. User-invoked only.
+description: Use when the user runs /soc:doctor to check the harness environment - Python, git, the optional open EDA tools and the optional stage-2 tools (lint hooks, golden-model tests, PeakRDL, performance engines) - explain what blocks gate G0 and what can wait, and with --write-lock refresh config/toolchain.lock. User-invoked only.
 argument-hint: "[--write-lock]"
 disable-model-invocation: true
 allowed-tools: Bash(npu-state show *) Bash(npu-state doctor *) Bash(npu-lint --tools *) Bash(npu-gate check *) Bash(git check-ignore *)
 ---
 
-# /npu:doctor — environment health check
+# /soc:doctor — environment health check
 
 ## Purpose
 
-Tell the user whether the harness can run here and what to install before later stages, without installing anything unasked. Follows the `eda-env-doctor` skill; fixes go through `npu:cad-engineer`.
+Tell the user whether the harness can run here and what to install before later stages, without installing anything unasked. Follows the `eda-env-doctor` skill; fixes go through `soc:cad-engineer`.
 
 **Other SoCs:** identical.
 
@@ -40,7 +40,7 @@ Tell the user whether the harness can run here and what to install before later 
 
 4. **`--write-lock`.** If the user passed it: when G0 has not passed yet, run `npu-state doctor --write-lock`. When G0 has passed, show the differences first and ask the user to confirm before rewriting, and suggest an ADR for the toolchain change (decision-record skill).
 
-5. **Fixes.** For anything that needs installing, give the exact commands and let the user decide; if they want help, delegate to `npu:cad-engineer` (Agent tool, `subagent_type: "npu:cad-engineer"`) with the doctor output and the instruction to plan, not perform, the install.
+5. **Fixes.** For anything that needs installing, give the exact commands and let the user decide; if they want help, delegate to `soc:cad-engineer` (Agent tool, `subagent_type: "soc:cad-engineer"`) with the doctor output and the instruction to plan, not perform, the install.
 
 6. **Project files from an older plugin.** In a project, check whether `CLAUDE.md` still says "S4 onward" is "not built yet" and whether `git check-ignore -v perf/runs/RUN-0123456789.json` prints a match (an unanchored `runs/` line hides the G3 run records). If either holds, the project was made before 0.5.0: show what is stale and offer to refresh `CLAUDE.md`, `AGENTS.md` and `.gitignore` as the harness-setup skill's "Projects made before 0.5.0" note says (`${CLAUDE_PLUGIN_ROOT}/skills/harness-setup/SKILL.md`). These files are not frozen; change them only after the user agrees.
 

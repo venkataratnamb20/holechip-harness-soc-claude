@@ -1,5 +1,5 @@
 {
-  "name": "npu",
+  "name": "soc",
   "version": "0.7.0",
   "description": "Gate-driven harness that takes an NLP inference NPU from product research to silicon on open-source tools. Phase 1: ideation, market research, competitor analysis, requirements and target spec sheet (S0-S3, gates G0-G2). Phase 2: state-of-the-art architecture research and selection, performance model, golden model and micro-architecture (S4-S5, gates G3-G4). Phase 3: RTL and IP integration, the start of verification, and DFT on open-source EDA tools, with the pilot built as a Tiny Tapeout tile (S6-S8, gate G5).",
   "author": {

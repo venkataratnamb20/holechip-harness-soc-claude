@@ -32,7 +32,7 @@ def load(path):
 
 
 def test_the_suite_covers_reading_downloading_the_command_and_a_negative_case():
-    """Four cases: a URL, a local PDF, /npu:sources and an unrelated question."""
+    """Four cases: a URL, a local PDF, /soc:sources and an unrelated question."""
     assert [path.parent.name for path in CASES] == [
         "datasheet-from-url",
         "local-datasheet-question",

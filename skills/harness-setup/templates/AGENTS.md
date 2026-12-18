@@ -4,7 +4,7 @@ This is an npu chip project ({{KIND}}). Codex, Cursor and Antigravity read this 
 
 ## Tools
 
-- The npu plugin's skills and CLIs drive this project. Install them for your tool as the plugin's README says (Claude Code, Codex, Cursor or Antigravity).
+- The soc plugin's skills and CLIs drive this project. Install them for your tool as the plugin's README says (Claude Code, Codex, Cursor or Antigravity).
 - `npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf` and `npu-lint` must be on PATH, and `npu-eda` from main stage 3: `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`.
 - Main stage 3 (design) needs the open EDA tools: run `npu-eda doctor` (Icarus Verilog, Verilator, Yosys, SymbiYosys and cocotb; the OSS CAD Suite provides them).
 - In a skill, `${CLAUDE_SKILL_DIR}` is that skill's folder, `${CLAUDE_PLUGIN_ROOT}` the plugin root, ``!`command` `` means run it and read the output, and `$ARGUMENTS` is what the user typed after the command.

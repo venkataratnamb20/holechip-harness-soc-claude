@@ -2,13 +2,13 @@
 
 - Status: Accepted
 - Date: 2026-12-14
-- Deciders: product-manager, program-manager; accepted by the example's product owner (the session that built this example; `/npu:init` preset the PDK and shuttle)
+- Deciders: product-manager, program-manager; accepted by the example's product owner (the session that built this example; `/soc:init` preset the PDK and shuttle)
 - Stage: S1
 - Related: WL-12, WL-13, RISK-008, RISK-009
 
 ## Context
 
-The pilot must prove the AVS-1 safety datapath (INT8 multiply-accumulate with a lockstep shadow copy and SECDED-protected buffers) bit-exact on silicon, at open-shuttle cost, before the production SoC goes to the commercial track. `/npu:init` preset the PDK to GF180MCU and the shuttle to TTGF27a. The pilot's cell area is estimated at 0.1579 mm² [A1], which fits a 3x2 configuration of GF180 tiles at 55% utilisation [S1][A1]. GDS must be ready by 2027-03-31 [A2]. TTGF27a has a planned April 2027 deadline and shipping estimated October 2027; TTGF27b a July 2027 deadline and shipping estimated January 2028 [S2].
+The pilot must prove the AVS-1 safety datapath (INT8 multiply-accumulate with a lockstep shadow copy and SECDED-protected buffers) bit-exact on silicon, at open-shuttle cost, before the production SoC goes to the commercial track. `/soc:init` preset the PDK to GF180MCU and the shuttle to TTGF27a. The pilot's cell area is estimated at 0.1579 mm² [A1], which fits a 3x2 configuration of GF180 tiles at 55% utilisation [S1][A1]. GDS must be ready by 2027-03-31 [A2]. TTGF27a has a planned April 2027 deadline and shipping estimated October 2027; TTGF27b a July 2027 deadline and shipping estimated January 2028 [S2].
 
 ## Options
 

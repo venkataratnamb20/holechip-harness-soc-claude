@@ -77,11 +77,11 @@ def test_show_with_broken_gates_toml_still_works(run_cli, tmp_path):
 def test_render_show_with_active_frozen_and_eco():
     state = st.new_state("p", "edge", "sky130", "open", (("G0", "review"),))
     state = st.set_gate(state, "G0", st.GateState("passed", "review", "2026-01-01T00:00:00Z", None))
-    state = st.begin(state, "S1", "/npu:concept", "2026-01-02T00:00:00Z", ())
+    state = st.begin(state, "S1", "/soc:concept", "2026-01-02T00:00:00Z", ())
     state = st.add_frozen(state, ("docs/**",))
     state, _ = st.open_eco(state, ("docs/a.md",), "fix")
     text = cli_state.render_show(state, {"G0": "Kickoff"})
-    assert "Active: /npu:concept (S1, since 2026-01-02T00:00:00Z)" in text
+    assert "Active: /soc:concept (S1, since 2026-01-02T00:00:00Z)" in text
     assert "G0 Kickoff: passed (review, 2026-01-01T00:00:00Z)" in text
     assert "Frozen: docs/**" in text
     assert "Open ECOs: ECO-001 (docs/a.md): fix" in text
@@ -90,22 +90,22 @@ def test_render_show_with_active_frozen_and_eco():
 def test_begin_end_and_entry_gate_refusal(run_cli, tmp_path):
     init(run_cli, tmp_path)
     s0 = run_cli(
-        cli_state.main, ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     )
     assert s0.code == 0, s0.err
-    assert st.read_state(tmp_path, cli_common.PLUGIN_ROOT).active.command == "/npu:init"
+    assert st.read_state(tmp_path, cli_common.PLUGIN_ROOT).active.command == "/soc:init"
     busy = run_cli(
-        cli_state.main, ["begin", "S1", "--command", "/npu:concept", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", "S1", "--command", "/soc:concept", "--project-dir", str(tmp_path)]
     )
-    assert busy.code == 1 and "/npu:init (S0) is running" in busy.err
+    assert busy.code == 1 and "/soc:init (S0) is running" in busy.err
     ended = run_cli(cli_state.main, ["end", "--project-dir", str(tmp_path)])
     assert ended.code == 0
-    assert ended.out == "Ended /npu:init (S0). No stage command is running now.\n"
+    assert ended.out == "Ended /soc:init (S0). No stage command is running now.\n"
     assert st.read_state(tmp_path, cli_common.PLUGIN_ROOT).active is None
     idle = run_cli(cli_state.main, ["end", "--project-dir", str(tmp_path)])
     assert (idle.code, idle.out) == (0, "No stage command was running.\n")
     refused = run_cli(
-        cli_state.main, ["begin", "S1", "--command", "/npu:concept", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", "S1", "--command", "/soc:concept", "--project-dir", str(tmp_path)]
     )
     assert refused.code == 1
     assert "G0 (open)" in refused.err
@@ -115,7 +115,7 @@ def test_begin_end_and_entry_gate_refusal(run_cli, tmp_path):
 def test_begin_bad_stage_is_a_usage_error(run_cli, tmp_path, stage):
     init(run_cli, tmp_path)
     result = run_cli(
-        cli_state.main, ["begin", stage, "--command", "/npu:x", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", stage, "--command", "/soc:x", "--project-dir", str(tmp_path)]
     )
     assert result.code == 2
 
@@ -404,17 +404,17 @@ def test_show_reports_old_states_with_defaults(run_cli, tmp_path):
 def test_begin_refuses_closed_and_unbuilt_stages(run_cli, good_project):
     closed = run_cli(
         cli_state.main,
-        ["begin", "S3", "--command", "/npu:requirements", "--project-dir", str(good_project)],
+        ["begin", "S3", "--command", "/soc:requirements", "--project-dir", str(good_project)],
     )
     assert closed.code == 1 and "G2 has passed" in closed.err
     unbuilt = run_cli(
         cli_state.main,
-        ["begin", "S9", "--command", "/npu:synth", "--project-dir", str(good_project)],
+        ["begin", "S9", "--command", "/soc:synth", "--project-dir", str(good_project)],
     )
     assert unbuilt.code == 1 and "S9 is not built" in unbuilt.err
     beyond = run_cli(
         cli_state.main,
-        ["begin", "S16", "--command", "/npu:release", "--project-dir", str(good_project)],
+        ["begin", "S16", "--command", "/soc:release", "--project-dir", str(good_project)],
     )
     assert beyond.code == 1 and "not built" in beyond.err
 
@@ -422,7 +422,7 @@ def test_begin_refuses_closed_and_unbuilt_stages(run_cli, good_project):
 def test_begin_opens_stage_four_after_g2(run_cli, good_project):
     begun = run_cli(
         cli_state.main,
-        ["begin", "S4", "--command", "/npu:architecture", "--project-dir", str(good_project)],
+        ["begin", "S4", "--command", "/soc:architecture", "--project-dir", str(good_project)],
     )
     assert begun.code == 0, begun.err
     state = json.loads((good_project / ".npu" / "state.json").read_text())
@@ -431,7 +431,7 @@ def test_begin_opens_stage_four_after_g2(run_cli, good_project):
 
 def test_begin_resumes_the_same_command(run_cli, tmp_path):
     init(run_cli, tmp_path)
-    args = ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+    args = ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     assert run_cli(cli_state.main, args).code == 0
     again = run_cli(cli_state.main, args)
     assert again.code == 0
@@ -537,7 +537,7 @@ def test_context_when_the_next_gate_is_ready(run_cli, good_project):
     (good_project / ".npu" / "gates" / "G2.json").unlink()
     out = run_cli(cli_state.main, ["context", "--project-dir", str(good_project)]).out
     assert "Next gate: G2 Spec freeze [auto]." in out
-    assert "All 11 checks pass; run /npu:gate G2 to decide." in out
+    assert "All 11 checks pass; run /soc:gate G2 to decide." in out
     assert "Missing artifacts" not in out
 
 
@@ -564,7 +564,7 @@ def test_begin_refuses_a_state_whose_records_are_missing(run_cli, tmp_path):
             status="passed", decided_at="2026-12-14T09:00:00Z", record=f".npu/gates/{gid}.json"
         )
     path.write_text(json.dumps(data))
-    result = state_cli(run_cli, tmp_path, "begin", "S3", "--command", "/npu:requirements")
+    result = state_cli(run_cli, tmp_path, "begin", "S3", "--command", "/soc:requirements")
     assert result.code == 1
     assert "cannot begin S3: G0 is passed but .npu/gates/G0.json is missing" in result.err
 

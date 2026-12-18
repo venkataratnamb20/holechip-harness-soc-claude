@@ -1,7 +1,7 @@
 schema_version: "1.1"
 name: sources-command-fetch
 description: >-
-  /npu:sources with one fetch downloads the datasheet into the source pack, writes
+  /soc:sources with one fetch downloads the datasheet into the source pack, writes
   sources.toml and reports the [S#] line to cite it.
 tags: [sources, command, network]
 runs: 2
@@ -10,7 +10,7 @@ expected_outcome: >-
   page count and the [S#] citation line.
 execution:
   prompt: |
-    /npu:sources fetch https://raw.githubusercontent.com/sparkfun/Qwiic_IR_Array_MLX90640/master/Documentation/MLX90640-Datasheet-Melexis.pdf "Melexis MLX90640 datasheet"
+    /soc:sources fetch https://raw.githubusercontent.com/sparkfun/Qwiic_IR_Array_MLX90640/master/Documentation/MLX90640-Datasheet-Melexis.pdf "Melexis MLX90640 datasheet"
   max_turns: 15
   timeout_seconds: 400
   allowed_tools:

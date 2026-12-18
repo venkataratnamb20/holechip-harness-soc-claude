@@ -1,16 +1,16 @@
 ---
 name: init
-description: Use when the user runs /npu:init to start S0, harness and program setup, for a new chip project - ask for the open project settings (segment, PDK and shuttle, tile size, tracker, automotive, EDA vendor), create the .npu state, check tools and write the toolchain lock, write the project CLAUDE.md, AGENTS.md and CI workflow, create the docs folders, seed the risk register, then check gate G0. User-invoked only.
+description: Use when the user runs /soc:init to start S0, harness and program setup, for a new chip project - ask for the open project settings (segment, PDK and shuttle, tile size, tracker, automotive, EDA vendor), create the .npu state, check tools and write the toolchain lock, write the project CLAUDE.md, AGENTS.md and CI workflow, create the docs folders, seed the risk register, then check gate G0. User-invoked only.
 argument-hint: "[--project NAME] [--kind npu|soc|ip] [--segment edge|client|datacenter|embedded] [--pdk sky130|ihp-sg13g2|gf180mcu|other|none] [--shuttle NAME] [--pilot open-shuttle|fpga|commercial-shuttle|none] [--tile estimate|WxH|Nmm2] [--slots N] [--tracker markdown|linear|github] [--automotive on|off] [--eda-vendor synopsys|cadence|siemens|undecided] [--ci github|none] [--business-model commercial|ip-licensing|open-source|academic|internal] [--as-of YYYY-MM-DD] [--force]"
 disable-model-invocation: true
 allowed-tools: Bash(npu-state show *) Bash(npu-state init *) Bash(npu-state begin *) Bash(npu-state end *) Bash(npu-state doctor *) Bash(npu-trace validate *) Bash(npu-gate check *)
 ---
 
-# /npu:init — S0 harness and program setup
+# /soc:init — S0 harness and program setup
 
 ## Purpose
 
-Create a chip project that the npu harness can drive: project state in `.npu/` with the project's settings, a checked toolchain with its lock file, a project `CLAUDE.md` (and an `AGENTS.md` that points Codex, Cursor and Antigravity at it), the GitHub Actions workflow, the layout-v2 `docs/` folders and a seeded risk register. Settings the user did not pass are asked with Claude Code's question tool (in plain text in tools without one), defaults first. S0 ends at gate G0 Kickoff. Lead subagent: `npu:cad-engineer`; accountable: program manager.
+Create a chip project that the npu harness can drive: project state in `.npu/` with the project's settings, a checked toolchain with its lock file, a project `CLAUDE.md` (and an `AGENTS.md` that points Codex, Cursor and Antigravity at it), the GitHub Actions workflow, the layout-v2 `docs/` folders and a seeded risk register. Settings the user did not pass are asked with Claude Code's question tool (in plain text in tools without one), defaults first. S0 ends at gate G0 Kickoff. Lead subagent: `soc:cad-engineer`; accountable: program manager.
 
 **Other SoCs:** pass `--kind soc` (or `--kind ip` for a licensable block); the same questions apply, and the stage skills use their "Other SoCs" lines.
 
@@ -59,7 +59,7 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
 
    !`npu-state show || echo "No harness state here yet - expected for a new project."`
 
-   If the block says `command not found`, run `npu-state show` with the Bash tool. If that also fails, the plugin's CLIs are not on `PATH`: in Claude Code a SessionStart hook adds `scripts/cli/` (suggest `/reload-plugins` or a new session); elsewhere, run them as `python3 <plugin root>/scripts/cli/npu-state …` (the plugin root is two folders above this skill's folder) or install them with `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`. If none works, stop and tell the user. If it shows an existing project and `$ARGUMENTS` does not contain `--force`, stop: tell the user the project already exists, show its stage, and suggest `/npu:status` (settings can change with `npu-state set` while G1 is open). Never add `--force` yourself; if the user did, the harness asks them to confirm it.
+   If the block says `command not found`, run `npu-state show` with the Bash tool. If that also fails, the plugin's CLIs are not on `PATH`: in Claude Code a SessionStart hook adds `scripts/cli/` (suggest `/reload-plugins` or a new session); elsewhere, run them as `python3 <plugin root>/scripts/cli/npu-state …` (the plugin root is two folders above this skill's folder) or install them with `pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude`. If none works, stop and tell the user. If it shows an existing project and `$ARGUMENTS` does not contain `--force`, stop: tell the user the project already exists, show its stage, and suggest `/soc:status` (settings can change with `npu-state set` while G1 is open). Never add `--force` yourself; if the user did, the harness asks them to confirm it.
 
 2. **Ask for the missing settings.** Parse `$ARGUMENTS`. For every setting marked "asked" in the Inputs table that is missing, ask with the `AskUserQuestion` tool, single-select, the default first and labelled "(Recommended)". The tool takes at most four questions per call, so use two calls and skip any question whose value was passed:
 
@@ -84,9 +84,9 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
    npu-state init --project <NAME> --profile <SEGMENT> --pdk <PDK> --pilot <PILOT> [--shuttle <SHUTTLE>] --tile <estimate|WxH|Nmm2> [--slots <N>] --tracker <TRACKER> --automotive <on|off> --eda-vendor <VENDOR> --ci <github|none> --business-model <MODEL> --as-of <YYYY-MM-DD> --flow open
    ```
 
-   (append `--force` only if the user typed it). `--kind` is not a CLI flag; keep it for step 5. If the command exits non-zero, show the message and stop. Then run `npu-state begin S0 --command /npu:init`; if it refuses because a different command is active, show which one and ask the user whether to finish it first or end it with `npu-state end`; for any other refusal, show the reason and stop.
+   (append `--force` only if the user typed it). `--kind` is not a CLI flag; keep it for step 5. If the command exits non-zero, show the message and stop. Then run `npu-state begin S0 --command /soc:init`; if it refuses because a different command is active, show which one and ask the user whether to finish it first or end it with `npu-state end`; for any other refusal, show the reason and stop.
 
-5. **Delegate to `npu:cad-engineer`.** Use the Agent tool with `subagent_type: "npu:cad-engineer"` (a named subagent, not a fork), and wait for its result; if it runs in the background, continue at step 6 only when its report arrives, and do not write its files yourself meanwhile. Brief it with:
+5. **Delegate to `soc:cad-engineer`.** Use the Agent tool with `subagent_type: "soc:cad-engineer"` (a named subagent, not a fork), and wait for its result; if it runs in the background, continue at step 6 only when its report arrives, and do not write its files yourself meanwhile. Brief it with:
    - Project root: the current folder; the settings from step 3, including the product kind (`NLP inference NPU`, `SoC` or `IP block`).
    - Tasks, in order (harness-setup and eda-env-doctor skills):
      1. `npu-state doctor --write-lock` and a summary of required and optional tools for this pilot kind (the FPGA profile when the pilot is `fpga`); note the EDA vendor preference as deferred-track only.
@@ -107,9 +107,9 @@ Create a chip project that the npu harness can drive: project state in `.npu/` w
    grep -n '{{' CLAUDE.md AGENTS.md docs/program/risk-register.md
    ```
 
-   If a check fails or a placeholder is left, send the failing lines back to `npu:cad-engineer` to fix and re-run, at most three rounds; then report what is still red and why. A missing required tool (Python 3.11 or newer, git) is the user's to fix; explain it with the eda-env-doctor guidance.
+   If a check fails or a placeholder is left, send the failing lines back to `soc:cad-engineer` to fix and re-run, at most three rounds; then report what is still red and why. A missing required tool (Python 3.11 or newer, git) is the user's to fix; explain it with the eda-env-doctor guidance.
 
-7. **Close.** Run `npu-state end`. Tell the user what was created, the settings recorded, the doctor summary, the `npu-gate check G0` result, the CI workflow (it runs once the project is pushed to GitHub; pin the plugin with the `NPU_PLUGIN_REF` repository variable), and any commands awaiting their go-ahead (for example `git init`, the container pull). Then suggest `/npu:gate G0` (default `auto`; `/npu:gate G0 --mode review` or `approve` for an independent review or their sign-off). At a pass the gate approves the risk register (`npu-gate approve-docs`), commits the project path and tags `npu/<project>/G0` when the project is inside a git work tree, its own repository or nested in another. After G0 passes, S1 starts with `/npu:concept`.
+7. **Close.** Run `npu-state end`. Tell the user what was created, the settings recorded, the doctor summary, the `npu-gate check G0` result, the CI workflow (it runs once the project is pushed to GitHub; pin the plugin with the `NPU_PLUGIN_REF` repository variable), and any commands awaiting their go-ahead (for example `git init`, the container pull). Then suggest `/soc:gate G0` (default `auto`; `/soc:gate G0 --mode review` or `approve` for an independent review or their sign-off). At a pass the gate approves the risk register (`npu-gate approve-docs`), commits the project path and tags `npu/<project>/G0` when the project is inside a git work tree, its own repository or nested in another. After G0 passes, S1 starts with `/soc:concept`.
 
 ## Quality checks
 
@@ -131,7 +131,7 @@ grep -n '{{' CLAUDE.md AGENTS.md docs/program/risk-register.md    # must print n
 - A fixed tile size is a hard constraint: S3 must produce a fit plan and an ADR, and the pilot area budget root equals the fixed area.
 - The EDA vendor is a preference for the deferred commercial track; do not run, license or install commercial tools.
 - `npu-state doctor` runs on the host; EDA tools inside the IIC-OSIC-TOOLS container show as missing there. That does not block G0.
-- Do not record G0 here. `/npu:gate G0` does that.
+- Do not record G0 here. `/soc:gate G0` does that.
 
 ## References
 

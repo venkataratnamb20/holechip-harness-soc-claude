@@ -102,7 +102,7 @@ def test_scorecard_template_header_and_example_marking():
     rows = body[: next(i for i, line in enumerate(body) if not line.startswith("|"))]
     assert rows and all("(EXAMPLE)" in row for row in rows)
     assert "## Sources" in text and "## Assumptions" in text
-    assert "npu plugin research" not in text
+    assert "soc plugin research" not in text
 
 
 def test_criteria_sets_beyond_llm_are_documented(skill_text):

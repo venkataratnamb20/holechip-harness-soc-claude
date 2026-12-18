@@ -1,6 +1,6 @@
 ---
 name: status-report
-description: Use when the user asks for project status, a weekly digest or a gate-readiness summary; when /npu:status runs (chat summary) or /npu:status --write (saved weekly report); or before a gate review to show stage, gate results, next-gate blockers and top risks in one place.
+description: Use when the user asks for project status, a weekly digest or a gate-readiness summary; when /soc:status runs (chat summary) or /soc:status --write (saved weekly report); or before a gate review to show stage, gate results, next-gate blockers and top risks in one place.
 ---
 
 # Status report
@@ -26,13 +26,13 @@ Give the user, in one page, where the chip project stands: current stage, gate r
 
 ## Outputs
 
-- Default (`/npu:status`): the report in chat, no file.
-- On request (`/npu:status --write`): `docs/program/status/<YYYY-MM-DD>.md` from the template.
+- Default (`/soc:status`): the report in chat, no file.
+- On request (`/soc:status --write`): `docs/program/status/<YYYY-MM-DD>.md` from the template.
 - Posting to the project's tracker (state `tracker`) only when the user asks in this session, and only after they confirm the text: `linear` through the Linear MCP connector (if it is not connected, say so and keep the file); `github` as an issue comment or discussion through `gh`; `markdown` means the file is the report.
 
 ## Procedure
 
-1. **Collect** every input above. If `.npu/state.json` is missing, stop and suggest `/npu:init`.
+1. **Collect** every input above. If `.npu/state.json` is missing, stop and suggest `/soc:init`.
 2. **Gates table.** One row per gate G0–G2 from the state; add the record path, reviewer, document versions and tag for decided gates.
 3. **Blockers.** From `npu-state context` and `npu-gate check <next gate>`: each failing check or missing file with the owner from the contract (S1 files: product-manager; S2: competitive-analyst; S3 PRD, SRS, interfaces, power states: requirements-engineer; PPA budget and spec sheet: chief-architect; G0 files: cad-engineer).
 4. **Top risks.** Compute Score = Likelihood × Impact for each open risk; sort descending; take five. Trend: compare with the last report (up, down, same, new).

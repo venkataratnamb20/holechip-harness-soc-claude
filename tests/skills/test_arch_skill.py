@@ -1,4 +1,4 @@
-"""Conformance tests for /npu:arch (skills/arch) and the S4 subagents (Phase 2 §8, §9, §10)."""
+"""Conformance tests for /soc:arch (skills/arch) and the S4 subagents (Phase 2 §8, §9, §10)."""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def test_command_frontmatter():
     meta, _ = _meta(FOLDER / "SKILL.md")
     assert set(meta) <= chk.COMMAND_KEYS
     assert meta["name"] == "arch"
-    assert str(meta["description"]).startswith("Use when the user runs /npu:arch")
+    assert str(meta["description"]).startswith("Use when the user runs /soc:arch")
     assert str(meta["disable-model-invocation"]).lower() == "true"
     assert meta["argument-hint"] == "[--sweep] [focus or notes]"
 
@@ -174,8 +174,8 @@ def test_command_sections_in_order():
 
 def test_command_shows_state_and_begins_s4():
     assert "!`npu-state show" in TEXT
-    assert "npu-state begin S4 --command /npu:arch" in TEXT
-    assert "G2" in TEXT and "npu-state end" in TEXT and "/npu:gate G3" in TEXT
+    assert "npu-state begin S4 --command /soc:arch" in TEXT
+    assert "G2" in TEXT and "npu-state end" in TEXT and "/soc:gate G3" in TEXT
 
 
 @pytest.mark.parametrize("path", OUTPUTS)
@@ -185,14 +185,14 @@ def test_command_lists_every_s4_output(path):
 
 def test_command_delegates_research_first_then_workloads_selection_and_proof():
     order = [
-        'subagent_type: "npu:architecture-researcher"',
-        "**Workloads — `npu:performance-modeler`.**",
-        "**Candidates and selection — `npu:chief-architect`",
-        "**`npu:ml-numerics-engineer`.**",
-        "**`npu:compiler-engineer`.**",
-        "**`npu:chief-architect`.** Brief: write `architecture-spec.md`",
-        "**`npu:performance-modeler`.** Brief: write `perf/kpis.toml`",
-        "**Allocation — `npu:chief-architect`.**",
+        'subagent_type: "soc:architecture-researcher"',
+        "**Workloads — `soc:performance-modeler`.**",
+        "**Candidates and selection — `soc:chief-architect`",
+        "**`soc:ml-numerics-engineer`.**",
+        "**`soc:compiler-engineer`.**",
+        "**`soc:chief-architect`.** Brief: write `architecture-spec.md`",
+        "**`soc:performance-modeler`.** Brief: write `perf/kpis.toml`",
+        "**Allocation — `soc:chief-architect`.**",
     ]
     positions = [TEXT.index(item) for item in order]
     assert positions == sorted(positions)

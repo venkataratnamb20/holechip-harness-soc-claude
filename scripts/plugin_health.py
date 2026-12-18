@@ -326,7 +326,7 @@ def check_agents(root: Path, skills: set[str]) -> tuple[Finding, ...]:
             message = f"model '{meta.get('model')}' must be one of {', '.join(MODELS)}"
             found.append(Finding("error", where, message))
         for skill in _as_list(meta.get("skills", [])):
-            if skill.removeprefix("npu:") not in skills:
+            if skill.removeprefix("soc:") not in skills:
                 found.append(Finding("error", where, f"skill '{skill}' does not exist"))
     return tuple(found)
 
@@ -475,7 +475,7 @@ def check_adapters(root: Path) -> tuple[Finding, ...]:
         Findings.
     """
     claude = _claude_manifest(root)
-    name, version = claude.get("name", "npu"), claude.get("version")
+    name, version = claude.get("name", "soc"), claude.get("version")
     found: list[Finding] = []
     for rel, keys in ADAPTER_MANIFESTS:
         if (root / rel).is_file():
@@ -686,7 +686,7 @@ def main(argv: Sequence[str] | None = None, stdout: TextIO | None = None) -> int
         1 when there is an error, else 0.
     """
     out = stdout or sys.stdout
-    parser = argparse.ArgumentParser(prog="plugin_health", description="npu plugin self-check")
+    parser = argparse.ArgumentParser(prog="plugin_health", description="soc plugin self-check")
     parser.add_argument("root", nargs="?", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--json", action="store_true", help="print JSON")
     parser.add_argument("--no-claude", action="store_true", help="skip claude plugin validate")

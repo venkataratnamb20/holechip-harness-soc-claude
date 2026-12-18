@@ -1,4 +1,4 @@
-"""Conformance tests for /npu:arch-research (skills/arch-research), Phase 2 §9."""
+"""Conformance tests for /soc:arch-research (skills/arch-research), Phase 2 §9."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def test_frontmatter_is_a_user_invoked_command():
     meta = _meta()
     assert set(meta) <= chk.COMMAND_KEYS
     assert meta["name"] == "arch-research"
-    assert str(meta["description"]).startswith("Use when the user runs /npu:arch-research")
+    assert str(meta["description"]).startswith("Use when the user runs /soc:arch-research")
     assert str(meta["disable-model-invocation"]).lower() == "true"
     assert meta["argument-hint"] == "[topic] [--refresh]"
     allowed = str(meta["allowed-tools"])
@@ -56,7 +56,7 @@ def test_sections_in_order():
 
 
 def test_delegates_to_the_architecture_researcher():
-    assert 'subagent_type: "npu:architecture-researcher"' in TEXT
+    assert 'subagent_type: "soc:architecture-researcher"' in TEXT
     assert "architecture-research" in TEXT and "where-to-look.md" in TEXT
 
 

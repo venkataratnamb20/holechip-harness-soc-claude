@@ -135,7 +135,7 @@ def test_subagentstop_hook_blocks_an_untagged_report(good_project):
         "hook_event_name": "SubagentStop",
         "cwd": str(good_project),
         "stop_hook_active": False,
-        "agent_type": "npu:chief-architect",
+        "agent_type": "soc:chief-architect",
         "last_assistant_message": "The selected array reaches 41 TOPS.",
     }
     done = run_configured("SubagentStop", 0, payload, good_project)

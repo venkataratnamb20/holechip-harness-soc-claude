@@ -5,7 +5,7 @@
   "pdk": "sky130",
   "flow": "open",
   "stage": "S3",
-  "active": {"stage": "S3", "command": "/npu:requirements", "started_at": "2026-12-14T11:00:00Z"},
+  "active": {"stage": "S3", "command": "/soc:requirements", "started_at": "2026-12-14T11:00:00Z"},
   "gates": {
     "G0": {"status": "waived", "mode": "review", "decided_at": "2026-12-14T09:00:00Z", "record": ".npu/gates/G0.json"},
     "G1": {"status": "waived", "mode": "review", "decided_at": "2026-12-14T10:00:00Z", "record": ".npu/gates/G1.json"},

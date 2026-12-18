@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- |
 | EDGELLMM2-PRG-RISK-REGISTER | 0.6 | Draft | 2026-12-17 | program-manager |
 
-Created 2026-12-14 by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
+Created 2026-12-14 by `/soc:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
 ## Scales
 
@@ -28,7 +28,7 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-002 | PDK rules, foundry data or other NDA material leaks into prompts, web requests, commits or docs | 2 | 5 | cad-engineer | Keep PDK installs outside the repository; `.gitignore` NDA patterns; no web or external tool calls on NDA paths | Any NDA file appears in `git status` or a prompt | Open |
 | RISK-003 | Invented or unsourced numbers enter the market, competitor or spec documents and drive wrong requirements | 3 | 4 | program-manager | Evidence tags on every number; confidence on competitor and spec rows; independent gate reviews | A reviewer spot check finds an untagged number | Open |
 | RISK-004 | The open shuttle chosen for the pilot closes or changes terms before the design is ready | 3 | 4 | program-manager | Record the shuttle date with its source in the NRE model; plan an alternate shuttle and PDK | Shuttle date is inside the critical path of the schedule | Open |
-| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift | 3 | 3 | competitive-analyst | Every competitor source dated or marked undated in competitors.md (S2, 2026-12-14); refresh S2 with `/npu:compete --refresh` before G2 and before any external claim | A tracked competitor announces a new product or publishes an LLM benchmark | Mitigating |
+| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift | 3 | 3 | competitive-analyst | Every competitor source dated or marked undated in competitors.md (S2, 2026-12-14); refresh S2 with `/soc:compete --refresh` before G2 and before any external claim | A tracked competitor announces a new product or publishes an LLM benchmark | Mitigating |
 | RISK-006 | Young open EDA tools or MCP servers break or change, stalling later stages | 3 | 3 | cad-engineer | Pin the container tag in the toolchain lock and an ADR; keep third-party servers optional | `npu-state doctor` reports a version change | Open |
 | RISK-007 | Because the market-sizing SOM is about 11,600 modules a year [A2] against a production break-even of about 399,000 modules [A3], the production die may never recover its NRE, which would stop the product after the pilot | 4 | 5 | product-manager | Gate production on design-win evidence (letters of intent) well above the SOM; look for NRE reductions (partner silicon, shared IP); keep the pilot cheap | No OEM letter of intent for volume by the end of pilot bring-up | Open |
 | RISK-008 | Because TTSKY27a has only a planned deadline month (May 2027) [S1] and the pilot needs the largest 8x2 configuration [A4], the GDS may miss the run or not fit, which would delay pilot silicon by about five months | 3 | 3 | program-manager | Plan GDS for 2027-04-15; backup TTSKY27b (ADR-0001); S3 budget puts storage in latches and leaves about 13% headroom after a 15% margin (ADR-0004) [A9]; fit options: four MACs instead of eight, KV cache off-tile | Post-synthesis placed area above 245,290 µm² [A9], or the runs page fixes a date before 2027-04-15 | Mitigating |
@@ -59,7 +59,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-14 | cad-engineer | Seeded by /npu:init |
+| 0.1 | 2026-12-14 | cad-engineer | Seeded by /soc:init |
 | 0.2 | 2026-12-14 | program-manager | S1 refresh: added RISK-007 to RISK-011 (production payback, pilot shuttle and fit, Sky130 terms, DRAM cost, model licences) |
 | 0.3 | 2026-12-14 | program-manager | S2 refresh before G1: added RISK-012 to RISK-014 (Hailo software catch-up, runtime gap, vision per dollar); RISK-005 moved to Mitigating |
 | 0.4 | 2026-12-14 | program-manager | S3 refresh before G2: added RISK-015 to RISK-017 (node density, DRAM efficiency, 4-bit TOPS comparability); RISK-008 moved to Mitigating with the S3 tile budget |

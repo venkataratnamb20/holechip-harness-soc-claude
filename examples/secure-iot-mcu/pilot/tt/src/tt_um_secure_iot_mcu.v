@@ -1,6 +1,6 @@
 /*
  * SIM-1 pilot tile: a four-lane INT8 MAC slice of the NPU and an 8-bit serial AES-128 core
- * behind a byte-wide host interface (the secure-iot-mcu example of the npu plugin).
+ * behind a byte-wide host interface (the secure-iot-mcu example of the soc plugin).
  * Tile top from the Tiny Tapeout sky130 Verilog template (Apache-2.0, see NOTICE).
  * SPDX-License-Identifier: Apache-2.0
  */

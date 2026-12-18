@@ -41,13 +41,13 @@ See `${{CLAUDE_SKILL_DIR}}/templates/t.md`.
 COMMAND = """---
 name: {name}
 description: >-
-  Use when the user runs /npu:{name}.
+  Use when the user runs /soc:{name}.
   Folded onto one line.
 disable-model-invocation: true
 argument-hint: "[notes]"
 ---
 
-# /npu:{name}
+# /soc:{name}
 """
 
 AGENT = """---
@@ -63,7 +63,7 @@ Body
 
 def make_plugin(root: Path) -> Path:
     (root / ".claude-plugin").mkdir(parents=True)
-    (root / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "npu"}))
+    (root / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "soc"}))
     for name, template in (("cap", CAPABILITY), ("cmd", COMMAND)):
         (root / "skills" / name).mkdir(parents=True)
         (root / "skills" / name / "SKILL.md").write_text(template.format(name=name))
@@ -215,7 +215,7 @@ def test_agent_problems(tmp_path):
     (root / "agents" / "bad.md").write_text(AGENT.format(name="worse", model="gpt"))
     (root / "agents" / "nofront.md").write_text("plain")
     (root / "agents" / "nodesc.md").write_text(
-        "---\nname: nodesc\nmodel: opus\nskills: npu:cap\n---\n"
+        "---\nname: nodesc\nmodel: opus\nskills: soc:cap\n---\n"
     )
     messages = sorted(f"{f.level}:{f.message}" for f in ph.check_agents(root, ph.skill_names(root)))
     assert messages == [
@@ -329,24 +329,24 @@ def test_a_top_level_bin_folder_is_an_error(tmp_path):
 
 ADAPTERS = {
     ".codex-plugin/plugin.json": {
-        "name": "npu",
+        "name": "soc",
         "version": "1.0.0",
         "skills": "./skills/",
         "hooks": "./hooks/codex-hooks.json",
     },
     ".cursor-plugin/plugin.json": {
-        "name": "npu",
+        "name": "soc",
         "version": "1.0.0",
         "skills": "./skills/",
         "agents": "./agents/",
         "rules": "./rules/",
         "hooks": "./hooks/cursor-hooks.json",
     },
-    ".antigravity-plugin/plugin.json": {"name": "npu", "version": "1.0.0"},
+    ".antigravity-plugin/plugin.json": {"name": "soc", "version": "1.0.0"},
     ".agents/plugins/marketplace.json": {
         "name": "holechip",
         "plugins": [
-            {"name": "npu", "version": "1.0.0", "source": {"source": "local", "path": "./"}}
+            {"name": "soc", "version": "1.0.0", "source": {"source": "local", "path": "./"}}
         ],
     },
 }
@@ -355,7 +355,7 @@ ADAPTERS = {
 def with_adapters(root):
     """Add a manifest for every other tool, matching the Claude manifest's version."""
     manifest = root / ".claude-plugin" / "plugin.json"
-    manifest.write_text(json.dumps({"name": "npu", "version": "1.0.0"}))
+    manifest.write_text(json.dumps({"name": "soc", "version": "1.0.0"}))
     for rel, data in ADAPTERS.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(json.dumps(data))
@@ -390,14 +390,14 @@ def test_adapter_problems_are_errors(tmp_path):
     found = sorted((f.where, f.message) for f in ph.check_adapters(root))
     assert all(f.level == "error" for f in ph.check_adapters(root))
     assert found == [
-        (".agents/plugins/marketplace.json", "plugin 'npu' has version 2.0.0, expected 1.0.0"),
+        (".agents/plugins/marketplace.json", "plugin 'soc' has version 2.0.0, expected 1.0.0"),
         (".antigravity-plugin/plugin.json", found[1][1]),
         (
             ".codex-plugin/plugin.json",
             "version 0.9.0 differs from .claude-plugin/plugin.json (1.0.0)",
         ),
         (".cursor-plugin/plugin.json", "./missing/ does not exist"),
-        (".cursor-plugin/plugin.json", "name 'other' differs from 'npu'"),
+        (".cursor-plugin/plugin.json", "name 'other' differs from 'soc'"),
     ]
     assert found[1][1].startswith("not valid JSON")
 
@@ -406,7 +406,7 @@ def test_package_versions_must_match_the_manifest(tmp_path):
     """pyproject.toml and npu_harness.__version__ follow the plugin version."""
     root = make_plugin(tmp_path / "p")
     (root / ".claude-plugin" / "plugin.json").write_text(
-        json.dumps({"name": "npu", "version": "1.0.0"})
+        json.dumps({"name": "soc", "version": "1.0.0"})
     )
     (root / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1.0.0"\n')
     (root / "lib" / "npu_harness").mkdir(parents=True)
@@ -432,7 +432,7 @@ def test_the_real_plugin_is_consistent_across_tools():
     ("content", "message"),
     [
         ("[]", "must be a JSON object"),
-        ('{"plugins": [{"name": "other"}]}', "lists no plugin named 'npu'"),
+        ('{"plugins": [{"name": "other"}]}', "lists no plugin named 'soc'"),
     ],
 )
 def test_marketplace_must_list_the_plugin(tmp_path, content, message):

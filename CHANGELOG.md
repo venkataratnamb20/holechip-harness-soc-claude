@@ -47,6 +47,7 @@ Main stage 3, design (S6–S8, gate G5): RTL and IP integration, the start of ve
 
 ### Changed
 
+- **The plugin is named `soc` and every command is `/soc:<command>`** (was `npu` and `/npu:<command>`): `/soc:init`, `/soc:gate`, `/soc:rtl` and the rest; subagents are `soc:<role>` and capability skills `soc:<skill>`; install with `/plugin install soc@holechip`. In Cursor and Antigravity the installer names the skill copies `soc-<skill>` (`/soc-init`). `npu-state begin` accepts only `/soc:<name>`, so finish or end a stage begun as `/npu:<name>` before upgrading. Unchanged: the CLIs (`npu-state`, `npu-gate`, `npu-trace`, `npu-guard`, `npu-source`, `npu-perf`, `npu-lint`, `npu-eda`), the `.npu/` state folder, the `npu_harness` package and `rules/npu-harness.mdc`. Earlier entries of this changelog keep the names they were released with.
 - **G4 freezes `rtl/regs/*.rdl`** instead of `rtl/regs/**`, so S6 can write the generated register RTL into `rtl/regs/gen/`; G5 then freezes `rtl/**`. A project whose G4 record already froze `rtl/regs/**` writes `rtl/regs/gen/` under an ECO.
 - **Hook 7 no longer covers the RTL** under `rtl/` and `pilot/tt/src/`: hook 13 lints those files with their target. Other HDL (a test bench, for example) keeps hook 7's single-file lint.
 - `rtl-designer`, `dv-engineer`, `dft-engineer`, `physical-design-engineer`, `compiler-engineer` and `chief-architect` gain their S6–S8 duties and skills; `gate-reviewer` and the gate-review checklists cover G5.

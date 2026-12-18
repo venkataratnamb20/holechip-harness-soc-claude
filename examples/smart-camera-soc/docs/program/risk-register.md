@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- |
 | SMARTCAMERASOC-PRG-RISK-REGISTER | 0.8 | Draft | 2026-12-17 | program-manager |
 
-Created 2026-12-14 by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
+Created 2026-12-14 by `/soc:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
 ## Scales
 
@@ -28,7 +28,7 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-002 | PDK rules, foundry data or other NDA material leaks into prompts, web requests, commits or docs | 2 | 5 | cad-engineer | Keep PDK installs outside the repository; `.gitignore` NDA patterns; no web or external tool calls on NDA paths | Any NDA file appears in `git status` or a prompt | Open |
 | RISK-003 | Invented or unsourced numbers enter the market, competitor or spec documents and drive wrong requirements | 3 | 4 | program-manager | Evidence tags on every number; confidence on competitor and spec rows; independent gate reviews | A reviewer spot check finds an untagged number | Open |
 | RISK-004 | Because TTIHP27a closes on 2027-03-08 [S1], about twelve weeks after the concept date, the NPU slice may not reach a clean GDS in time, which would push the pilot to a 2027 Europractice IHP run whose dates are not yet published [S2] | 4 | 3 | program-manager | Freeze the slice scope now (WL-14, ADR-0001); golden model first, then RTL; weekly GDS-readiness check; keep the Europractice IHP backup costed (nre-cost-model.md) | The slice is not DRC and LVS clean on 2027-02-15, two weeks before the 2027-03-01 GDS-ready date [A2] | Open |
-| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift; camera SoC vendors refresh every one to two years (CV25 in 2019, CV72S in 2023, V861 in 2026) [S8] | 3 | 3 | competitive-analyst | Date every source; refresh S2 with `/npu:compete --refresh` before G2 and before the production commitment | A tracked competitor announces a new camera SoC or publishes power or frame-rate data | Open |
+| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift; camera SoC vendors refresh every one to two years (CV25 in 2019, CV72S in 2023, V861 in 2026) [S8] | 3 | 3 | competitive-analyst | Date every source; refresh S2 with `/soc:compete --refresh` before G2 and before the production commitment | A tracked competitor announces a new camera SoC or publishes power or frame-rate data | Open |
 | RISK-006 | Young open EDA tools or MCP servers break or change, stalling later stages | 3 | 3 | cad-engineer | Pin the container tag in the toolchain lock and an ADR; keep third-party servers optional | `npu-state doctor` reports a version change | Open |
 | RISK-007 | Because Tiny Tapeout IHP chips are loaned for up to two years, cannot be sold and ship only to the EU or Switzerland [S3], the pilot chips cannot be shown in paid demos or evaluated outside those countries, which limits customer sampling from the pilot | 3 | 2 | program-manager | Plan bring-up with an EU-based lab or partner; use FPGA demos for customers; never count pilot chips as samples for revenue | A customer asks for pilot silicon outside the EU or Switzerland | Open |
 | RISK-008 | Because the professional camera unit count (60 M a year [A3]) and the attach rates are assumptions, the year-3 SOM of USD 6.35 M [S4] may be overstated, which would stretch the production payback further | 3 | 4 | product-manager | Buy or obtain an Omdia or Novaira unit count; interview at least five camera ODMs on detection attach and price in S2 or S3 | Any source puts professional camera units below 30 M a year [A3] | Open |
@@ -58,7 +58,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-14 | cad-engineer | Seeded by /npu:init |
+| 0.1 | 2026-12-14 | cad-engineer | Seeded by /soc:init |
 | 0.2 | 2026-12-14 | program-manager | S1 refresh: RISK-004 made specific to TTIHP27a; added RISK-007 to RISK-011 (pilot terms, market size, production NRE, DRAM bandwidth, DRAM cost) |
 | 0.3 | 2026-12-14 | program-manager | S2 refresh: RISK-005 re-rated with camera SoC refresh cadence; added RISK-012 (software gap), RISK-013 (low-cost RISC-V SiP price floor), RISK-014 (power and cost leads rest on targets) |
 | 0.4 | 2026-12-14 | program-manager | S3 refresh: RISK-010 moved to Mitigating with the DRAM bandwidth budget (ADR-0003); added RISK-015 (no 22 nm area anchor) and RISK-016 (thin power and bandwidth headroom) |

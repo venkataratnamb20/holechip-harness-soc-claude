@@ -259,7 +259,7 @@ CASES: list[tuple[str, str, str]] = [
     # a stage's as-of date moves the knowledge cutoff its sources are judged by
     ("npu-state as-of S4 2026-12-16", "ask", ""),
     ("npu-state as-of S4 --clear", "ask", ""),
-    ("npu-state begin S5 --command /npu:uarch --as-of today", "ask", ""),
+    ("npu-state begin S5 --command /soc:uarch --as-of today", "ask", ""),
     ("npu-state as-of S4 --json", "allow", ""),
     ("npu-state init --project p --pdk none --pilot fpga --shuttle none --force", "ask", ""),
 ]

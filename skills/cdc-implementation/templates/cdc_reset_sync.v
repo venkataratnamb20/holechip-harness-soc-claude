@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // cdc_reset_sync: reset synchronizer, asserted asynchronously and released synchronously
-// (S5 Reset table kind `async-assert-sync-deassert`). Template of the npu plugin's
+// (S5 Reset table kind `async-assert-sync-deassert`). Template of the soc plugin's
 // cdc-implementation skill: one instance per clock domain, in that domain's clock.
 // test_mode bypasses the synchronizer so the reset pin controls every flop during scan test
 // (the dftcheck rule on uncontrollable asynchronous resets); tie it to 1'b0 when the design

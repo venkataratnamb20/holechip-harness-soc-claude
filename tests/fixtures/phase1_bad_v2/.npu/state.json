@@ -7,7 +7,7 @@
   "stage": "S3",
   "active": {
     "stage": "S3",
-    "command": "/npu:requirements",
+    "command": "/soc:requirements",
     "started_at": "2026-12-14T11:00:00Z"
   },
   "gates": {

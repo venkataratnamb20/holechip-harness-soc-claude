@@ -87,7 +87,7 @@ def test_gate_and_gate_review_accept_g3_and_g4():
     front = yaml.safe_load(gate.split("---\n", 2)[1])
     assert "G3|G4" in front["argument-hint"]
     assert "G5 or later" in gate and "G3 or later" not in gate
-    assert "`/npu:uarch`" in gate and "`/npu:arch`" in gate
+    assert "`/soc:uarch`" in gate and "`/soc:arch`" in gate
     assert "`model/**`" in gate and "`constraints/upf/**`" in gate
     review = read("skills/gate-review/SKILL.md")
     assert "G4 Micro-architecture review" in review.split("---\n", 2)[1]
@@ -115,8 +115,8 @@ def test_stage_runs_main_stage_two():
 def test_next_and_status_cover_s4_s5_and_arch_research():
     nxt, status = read("skills/next/SKILL.md"), read("skills/status/SKILL.md")
     for text in (nxt, status):
-        assert "/npu:arch-research" in text
-    for needle in ("`/npu:arch`", "`/npu:uarch`", "`/npu:gate G3`", "`/npu:gate G4`"):
+        assert "/soc:arch-research" in text
+    for needle in ("`/soc:arch`", "`/soc:uarch`", "`/soc:gate G3`", "`/soc:gate G4`"):
         assert needle in nxt, needle
     assert "G0–G5" in status and "npu-perf runs" in status  # Phase 3 adds G5
 
@@ -124,9 +124,9 @@ def test_next_and_status_cover_s4_s5_and_arch_research():
 def test_claude_md_template_covers_stage_two():
     text = read("skills/harness-setup/templates/CLAUDE.md")
     for needle in (
-        "| S4 Architecture and performance model (research-led) | `/npu:arch` |",
-        "| S5 Micro-architecture | `/npu:uarch` |",
-        "`/npu:arch-research",
+        "| S4 Architecture and performance model (research-led) | `/soc:arch` |",
+        "| S5 Micro-architecture | `/soc:uarch` |",
+        "`/soc:arch-research",
         "docs/architecture-and-plan/architecture/sota-survey.md",
         "docs/architecture-and-plan/architecture/architecture-selection.md",
         "perf/runs/RUN-<10 hex>.json",
@@ -161,7 +161,7 @@ def test_agents_and_rules_cover_stage_two():
     manager = read("agents/program-manager.md")
     assert "| S4–S5 |" in manager and "Before G0 to G4" in manager
     rules = read("rules/npu-harness.mdc")
-    assert "`npu-perf` and `npu-lint`" in rules and "/npu:arch" in rules
+    assert "`npu-perf` and `npu-lint`" in rules and "/soc:arch" in rules
 
 
 S5_SCRIPTS = ("skills/register-map/scripts/regmap.py", "skills/low-power-upf/scripts/upf_draft.py")
@@ -195,7 +195,7 @@ def test_g4_checklist_names_the_s5_documents_and_read_only_checks():
         "verification-plan.md",
         "dft-plan.md",
         "pd-plan.md",
-        "`/npu:uarch`",
+        "`/soc:uarch`",
     ):
         assert name in body, name
     assert "regmap.py --check" in body and "upf_draft.py --check" in body

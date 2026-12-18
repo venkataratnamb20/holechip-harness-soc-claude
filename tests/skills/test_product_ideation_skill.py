@@ -115,7 +115,7 @@ def test_template_is_versioned():
 def test_mvp_scope_and_segment_from_state():
     text = lint.skill_text(SKILL)
     assert "MVP" in text and "scaled" in text
-    assert "`profile`" in text and "/npu:init" in text
+    assert "`profile`" in text and "/soc:init" in text
     template = lint.template_text(SKILL, "ideation.md")
     rows = lint.table_rows(lint.section(template, "MVP scope"), MVP_HEADER)
     assert len(rows) >= 3

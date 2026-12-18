@@ -1,6 +1,6 @@
 ---
 name: traceability-matrix
-description: Use when checking or repairing the requirement trace chain MR to PR to REQ to SPEC; when npu-trace matrix reports dangling references, uncovered MRs or orphan SPEC rows; when /npu:trace asks about one ID; before G2; or when editing files under docs/requirements.
+description: Use when checking or repairing the requirement trace chain MR to PR to REQ to SPEC; when npu-trace matrix reports dangling references, uncovered MRs or orphan SPEC rows; when /soc:trace asks about one ID; before G2; or when editing files under docs/requirements.
 paths:
   - docs/product-research/requirements/**
 ---
@@ -39,7 +39,7 @@ Prove that every market need ends up in a verifiable requirement and a spec-shee
    | Orphan SPEC row | A `SPEC-` row whose `Req` names no valid REQ | Link it to the REQ it serves, or delete the row if no requirement needs it (chief-architect) |
    | A `Must` REQ with Verification `Test` that no SPEC row cites (warning) | A testable must-have has no number on the spec sheet | Add a SPEC row, or explain why the verification is Analysis, Inspection, Demonstration or Simulation (chief-architect) |
 
-4. **One ID** (`/npu:trace REQ-PERF-003`): search upward and downward:
+4. **One ID** (`/soc:trace REQ-PERF-003`): search upward and downward:
 
    ```bash
    grep -n 'REQ-PERF-003' docs/product-research/requirements/*.md docs/product-research/concept/mrd.md

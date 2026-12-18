@@ -1,6 +1,6 @@
 ---
 name: eda-env-doctor
-description: Use when npu-state doctor or npu-eda doctor reports a missing or old tool, when an npu-eda run stops with "not found; see npu-eda doctor", when config/toolchain.lock must be written or compared with the installed tools, when the user asks how to install the open EDA tools (the OSS CAD Suite with Icarus, Verilator, Yosys, SymbiYosys, EQY and cocotb; the IIC-OSIC-TOOLS container for a PDK) or the FPGA flow for an FPGA pilot, or when /npu:init or /npu:doctor needs its output explained.
+description: Use when npu-state doctor or npu-eda doctor reports a missing or old tool, when an npu-eda run stops with "not found; see npu-eda doctor", when config/toolchain.lock must be written or compared with the installed tools, when the user asks how to install the open EDA tools (the OSS CAD Suite with Icarus, Verilator, Yosys, SymbiYosys, EQY and cocotb; the IIC-OSIC-TOOLS container for a PDK) or the FPGA flow for an FPGA pilot, or when /soc:init or /soc:doctor needs its output explained.
 ---
 
 # EDA environment doctor

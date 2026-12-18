@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-14
-- Deciders: chief-architect, product-manager; accepted by the example's product owner, who fixed the tile size at `/npu:init`
+- Deciders: chief-architect, product-manager; accepted by the example's product owner, who fixed the tile size at `/soc:init`
 - Stage: S1 (NRE model and shuttle selection); S3 carries it into the PPA budget
 - Related: RISK-007, RISK-008, WL-13, WL-14, IDEA-01
 

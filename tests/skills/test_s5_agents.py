@@ -84,7 +84,7 @@ def test_frontmatter(name):
     for skill in skills:
         assert (chk.SKILLS / skill / "SKILL.md").is_file() or skill in OTHER_WORKTREE, skill
     description = str(meta["description"])
-    assert "S5" in description and "/npu:uarch" in description
+    assert "S5" in description and "/soc:uarch" in description
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))

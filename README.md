@@ -2,7 +2,7 @@
 
 Harness to design SOC using Claude.
 
-This is a plugin (`npu`) for Claude Code, the Claude app, Codex, Cursor and Antigravity that takes an NLP inference NPU (transformer and LLM workloads), or another SoC, from concept to silicon. The flow runs as seven main stages on open-source tools, from product research through RTL, PnR, GDS release and post-silicon validation. The seven stages group all 17 sub-stages (S0 to S16) and 13 gate reviews (G0 to G12). Commercial production is a deferred track that keeps its place in the plan.
+This is a plugin (`soc`) for Claude Code, the Claude app, Codex, Cursor and Antigravity that takes an NLP inference NPU (transformer and LLM workloads), or another SoC, from concept to silicon. The flow runs as seven main stages on open-source tools, from product research through RTL, PnR, GDS release and post-silicon validation. The seven stages group all 17 sub-stages (S0 to S16) and 13 gate reviews (G0 to G12). Commercial production is a deferred track that keeps its place in the plan.
 
 ![Seven main stages carry all 17 sub-stages; commercial production waits](docs/images/stage-map.png)
 
@@ -18,14 +18,14 @@ This is a plugin (`npu`) for Claude Code, the Claude app, Codex, Cursor and Anti
 
 ## Install
 
-**Claude Code** (terminal, desktop Code tab, IDE extensions): run these in a Claude Code session. The marketplace is named `holechip` and the plugin `npu`.
+**Claude Code** (terminal, desktop Code tab, IDE extensions): run these in a Claude Code session. The marketplace is named `holechip` and the plugin `soc`.
 
 ```text
 /plugin marketplace add venkataratnamb20/holechip-harness-soc-claude
-/plugin install npu@holechip
+/plugin install soc@holechip
 ```
 
-From a shell: `claude plugin marketplace add venkataratnamb20/holechip-harness-soc-claude`, then `claude plugin install npu@holechip`.
+From a shell: `claude plugin marketplace add venkataratnamb20/holechip-harness-soc-claude`, then `claude plugin install soc@holechip`.
 
 **Claude app and claude.ai (chat and Cowork)**: Customize > Plugins > Personal plugins > + > Add marketplace > Add from a repository, enter `venkataratnamb20/holechip-harness-soc-claude`, then install `npu`. Chat loads the skills and command skills; agents and hooks load in Cowork and Claude Code only.
 
@@ -41,7 +41,7 @@ pip install git+https://github.com/venkataratnamb20/holechip-harness-soc-claude
 codex plugin marketplace add venkataratnamb20/holechip-harness-soc-claude
 ```
 
-**Cursor**: the repository carries a Cursor plugin manifest (`.cursor-plugin/plugin.json`: skills, agents, `rules/`, `hooks/cursor-hooks.json`). To install into a project without a marketplace, run the installer from a clone (below) with `--target cursor`. It copies the skills as `npu-<skill>` into `.cursor/skills/`, the always-on rule into `.cursor/rules/`, and merges the freeze guard into `.cursor/hooks.json`.
+**Cursor**: the repository carries a Cursor plugin manifest (`.cursor-plugin/plugin.json`: skills, agents, `rules/`, `hooks/cursor-hooks.json`). To install into a project without a marketplace, run the installer from a clone (below) with `--target cursor`. It copies the skills as `soc-<skill>` into `.cursor/skills/`, the always-on rule into `.cursor/rules/`, and merges the freeze guard into `.cursor/hooks.json`.
 
 **Antigravity (experimental)**: `agy plugin install https://github.com/venkataratnamb20/holechip-harness-soc-claude`. Without `agy`, the installer copies the skills into the project's `.agents/skills/` (or `~/.gemini/config/skills/` with `--scope user`). The Antigravity hooks need the CLIs on PATH.
 
@@ -55,42 +55,42 @@ cd holechip-harness-soc-claude
 
 | Tool | Manifest | Skills | Commands | Subagents | Hooks | MCP servers | Rules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code | `.claude-plugin/` | yes | `/npu:*` | yes | `hooks/hooks.json` | `.mcp.json` | `CLAUDE.md` in the project |
-| Claude app, claude.ai | `.claude-plugin/` | yes | `/npu:*` | Cowork only | Cowork only | Cowork on your computer | `CLAUDE.md` in the project |
+| Claude Code | `.claude-plugin/` | yes | `/soc:*` | yes | `hooks/hooks.json` | `.mcp.json` | `CLAUDE.md` in the project |
+| Claude app, claude.ai | `.claude-plugin/` | yes | `/soc:*` | Cowork only | Cowork only | Cowork on your computer | `CLAUDE.md` in the project |
 | Codex | `.codex-plugin/`, `.agents/plugins/` | yes | `/skills` or a `$` mention | — | `hooks/codex-hooks.json` | `.codex-plugin/mcp.json` (CLIs on PATH) | `AGENTS.md` in the project |
-| Cursor | `.cursor-plugin/` or the installer | yes (`npu-<skill>`) | `/npu-<skill>` | plugin only | `hooks/cursor-hooks.json` (lint reports as context; Cursor cannot block after a write) | `.cursor-plugin/mcp.json` (CLIs on PATH) | `rules/npu-harness.mdc`, `AGENTS.md` |
+| Cursor | `.cursor-plugin/` or the installer | yes (`soc-<skill>`) | `/soc-<skill>` | plugin only | `hooks/cursor-hooks.json` (lint reports as context; Cursor cannot block after a write) | `.cursor-plugin/mcp.json` (CLIs on PATH) | `rules/npu-harness.mdc`, `AGENTS.md` |
 | Antigravity | `.antigravity-plugin/` or the installer | yes | ask for the skill | — | experimental | add `npu-source mcp`, `npu-perf mcp` and `npu-eda mcp` by hand | `AGENTS.md` in the project |
 
-Outside Claude Code the command skills keep `disable-model-invocation: true`, so the agent runs them only when you invoke them: `/npu-init` in Cursor, `/skills` or `$` in Codex, or by name where the tool has no skill menu. `/npu:init` writes an `AGENTS.md` next to `CLAUDE.md` so Codex, Cursor and Antigravity read the project rules. The freeze guard answers each tool in its own hook format; Codex cannot ask the user yet, so a command that needs approval is denied there with instructions to ask. The gate checks (`npu-gate check`, `npu-gate ci`) catch a frozen file changed by any tool.
+Outside Claude Code the command skills keep `disable-model-invocation: true`, so the agent runs them only when you invoke them: `/soc-init` in Cursor, `/skills` or `$` in Codex, or by name where the tool has no skill menu. `/soc:init` writes an `AGENTS.md` next to `CLAUDE.md` so Codex, Cursor and Antigravity read the project rules. The freeze guard answers each tool in its own hook format; Codex cannot ask the user yet, so a command that needs approval is denied there with instructions to ask. The gate checks (`npu-gate check`, `npu-gate ci`) catch a frozen file changed by any tool.
 
 The hooks and CLIs need Python 3.11 or later; they use the standard library only. Main stage 3 also needs the open-source EDA tools on PATH, in `$NPU_EDA_HOME/bin` or under `[tools] home` of the project's `eda/config.toml`: Yosys, cocotb and Icarus Verilog or Verilator are required, SymbiYosys and EQY recommended, Verible and nextpnr optional. The [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) provides all but Verible, and `npu-eda doctor` reports what is found. The plugin has no top-level `bin/` folder on purpose: claude.ai and Cowork refuse a plugin that has one.
 
 ## Quick start
 
 ```text
-/npu:init                                                        # S0: asks segment, PDK, tile, tracker, automotive, EDA vendor; then /npu:gate G0
-/npu:concept                                                     # S1: ideas, market, workloads, NRE, business case, MRD
-/npu:compete                                                     # S2: competitors, benchmarks, scorecard
-/npu:gate G1                                                     # concept approval
-/npu:requirements                                                # S3: PRD, SRS, PPA budget, power states, interfaces, target spec sheet
-/npu:gate G2                                                     # spec freeze
-/npu:arch                                                        # S4: SOTA survey, workloads, candidates and selection, perf model, golden model, ISA, architecture spec
-/npu:gate G3                                                     # architecture review
-/npu:uarch                                                       # S5: micro-architecture, registers, clocks and CDC, power intent, block budgets, DV/DFT/PD plans
-/npu:gate G4                                                     # micro-architecture review
-/npu:rtl                                                         # S6: Tiny Tapeout tile, register RTL, RTL, IP, CDC review, SDC, lint, S6 tests, quick synthesis
-/npu:verify                                                      # S7 (starts here, closes at G6): cocotb tests, bit-exact golden compare, formal with --formal
-/npu:dft                                                         # S8: scan-ready RTL, test access, the DFT plan implemented or deferred
-/npu:gate G5                                                     # RTL freeze
+/soc:init                                                        # S0: asks segment, PDK, tile, tracker, automotive, EDA vendor; then /soc:gate G0
+/soc:concept                                                     # S1: ideas, market, workloads, NRE, business case, MRD
+/soc:compete                                                     # S2: competitors, benchmarks, scorecard
+/soc:gate G1                                                     # concept approval
+/soc:requirements                                                # S3: PRD, SRS, PPA budget, power states, interfaces, target spec sheet
+/soc:gate G2                                                     # spec freeze
+/soc:arch                                                        # S4: SOTA survey, workloads, candidates and selection, perf model, golden model, ISA, architecture spec
+/soc:gate G3                                                     # architecture review
+/soc:uarch                                                       # S5: micro-architecture, registers, clocks and CDC, power intent, block budgets, DV/DFT/PD plans
+/soc:gate G4                                                     # micro-architecture review
+/soc:rtl                                                         # S6: Tiny Tapeout tile, register RTL, RTL, IP, CDC review, SDC, lint, S6 tests, quick synthesis
+/soc:verify                                                      # S7 (starts here, closes at G6): cocotb tests, bit-exact golden compare, formal with --formal
+/soc:dft                                                         # S8: scan-ready RTL, test access, the DFT plan implemented or deferred
+/soc:gate G5                                                     # RTL freeze
 ```
 
-`/npu:stage 1`, `/npu:stage 2` and `/npu:stage 3` run the same sequences and stop at each gate. `/npu:arch-research` runs or refreshes the state-of-the-art survey on its own. `/npu:status`, `/npu:next`, `/npu:trace`, `/npu:risk`, `/npu:research`, `/npu:sources`, `/npu:review` and `/npu:doctor` are utilities. For a retrospective or non-commercial project, `/npu:init` also takes `--as-of YYYY-MM-DD`, `--pilot fpga|none|commercial-shuttle` and `--business-model open-source|academic|internal`.
+`/soc:stage 1`, `/soc:stage 2` and `/soc:stage 3` run the same sequences and stop at each gate. `/soc:arch-research` runs or refreshes the state-of-the-art survey on its own. `/soc:status`, `/soc:next`, `/soc:trace`, `/soc:risk`, `/soc:research`, `/soc:sources`, `/soc:review` and `/soc:doctor` are utilities. For a retrospective or non-commercial project, `/soc:init` also takes `--as-of YYYY-MM-DD`, `--pilot fpga|none|commercial-shuttle` and `--business-model open-source|academic|internal`.
 
 ## What Phase 1 contains
 
 | Part | Count | Where |
 | --- | --- | --- |
-| Command skills (`/npu:*`, user-invoked only) | 14 | `skills/{init,concept,compete,requirements,stage,status,next,gate,trace,risk,research,sources,review,doctor}` |
+| Command skills (`/soc:*`, user-invoked only) | 14 | `skills/{init,concept,compete,requirements,stage,status,next,gate,trace,risk,research,sources,review,doctor}` |
 | Capability skills | 24 | `skills/<name>/` with templates, references and scripts |
 | Subagents | 8 | `agents/` (cad-engineer, product-manager, competitive-analyst, requirements-engineer, chief-architect, program-manager, gate-reviewer, research-librarian) |
 | Hooks | 6 | `hooks/hooks.json`: state context, freeze guard for Write/Edit and Bash, table validation, stage exit check, state-change notice |
@@ -104,7 +104,7 @@ Main stage 2 chooses the architecture from the state of the art and proves that 
 
 | Part | Count | Where |
 | --- | --- | --- |
-| Command skills | 3 | `/npu:arch` (S4), `/npu:uarch` (S5), `/npu:arch-research` (survey on its own) |
+| Command skills | 3 | `/soc:arch` (S4), `/soc:uarch` (S5), `/soc:arch-research` (survey on its own) |
 | Capability skills | 22 | Research and selection: `architecture-research`, `architecture-selection`. Modelling: `transformer-workload-analysis`, `roofline-analysis`, `design-space-exploration`, `dataflow-and-array-sizing`, `memory-hierarchy-sizing`, `noc-and-interconnect`. Numerics: `numerics-quantization`, `nonlinear-ops-engine`, `python-golden-model`, `test-vector-generation`. Specs: `npu-isa-design`, `architecture-spec-writer`. S5: `microarch-spec-writer`, `register-map`, `clock-reset-cdc`, `low-power-upf`, `block-budget`, `verification-plan`, `dft-architecture`, `physical-design-plan` |
 | Subagents | 8 new, 1 extended | `architecture-researcher`, `performance-modeler`, `ml-numerics-engineer`, `compiler-engineer`, `rtl-designer`, `dv-engineer`, `dft-engineer`, `physical-design-engineer`; `chief-architect` now leads S4 and selects the architecture |
 | Hooks | 2 new | `npu-lint --hook` after every write (golden-model ruff and pytest, HDL lint, UPF, SystemRDL, perf inputs); `npu-lint --evidence-hook` on SubagentStop (a report that states numbers without a source, run ID or trace ID is sent back) |
@@ -125,7 +125,7 @@ Main stage 3 writes the RTL from the frozen micro-architecture and freezes it at
 
 | Part | Count | Where |
 | --- | --- | --- |
-| Command skills | 3 | `/npu:rtl` (S6), `/npu:verify` (S7, which starts beside the RTL and closes at G6), `/npu:dft` (S8) |
+| Command skills | 3 | `/soc:rtl` (S6), `/soc:verify` (S7, which starts beside the RTL and closes at G6), `/soc:dft` (S8) |
 | Capability skills | 14 | RTL: `sv-rtl-coding-standards`, `rtl-lint`, `waiver-management`, `ip-integration`, `cdc-implementation`, `sdc-constraints`, `synthesis-check`, `tiny-tapeout-tile`. Verification: `cocotb-testbench`, `bit-exact-compare`, `formal-sva`, `regression-triage`, `fpga-prototyping`. DFT: `dft-implementation` |
 | Subagents | 2 new, 7 extended | `formal-engineer` and `security-architect`; `rtl-designer` leads S6, `dv-engineer` S7 and `dft-engineer` S8, with `compiler-engineer` (register RTL), `physical-design-engineer` (quick synthesis and tile fit), `chief-architect` (accountable for S6, approves design waivers) and `gate-reviewer` (G5 checklist) |
 | Hooks | 3 new checks | The `npu-lint --hook` entry of Phase 2 gains hooks 13–15 (table below); no new hook entry |
@@ -190,7 +190,7 @@ npu-source text part --pages 4-6               # read those pages
 npu-source check                               # every file present and unchanged
 ```
 
-The same operations are MCP tools from the plugin's `sources` server (`npu-source mcp`, standard library only), so an agent can download and read PDFs without shell access: `fetch`, `add`, `read`, `find`, `list` and `check`, named `mcp__plugin_npu_sources__<tool>` in Claude Code. `/npu:sources` plans the key documents for the current stage, downloads them and lists any a site refused; the `pdf-reading` skill tells any agent how to find a value, read its page with its conditions and cite it.
+The same operations are MCP tools from the plugin's `sources` server (`npu-source mcp`, standard library only), so an agent can download and read PDFs without shell access: `fetch`, `add`, `read`, `find`, `list` and `check`, named `mcp__plugin_npu_sources__<tool>` in Claude Code. `/soc:sources` plans the key documents for the current stage, downloads them and lists any a site refused; the `pdf-reading` skill tells any agent how to find a value, read its page with its conditions and cite it.
 
 The plugin manifests start the server for Claude Code, Codex and Cursor. Where a tool gets the skills from the installer instead (or in Antigravity), add the server to that tool's MCP settings, with the CLIs on PATH:
 
@@ -281,7 +281,7 @@ holechip-harness-soc-claude/
 
 ## Project decisions
 
-These used to be open decisions; they are now settled. `/npu:init` asks each one with options and records the answer in `.npu/state.json`. A flag answers it up front, and `npu-state set` can change it until G1 passes. The full table is in [docs/PLAN.md](docs/PLAN.md#risks-and-open-decisions).
+These used to be open decisions; they are now settled. `/soc:init` asks each one with options and records the answer in `.npu/state.json`. A flag answers it up front, and `npu-state set` can change it until G1 passes. The full table is in [docs/PLAN.md](docs/PLAN.md#risks-and-open-decisions).
 
 | Decision | Default |
 | --- | --- |

@@ -9,10 +9,10 @@ Subcommands (contract section 7):
 * ``set [--pdk] [--pilot] [--business-model] [--as-of] [--profile]``: amend
   the concept's fixed choices while G1 is open (refused once G1 is passed or
   waived); each change is appended to ``.npu/logs/state-changes.jsonl``
-* ``begin S1 --command /npu:concept [--as-of DATE|today]`` (refused while a
+* ``begin S1 --command /soc:concept [--as-of DATE|today]`` (refused while a
   decided gate's record is missing, invalid or disagrees with the state) and
-  ``end [STAGE]``; the design sub-stages S6 (``/npu:rtl``), S7
-  (``/npu:verify``) and S8 (``/npu:dft``) may run together, and S7 and S8
+  ``end [STAGE]``; the design sub-stages S6 (``/soc:rtl``), S7
+  (``/soc:verify``) and S8 (``/soc:dft``) may run together, and S7 and S8
   need S6 begun; ``end`` without a stage refuses while several run
 * ``as-of [STAGE [DATE|today]] [--clear] [--json]``: show the project's and
   the stages' as-of dates, print the date a stage uses, or record or clear a
@@ -264,7 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--command",
         dest="slash_command",
         required=True,
-        help="slash command, for example /npu:concept",
+        help="slash command, for example /soc:concept",
     )
     begin.add_argument(
         "--as-of",
@@ -391,7 +391,7 @@ def _begun(state: st.State) -> str:
 
 
 def _running(state: st.State) -> str:
-    """List the design commands running together (``/npu:rtl (S6), …``)."""
+    """List the design commands running together (``/soc:rtl (S6), …``)."""
     return ", ".join(f"{run.command} ({run.stage})" for run in state.running)
 
 
@@ -416,7 +416,7 @@ def _gate_lines(gate: gates.GateDef, partial: str | None, snap: checks.Snapshot)
         lines.append("Failing checks:")
         lines += [f"- {r.id}: {_short(r.detail)}" for r in failed]
     else:
-        lines.append(f"All {len(results)} checks pass; run /npu:gate {gate.id} to decide.")
+        lines.append(f"All {len(results)} checks pass; run /soc:gate {gate.id} to decide.")
     return lines
 
 

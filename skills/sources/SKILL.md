@@ -1,12 +1,12 @@
 ---
 name: sources
-description: Use when the user runs /npu:sources to build, extend or check the project's source pack in docs/research/sources/ - download the key datasheets and references for the current stage, record a file the user saved by hand, read or search the stored documents, or check that every file is present before a gate. User-invoked only.
+description: Use when the user runs /soc:sources to build, extend or check the project's source pack in docs/research/sources/ - download the key datasheets and references for the current stage, record a file the user saved by hand, read or search the stored documents, or check that every file is present before a gate. User-invoked only.
 argument-hint: "[plan | fetch <url> [title] | add <file> --url <url> [title] | find <regex> [names] | read <name or path> [pages] | list | check]"
 disable-model-invocation: true
 allowed-tools: Bash(npu-state show *) Bash(npu-source *) mcp__plugin_npu_sources__fetch mcp__plugin_npu_sources__add mcp__plugin_npu_sources__read mcp__plugin_npu_sources__find mcp__plugin_npu_sources__list mcp__plugin_npu_sources__check
 ---
 
-# /npu:sources — the source pack
+# /soc:sources — the source pack
 
 ## Purpose
 
@@ -47,7 +47,7 @@ Keep every document the project's numbers rest on in one place, downloaded once 
 5. **Download.** `fetch` each with a title such as `"<Vendor> <Part> datasheet"`, and with `--published <date>` (MCP: `published`; `YYYY`, `YYYY-MM` or `YYYY-MM-DD`) when the document states its own date (a datasheet revision date, a paper's publication date): the access date alone cannot show that a document existed by the as-of date. A repository file pinned at a commit (a GitHub `blob/<sha>/` or `raw` URL) takes the commit date of that commit: the URL holds only the commit, not its date, so look it up (`git show -s --format=%cs <sha>` in a clone, or the date on the commit's page) and pass it. A page that carries no date at all (a README on a moving branch) gets `--published undated` (MCP: `"undated"`), so `check` stops asking for a date it cannot have. When a site refuses (HTTP 403, a login or cookie page, a time-out), try in order: the direct PDF link on the vendor's product page, a distributor copy of the same document (Mouser, Digi-Key, Farnell; record that URL), a browser tool if the session has one. Otherwise put it on the refused list.
 6. **Read the warnings.** A page with no text layer or with unmapped glyphs (`�`) needs the rendered page before any value from it is quoted (`pdf-reading` skill).
 7. **Check.** Run `check` (or `npu-source check`). Its `note:` lines (never a failure) name sources published after the as-of date of the stage they serve (the stage's `stage_as_of` date, else the project's `as_of`) and sources accessed after it with no publication date; the sources recorded as `undated` and accessed after it share one summary note. Resolve each: record the document's date with `--published` (the commit date for a pinned repository file), `--published undated` for a page that has none, or cite a later source only to confirm an earlier fact (Low, with an `[A#]`); an undated page cited past the as-of date says so in an `[A#]`. When a live project's stage really works as of a later date than the concept date, tell the user that `npu-state as-of <stage> <date>` records it; do not run it for them, and never in an as-of project whose concept date is deliberately in the past.
-8. **Report**: a table of downloaded documents (name, pages, warnings), the refused list with each URL and the line to run after saving it from a browser (`/npu:sources add <file> --url <url>`, or `npu-source add <file> --url <url> --title "<title>"`), and the `[S#]` lines. Remind the user that `sources.toml` is committed and the downloaded files are not.
+8. **Report**: a table of downloaded documents (name, pages, warnings), the refused list with each URL and the line to run after saving it from a browser (`/soc:sources add <file> --url <url>`, or `npu-source add <file> --url <url> --title "<title>"`), and the `[S#]` lines. Remind the user that `sources.toml` is committed and the downloaded files are not.
 
 ## Quality checks
 

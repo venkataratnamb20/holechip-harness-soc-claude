@@ -79,7 +79,7 @@ Twelve references, five dataflow classes (weight-stationary, output-stationary, 
 
 ## Competitor coverage
 
-Every product of the S2 Competitor table [S14] is accounted for here. Seven map to surveyed REF rows. For the other eight, this revision has read only the S2 sources, which give peaks, formats and at most buffer sizes; they are not surveyed as REF rows yet and set targets (scorecard and benchmarks) rather than candidates. A survey refresh (`/npu:arch-research --refresh`) can add any of them whose organisation a vendor or a deep dive has published.
+Every product of the S2 Competitor table [S14] is accounted for here. Seven map to surveyed REF rows. For the other eight, this revision has read only the S2 sources, which give peaks, formats and at most buffer sizes; they are not surveyed as REF rows yet and set targets (scorecard and benchmarks) rather than candidates. A survey refresh (`/soc:arch-research --refresh`) can add any of them whose organisation a vendor or a deep dive has published.
 
 - COMP-intel-npu-4 (Intel NPU 4): surveyed as REF-intel-npu4; S2 adds that its scratchpad size is not published and that it shares the on-package LPDDR5X [S14].
 - COMP-intel-npu-5 (Intel NPU 5): the successor of REF-intel-npu4, the nearest disclosed design; S2 records FP8 support, a 4.5 MB scratchpad and a 256 KB L2 [S14], but not how its engines changed.

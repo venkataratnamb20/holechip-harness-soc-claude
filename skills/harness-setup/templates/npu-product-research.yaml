@@ -1,12 +1,12 @@
 # npu harness: gate checks for this chip project (main stages 1 and 2, S0-S5).
 #
-# Written by /npu:init when the project's ci setting is "github"; copy it to
+# Written by /soc:init when the project's ci setting is "github"; copy it to
 # .github/workflows/npu-product-research.yaml in the chip project.
 #
 # Modelled on the Tiny Tapeout ttsky-verilog-template workflows (gds, docs, test, fpga):
 #   https://github.com/TinyTapeout/ttsky-verilog-template/tree/main/.github/workflows
 #
-# What it does: checks out this project and the npu plugin, sets up Python 3.11,
+# What it does: checks out this project and the soc plugin, sets up Python 3.11,
 # and runs `npu-gate ci`, which validates every product-research and
 # architecture-and-plan document, re-runs the checks of every passed gate
 # (catching drift in frozen files, stale performance runs and golden-model
@@ -47,7 +47,7 @@ jobs:
         with:
           fetch-depth: 0          # history and npu/<project>/<gate> tags
 
-      - name: Checkout npu plugin
+      - name: Checkout soc plugin
         uses: actions/checkout@v7
         with:
           repository: venkataratnamb20/holechip-harness-soc-claude

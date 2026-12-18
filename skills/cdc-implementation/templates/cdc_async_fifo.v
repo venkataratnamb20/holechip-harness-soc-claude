@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // cdc_async_fifo: asynchronous FIFO with gray-coded pointers (S5 CDC Synchronizer
-// `async-fifo`). Template of the npu plugin's cdc-implementation skill, after C. E. Cummings,
+// `async-fifo`). Template of the soc plugin's cdc-implementation skill, after C. E. Cummings,
 // "Simulation and Synthesis Techniques for Asynchronous FIFO Design" (SNUG 2002, style #1).
 // Only the gray pointers cross, each through two flops; one bit changes per increment, so a
 // synchronized pointer is either the old or the new value, never a mix. Depth 2^ADDR_W words

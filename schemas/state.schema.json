@@ -186,7 +186,7 @@
         },
         "command": {
           "type": "string",
-          "pattern": "^/npu:[a-z][a-z0-9-]*$"
+          "pattern": "^/soc:[a-z][a-z0-9-]*$"
         },
         "started_at": {
           "$ref": "#/$defs/timestamp"
@@ -214,7 +214,7 @@
           },
           "command": {
             "type": "string",
-            "pattern": "^/npu:[a-z][a-z0-9-]*$"
+            "pattern": "^/soc:[a-z][a-z0-9-]*$"
           },
           "started_at": {
             "$ref": "#/$defs/timestamp"

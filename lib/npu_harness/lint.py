@@ -34,7 +34,7 @@
   every ``create_clock`` names a Clock-table clock with the period of its
   frequency (within 0.5 %).
 
-Hook 12 (``SubagentStop``) checks the final report of an ``npu:`` subagent:
+Hook 12 (``SubagentStop``) checks the final report of a ``soc:`` subagent:
 every prose line that states a number needs an ``[S#]``/``[A#]`` tag, a URL, a
 trace ID or a project file path (:func:`unevidenced_lines`).
 

@@ -1,4 +1,4 @@
-# Default gate definitions for the npu plugin (Phase 1 contract, section 6).
+# Default gate definitions for the soc plugin (Phase 1 contract, section 6).
 #
 # A chip project may override any gate in its own config/gates.toml; the CLIs
 # read the project file first and fall back to this file key by key, so a

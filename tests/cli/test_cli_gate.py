@@ -252,7 +252,7 @@ def test_exit_check_hook_silent_cases(run_cli, tmp_path):
     )
     assert stop(run_cli, tmp_path).out == ""
     run_cli(
-        cli_state.main, ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     )
     assert stop(run_cli, tmp_path, stop_hook_active=True).out == ""
     bad = run_cli(cli_gate.main, ["exit-check", "--hook"], stdin="nope", cwd=str(tmp_path))
@@ -263,7 +263,7 @@ def test_exit_check_hook_silent_cases(run_cli, tmp_path):
 def test_exit_check_hook_blocks_with_short_reason(run_cli, tmp_path):
     run_cli(cli_state.main, ["init", "--project", "p", "--project-dir", str(tmp_path)])
     run_cli(
-        cli_state.main, ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     )
     result = stop(run_cli, tmp_path)
     assert result.code == 0
@@ -278,7 +278,7 @@ def test_exit_check_hook_blocks_with_short_reason(run_cli, tmp_path):
 def test_exit_check_hook_partial_s1(run_cli, fresh):
     gate(run_cli, fresh, "record", "G0", "--decision", "pass", "--reviewer", "a")
     run_cli(
-        cli_state.main, ["begin", "S1", "--command", "/npu:concept", "--project-dir", str(fresh)]
+        cli_state.main, ["begin", "S1", "--command", "/soc:concept", "--project-dir", str(fresh)]
     )
     assert stop(run_cli, fresh).out == ""
     (fresh / "docs" / "product-research" / "concept" / "mrd.md").unlink()
@@ -301,7 +301,7 @@ def test_exit_check_manual(run_cli, tmp_path, good_project):
     idle = gate(run_cli, tmp_path, "exit-check")
     assert idle.code == 0 and "Nothing blocks" in idle.out
     run_cli(
-        cli_state.main, ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     )
     busy = gate(run_cli, tmp_path, "exit-check")
     assert busy.code == 1 and "not finished" in busy.out
@@ -311,7 +311,7 @@ def test_blocking_reason_without_feeding_gate(good_project, plugin_root):
     from npu_harness import checks, gates
 
     state = st.begin(
-        st.read_state(good_project, plugin_root), "S16", "/npu:release", "2026-12-14T10:00:00Z", ()
+        st.read_state(good_project, plugin_root), "S16", "/soc:release", "2026-12-14T10:00:00Z", ()
     )
     defs = gates.read_gates(good_project, plugin_root)[:3]
     snap = checks.read_snapshot(good_project, plugin_root)
@@ -321,7 +321,7 @@ def test_blocking_reason_without_feeding_gate(good_project, plugin_root):
 def test_exit_check_reason_without_missing_files(run_cli, tmp_path):
     run_cli(cli_state.main, ["init", "--project", "p", "--project-dir", str(tmp_path)])
     run_cli(
-        cli_state.main, ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+        cli_state.main, ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     )
     (tmp_path / "CLAUDE.md").write_text("# p\n")
     (tmp_path / "config").mkdir()

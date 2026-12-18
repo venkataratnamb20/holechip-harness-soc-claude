@@ -2,7 +2,7 @@ schema_version: "1.1"
 name: unrelated-question
 description: >-
   A general question about a sensor term needs no PDF, so neither pdf-reading nor
-  /npu:sources fires and nothing is downloaded.
+  /soc:sources fires and nothing is downloaded.
 tags: [pdf, negative]
 runs: 2
 expected_outcome: A short explanation of NETD; no skill from this change and no download.

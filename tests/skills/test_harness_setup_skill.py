@@ -182,8 +182,8 @@ def test_skill_explains_the_migration_of_projects_made_before_0_5_0():
         "!perf/runs/",
         "!eda/runs/",
         "`AP`",
-        "/npu:arch",
-        "/npu:uarch",
+        "/soc:arch",
+        "/soc:uarch",
         "perf/runs/",
         "model/",
         "G3",
@@ -207,9 +207,9 @@ def test_example_instructions_describe_stage_two(example):
     agents = (example / "AGENTS.md").read_text(encoding="utf-8")
     assert "not built yet (Phase 2+)" not in claude
     for needle in (
-        "| S4 Architecture and performance model (research-led) | `/npu:arch` |",
-        "| S5 Micro-architecture | `/npu:uarch` |",
-        "`/npu:arch-research",
+        "| S4 Architecture and performance model (research-led) | `/soc:arch` |",
+        "| S5 Micro-architecture | `/soc:uarch` |",
+        "`/soc:arch-research",
         "`AP` for `docs/architecture-and-plan/`",
         "perf/runs/RUN-<10 hex>.json",
         "model/vectors/manifest.toml",
@@ -286,10 +286,10 @@ def test_skill_stage_three_migration_note_lists_what_the_examples_received():
     note = SKILL.split("### Projects made before main stage 3 was built", 1)[1].split("\n## ", 1)[0]
     for needle in (
         "| S6 onward |",
-        "/npu:rtl",
-        "/npu:verify",
-        "/npu:dft",
-        "/npu:stage 3",
+        "/soc:rtl",
+        "/soc:verify",
+        "/soc:dft",
+        "/soc:stage 3",
         "`DE` and `VE`",
         "`IP-NNN`, `WAIV-NNN`, `TEST-NNN`",
         "G5 freeze line",

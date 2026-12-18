@@ -1,8 +1,8 @@
 """Behavioural test: a whole Phase 1 run through the CLIs and hooks.
 
 The flow mirrors what the command skills do: init -> doctor --write-lock ->
-G0 -> /npu:concept (S1, partial G1) -> /npu:compete (S2, G1) ->
-/npu:requirements (S3, matrix, G2) -> frozen guard -> ECO -> edit allowed.
+G0 -> /soc:concept (S1, partial G1) -> /soc:compete (S2, G1) ->
+/soc:requirements (S3, matrix, G2) -> frozen guard -> ECO -> edit allowed.
 Documents come from ``tests/fixtures/phase1_good_v2`` (layout 2: every
 product-research document under ``docs/product-research/``, versioned).
 """
@@ -65,7 +65,7 @@ def test_phase1_end_to_end(tmp_path):
 
     # S0: init, begin, doctor, CLAUDE.md, G0.
     ok(cli("npu-state", "init", "--project", "hole-n1"))
-    ok(cli("npu-state", "begin", "S0", "--command", "/npu:init"))
+    ok(cli("npu-state", "begin", "S0", "--command", "/soc:init"))
     assert json.loads(stop_hook(root).stdout)["decision"] == "block"
     ok(cli("npu-state", "doctor", "--write-lock"))
     shutil.copy(FIXTURE / "CLAUDE.md", root / "CLAUDE.md")
@@ -75,7 +75,7 @@ def test_phase1_end_to_end(tmp_path):
     ok(cli("npu-gate", "record", "G0", "--decision", "pass", "--reviewer", "lead"))
 
     # S1: concept; G1 is judged in partial mode.
-    ok(cli("npu-state", "begin", "S1", "--command", "/npu:concept"))
+    ok(cli("npu-state", "begin", "S1", "--command", "/soc:concept"))
     partial = cli("npu-gate", "check", "G1", "--partial", "S1")
     assert partial.returncode == 1
     copy_docs(root, "concept", S1_DOCS)
@@ -85,7 +85,7 @@ def test_phase1_end_to_end(tmp_path):
     ok(cli("npu-state", "end"))
 
     # S2: competitors; G1 needs every artifact.
-    ok(cli("npu-state", "begin", "S2", "--command", "/npu:compete"))
+    ok(cli("npu-state", "begin", "S2", "--command", "/soc:compete"))
     assert cli("npu-gate", "check", "G1").returncode == 1
     assert "competitors_valid" in json.loads(stop_hook(root).stdout)["reason"]
     copy_docs(root, "competition")
@@ -95,7 +95,7 @@ def test_phase1_end_to_end(tmp_path):
     assert edit_hook(root, f"{RESEARCH}/concept/mrd.md").stdout != ""
 
     # S3: requirements, matrix, G2.
-    ok(cli("npu-state", "begin", "S3", "--command", "/npu:requirements"))
+    ok(cli("npu-state", "begin", "S3", "--command", "/soc:requirements"))
     copy_docs(root, "requirements")
     (root / RESEARCH / "requirements" / "traceability.md").unlink()
     assert cli("npu-gate", "check", "G2").returncode == 1

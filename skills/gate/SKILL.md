@@ -1,12 +1,12 @@
 ---
 name: gate
-description: Use when the user runs /npu:gate G0, G1, G2, G3 or G4 to review, version and record a gate decision. Default mode auto records G0 when every check is green and, for G1 to G4, asks the user the human-judgement items first (an unattended run records them as pending human confirmation); review has the independent gate-reviewer score the evidence; approve adds the user's explicit approval. A pass approves the gate's documents with npu-gate approve-docs, commits the project path, records the gate (which tags the commit) and commits the record. User-invoked only.
+description: Use when the user runs /soc:gate G0, G1, G2, G3 or G4 to review, version and record a gate decision. Default mode auto records G0 when every check is green and, for G1 to G4, asks the user the human-judgement items first (an unattended run records them as pending human confirmation); review has the independent gate-reviewer score the evidence; approve adds the user's explicit approval. A pass approves the gate's documents with npu-gate approve-docs, commits the project path, records the gate (which tags the commit) and commits the record. User-invoked only.
 argument-hint: "<G0|G1|G2|G3|G4> [--mode auto|review|approve] [--waive \"reason\"] [--reopen \"reason\"] [--no-tag]"
 disable-model-invocation: true
 allowed-tools: Bash(npu-state show *) Bash(npu-gate check *) Bash(npu-gate approve-docs *) Bash(npu-trace validate *) Bash(npu-trace evidence *) Bash(npu-trace allocation *) Bash(npu-perf check *) Bash(npu-source check *) Bash(git rev-parse *) Bash(git status *)
 ---
 
-# /npu:gate — review, version and record a gate
+# /soc:gate — review, version and record a gate
 
 ## Purpose
 
@@ -37,7 +37,7 @@ Close a sub-stage with an auditable, versioned decision. The automated checks fr
 
 1. **Show state.** Captured when this command loaded:
 
-   !`npu-state show || echo "npu-state show failed - run /npu:init first, or run npu-state show with the Bash tool."`
+   !`npu-state show || echo "npu-state show failed - run /soc:init first, or run npu-state show with the Bash tool."`
 
 2. **Parse and check the request.**
    1. Read the gate ID and mode from the arguments under Inputs. No gate ID: show the gates and their status from step 1 and ask which one. G5 or later: say it is not built yet (Phase 3+) and stop.
@@ -49,12 +49,12 @@ Close a sub-stage with an auditable, versioned decision. The automated checks fr
    - **auto**:
      - If any check failed: record nothing; list the failing checks and their owners, and stop.
      - When the failure is `adrs_decided` (G3, G4), the owner is the user: show each ADR the check names with its one-line decision and ask "Accept, reject or change?". Only on the user's answer in this conversation edit the record's status line (`Accepted`, the user among the Deciders, today's date), then run the checks again. Never accept a decision to get a gate green; a rejected one goes back to its author with the documents that cite it.
-     - `issued_after_architecture` (G4) fails on S5 documents dated before the G3 decision: they were pre-drafted. The authors re-issue them through `/npu:uarch` with the changes G3 asked for; changing only the date is a false record.
+     - `issued_after_architecture` (G4) fails on S5 documents dated before the G3 decision: they were pre-drafted. The authors re-issue them through `/soc:uarch` with the changes G3 asked for; changing only the date is a false record.
      - **G0** (freezes nothing): the decision is pass; go to step 4.
      - **G1 to G4** (freeze files): show the user the gate's required human-judgement items from the checklist that apply to this project (automotive items only when automotive is on; tile fit only for a shuttle pilot), one line each with the evidence path to look at; for G2 this includes change control (after the pass, `docs/product-research/**` changes only through an ECO); for G3 it starts with the research items (survey coverage, pinned and dated sources, genuinely different candidates, criteria that reflect the SRS, the selection ADR) and ends with change control (`docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**` freeze); for G4 it includes features final, ports frozen, registers reviewed for firmware and change control (`docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/*.rdl` freeze). Ask: "Do these hold? Reply yes to approve, version, commit and record a pass, or name the items that fail." Only an explicit yes makes the decision pass, with the user as approver; named failures mean record nothing and list what to fix.
-   - **review**: delegate to `npu:gate-reviewer` with the Agent tool (`subagent_type: "npu:gate-reviewer"`, a named subagent with a fresh context, never a fork) and wait for its verdict. Give it only: the gate ID, the mode, the project root, the gate's artifact list from `config/gates.toml`, and the state's `as_of`, `pilot`, `tile`, `automotive` and `business_model`, with the instruction to follow the `gate-review` skill and return the verdict block. Do not pass your own or the authors' reasoning. Show the user the full verdict block. A `fail` verdict is recorded as fail (step 5, no versioning). A `pass` verdict at G2, G3 or G4 also needs the user's one-line confirmation that they accept change control; then the decision is pass with `gate-reviewer` as reviewer.
+   - **review**: delegate to `soc:gate-reviewer` with the Agent tool (`subagent_type: "soc:gate-reviewer"`, a named subagent with a fresh context, never a fork) and wait for its verdict. Give it only: the gate ID, the mode, the project root, the gate's artifact list from `config/gates.toml`, and the state's `as_of`, `pilot`, `tile`, `automotive` and `business_model`, with the instruction to follow the `gate-review` skill and return the verdict block. Do not pass your own or the authors' reasoning. Show the user the full verdict block. A `fail` verdict is recorded as fail (step 5, no versioning). A `pass` verdict at G2, G3 or G4 also needs the user's one-line confirmation that they accept change control; then the decision is pass with `gate-reviewer` as reviewer.
    - **approve**: run the review exactly as above, show the verdict, and ask: "Approve G<n>: set its documents to Approved, commit them, record the pass and freeze <freeze globs>? Reply yes or no." Only an explicit yes makes the decision pass, with the user's name as approver. On no, or a `fail` verdict, record `--decision fail` with the verdict notes only if the user agrees; otherwise record nothing.
-   - **waive** (only when the user typed `--waive "reason"`): show the failing checks, confirm the user wants to waive them, skip versioning, and go to step 5 with `--decision waive --notes "<reason>"`. Ask `npu:program-manager` to add a `RISK-NNN` for the waived debt.
+   - **waive** (only when the user typed `--waive "reason"`): show the failing checks, confirm the user wants to waive them, skip versioning, and go to step 5 with `--decision waive --notes "<reason>"`. Ask `soc:program-manager` to add a `RISK-NNN` for the waived debt.
    - **Unattended runs.** When no user can answer (a scheduled run, an example build, a CI job), use auto mode: it passes on the automated checks only. Record `--reviewer "<role> (unattended)"` (for example `"program-manager (unattended)"`) and list every human-judgement item of the gate in `--notes` as "pending human confirmation". Approve mode needs a person: unattended, it records nothing and says so. A later attended run confirms the pending items or reopens the gate.
 
 4. **Approve, validate and commit (pass only).**
@@ -72,7 +72,7 @@ Close a sub-stage with an auditable, versioned decision. The automated checks fr
 
    Then commit what the record wrote: it prints `to_commit` (`.npu/state.json` and `.npu/gates/G<n>.json`). In a git work tree run `git add -- <to_commit files>` and `git commit -m "chore(<project>): record G<n>" -- <to_commit files>`. The tag stays on the approval commit.
 
-6. **Report.** Show `npu-state show` after recording. Say what was recorded, the reviewer (and any items pending human confirmation), the document versions, the two commits and the tag, which paths are now frozen, and that pushing (`git push --follow-tags`) is their call. Next command: after G0 → `/npu:concept`; after G1 → `/npu:requirements`; after G2 → main stage 1 is complete, next `/npu:arch` (main stage 2, research-led S4); after G3 → `/npu:uarch`; after G4 → main stage 2 is complete, and main stage 3 (`/npu:rtl`) is not built yet (Phase 3+).
+6. **Report.** Show `npu-state show` after recording. Say what was recorded, the reviewer (and any items pending human confirmation), the document versions, the two commits and the tag, which paths are now frozen, and that pushing (`git push --follow-tags`) is their call. Next command: after G0 → `/soc:concept`; after G1 → `/soc:requirements`; after G2 → main stage 1 is complete, next `/soc:arch` (main stage 2, research-led S4); after G3 → `/soc:uarch`; after G4 → main stage 2 is complete, and main stage 3 (`/soc:rtl`) is not built yet (Phase 3+).
 
 ## Quality checks
 

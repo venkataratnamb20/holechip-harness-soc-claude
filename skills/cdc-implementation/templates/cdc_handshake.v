@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // cdc_handshake: two-phase request/acknowledge crossing for a multi-bit word that changes
-// rarely (S5 CDC Synchronizer `handshake`). Template of the npu plugin's cdc-implementation
+// rarely (S5 CDC Synchronizer `handshake`). Template of the soc plugin's cdc-implementation
 // skill. The source holds the word stable from the request until the acknowledge returns, so
 // only req and ack are synchronized; the data bits are sampled when they cannot change.
 // Throughput: one word per about four cycles of the slower clock; use cdc_async_fifo for

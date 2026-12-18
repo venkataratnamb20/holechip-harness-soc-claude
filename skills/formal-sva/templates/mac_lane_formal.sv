@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// mac_lane_formal: formal harness of mac_lane (template of the npu plugin's formal-sva skill).
+// mac_lane_formal: formal harness of mac_lane (template of the soc plugin's formal-sva skill).
 // It instantiates the RTL unchanged and checks it from the outside. Open-source Yosys reads
 // immediate assertions, assumptions and covers in clocked blocks, with $past, $stable, $rose
 // and $fell; it has no `bind`, no concurrent `assert property (@(posedge clk) a |-> b)` (those

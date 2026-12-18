@@ -42,9 +42,9 @@ def make_plugin(root: Path) -> Path:
 
 def test_render_skill_replaces_placeholders_and_prefixes_the_name(tmp_path):
     """Copies for other tools get real paths and an npu- name."""
-    text = install.render_skill(SKILL, tmp_path / "npu-concept", tmp_path / "plugin")
-    assert "name: npu-concept\n" in text
-    assert f"python3 {tmp_path}/npu-concept/scripts/a.py" in text
+    text = install.render_skill(SKILL, tmp_path / "soc-concept", tmp_path / "plugin")
+    assert "name: soc-concept\n" in text
+    assert f"python3 {tmp_path}/soc-concept/scripts/a.py" in text
     assert f"from {tmp_path}/plugin." in text
     assert "${CLAUDE" not in text
     assert "Run `npu-state show` and read its output before going on." in text
@@ -54,13 +54,13 @@ def test_render_skill_replaces_placeholders_and_prefixes_the_name(tmp_path):
 def test_render_skill_keeps_a_name_that_is_already_prefixed(tmp_path):
     """Rendering twice does not stack prefixes."""
     once = install.render_skill(SKILL, tmp_path, tmp_path)
-    assert install.render_skill(once, tmp_path, tmp_path).count("name: npu-concept") == 1
+    assert install.render_skill(once, tmp_path, tmp_path).count("name: soc-concept") == 1
 
 
 @given(st.from_regex(r"[a-z][a-z0-9-]{0,20}", fullmatch=True))
 def test_prefixed_names(name):
     """Every skill name gets exactly one npu- prefix."""
-    assert install.prefixed(name) == ("npu-" + name.removeprefix("npu-"))
+    assert install.prefixed(name) == ("soc-" + name.removeprefix("soc-"))
     assert install.prefixed(install.prefixed(name)) == install.prefixed(name)
 
 
@@ -72,11 +72,11 @@ def test_copy_skills_renders_every_skill(tmp_path):
     plugin = make_plugin(tmp_path / "plugin")
     dest = tmp_path / "project" / ".cursor" / "skills"
     copied = install.copy_skills(plugin, dest)
-    assert [p.name for p in copied] == ["npu-concept", "npu-gate"]
-    text = (dest / "npu-gate" / "SKILL.md").read_text()
-    assert "name: npu-gate" in text
-    assert str(dest / "npu-gate" / "scripts" / "a.py") in text
-    assert (dest / "npu-gate" / "scripts" / "a.py").read_text() == "print(1)\n"
+    assert [p.name for p in copied] == ["soc-concept", "soc-gate"]
+    text = (dest / "soc-gate" / "SKILL.md").read_text()
+    assert "name: soc-gate" in text
+    assert str(dest / "soc-gate" / "scripts" / "a.py") in text
+    assert (dest / "soc-gate" / "scripts" / "a.py").read_text() == "print(1)\n"
 
 
 def test_copy_skills_twice_updates_in_place(tmp_path):
@@ -87,7 +87,7 @@ def test_copy_skills_twice_updates_in_place(tmp_path):
     updated = SKILL.replace("concept", "gate") + "new\n"
     (plugin / "skills" / "gate" / "SKILL.md").write_text(updated)
     install.copy_skills(plugin, dest)
-    assert (dest / "npu-gate" / "SKILL.md").read_text().endswith("new\n")
+    assert (dest / "soc-gate" / "SKILL.md").read_text().endswith("new\n")
 
 
 # ------------------------------------------------------------------ cursor hooks
@@ -134,7 +134,7 @@ def test_claude_plan_uses_the_cli_when_present(tmp_path):
     """With `claude` on PATH, the marketplace is added and the plugin installed."""
     assert describe(plan("claude", "user", tmp_path, tmp_path, found("claude"))) == [
         f"run: claude plugin marketplace add {install.REPO}",
-        "run: claude plugin install npu@holechip",
+        "run: claude plugin install soc@holechip",
     ]
 
 
@@ -150,7 +150,7 @@ def test_codex_plan(tmp_path):
     """Codex adds the marketplace; the plugin is then installed from Codex's plugin list."""
     with_cli = describe(plan("codex", "user", tmp_path, tmp_path, found("codex")))
     assert with_cli[0] == f"run: codex plugin marketplace add {install.REPO}"
-    assert "npu" in with_cli[1]
+    assert "soc" in with_cli[1]
     without = describe(plan("codex", "user", tmp_path, tmp_path, found()))
     assert without[0].startswith("note: ")
 
@@ -219,7 +219,7 @@ def test_apply_runs_copies_and_merges(tmp_path):
     out = io.StringIO()
     assert install.apply(actions, lambda argv: ran.append(argv) or 0, out) == 0
     assert ran == [list(install.cli_command(plugin, found()))]
-    assert (project / ".cursor" / "skills" / "npu-gate" / "SKILL.md").is_file()
+    assert (project / ".cursor" / "skills" / "soc-gate" / "SKILL.md").is_file()
     rule = (project / ".cursor" / "rules" / "npu-harness.mdc").read_text()
     assert f"Read {plugin}/agents/x.md." in rule
     hooks = json.loads((project / ".cursor" / "hooks.json").read_text())
@@ -255,7 +255,7 @@ def test_main_installs_for_real(tmp_path):
     argv = ["--target", "antigravity", "--scope", "project", "--project-dir", str(project)]
     code = install.main([*argv, "--no-cli"], which=found(), run=lambda argv: 0)
     assert code == 0
-    assert (project / ".agents" / "skills" / "npu-init" / "SKILL.md").is_file()
+    assert (project / ".agents" / "skills" / "soc-init" / "SKILL.md").is_file()
 
 
 def test_main_defaults_to_the_real_environment(monkeypatch):

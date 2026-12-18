@@ -1,4 +1,4 @@
-"""Conformance tests for the /npu:verify command skill (phase3-contract §2, §4, §6, §7, §8)."""
+"""Conformance tests for the /soc:verify command skill (phase3-contract §2, §4, §6, §7, §8)."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_frontmatter_makes_a_user_invoked_command():
     meta = _meta()
     assert set(meta) <= COMMAND_KEYS
     assert meta["name"] == "verify"
-    assert str(meta["description"]).startswith("Use when the user runs /npu:verify")
+    assert str(meta["description"]).startswith("Use when the user runs /soc:verify")
     assert str(meta["disable-model-invocation"]).lower() == "true"
     assert meta["argument-hint"] == "[block|top] [--formal] [focus or notes]"
     assert len(TEXT.splitlines()) < 500
@@ -80,7 +80,7 @@ def test_five_steps_in_order_and_s7_entry():
     steps += ["4. **Validate.**", "5. **Close.**"]
     positions = [TEXT.index(step) for step in steps]
     assert positions == sorted(positions)
-    assert "npu-state begin S7 --command /npu:verify" in TEXT
+    assert "npu-state begin S7 --command /soc:verify" in TEXT
     assert "S6 begun" in TEXT and "npu-state end" in TEXT
 
 
@@ -89,7 +89,7 @@ def test_sections_in_order():
     assert headings == list(chk.s3.SECTION_ORDER)
 
 
-@pytest.mark.parametrize("agent", ["npu:dv-engineer", "npu:formal-engineer", "npu:rtl-designer"])
+@pytest.mark.parametrize("agent", ["soc:dv-engineer", "soc:formal-engineer", "soc:rtl-designer"])
 def test_delegates_to_named_subagents(agent):
     assert f'subagent_type: "{agent}"' in TEXT
 

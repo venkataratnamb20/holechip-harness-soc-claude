@@ -50,7 +50,7 @@ If any S1 input above is missing, stop and run its skill first (`product-ideatio
    - With `automotive` true, run the scenarios over the longer automotive product lifetime the market sizing assumes, and start revenue after the design-in cycle.
 11. **Risks.** Use the `risk-register` skill to add or update the top risks (market or adoption, cost, schedule, technical, terms) with likelihood, impact, owner, mitigation and trigger; list them here by `RISK-NNN` with one line each.
 12. **Recommend.** Write exactly one of `Go`, `No-go` or `Go with conditions`, separately for the pilot and for the production track if they differ. Every condition is measurable and names the gate or evidence that will check it. Do not record a gate decision.
-13. **S2 refresh** (from `/npu:compete`, after the scorecard exists). Fill `## S2 refresh`: the date, a link to `docs/product-research/competition/competitive-brief.md`, the weighted totals of `OURS` and the leading `COMP-` products from `docs/product-research/competition/scorecard.md` (cited as a project source), a one-paragraph positioning statement, and what changed in the market, costs, risks or recommendation. Replace the S1 competition summary with the brief's findings, and revise the recommendation if the evidence moved it. The G1 check `business_case_refreshed` reads this section: it needs the file name `competitive-brief.md` (or `scorecard.md`) and at least one number, so write the path and the weighted totals there, not only in the competition summary.
+13. **S2 refresh** (from `/soc:compete`, after the scorecard exists). Fill `## S2 refresh`: the date, a link to `docs/product-research/competition/competitive-brief.md`, the weighted totals of `OURS` and the leading `COMP-` products from `docs/product-research/competition/scorecard.md` (cited as a project source), a one-paragraph positioning statement, and what changed in the market, costs, risks or recommendation. Replace the S1 competition summary with the brief's findings, and revise the recommendation if the evidence moved it. The G1 check `business_case_refreshed` reads this section: it needs the file name `competitive-brief.md` (or `scorecard.md`) and at least one number, so write the path and the weighted totals there, not only in the competition summary.
 14. **Clean up.** Delete every `EXAMPLE` line; list every tag in `## Sources` or `## Assumptions`.
 
 ## Quality checks
@@ -77,7 +77,7 @@ Then check by reading:
 - **Payback for free products.** A royalty-free or academic design has no unit revenue; a payback of hundreds of years is a modelling error. Use adoption, displaced value and cost per adopter.
 - **Pilot revenue.** Pilot chips on an open shuttle are not a product and may not be saleable; they carry no revenue line.
 - **Recomputing upstream numbers.** Copy from market sizing and the NRE model, with their ranges; fix the source file if a number is wrong.
-- **Stale after S2.** A case left at its S1 draft through G1 misses the scorecard; the S2 refresh is part of `/npu:compete`.
+- **Stale after S2.** A case left at its S1 draft through G1 misses the scorecard; the S2 refresh is part of `/soc:compete`.
 - **Vague conditions.** "If the market grows" is not a condition; "if buyer interviews in S2 support the attach rate assumed in market sizing" is.
 - **Deciding the gate.** The product manager recommends; never run `npu-gate record`.
 

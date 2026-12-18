@@ -1,6 +1,6 @@
 # Evaluations
 
-How Phase 1 of the `npu` plugin is evaluated on real open-source designs.
+How Phase 1 of the `soc` plugin is evaluated on real open-source designs.
 
 | Path | Contents |
 | --- | --- |
@@ -12,7 +12,7 @@ How Phase 1 of the `npu` plugin is evaluated on real open-source designs.
 | `aggregate_phase1.py` | Re-scores every run of one round and writes a summary with verdicts, findings and skill ratings |
 | `score_phase2.py` | Scores Phase 2 (S4–S5) projects out of 100: gates 40 (G3 and G4 checks), KPI margin 15, allocation 15, fresh cited runs 10, evidence 10, numerics within the golden bound 10. Also reports, unscored, the survey size and references beyond the template, dataflows, candidates, the selected design point, and Peak TOPS and on-chip memory of surveyed corpus designs against `socs/*/ground_truth.toml`. `python3 evals/score_phase2.py examples/*/ --out evals/reports/phase2/summary.md` (add `--json`) |
 | `score_phase3.py` | Scores Phase 3 (S6–S8) projects out of 100: gates 40 (G5 checks), tests passing 15, S6 verification-plan rows with a passing test 15, unwaived lint and DFT findings 15, tile fit 10 (quick-synthesis area against the tile less its `tile_area_headroom_pct` headroom), waivers per thousand lines of RTL 5. Reads the latest fresh `npu-eda` run of each kind for the target G5 judges (the `pilot` tile of an open-shuttle pilot, else `production`). `python3 evals/score_phase3.py examples/*/ --out evals/reports/phase3/summary.md` (add `--json`) |
-| `plugin/` | A `claude plugin eval` suite for PDF reading and the source pack: four cases (a datasheet from a URL, a local datasheet, `/npu:sources fetch`, an unrelated question) with free graders. Run `claude plugin eval . --scaffold --mocks off --allow-tools Bash WebFetch "mcp__plugin_npu_sources__*"` |
+| `plugin/` | A `claude plugin eval` suite for PDF reading and the source pack: four cases (a datasheet from a URL, a local datasheet, `/soc:sources fetch`, an unrelated question) with free graders. Run `claude plugin eval . --scaffold --mocks off --allow-tools Bash WebFetch "mcp__plugin_npu_sources__*"` |
 | `pdf_extraction.py` | Compares `npu-source`'s built-in PDF reader with poppler's `pdftotext -layout` on a folder of PDFs: token recall, precision, number recall, time, warnings. [reports/pdf-extraction/report.md](reports/pdf-extraction/report.md) has the results on 18 real datasheets |
 | `score_quality.py` | Scores one example project in `examples/<name>/` against its market quality bar out of 100: gates 20, datasheet completeness 20, plausibility 25, document depth 10, evidence 10, trace 5, versioning 10 |
 

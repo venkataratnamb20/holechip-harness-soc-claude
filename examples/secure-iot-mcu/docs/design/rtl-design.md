@@ -56,7 +56,7 @@ The Module table lists modules that exist. The 14 production blocks of the archi
 | ID | IP | Source | Version | License | Blocks | Interface | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | IP-001 | Tiny Tapeout sky130 Verilog template (tile top, cocotb bench, CI workflows) | https://github.com/TinyTapeout/ttsky-verilog-template | 9b7c4c5441c83268b3e53596b471a4e92a3e2ab5 | Apache-2.0 | BLK-pilot-hostif | The eight tile ports | Vendored by npu-eda tt init into pilot/tt/ with its LICENSE and NOTICE; top, bench, Makefile and info files edited for SIM-1 |
-| IP-002 | Reset synchronizer cdc_reset_sync of the npu plugin's cdc-implementation library | https://github.com/venkataratnamb20/holechip-harness-soc-claude | 0.6.0 | Apache-2.0 | BLK-pilot-hostif | clk, asynchronous reset in, test_mode, synchronised reset out | Copied as pilot/tt/src/sim1_reset_sync.v, module renamed; logic unchanged |
+| IP-002 | Reset synchronizer cdc_reset_sync of the soc plugin's cdc-implementation library | https://github.com/venkataratnamb20/holechip-harness-soc-claude | 0.6.0 | Apache-2.0 | BLK-pilot-hostif | clk, asynchronous reset in, test_mode, synchronised reset out | Copied as pilot/tt/src/sim1_reset_sync.v, module renamed; logic unchanged |
 
 The S-box circuit is a published gate list [S2], written out in `sim1_aes_sbox.v`; it is not third-party code.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // cdc_pulse_sync: toggle synchronizer for single-cycle events (S5 CDC Synchronizer `pulse`).
-// Template of the npu plugin's cdc-implementation skill. Each source pulse flips a toggle
+// Template of the soc plugin's cdc-implementation skill. Each source pulse flips a toggle
 // flop; the destination synchronizes the toggle and turns each change back into one pulse.
 // Source pulses must be at least three destination cycles apart (two synchronizer stages and
 // the edge detector); closer events need cdc_handshake or cdc_async_fifo.

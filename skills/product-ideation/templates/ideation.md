@@ -25,7 +25,7 @@ EXAMPLE: Laptop makers want private, offline assistants, and AI PCs are forecast
 
 ## Constraints
 
-- EXAMPLE: Profile `client`, chosen at `/npu:init`. The production chip waits for the deferred commercial track; the pilot goes on Sky130 (the default PDK) through Tiny Tapeout, whose next Sky130 run, TTSKY27a, has a May 2027 deadline [S2].
+- EXAMPLE: Profile `client`, chosen at `/soc:init`. The production chip waits for the deferred commercial track; the pilot goes on Sky130 (the default PDK) through Tiny Tapeout, whose next Sky130 run, TTSKY27a, has a May 2027 deadline [S2].
 - EXAMPLE: Pilot budget cap of USD 300 K, people included [A2].
 
 ## Scoring

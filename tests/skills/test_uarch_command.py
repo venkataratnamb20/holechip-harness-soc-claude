@@ -1,4 +1,4 @@
-"""Conformance tests for the /npu:uarch command skill (phase2-contract §6, §9; Phase 1 §10)."""
+"""Conformance tests for the /soc:uarch command skill (phase2-contract §6, §9; Phase 1 §10)."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ OUTPUTS = (
 
 def test_frontmatter_makes_a_user_invoked_command():
     assert META["name"] == "uarch"
-    assert str(META["description"]).startswith("Use when the user runs /npu:uarch")
+    assert str(META["description"]).startswith("Use when the user runs /soc:uarch")
     assert META["disable-model-invocation"] == "true"
     assert META["argument-hint"] == '"[block] [focus or notes]"'
     assert len(TEXT.splitlines()) < 500
@@ -74,18 +74,18 @@ def test_five_steps_in_order():
     positions = [TEXT.index(step) for step in steps]
     assert positions == sorted(positions)
     assert "!`npu-state show" in TEXT
-    assert "npu-state begin S5 --command /npu:uarch" in TEXT
+    assert "npu-state begin S5 --command /soc:uarch" in TEXT
     assert "npu-state end" in TEXT
 
 
 @pytest.mark.parametrize(
     "agent",
     [
-        "npu:rtl-designer",
-        "npu:dv-engineer",
-        "npu:dft-engineer",
-        "npu:physical-design-engineer",
-        "npu:chief-architect",
+        "soc:rtl-designer",
+        "soc:dv-engineer",
+        "soc:dft-engineer",
+        "soc:physical-design-engineer",
+        "soc:chief-architect",
     ],
 )
 def test_delegates_to_named_subagents(agent):
@@ -102,7 +102,7 @@ def test_validates_with_the_g4_commands_and_names_the_gate():
         "npu-trace validate",
         "npu-trace allocation --write",
         "npu-gate check G4",
-        "/npu:gate G4",
+        "/soc:gate G4",
         "constraints/upf/top.upf",
         "regmap.py",
         "upf_draft.py",

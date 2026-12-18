@@ -364,7 +364,7 @@ def stop_payload(root, **fields):
         "cwd": str(root),
         "stop_hook_active": False,
         "agent_id": "a1",
-        "agent_type": "npu:performance-modeler",
+        "agent_type": "soc:performance-modeler",
         "last_assistant_message": BAD_REPORT,
     }
     payload.update(fields)
@@ -378,7 +378,7 @@ def test_evidence_hook_blocks_a_report_with_untagged_numbers(run_cli, good_proje
     assert out["decision"] == "block"
     reason = out["reason"].splitlines()
     assert reason[0] == (
-        "npu-lint: the npu:performance-modeler report states numbers without evidence on 1 line:"
+        "npu-lint: the soc:performance-modeler report states numbers without evidence on 1 line:"
     )
     assert reason[1] == "- line 2: Decode reaches 12.5 tokens/s."
     assert "RUN-" in reason[-1] and "[S#]" in reason[-1]

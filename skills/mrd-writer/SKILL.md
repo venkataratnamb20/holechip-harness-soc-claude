@@ -20,7 +20,7 @@ The MRD is written twice: a draft in S1 from ideation, market and workload evide
 
 - `docs/product-research/concept/ideation.md` (`IDEA-` IDs), `docs/product-research/concept/market-sizing.md` (segments), `docs/product-research/concept/workload-catalogue.md` (`WL-` IDs and targets), and `docs/product-research/concept/business-case.md` if it exists.
 - S2 refinement: `docs/product-research/competition/scorecard.md`, `docs/product-research/competition/competitive-brief.md` and `docs/product-research/competition/competitors.md` (`COMP-` IDs).
-- `npu-state show --json`: `stage`, `frozen` (whether `docs/product-research/concept/mrd.md` is already frozen), `profile` (the primary segment chosen at `/npu:init`), `business_model` (buyers or adopters), `pilot`, `pdk` and `as_of` (the concept date).
+- `npu-state show --json`: `stage`, `frozen` (whether `docs/product-research/concept/mrd.md` is already frozen), `profile` (the primary segment chosen at `/soc:init`), `business_model` (buyers or adopters), `pilot`, `pdk` and `as_of` (the concept date).
 - Need-writing patterns, priority rules and the differentiator test: [references/mrd-guide.md](references/mrd-guide.md).
 - Output skeleton: [templates/mrd.md](templates/mrd.md).
 
@@ -51,7 +51,7 @@ The MRD is written twice: a draft in S1 from ideation, market and workload evide
 8. **Declare the MVP scope.** If the product is a minimum viable or scaled-down version of the market reference products (always true for an open-shuttle pilot), copy the scope from the ideation's `## MVP scope` and complete it here: one row per aspect (compute, memory, model size, interfaces, power, packaging), naming the market reference product with a tagged figure, the MVP value, the scale ("kept", "a quarter", "removed") and why. Rows that keep the reference value say so. The MRD's `## MVP scope` is the declaration the quality review uses: a later spec value that is smaller than the market reference is "scaled" only if a row here covers it; otherwise it is a gap. For a full-scale product, write one row stating that nothing is scaled.
 9. **Finish the draft**: constraints (pilot versus production), out of scope, questions for S2, and the revision history row for version `0.1`. Delete every `EXAMPLE` line.
 
-**S2 refinement** (from `/npu:compete`, after the scorecard exists)
+**S2 refinement** (from `/soc:compete`, after the scorecard exists)
 
 10. **Confirm differentiators.** For each bullet, keep it only if the scorecard shows `OURS` ahead on the matching criterion; cite the `COMP-` IDs it beats and the criterion. Rewrite or drop the rest; at least three must remain. If the scorecard shows fewer than three leads, add differentiators on evidence-backed axes outside the scorecard, such as openness (published RTL and verification), licensing (royalty-free or permissive terms) and ecosystem (toolchain, community, teaching material), each with `[S#]` or `COMP-` evidence and marked as a non-scorecard axis; never write a target as if it were a lead.
 11. **Strengthen evidence.** Add `COMP-` IDs to needs that compete on a scored criterion; adjust priorities where competitor evidence changed them; add needs the competitive brief revealed (new `MR-` IDs only).

@@ -55,7 +55,7 @@ PASSED_STATUSES = frozenset({"passed", "waived"})
 #: run together, and S7 and S8 start only after S6 has begun.
 DESIGN_STAGES: tuple[str, ...] = ("S6", "S7", "S8")
 _PREREQUISITES: Mapping[str, str] = MappingProxyType({"S7": "S6", "S8": "S6"})
-_COMMAND = re.compile(r"^/npu:[a-z][a-z0-9-]*$")
+_COMMAND = re.compile(r"^/soc:[a-z][a-z0-9-]*$")
 _STAGE = re.compile(r"^S(\d+)$")
 
 
@@ -112,7 +112,7 @@ class Active:
 
     Attributes:
         stage: Sub-stage, for example ``S1``.
-        command: Slash command, for example ``/npu:concept``.
+        command: Slash command, for example ``/soc:concept``.
         started_at: ISO-8601 UTC start time.
     """
 
@@ -706,7 +706,7 @@ def begin(
     Args:
         state: The state.
         stage: Sub-stage the command works on.
-        command: Slash command, for example ``/npu:concept``.
+        command: Slash command, for example ``/soc:concept``.
         now: ISO-8601 start time.
         required: Entry gates that must be passed or waived first.
         exit_gate: The gate that judges this stage's work; a stage whose exit
@@ -731,7 +731,7 @@ def begin(
     """
     stage_index(stage)
     if not _COMMAND.match(command):
-        raise StateError(f"command '{command}' must look like /npu:<name>")
+        raise StateError(f"command '{command}' must look like /soc:<name>")
     if not built:
         raise StateError(f"{stage} is not built in this plugin version")
     if exit_gate is not None and is_passed(state, exit_gate):

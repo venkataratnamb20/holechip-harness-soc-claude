@@ -15,7 +15,7 @@ Prefer the vendor's own PDF. Product pages change without notice, so download th
 
 ## 2. Download
 
-The plugin's `sources` MCP server offers the same operations as tools: `fetch`, `add`, `read` (the CLI's `text`), `find`, `list` and `check` (in Claude Code `mcp__plugin_npu_sources__fetch` and so on). Use them when they are present; otherwise use the `npu-source` CLI shown below. `/npu:sources` runs the whole plan.
+The plugin's `sources` MCP server offers the same operations as tools: `fetch`, `add`, `read` (the CLI's `text`), `find`, `list` and `check` (in Claude Code `mcp__plugin_npu_sources__fetch` and so on). Use them when they are present; otherwise use the `npu-source` CLI shown below. `/soc:sources` runs the whole plan.
 
 ```bash
 npu-source fetch https://vendor.example/ds/part.pdf --title "Vendor Part datasheet"

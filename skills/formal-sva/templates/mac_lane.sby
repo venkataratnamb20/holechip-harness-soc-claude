@@ -1,4 +1,4 @@
-# formal/mac_lane.sby: SymbiYosys job for mac_lane (template of the npu plugin's formal-sva skill).
+# formal/mac_lane.sby: SymbiYosys job for mac_lane (template of the soc plugin's formal-sva skill).
 # Run from formal/:  sby -f mac_lane.sby          (all tasks)
 #                    sby -f mac_lane.sby prove    (one task)
 # Each task writes formal/mac_lane_<task>/ with a status file and, on failure, a trace (VCD).

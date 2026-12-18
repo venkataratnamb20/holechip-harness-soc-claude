@@ -15,7 +15,7 @@
   together share one whole-target run of Verilator (hook 13); one RTL file is
   linted exactly as the hook lints a single written file.
 * ``--evidence-hook``: the Claude Code ``SubagentStop`` hook (hook 12). For an
-  ``npu:`` subagent it blocks a final report whose prose states numbers without
+  ``soc:`` subagent it blocks a final report whose prose states numbers without
   an evidence tag, a URL, a trace ID or a project file path. It honours
   ``stop_hook_active``, so a subagent gets one correction round.
 * ``--tools``: list the optional stage-2 tools the linters and engines use.
@@ -205,14 +205,14 @@ def _report_text(payload: dict) -> str | None:
 
 
 def evidence_hook(io: Io) -> int:
-    """SubagentStop hook: block an ``npu:`` report that states numbers without evidence."""
+    """SubagentStop hook: block a ``soc:`` report that states numbers without evidence."""
     payload, problem = hookio.read_hook_input(io.stdin)
     if problem:
         warn(io, f"npu-lint --evidence-hook: {problem}")
         return 0
     agent = payload.get("agent_type")
     if payload.get("stop_hook_active") is True or not (
-        isinstance(agent, str) and agent.startswith("npu:")
+        isinstance(agent, str) and agent.startswith("soc:")
     ):
         return 0
     if not st.has_state(project_dir(None, io, payload)):

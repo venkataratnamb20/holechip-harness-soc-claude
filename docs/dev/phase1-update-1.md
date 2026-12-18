@@ -6,14 +6,14 @@ This change spec amends [phase1-contract.md](phase1-contract.md). Each owner fol
 
 | Open decision | Decision | Where it lands |
 | --- | --- | --- |
-| Segment (edge, client, datacenter) | `/npu:init` **asks**; default `edge` | init, state `profile` (alias `--segment`) |
+| Segment (edge, client, datacenter) | `/soc:init` **asks**; default `edge` | init, state `profile` (alias `--segment`) |
 | GitHub CI/CD | Use GitHub Actions like the Tiny Tapeout `ttsky-verilog-template` (gds, docs, test, fpga workflows) | §6 |
-| Pilot PDK and shuttle | `/npu:init` **asks with options**; default **Sky130** (compatible with all the open-source tools); options IHP SG13G2, GF180MCU, FPGA only | state `pdk`, `shuttle` |
+| Pilot PDK and shuttle | `/soc:init` **asks with options**; default **Sky130** (compatible with all the open-source tools); options IHP SG13G2, GF180MCU, FPGA only | state `pdk`, `shuttle` |
 | Pilot tile size and shuttle slots | **Asks**; default: estimate from the SoC and suggest. If the user sets a size, propose ways to fit into it or optimise | state `tile`, skills §7 |
 | Tracking | **Asks with options**; default local **markdown**; options Linear, GitHub Issues | state `tracker` |
 | Default gate mode | **auto** for every gate | `config/gates.toml` |
 | Automotive profile | **Asks with options**; default **off** | state `automotive`, §5 |
-| Deferred track: EDA vendor adapter | The plan supports **all vendors** (Synopsys, Cadence, Siemens EDA). `/npu:init` **asks** which one the project prefers and **confirms** it when it was not given; nothing is built for it in Phase 1 | state `eda_vendor` |
+| Deferred track: EDA vendor adapter | The plan supports **all vendors** (Synopsys, Cadence, Siemens EDA). `/soc:init` **asks** which one the project prefers and **confirms** it when it was not given; nothing is built for it in Phase 1 | state `eda_vendor` |
 | Versioning | **Git and GitHub** (fits CI, tags and pull requests better than SVN); every document carries a version block and revision history; gate passes record versions and the git commit and create a tag | §4 |
 | Examples | Five **minimum viable or scaled-down** products, judged against market products | §8 |
 
@@ -61,7 +61,7 @@ Cross-stage files stay where they are: `docs/program/risk-register.md`, `docs/pr
 
 `| Document | Version | Status | Date | Owner |`
 
-- Document: an ID `<PREFIX>-<AREA>-<FILE>` (regex `^[A-Z0-9]+(-[A-Z0-9]+)+$`). PREFIX is the project name upper-cased with only letters and digits (`edge-llm-m2` → `EDGELLMM2`). AREA is `PR` for `docs/product-research/` and `PRG` for `docs/program/`. FILE is the file stem upper-cased with its hyphens kept (`competitive-brief.md` → `COMPETITIVE-BRIEF`). Templates write the prefix as `{{DOC_PREFIX}}`, e.g. `{{DOC_PREFIX}}-PR-TARGET-SPEC-SHEET`; `/npu:init` records the prefix in `CLAUDE.md`.
+- Document: an ID `<PREFIX>-<AREA>-<FILE>` (regex `^[A-Z0-9]+(-[A-Z0-9]+)+$`). PREFIX is the project name upper-cased with only letters and digits (`edge-llm-m2` → `EDGELLMM2`). AREA is `PR` for `docs/product-research/` and `PRG` for `docs/program/`. FILE is the file stem upper-cased with its hyphens kept (`competitive-brief.md` → `COMPETITIVE-BRIEF`). Templates write the prefix as `{{DOC_PREFIX}}`, e.g. `{{DOC_PREFIX}}-PR-TARGET-SPEC-SHEET`; `/soc:init` records the prefix in `CLAUDE.md`.
 - Version: `MAJOR.MINOR` (`0.x` while drafting, `1.0` at first approval, then `1.1`, `2.0` …).
 - Status: `Draft`, `Review`, `Approved` or `Frozen`. Date: `YYYY-MM-DD`. Owner: a subagent name or a person.
 
@@ -81,7 +81,7 @@ Cross-stage files stay where they are: `docs/program/risk-register.md`, `docs/pr
 
 ## 6. CI/CD on GitHub
 
-**Chip projects.** `/npu:init` (with `ci: github`) writes `.github/workflows/npu-product-research.yaml`, modelled on the Tiny Tapeout template's workflows. On push, pull request and manual dispatch it checks out the project, checks out the plugin (`venkataratnamb20/holechip-harness-soc-claude`, ref from the `NPU_PLUGIN_REF` variable, default `main`), sets up Python 3.11, and runs:
+**Chip projects.** `/soc:init` (with `ci: github`) writes `.github/workflows/npu-product-research.yaml`, modelled on the Tiny Tapeout template's workflows. On push, pull request and manual dispatch it checks out the project, checks out the plugin (`venkataratnamb20/holechip-harness-soc-claude`, ref from the `NPU_PLUGIN_REF` variable, default `main`), sets up Python 3.11, and runs:
 
 `npu-gate ci [--summary FILE] [--json]` (new CLI command): validate every product-research document (errors fail); run `state_valid`; re-run, for every passed or waived gate, the checks its record lists (any failure fails: this catches drift in frozen files; a check that the waive record already lists as failed is reported as `waived` and does not fail the build, otherwise a waived gate would fail CI for ever); the integrity checks `state_valid` and `frozen_intact` are always required, even when an older record does not list them; run the other checks the gate gained after its decision as `new` (advisory: they never fail the build, so a plugin upgrade cannot fail a frozen project) and report recorded checks the plugin no longer has as `retired`; run the next open gate's checks for information only; write a markdown summary (to `$GITHUB_STEP_SUMMARY` in CI). Exit 0 or 1. Later phases add gds, test and fpga jobs as in the template.
 

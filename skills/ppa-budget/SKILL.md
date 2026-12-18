@@ -96,7 +96,7 @@ Trees the later S3 skills consume:
 10. **Write the tables.** Copy the template, keep its headers exactly, replace every row and anchor marked `EXAMPLE` and delete the marker, and keep one table per metric under `## 2. Pilot tile budgets` and `## 3. Production budgets`.
 11. **Run the checker** (see Quality checks). For each `[rollup]` error, re-allocate between siblings or revisit the estimate. Do not shrink a margin to make a tree close without writing down why. If the tree cannot close, the requirement is infeasible: raise a `RISK-` entry (`risk-register`), record the trade-off in an ADR (`decision-record`) and change the SRS row before G2.
 12. **Paste the summary.** Put the checker's text output in section 5 so reviewers see headroom per parent.
-13. **Hand off.** power-state-spec and interface-spec read the trees listed under Outputs; target-spec-sheet repeats the roots. S4 (`/npu:arch`) uses the leaves as KPIs. After G2 passes, `docs/product-research/**` is frozen; a budget change then needs a user-approved ECO (`npu-state eco open --path docs/product-research/requirements/ppa-budget.md --reason "<why>"`) before `npu-guard` allows the edit, a `## Revision history` row naming the ECO, and `npu-state eco close ECO-NNN` when done.
+13. **Hand off.** power-state-spec and interface-spec read the trees listed under Outputs; target-spec-sheet repeats the roots. S4 (`/soc:arch`) uses the leaves as KPIs. After G2 passes, `docs/product-research/**` is frozen; a budget change then needs a user-approved ECO (`npu-state eco open --path docs/product-research/requirements/ppa-budget.md --reason "<why>"`) before `npu-guard` allows the edit, a `## Revision history` row naming the ECO, and `npu-state eco close ECO-NNN` when done.
 
 ## Quality checks
 

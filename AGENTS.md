@@ -1,10 +1,10 @@
 # npu harness: agent instructions
 
-This repository is the **npu** plugin: a gate-driven harness that takes an NLP inference NPU from product research to silicon on open-source tools. Phase 1 covers S0–S3 and gates G0–G2: ideation, market sizing, workloads, NRE, business case, MRD, competitors, benchmarks, scorecard, PRD, SRS, PPA budget, power states, interfaces and the target spec sheet. Phase 2 covers S4–S5 and gates G3–G4: state-of-the-art survey, architecture selection, workload analysis, roofline, design-space exploration, KPIs, numerics and the golden model, ISA, architecture spec, micro-architecture, register map, clocks and CDC, power intent, block budgets, and the verification, DFT and physical-design plans. Phase 3 covers S6–S8 and gate G5 on open-source EDA tools: RTL and IP integration, the Tiny Tapeout pilot tile, lint and waivers, the CDC review, SDC, register RTL, cocotb tests compared bit-exactly with the golden model, formal properties, quick synthesis and tile fit, and the DFT implementation; S7 verification starts here and closes at G6.
+This repository is the **soc** plugin (the npu harness): a gate-driven harness that takes an NLP inference NPU from product research to silicon on open-source tools. Phase 1 covers S0–S3 and gates G0–G2: ideation, market sizing, workloads, NRE, business case, MRD, competitors, benchmarks, scorecard, PRD, SRS, PPA budget, power states, interfaces and the target spec sheet. Phase 2 covers S4–S5 and gates G3–G4: state-of-the-art survey, architecture selection, workload analysis, roofline, design-space exploration, KPIs, numerics and the golden model, ISA, architecture spec, micro-architecture, register map, clocks and CDC, power intent, block budgets, and the verification, DFT and physical-design plans. Phase 3 covers S6–S8 and gate G5 on open-source EDA tools: RTL and IP integration, the Tiny Tapeout pilot tile, lint and waivers, the CDC review, SDC, register RTL, cocotb tests compared bit-exactly with the golden model, formal properties, quick synthesis and tile fit, and the DFT implementation; S7 verification starts here and closes at G6.
 
 **Version:** 0.7.0
 
-This file is for agents working **on this repository**. In a chip project made with the plugin, the project's own `CLAUDE.md` and `AGENTS.md` (written by `/npu:init`) are the instructions.
+This file is for agents working **on this repository**. In a chip project made with the plugin, the project's own `CLAUDE.md` and `AGENTS.md` (written by `/soc:init`) are the instructions.
 
 ## Supported tools
 

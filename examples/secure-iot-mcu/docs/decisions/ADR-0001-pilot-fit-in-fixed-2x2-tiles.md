@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-14
-- Deciders: chief-architect, product-manager; accepted by the example's product owner, who fixed the tile size at `/npu:init`
+- Deciders: chief-architect, product-manager; accepted by the example's product owner, who fixed the tile size at `/soc:init`
 - Stage: S1 (re-checked in S3)
 - Related: RISK-007, WL-15, WL-16, ADR-0002
 

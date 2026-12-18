@@ -62,29 +62,29 @@ def _meta(text: str):
     return meta
 
 
-# ------------------------------------------------------------------ /npu:next
+# ------------------------------------------------------------------ /soc:next
 
 
 def test_next_recommends_the_stage_three_commands_in_order():
     for needle in (
-        "`/npu:rtl`",
-        "`/npu:verify`",
-        "`/npu:dft`",
+        "`/soc:rtl`",
+        "`/soc:verify`",
+        "`/soc:dft`",
         "npu-gate check G5",
-        "/npu:gate G5",
+        "/soc:gate G5",
         "G5 passed",
     ):
         assert needle in NEXT, needle
-    assert NEXT.index("`/npu:rtl`") < NEXT.index("`/npu:verify`") < NEXT.index("`/npu:dft`")
-    assert "main stage 3 (`/npu:rtl`) is not built yet" not in NEXT
+    assert NEXT.index("`/soc:rtl`") < NEXT.index("`/soc:verify`") < NEXT.index("`/soc:dft`")
+    assert "main stage 3 (`/soc:rtl`) is not built yet" not in NEXT
 
 
 def test_next_says_what_comes_after_g5():
     row = next(line for line in NEXT.splitlines() if line.strip().startswith("| G5 passed"))
-    assert "/npu:verify" in row and "G6" in row and "not built yet" in row
+    assert "/soc:verify" in row and "G6" in row and "not built yet" in row
 
 
-# ------------------------------------------------------------------ /npu:stage
+# ------------------------------------------------------------------ /soc:stage
 
 
 def test_stage_builds_main_stage_three():
@@ -106,7 +106,7 @@ def test_stage_resume_table_for_stage_three():
     assert "S8 (`dft`)" in table and "S7 (`verify`)" in table
 
 
-# ------------------------------------------------------------------ /npu:status
+# ------------------------------------------------------------------ /soc:status
 
 
 @pytest.mark.parametrize(
@@ -146,11 +146,11 @@ def test_status_reads_the_eda_runs():
 @pytest.mark.parametrize(
     "needle",
     [
-        "| S6 RTL and IP integration | `/npu:rtl` |",
-        "| S7 Functional verification (starts in stage 3, closes at G6) | `/npu:verify` |",
-        "| S8 DFT | `/npu:dft` |",
+        "| S6 RTL and IP integration | `/soc:rtl` |",
+        "| S7 Functional verification (starts in stage 3, closes at G6) | `/soc:verify` |",
+        "| S8 DFT | `/soc:dft` |",
         "G5 RTL freeze",
-        "`/npu:stage 3`",
+        "`/soc:stage 3`",
         "npu-eda doctor",
         "docs/design/rtl-design.md",
         "docs/verification/verification-status.md",
@@ -190,7 +190,7 @@ def test_agents_template_names_the_eda_cli_and_the_stage_three_ids():
 
 
 def test_harness_setup_explains_the_stage_three_folders_and_migration():
-    for needle in ("/npu:rtl", "docs/design/", "pilot/tt/", "eda/"):
+    for needle in ("/soc:rtl", "docs/design/", "pilot/tt/", "eda/"):
         assert needle in SETUP, needle
     note = SETUP.split("### Projects made before main stage 3 was built", 1)[1]
     note = note.split("\n## ", 1)[0]
@@ -199,7 +199,7 @@ def test_harness_setup_explains_the_stage_three_folders_and_migration():
 
 
 def test_rules_cover_stage_three():
-    for needle in ("npu-eda", "/npu:rtl", "/npu:verify", "/npu:dft", "G5", "waivers.md"):
+    for needle in ("npu-eda", "/soc:rtl", "/soc:verify", "/soc:dft", "G5", "waivers.md"):
         assert needle in RULES, needle
 
 

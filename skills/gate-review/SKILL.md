@@ -1,6 +1,6 @@
 ---
 name: gate-review
-description: Use when a gate (G0 Kickoff, G1 Concept approval, G2 Spec freeze, G3 Architecture review, G4 Micro-architecture review, G5 RTL freeze) must be checked, reviewed, approved or recorded; when /npu:gate runs in auto, review or approve mode; when the program manager assembles a gate package; or when the gate reviewer scores a checklist item by item with file:line evidence.
+description: Use when a gate (G0 Kickoff, G1 Concept approval, G2 Spec freeze, G3 Architecture review, G4 Micro-architecture review, G5 RTL freeze) must be checked, reviewed, approved or recorded; when /soc:gate runs in auto, review or approve mode; when the program manager assembles a gate package; or when the gate reviewer scores a checklist item by item with file:line evidence.
 ---
 
 # Gate review
@@ -30,8 +30,8 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 | Git tag `npu/<project>/G<n>` on the latest commit that touched the project path | `npu-gate record` (in a git work tree; `--no-tag` opts out) |
 | Commit `chore(<project>): record G<n>` with the record's `to_commit` files | the main session, after the record |
 | `.npu/state.json` gate status, stage move, freeze globs and frozen-file hashes | `npu-gate record` only |
-| Verdict block | `npu:gate-reviewer`, returned to the main session |
-| Gate package (evidence list, failing checks, owners) | `npu:program-manager`, returned to the main session |
+| Verdict block | `soc:gate-reviewer`, returned to the main session |
+| Gate package (evidence list, failing checks, owners) | `soc:program-manager`, returned to the main session |
 
 ## Procedure
 
@@ -40,8 +40,8 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
    | Mode | Who judges the human items | Record command (main session) |
    | --- | --- | --- |
    | `auto` | G0: nobody (checks only). G1 to G5: the user answers the required items; unattended, nobody (see below) | `npu-gate record G<n> --decision pass --reviewer <auto for G0, else the user's name, or "<role> (unattended)"> --mode auto [--notes ...]`, only when every check passes; otherwise record nothing |
-   | `review` | `npu:gate-reviewer` | `npu-gate record G<n> --decision pass\|fail --reviewer gate-reviewer --mode review --notes "<verdict notes>"` |
-   | `approve` | `npu:gate-reviewer`, then the user approves | Show the verdict, get an explicit yes, then `npu-gate record G<n> --decision pass --reviewer "<approver>" --mode approve --notes "<verdict notes>; approved by <approver>"` |
+   | `review` | `soc:gate-reviewer` | `npu-gate record G<n> --decision pass\|fail --reviewer gate-reviewer --mode review --notes "<verdict notes>"` |
+   | `approve` | `soc:gate-reviewer`, then the user approves | Show the verdict, get an explicit yes, then `npu-gate record G<n> --decision pass --reviewer "<approver>" --mode approve --notes "<verdict notes>; approved by <approver>"` |
 
    **Unattended runs** (a scheduled run, an example build, a CI job: no user can answer) use auto mode, which then passes on the automated checks only: record `--reviewer "<role> (unattended)"` (for example `"program-manager (unattended)"`) and list every human-judgement item of the gate in `--notes` as "pending human confirmation". Approve mode cannot run unattended. A later attended run confirms the pending items or reopens the gate.
 
@@ -60,7 +60,7 @@ Decide whether a sub-stage's evidence is good enough to move on, in a way that a
 
 4. **Decide.** Verdict `pass` only when every automated check and every required item pass. Items marked "automotive" apply only when `automotive` is true; "tile fit" only for a shuttle pilot. At G3 read the survey and selection items (G3-H1 to G3-H5) first: an architecture that was not chosen from a sourced survey and a scored comparison fails the gate however good its KPIs look. At G5 read the RTL itself (G5-H1) and the waivers (G5-H7): green lint and synthesis on stubbed or over-waived RTL fail the gate. Write the notes (under 600 characters) as: what passed, what failed with citations, what is advised.
 
-5. **Approve and commit (main session, pass only).** Run `npu-gate approve-docs G<n> --reviewer "<approver>"` (first with `--dry-run`): it sets the gate's versioned documents to `Approved` at the next major version (`0.x` → `1.0`, `1.y` → `2.0`) with a revision row "Approved for G<n>", covers the risk register at every gate, re-approves at G2 any concept or competition document edited after G1 and at G4 any S4 document not approved at its current version, never edits a frozen file and never commits. Re-run `npu-trace validate` and `npu-gate check G<n>`. Then, whenever the project is inside a git work tree (its own repository or nested, such as `examples/<name>`), run from the project root `git add -- <project path>` and `git commit -m "docs(<project>): approve for G<n>" -- <project path>` with `.` as the project path. `/npu:gate` step 4 has the details.
+5. **Approve and commit (main session, pass only).** Run `npu-gate approve-docs G<n> --reviewer "<approver>"` (first with `--dry-run`): it sets the gate's versioned documents to `Approved` at the next major version (`0.x` → `1.0`, `1.y` → `2.0`) with a revision row "Approved for G<n>", covers the risk register at every gate, re-approves at G2 any concept or competition document edited after G1 and at G4 any S4 document not approved at its current version, never edits a frozen file and never commits. Re-run `npu-trace validate` and `npu-gate check G<n>`. Then, whenever the project is inside a git work tree (its own repository or nested, such as `examples/<name>`), run from the project root `git add -- <project path>` and `git commit -m "docs(<project>): approve for G<n>" -- <project path>` with `.` as the project path. `/soc:gate` step 4 has the details.
 
 6. **Record (main session only).** Run the record command for the mode after the user's yes where the mode needs one. After `pass` or `waive`, `npu-gate record` stores the document versions and the commit, appends the gate's freeze globs, hashes the frozen files, moves the stage to `next_stage`, tags the latest commit that touched the project path (warning when it is not HEAD) and prints `to_commit`. Commit those files: `git add -- <to_commit files>` and `git commit -m "chore(<project>): record G<n>" -- <to_commit files>`. Show the user `npu-state show` afterwards; pushing commits and tags is their decision.
 
@@ -93,7 +93,7 @@ npu-state show
 - At G3 a KPI that passes only on a stale or hand-edited run is no evidence; `perf_runs_intact` catches stale runs, the reviewer catches optimistic `[tech]` assumptions.
 - At G3 and G4 the hardened checks (0.7.0) read form, not truth: `accuracy_evidenced` sees a row and its run, `numerics_valid` a named parameter, `isa_delivered` a mnemonic at a port, `block_budget_valid` a count above a floor, `verification_planned` an S6 row. Whether the run evaluated that workload, the `none:` is true, the operands can reach the block, the count is honest and the test can run on the pilot are the reviewer's items (G3-H10, G3-H11, G4-H2, G4-H6, G4-H7): trace one command end to end, from pin to result, before scoring them.
 - A reviewer never accepts a decision record. `adrs_decided` failing means the user has not decided; report the ADRs and return `fail`.
-- A fork of the main conversation inherits the authors' reasoning and is not independent; the reviewer must be the named `npu:gate-reviewer` subagent.
+- A fork of the main conversation inherits the authors' reasoning and is not independent; the reviewer must be the named `soc:gate-reviewer` subagent.
 - A green automated run is not a pass in review mode; the required human items still need evidence.
 - Holding a non-NPU product, an FPGA pilot or a free IP to NPU, shuttle or revenue wording fails good projects; read the items against the project facts.
 - Waivers hide debt. Record the reason, the owner and the follow-up risk (`RISK-NNN`) for every waiver.

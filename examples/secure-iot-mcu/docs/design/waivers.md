@@ -20,7 +20,7 @@ Nothing is waived: the lint, DFT-rule and SDC findings of the design stages were
 
 ## Sources
 
-- [S1] The npu plugin's waiver-management skill, following OpenTitan's lint waiver practice (a reason and a reviewer per waiver), https://github.com/lowRISC/opentitan/tree/master/hw/lint
+- [S1] The soc plugin's waiver-management skill, following OpenTitan's lint waiver practice (a reason and a reviewer per waiver), https://github.com/lowRISC/opentitan/tree/master/hw/lint
 
 ## Assumptions
 

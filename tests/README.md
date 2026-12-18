@@ -1,6 +1,6 @@
 # Tests
 
-The pytest suite for the `npu` plugin. Python here is written test-first and covered by unit tests, Hypothesis property tests, subprocess integration tests and behavioural flows, at 100% line and branch coverage.
+The pytest suite for the `soc` plugin. Python here is written test-first and covered by unit tests, Hypothesis property tests, subprocess integration tests and behavioural flows, at 100% line and branch coverage.
 
 | Folder | What it tests |
 | --- | --- |

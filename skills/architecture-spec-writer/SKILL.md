@@ -51,7 +51,7 @@ Plus a Mermaid block diagram (draw.io for detailed figures), an overview, the in
 8. **Define the pilot** when the project has one, in a section `Pilot`: the subset of blocks and commands it carries, its clock and throughput against what its host port can deliver (bits per transaction over the port's bit rate), the pins it uses from the pin map of `interfaces.md`, and what it does not prove. A safety or wake requirement with a time bound names the interval and the block that counts it (G3-H18, G3-H20).
 9. **Record decisions.** The selection ADR already exists; add an ADR (`decision-record`) for any further architectural choice made here (for example the control core or the interconnect topology) and for any change to a budget or a pilot limit, and cite it: a changed number recorded only in a `RISK-` row is not a decision. Put every `Proposed` ADR to the user before the gate; G3 `adrs_decided` fails while a document cites one that is not `Accepted`.
 10. **Record the review.** Add a Sign-off table (`| Role | Scope | Date | Note |`) with the dated `chief-architect` review, Scope `architecture` (other reviewers add rows with their scope, such as `performance-model`); G3 does not require it, the reviewer reads it for G3-H13.
-11. **Generate the allocation report:** `npu-trace allocation --write` (with `/npu:arch`).
+11. **Generate the allocation report:** `npu-trace allocation --write` (with `/soc:arch`).
 
 ## Quality checks
 

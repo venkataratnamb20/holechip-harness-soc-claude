@@ -53,7 +53,7 @@ EXPECTED: dict[str, tuple[str, list[str], list[str], list[str]]] = {
             "pilot/tt/",
             "rtl/<block>/",
         ],
-        ["/npu:rtl"],
+        ["/soc:rtl"],
     ),
     "dv-engineer": (
         "sonnet",
@@ -64,37 +64,37 @@ EXPECTED: dict[str, tuple[str, list[str], list[str], list[str]]] = {
             "tb/<block>/test_*.py",
             "pilot/tt/test/",
         ],
-        ["/npu:verify", "/npu:rtl"],
+        ["/soc:verify", "/soc:rtl"],
     ),
     "formal-engineer": (
         "sonnet",
         ["formal-sva"],
         ["formal/<name>.sby", "docs/verification/verification-status.md"],
-        ["/npu:verify"],
+        ["/soc:verify"],
     ),
     "dft-engineer": (
         "sonnet",
         ["dft-architecture", "dft-implementation"],
         ["docs/design/dft-implementation.md"],
-        ["/npu:dft"],
+        ["/soc:dft"],
     ),
     "security-architect": (
         "opus",
         ["dft-implementation", "register-map", "risk-register", "decision-record"],
         ["docs/design/rtl-design.md", "docs/design/dft-implementation.md"],
-        ["/npu:rtl", "/npu:dft"],
+        ["/soc:rtl", "/soc:dft"],
     ),
     "physical-design-engineer": (
         "sonnet",
         ["physical-design-plan", "synthesis-check"],
         ["eda/runs/RUN-<10 hex>.json", "docs/design/rtl-design.md"],
-        ["/npu:rtl"],
+        ["/soc:rtl"],
     ),
     "compiler-engineer": (
         "sonnet",
         ["npu-isa-design", "register-map"],
         ["rtl/regs/gen/", "pilot/tt/src/"],
-        ["/npu:rtl"],
+        ["/soc:rtl"],
     ),
     "chief-architect": (
         "opus",
@@ -108,7 +108,7 @@ EXPECTED: dict[str, tuple[str, list[str], list[str], list[str]]] = {
             "waiver-management",
         ],
         ["docs/design/rtl-design.md", "docs/design/waivers.md"],
-        ["/npu:rtl"],
+        ["/soc:rtl"],
     ),
 }
 SECTIONS = (

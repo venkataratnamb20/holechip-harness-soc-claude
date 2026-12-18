@@ -54,7 +54,7 @@ def check_python(
         return 1
     if _event(stdin.read()) == "SessionStart":
         message = (
-            f"npu plugin hooks are inactive: python3 is {found}, the plugin needs Python "
+            f"soc plugin hooks are inactive: python3 is {found}, the plugin needs Python "
             f"{needed} or later (the freeze guard and gate checks are off until it is installed)."
         )
         stdout.write(json.dumps({"systemMessage": message}) + "\n")

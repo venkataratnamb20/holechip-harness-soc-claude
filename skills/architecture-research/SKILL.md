@@ -1,6 +1,6 @@
 ---
 name: architecture-research
-description: Use when S4 starts and the architecture must be chosen from the state of the art - surveying published and shipping NPU and accelerator architectures (ISCA, MICRO, HPCA, ASPLOS, ISSCC, VLSI, Hot Chips, arXiv, open-source designs, datasheets) and the techniques they use - when docs/architecture-and-plan/architecture/sota-survey.md is created or edited, when /npu:arch-research runs, or when someone asks what existing designs do, which dataflow or non-GEMM approach others use, or how far published designs are from our targets.
+description: Use when S4 starts and the architecture must be chosen from the state of the art - surveying published and shipping NPU and accelerator architectures (ISCA, MICRO, HPCA, ASPLOS, ISSCC, VLSI, Hot Chips, arXiv, open-source designs, datasheets) and the techniques they use - when docs/architecture-and-plan/architecture/sota-survey.md is created or edited, when /soc:arch-research runs, or when someone asks what existing designs do, which dataflow or non-GEMM approach others use, or how far published designs are from our targets.
 when_to_use: Trigger phrases include "state of the art", "survey", "related work", "reference architectures", "what do other NPUs do", "Gemmini", "NVDLA", "TPU", "Eyeriss", "Hot Chips", "ISSCC".
 paths:
   - docs/architecture-and-plan/architecture/sota-survey.md

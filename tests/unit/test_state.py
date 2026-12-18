@@ -34,7 +34,7 @@ def test_new_state_defaults():
 def test_round_trip_and_schema_valid():
     state = st_mod.add_frozen(fresh(), ("docs/**",))
     state, _ = st_mod.open_eco(state, ("docs/a.md",), "fix")
-    state = st_mod.begin(state, "S1", "/npu:concept", NOW, ())
+    state = st_mod.begin(state, "S1", "/soc:concept", NOW, ())
     data = st_mod.state_to_dict(state)
     assert st_mod.state_from_dict(data) == state
     assert st_mod.validate_state_data(data, ROOT) == ()
@@ -57,36 +57,36 @@ def test_stage_index_and_later():
 
 def test_begin_requires_entry_gates():
     with pytest.raises(StateError, match="G0"):
-        st_mod.begin(fresh(), "S1", "/npu:concept", NOW, ("G0",))
+        st_mod.begin(fresh(), "S1", "/soc:concept", NOW, ("G0",))
     passed = st_mod.set_gate(
         fresh(), "G0", GateState("passed", "review", NOW, ".npu/gates/G0.json")
     )
-    begun = st_mod.begin(passed, "S1", "/npu:concept", NOW, ("G0",))
-    assert begun.active == Active("S1", "/npu:concept", NOW)
+    begun = st_mod.begin(passed, "S1", "/soc:concept", NOW, ("G0",))
+    assert begun.active == Active("S1", "/soc:concept", NOW)
     assert begun.stage == "S1"
     waived = st_mod.set_gate(fresh(), "G0", GateState("waived", "review", NOW, None))
-    assert st_mod.begin(waived, "S2", "/npu:compete", NOW, ("G0",)).stage == "S2"
+    assert st_mod.begin(waived, "S2", "/soc:compete", NOW, ("G0",)).stage == "S2"
 
 
 def test_begin_does_not_move_stage_backwards():
     state = st_mod.set_stage(fresh(), "S3")
-    assert st_mod.begin(state, "S1", "/npu:concept", NOW, ()).stage == "S3"
+    assert st_mod.begin(state, "S1", "/soc:concept", NOW, ()).stage == "S3"
 
 
 def test_begin_rejects_bad_stage_and_command():
     with pytest.raises(StateError, match="stage"):
-        st_mod.begin(fresh(), "S77", "/npu:concept", NOW, ())
+        st_mod.begin(fresh(), "S77", "/soc:concept", NOW, ())
     with pytest.raises(StateError, match="command"):
         st_mod.begin(fresh(), "S1", "concept", NOW, ())
 
 
 def test_begin_unknown_required_gate_is_not_passed():
     with pytest.raises(StateError, match="G7"):
-        st_mod.begin(fresh(), "S1", "/npu:concept", NOW, ("G7",))
+        st_mod.begin(fresh(), "S1", "/soc:concept", NOW, ("G7",))
 
 
 def test_end_clears_active():
-    begun = st_mod.begin(fresh(), "S0", "/npu:init", NOW, ())
+    begun = st_mod.begin(fresh(), "S0", "/soc:init", NOW, ())
     assert st_mod.end(begun).active is None
 
 
@@ -240,24 +240,24 @@ def passed(state, gid):
 
 def test_begin_refuses_unbuilt_stage():
     with pytest.raises(StateError, match="not built"):
-        st_mod.begin(fresh(), "S4", "/npu:arch", NOW, (), built=False)
+        st_mod.begin(fresh(), "S4", "/soc:arch", NOW, (), built=False)
 
 
 def test_begin_refuses_closed_stage():
     state = passed(passed(fresh(), "G0"), "G1")
     with pytest.raises(StateError, match="G1 has passed"):
-        st_mod.begin(state, "S2", "/npu:compete", NOW, ("G0",), exit_gate="G1")
+        st_mod.begin(state, "S2", "/soc:compete", NOW, ("G0",), exit_gate="G1")
     assert (
-        st_mod.begin(state, "S3", "/npu:requirements", NOW, ("G1",), exit_gate="G2").stage == "S3"
+        st_mod.begin(state, "S3", "/soc:requirements", NOW, ("G1",), exit_gate="G2").stage == "S3"
     )
 
 
 def test_begin_refuses_while_another_command_runs_but_resumes_the_same():
-    running = st_mod.begin(fresh(), "S0", "/npu:init", NOW, ())
-    with pytest.raises(StateError, match="/npu:init .* is running"):
-        st_mod.begin(running, "S0", "/npu:doctor", "2026-12-15T00:00:00Z", ())
-    resumed = st_mod.begin(running, "S0", "/npu:init", "2026-12-15T00:00:00Z", ())
-    assert resumed.active == Active("S0", "/npu:init", NOW)
+    running = st_mod.begin(fresh(), "S0", "/soc:init", NOW, ())
+    with pytest.raises(StateError, match="/soc:init .* is running"):
+        st_mod.begin(running, "S0", "/soc:doctor", "2026-12-15T00:00:00Z", ())
+    resumed = st_mod.begin(running, "S0", "/soc:init", "2026-12-15T00:00:00Z", ())
+    assert resumed.active == Active("S0", "/soc:init", NOW)
 
 
 # ---------------------------------------------------------------- round 2: digest and amend

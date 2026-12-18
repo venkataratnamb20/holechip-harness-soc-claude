@@ -1,4 +1,4 @@
-"""Conformance tests for the /npu:dft command skill (phase3-contract §2, §4, §5.1, §6, §8)."""
+"""Conformance tests for the /soc:dft command skill (phase3-contract §2, §4, §5.1, §6, §8)."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_frontmatter_makes_a_user_invoked_command():
     meta = _meta()
     assert set(meta) <= COMMAND_KEYS
     assert meta["name"] == "dft"
-    assert str(meta["description"]).startswith("Use when the user runs /npu:dft")
+    assert str(meta["description"]).startswith("Use when the user runs /soc:dft")
     assert str(meta["disable-model-invocation"]).lower() == "true"
     assert meta["argument-hint"] == "[focus or notes]"
     assert len(TEXT.splitlines()) < 500
@@ -79,7 +79,7 @@ def test_five_steps_in_order_and_s8_entry():
     steps += ["4. **Validate.**", "5. **Close.**"]
     positions = [TEXT.index(step) for step in steps]
     assert positions == sorted(positions)
-    assert "npu-state begin S8 --command /npu:dft" in TEXT
+    assert "npu-state begin S8 --command /soc:dft" in TEXT
     assert "S6 begun" in TEXT and "npu-state end" in TEXT
 
 
@@ -91,10 +91,10 @@ def test_sections_in_order():
 @pytest.mark.parametrize(
     "agent",
     [
-        "npu:dft-engineer",
-        "npu:rtl-designer",
-        "npu:security-architect",
-        "npu:physical-design-engineer",
+        "soc:dft-engineer",
+        "soc:rtl-designer",
+        "soc:security-architect",
+        "soc:physical-design-engineer",
     ],
 )
 def test_delegates_to_named_subagents(agent):
@@ -113,7 +113,7 @@ def test_outputs_checks_and_gate():
         "npu-gate check G5",
     ):
         assert command in procedure, command
-    for needle in ("`dft_rules_clean`", "`dft_implemented`", "/npu:gate G5", "G7", "ATPG"):
+    for needle in ("`dft_rules_clean`", "`dft_implemented`", "/soc:gate G5", "G7", "ATPG"):
         assert needle in TEXT, needle
 
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // mac_lane: one INT8 x INT8 multiply-accumulate lane (example block BLK-mac-array).
-// Template of the npu plugin's sv-rtl-coding-standards skill: copy it to
+// Template of the soc plugin's sv-rtl-coding-standards skill: copy it to
 // rtl/<block>/<prefix>_mac_lane.v (or pilot/tt/src/ for a Tiny Tapeout tile), rename the
 // module to match the file, and keep the style: one module per file, `default_nettype none,
 // asynchronous active-low reset on every state flop, registered outputs, no latches.

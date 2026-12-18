@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-14
-- Deciders: program-manager, product-manager; accepted by the example's product owner, who preset the shuttle at `/npu:init`
+- Deciders: program-manager, product-manager; accepted by the example's product owner, who preset the shuttle at `/soc:init`
 - Stage: S1
 - Related: RISK-004, RISK-012, ADR-0001
 

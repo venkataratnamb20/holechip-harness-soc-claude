@@ -14,8 +14,8 @@ from npu_harness import envhook
 
 def test_path_line_puts_the_directory_first():
     """The export line prepends the directory to PATH, double-quoted."""
-    line = envhook.path_line(Path("/opt/npu plugin/scripts/cli"))
-    assert line == 'export PATH="/opt/npu plugin/scripts/cli:$PATH"'
+    line = envhook.path_line(Path("/opt/soc plugin/scripts/cli"))
+    assert line == 'export PATH="/opt/soc plugin/scripts/cli:$PATH"'
 
 
 @settings(max_examples=30, deadline=None)

@@ -5,7 +5,7 @@
   },
   "plugins": [
     {
-      "name": "npu",
+      "name": "soc",
       "version": "0.7.0",
       "source": {
         "source": "local",

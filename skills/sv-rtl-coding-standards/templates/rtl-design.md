@@ -74,7 +74,7 @@ Every point where the RTL as built differs from a frozen document: a block over 
 
 ## Sources
 
-- [S1] EXAMPLE: The npu plugin's sv-rtl-coding-standards skill and the Verilator warning guide, https://veripool.org/guide/latest/warnings.html
+- [S1] EXAMPLE: The soc plugin's sv-rtl-coding-standards skill and the Verilator warning guide, https://veripool.org/guide/latest/warnings.html
 - [S2] EXAMPLE: The UART repository and its LICENSE file at the pinned tag (URL of the repository)
 - [S3] EXAMPLE: The project's `config/gates.toml`, G5 parameter `tile_area_headroom_pct`
 - [S4] EXAMPLE: The project's `docs/architecture-and-plan/micro-architecture/block-budget.md`, Budget table, row BLK-mac-array, Area (pilot)

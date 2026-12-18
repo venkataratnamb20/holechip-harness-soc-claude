@@ -1,12 +1,12 @@
 ---
 name: status
-description: Use when the user runs /npu:status to see the chip project's current stage, active command, gate results, next-gate blockers, frozen paths and top risks; with --write it saves a weekly status report through the program manager. User-invoked only.
+description: Use when the user runs /soc:status to see the chip project's current stage, active command, gate results, next-gate blockers, frozen paths and top risks; with --write it saves a weekly status report through the program manager. User-invoked only.
 argument-hint: "[--write]"
 disable-model-invocation: true
 allowed-tools: Bash(npu-state show *) Bash(npu-state context *) Bash(npu-gate check *) Bash(npu-trace validate *) Bash(npu-perf runs *) Bash(npu-perf check *) Bash(npu-eda runs *) Bash(npu-eda check *)
 ---
 
-# /npu:status — project status
+# /soc:status — project status
 
 ## Purpose
 
@@ -25,25 +25,25 @@ Answer "where are we?" from the harness state, not from memory: stage, gates, wh
 ## Outputs
 
 - Chat summary (default).
-- With `--write`: `docs/program/status/<YYYY-MM-DD>.md`, written by `npu:program-manager` from `${CLAUDE_PLUGIN_ROOT}/skills/status-report/templates/status-report.md`.
+- With `--write`: `docs/program/status/<YYYY-MM-DD>.md`, written by `soc:program-manager` from `${CLAUDE_PLUGIN_ROOT}/skills/status-report/templates/status-report.md`.
 
 ## Procedure
 
 1. **Show state.** Captured when this command loaded:
 
-   !`npu-state show || echo "npu-state show failed - no project here (run /npu:init) or npu-state is not on PATH."`
+   !`npu-state show || echo "npu-state show failed - no project here (run /soc:init) or npu-state is not on PATH."`
 
    !`npu-state context || echo "npu-state context failed."`
 
-   If there is no project, say so, suggest `/npu:init`, and stop.
+   If there is no project, say so, suggest `/soc:init`, and stop.
 
-2. **Next-gate detail.** From the context block, take the next gate and run `npu-gate check G<n>` (use `--partial S1` while the stage is S1). Map each failing check or missing file to its owner: G0 files → cad-engineer; S1 files → product-manager; S2 files → competitive-analyst; PRD, SRS, interfaces, power states, trace → requirements-engineer; PPA budget, spec sheet → chief-architect. G3: survey (`sota_survey_valid`) → architecture-researcher (rerun with `/npu:arch-research`); candidates and selection (`selection_valid`), architecture spec, allocation → chief-architect; workload analysis, roofline, design space, KPIs, perf runs → performance-modeler; numerics, golden model → ml-numerics-engineer; ISA → compiler-engineer. G4: micro-architecture spec, register map (`regmap_valid`; `skills/register-map/scripts/regmap.py --check` names the row), clocks and resets, power intent and UPF (`power_intent_valid`; `skills/low-power-upf/scripts/upf_draft.py --check`), block budget → rtl-designer (rerun with `/npu:uarch`); verification plan → dv-engineer; DFT plan → dft-engineer; PD plan → physical-design-engineer. G5: `rtl_plan_valid`, `ip_valid`, `lint_clean`, `waivers_valid`, `cdc_reviewed`, `sdc_valid`, `tile_valid` → rtl-designer (rerun with `/npu:rtl`); `registers_implemented` → compiler-engineer (`regmap.py --check --emit-sv` names the drift); `synth_fits` → physical-design-engineer; `tests_pass`, `golden_compared` → dv-engineer (rerun with `/npu:verify`); formal rows → formal-engineer; `dft_rules_clean`, `dft_implemented` → dft-engineer (rerun with `/npu:dft`); `eda_runs_intact` → the owner of the stale run's document.
+2. **Next-gate detail.** From the context block, take the next gate and run `npu-gate check G<n>` (use `--partial S1` while the stage is S1). Map each failing check or missing file to its owner: G0 files → cad-engineer; S1 files → product-manager; S2 files → competitive-analyst; PRD, SRS, interfaces, power states, trace → requirements-engineer; PPA budget, spec sheet → chief-architect. G3: survey (`sota_survey_valid`) → architecture-researcher (rerun with `/soc:arch-research`); candidates and selection (`selection_valid`), architecture spec, allocation → chief-architect; workload analysis, roofline, design space, KPIs, perf runs → performance-modeler; numerics, golden model → ml-numerics-engineer; ISA → compiler-engineer. G4: micro-architecture spec, register map (`regmap_valid`; `skills/register-map/scripts/regmap.py --check` names the row), clocks and resets, power intent and UPF (`power_intent_valid`; `skills/low-power-upf/scripts/upf_draft.py --check`), block budget → rtl-designer (rerun with `/soc:uarch`); verification plan → dv-engineer; DFT plan → dft-engineer; PD plan → physical-design-engineer. G5: `rtl_plan_valid`, `ip_valid`, `lint_clean`, `waivers_valid`, `cdc_reviewed`, `sdc_valid`, `tile_valid` → rtl-designer (rerun with `/soc:rtl`); `registers_implemented` → compiler-engineer (`regmap.py --check --emit-sv` names the drift); `synth_fits` → physical-design-engineer; `tests_pass`, `golden_compared` → dv-engineer (rerun with `/soc:verify`); formal rows → formal-engineer; `dft_rules_clean`, `dft_implemented` → dft-engineer (rerun with `/soc:dft`); `eda_runs_intact` → the owner of the stale run's document.
 
 3. **Top risks.** Read `docs/program/risk-register.md`; for each `Open` or `Mitigating` row compute Score = Likelihood × Impact; list the top five with owner and score.
 
-4. **Show the summary** (one screen): stage and active command (in main stage 3 the `Running together: …` line of `npu-state show` lists the design stages that run at once; each ends by name, `npu-state end S6`, `npu-state end S7` or `npu-state end S8`); a gates table (G0–G5: status, mode, decided date, record path); from S4 on, one line each for the selected candidate and design point, the smallest KPI margin and the count of stale runs (`npu-perf runs`); from S6 on, one line each for the latest lint, sim, synth and dftcheck runs with their counts and freshness (`npu-eda runs`), the tile's `fill_pct` and `fits`, and the waivers by status; frozen paths and open ECOs; next-gate blockers with owners; top risks; the single next command (as `/npu:next` would give it).
+4. **Show the summary** (one screen): stage and active command (in main stage 3 the `Running together: …` line of `npu-state show` lists the design stages that run at once; each ends by name, `npu-state end S6`, `npu-state end S7` or `npu-state end S8`); a gates table (G0–G5: status, mode, decided date, record path); from S4 on, one line each for the selected candidate and design point, the smallest KPI margin and the count of stale runs (`npu-perf runs`); from S6 on, one line each for the latest lint, sim, synth and dftcheck runs with their counts and freshness (`npu-eda runs`), the tile's `fill_pct` and `fits`, and the waivers by status; frozen paths and open ECOs; next-gate blockers with owners; top risks; the single next command (as `/soc:next` would give it).
 
-5. **Write (only with `--write`).** Delegate to `npu:program-manager` (Agent tool, `subagent_type: "npu:program-manager"`): "Write the weekly status report with the status-report skill to `docs/program/status/<today>.md`; do not post it anywhere." Show the path when done.
+5. **Write (only with `--write`).** Delegate to `soc:program-manager` (Agent tool, `subagent_type: "soc:program-manager"`): "Write the weekly status report with the status-report skill to `docs/program/status/<today>.md`; do not post it anywhere." Show the path when done.
 
 ## Quality checks
 
@@ -59,7 +59,7 @@ npu-eda runs            # from S6: EDA run records, fresh or stale
 ## Pitfalls
 
 - Do not restate gate results from earlier in the conversation; the state may have changed. Use the blocks above.
-- Status never records or recommends recording a gate as passed; point to `/npu:gate` instead.
+- Status never records or recommends recording a gate as passed; point to `/soc:gate` instead.
 - Do not post the report to a tracker unless the user asks.
 - A stale run (an input changed after the run) is not evidence: report it as a G3 blocker, not as a KPI result; in main stage 3 a stale lint, sim, synth or dftcheck run is a G5 blocker (`eda_runs_intact`).
 

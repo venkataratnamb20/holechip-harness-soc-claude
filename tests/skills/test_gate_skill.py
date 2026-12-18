@@ -1,4 +1,4 @@
-"""Behavioural tests for the /npu:gate command skill and the gate-review checklists.
+"""Behavioural tests for the /soc:gate command skill and the gate-review checklists.
 
 They pin the step order that examples-findings E1, I1, C6, N2, A3, N4, A4, A10,
 I6, C5, I9 and N10 asked for: approve the documents with ``npu-gate

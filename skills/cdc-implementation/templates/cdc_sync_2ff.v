@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // cdc_sync_2ff: flop synchronizer for one single-bit level (S5 CDC Synchronizer `2-flop`).
-// Template of the npu plugin's cdc-implementation skill. Use it for a level that may change
+// Template of the soc plugin's cdc-implementation skill. Use it for a level that may change
 // at any time (a status bit, an enable, a pin); never for a bus (bits arrive in different
 // cycles), and never for a pulse shorter than two destination cycles (use cdc_pulse_sync).
 // Keep the instance name u_sync_<signal> so cdc-review.md can name it.

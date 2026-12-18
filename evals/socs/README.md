@@ -63,7 +63,7 @@ Alternatives considered for this round but not evaluated: Cheshire, ESP (Columbi
 
 ## Retro-spec method
 
-1. **Set up.** For each `<id>`, create a mini project in `evals/runs/<round>/<id>/` and run `/npu:init` (for an `soc` use the closest profile, and use `--pdk ihp-sg13g2` unless the brief names another process), then `/npu:concept`, `/npu:compete` and `/npu:requirements`. The only input is `brief.md`, and the read ban above applies.
+1. **Set up.** For each `<id>`, create a mini project in `evals/runs/<round>/<id>/` and run `/soc:init` (for an `soc` use the closest profile, and use `--pdk ihp-sg13g2` unless the brief names another process), then `/soc:concept`, `/soc:compete` and `/soc:requirements`. The only input is `brief.md`, and the read ban above applies.
 2. **Time-box the research.** Competitor analysis and market sizing should use only information available at the brief's concept date. A run that cites the real project, or its later derivatives, as a competitor or source is *leaked* (see Contamination).
 3. **Compare.** Write `evals/runs/<round>/<id>/comparison.md`. Map each `ground_truth.toml` row to the closest `SPEC-NNN` row and give it one verdict:
    - `match`: same value, or equivalent after unit conversion;

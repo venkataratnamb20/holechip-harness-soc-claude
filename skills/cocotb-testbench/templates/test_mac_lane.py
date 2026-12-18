@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Block bench for mac_lane: bit-exact against the golden model's vectors (cocotb 2.x).
 
-Template of the npu plugin's cocotb-testbench skill. Copy it to tb/<block>/test_<block>.py,
+Template of the soc plugin's cocotb-testbench skill. Copy it to tb/<block>/test_<block>.py,
 rename the DUT signals and the vector file, and keep four rules:
 
 1. Name every vector file by its whole project-relative path in one string literal

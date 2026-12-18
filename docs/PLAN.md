@@ -56,7 +56,7 @@ The strawman below is the starting point for S3. Each line becomes a `REQ-*` ent
 
 - **Blocks:** the same blocks at small scale: an INT8/INT4 MAC array, softmax, norm and GELU units, a small SRAM, DMA and a simple host interface such as SPI.
 - **Workload:** a tiny transformer model, chosen at stage 1, run bit-exact against the golden model.
-- **PDK and shuttle:** sky130 through Tiny Tapeout by default, using the [ttsky Verilog template](https://github.com/TinyTapeout/ttsky-verilog-template) and its GitHub Actions. No Sky130 run is open on 14 December 2026; the next, TTSKY27a, has an estimated May 2027 deadline and November 2027 delivery ([runs](https://www.tinytapeout.com/runs)). IHP SG13G2 (TTIHP27a, open until 8 March 2027) and GF180MCU are the alternates, chosen at `/npu:init`.
+- **PDK and shuttle:** sky130 through Tiny Tapeout by default, using the [ttsky Verilog template](https://github.com/TinyTapeout/ttsky-verilog-template) and its GitHub Actions. No Sky130 run is open on 14 December 2026; the next, TTSKY27a, has an estimated May 2027 deadline and November 2027 delivery ([runs](https://www.tinytapeout.com/runs)). IHP SG13G2 (TTIHP27a, open until 8 March 2027) and GF180MCU are the alternates, chosen at `/soc:init`.
 - **What it proves:** the gates, hooks, open flow and bring-up path, not production PPA. The 40–60 TOPS envelope above stays the target for the deferred commercial track.
 
 ## Stage map
@@ -191,24 +191,24 @@ Each sub-stage below, grouped by main stage, has one command, named artifacts, a
 
 | Main stage | Sub-stage | Command | Key activities | Artifacts | Exit check → gate |
 | --- | --- | --- | --- | --- | --- |
-| 1. Product research | S0 Harness & program setup | `/npu:init` | Scaffold the repo for Claude Code; install the open PDK and tools in the IIC-OSIC-TOOLS container; set up CI and the tracker | `.npu/state.json`, `CLAUDE.md`, tool-version lockfile | Tool doctor passes; CI green on a sample flow → **G0 Kickoff** |
-| 1. Product research | S1 Concept & business case | `/npu:concept` | Segment and use cases (on-device LLM, speech, translation); workload catalogue; TAM/SAM; shuttle vs full-mask cost; node and package shortlist | Business case, draft MRD, workload catalogue | Business case complete (judged at G1 with S2) |
-| 1. Product research | S2 Competitor analysis | `/npu:compete` | Datasheet mining, MLPerf normalisation, positioning matrix, KPI gap analysis, weighted scorecard | Competitive brief, scorecard, gap table | Differentiators agreed and written into the MRD → **G1 Concept approval** |
-| 1. Product research | S3 Requirements | `/npu:requirements` | MRD → PRD → system requirements spec; PPA budget for the pilot and the production target; power-state model; interfaces; software support; security goals | PRD, SRS with `REQ-*` IDs, PPA budget, traceability matrix | Every requirement has an ID, owner, acceptance criterion and verification method; change control on → **G2 Spec freeze** |
-| 2. Architecture and plan | S4 Architecture & performance model | `/npu:arch` | Workload analysis (MatMul, attention, softmax, KV cache); roofline; design-space exploration; dataflow; SRAM and DRAM sizing; numerics; ISA; HW/SW partition; golden model; power model | Architecture spec, ADRs, perf/power model, golden model v1 | Model meets KPIs on the reference networks with margin → **G3 Architecture review** |
-| 2. Architecture and plan | S5 Micro-architecture | `/npu:uarch` | Block specs; register map in SystemRDL; clock, reset and power domains; UPF; block budgets; verification, DFT and physical-design plans | Micro-architecture spec, register map, UPF draft, plans | Features final, registers defined, ports frozen → **G4 Micro-architecture review** |
-| 3. Design | S6 RTL & IP integration | `/npu:rtl` | SystemVerilog RTL; IP integration; lint; CDC review; SDC; UPF; unit tests beside the RTL (S7 starts here) | RTL, SDC, UPF, lint and CDC reports with waivers | Lint clean, CDC reviewed, waivers approved, all features implemented → **G5 RTL freeze** |
-| 3. Design | S8 DFT | `/npu:dft` | Scan insertion; JTAG (IEEE 1149.1) access; ATPG pattern generation; MBIST where the PDK offers memories that need it | DFT netlist, test patterns, coverage reports | Coverage meets the DPPM target (typ. ≥99% stuck-at, ≥90–97% transition) → feeds G7 |
-| 4. Layout, PnR etc. | S9 Synthesis & LEC | `/npu:synth` | Synthesis with Yosys and SDC; EQY after synthesis, DFT insertion and every ECO; timing-exception review | Netlist, LEC reports, constraint signoff | LEC clean; exceptions documented; DFT coverage met → **G7 Netlist freeze** |
-| 4. Layout, PnR etc. | S10 Physical design | `/npu:pnr` | Floorplan, IO and pad ring, power grid, macro placement, placement, CTS, routing, antenna repair, fill, seal ring (LibreLane full-chip flow) | Routed database, PnR reports | Routed with DRC and timing converging (checkpoint review, no gate) |
-| 4. Layout, PnR etc. | S11 Signoff | `/npu:signoff` | OpenSTA across corners, timing ECOs; IR drop with OpenROAD PSM; DRC, LVS, antenna and density with KLayout, Magic and Netgen | Timing, IR and DRC/LVS reports; waiver log | WNS ≥ 0 and TNS = 0 in every corner; IR drop in budget (typ. ≤5–10% of VDD); DRC = 0; LVS clean; every waiver approved → evidence for G8 |
-| 5. Test & verification | S7 Functional verification (closure) | `/npu:verify` | Coverage closure on frozen RTL; bit-exact golden-model compare; gate-level simulation of the routed netlist; SymbiYosys proofs; final EQY; ATPG pattern simulation; FPGA prototype with Yosys and nextpnr | Verification plan, coverage reports, bug log, formal proofs, GLS log | 100% code and functional coverage with justified waivers; all seeds pass; no open high-priority bugs; formal 100% proven → **G6 Verification complete** |
-| 6. Release (with GDS) | S12 Tapeout & GDS handoff | `/npu:tapeout` | Entry: **G8 Tapeout readiness review** passed in approve mode. Final GDSII/OASIS; layer map, seal ring and IP versions checked; SHA-256 checksum; shuttle precheck; submission; release tag | GDS/OASIS, checksum record, tapeout checklist, release notes | Shuttle accepts the database |
-| 7. Post-silicon validation | S13 Board, firmware & test prep | `/npu:package`, `/npu:firmware`, `/npu:test-program` | Bring-up board in KiCad; bring-up firmware and runtime; lab automation with PyVISA and pytest; bench test program; bring-up plan; software ready on the FPGA prototype | Board files, firmware, bench test program, bring-up plan | Board, firmware, lab and software ready before silicon returns → **G9 Post-silicon readiness** |
-| 7. Post-silicon validation | S14 Bring-up & validation | `/npu:bringup`, `/npu:validate` | Power-on; JTAG access through OpenOCD; pre-silicon tests rerun as smoke tests; reference models end to end; performance and power against the model; silicon debug | Bring-up log, validation report, errata | No open showstoppers; errata published; reference models run on silicon → **G10 Validated samples** |
-| 7. Post-silicon validation | S15 Characterization | `/npu:characterize` | Voltage and frequency shmoo across temperature on the samples available; guardbands | Characterization report, draft datasheet limits | Datasheet limits drafted from measured data |
-| Deferred commercial track | S15 Reliability qualification | `/npu:qualify` | JESD47 stresses (HTOL, temperature cycling, HAST, HTSL); ESD HBM/CDM; latch-up (JESD78); AEC-Q100 if automotive | Qualification plan and report | Zero failures at the standard's sample sizes → **G11 Qualification complete** |
-| Deferred commercial track | S16 Production ramp & release | `/npu:release` | Commercial PDK and tools; volume ATE; yield learning; test-time reduction; final datasheet; PCN process | Final datasheet, yield and DPPM report, release package | Yield, DPPM and Cpk targets met → **G12 Production release** |
+| 1. Product research | S0 Harness & program setup | `/soc:init` | Scaffold the repo for Claude Code; install the open PDK and tools in the IIC-OSIC-TOOLS container; set up CI and the tracker | `.npu/state.json`, `CLAUDE.md`, tool-version lockfile | Tool doctor passes; CI green on a sample flow → **G0 Kickoff** |
+| 1. Product research | S1 Concept & business case | `/soc:concept` | Segment and use cases (on-device LLM, speech, translation); workload catalogue; TAM/SAM; shuttle vs full-mask cost; node and package shortlist | Business case, draft MRD, workload catalogue | Business case complete (judged at G1 with S2) |
+| 1. Product research | S2 Competitor analysis | `/soc:compete` | Datasheet mining, MLPerf normalisation, positioning matrix, KPI gap analysis, weighted scorecard | Competitive brief, scorecard, gap table | Differentiators agreed and written into the MRD → **G1 Concept approval** |
+| 1. Product research | S3 Requirements | `/soc:requirements` | MRD → PRD → system requirements spec; PPA budget for the pilot and the production target; power-state model; interfaces; software support; security goals | PRD, SRS with `REQ-*` IDs, PPA budget, traceability matrix | Every requirement has an ID, owner, acceptance criterion and verification method; change control on → **G2 Spec freeze** |
+| 2. Architecture and plan | S4 Architecture & performance model | `/soc:arch` | Workload analysis (MatMul, attention, softmax, KV cache); roofline; design-space exploration; dataflow; SRAM and DRAM sizing; numerics; ISA; HW/SW partition; golden model; power model | Architecture spec, ADRs, perf/power model, golden model v1 | Model meets KPIs on the reference networks with margin → **G3 Architecture review** |
+| 2. Architecture and plan | S5 Micro-architecture | `/soc:uarch` | Block specs; register map in SystemRDL; clock, reset and power domains; UPF; block budgets; verification, DFT and physical-design plans | Micro-architecture spec, register map, UPF draft, plans | Features final, registers defined, ports frozen → **G4 Micro-architecture review** |
+| 3. Design | S6 RTL & IP integration | `/soc:rtl` | SystemVerilog RTL; IP integration; lint; CDC review; SDC; UPF; unit tests beside the RTL (S7 starts here) | RTL, SDC, UPF, lint and CDC reports with waivers | Lint clean, CDC reviewed, waivers approved, all features implemented → **G5 RTL freeze** |
+| 3. Design | S8 DFT | `/soc:dft` | Scan insertion; JTAG (IEEE 1149.1) access; ATPG pattern generation; MBIST where the PDK offers memories that need it | DFT netlist, test patterns, coverage reports | Coverage meets the DPPM target (typ. ≥99% stuck-at, ≥90–97% transition) → feeds G7 |
+| 4. Layout, PnR etc. | S9 Synthesis & LEC | `/soc:synth` | Synthesis with Yosys and SDC; EQY after synthesis, DFT insertion and every ECO; timing-exception review | Netlist, LEC reports, constraint signoff | LEC clean; exceptions documented; DFT coverage met → **G7 Netlist freeze** |
+| 4. Layout, PnR etc. | S10 Physical design | `/soc:pnr` | Floorplan, IO and pad ring, power grid, macro placement, placement, CTS, routing, antenna repair, fill, seal ring (LibreLane full-chip flow) | Routed database, PnR reports | Routed with DRC and timing converging (checkpoint review, no gate) |
+| 4. Layout, PnR etc. | S11 Signoff | `/soc:signoff` | OpenSTA across corners, timing ECOs; IR drop with OpenROAD PSM; DRC, LVS, antenna and density with KLayout, Magic and Netgen | Timing, IR and DRC/LVS reports; waiver log | WNS ≥ 0 and TNS = 0 in every corner; IR drop in budget (typ. ≤5–10% of VDD); DRC = 0; LVS clean; every waiver approved → evidence for G8 |
+| 5. Test & verification | S7 Functional verification (closure) | `/soc:verify` | Coverage closure on frozen RTL; bit-exact golden-model compare; gate-level simulation of the routed netlist; SymbiYosys proofs; final EQY; ATPG pattern simulation; FPGA prototype with Yosys and nextpnr | Verification plan, coverage reports, bug log, formal proofs, GLS log | 100% code and functional coverage with justified waivers; all seeds pass; no open high-priority bugs; formal 100% proven → **G6 Verification complete** |
+| 6. Release (with GDS) | S12 Tapeout & GDS handoff | `/soc:tapeout` | Entry: **G8 Tapeout readiness review** passed in approve mode. Final GDSII/OASIS; layer map, seal ring and IP versions checked; SHA-256 checksum; shuttle precheck; submission; release tag | GDS/OASIS, checksum record, tapeout checklist, release notes | Shuttle accepts the database |
+| 7. Post-silicon validation | S13 Board, firmware & test prep | `/soc:package`, `/soc:firmware`, `/soc:test-program` | Bring-up board in KiCad; bring-up firmware and runtime; lab automation with PyVISA and pytest; bench test program; bring-up plan; software ready on the FPGA prototype | Board files, firmware, bench test program, bring-up plan | Board, firmware, lab and software ready before silicon returns → **G9 Post-silicon readiness** |
+| 7. Post-silicon validation | S14 Bring-up & validation | `/soc:bringup`, `/soc:validate` | Power-on; JTAG access through OpenOCD; pre-silicon tests rerun as smoke tests; reference models end to end; performance and power against the model; silicon debug | Bring-up log, validation report, errata | No open showstoppers; errata published; reference models run on silicon → **G10 Validated samples** |
+| 7. Post-silicon validation | S15 Characterization | `/soc:characterize` | Voltage and frequency shmoo across temperature on the samples available; guardbands | Characterization report, draft datasheet limits | Datasheet limits drafted from measured data |
+| Deferred commercial track | S15 Reliability qualification | `/soc:qualify` | JESD47 stresses (HTOL, temperature cycling, HAST, HTSL); ESD HBM/CDM; latch-up (JESD78); AEC-Q100 if automotive | Qualification plan and report | Zero failures at the standard's sample sizes → **G11 Qualification complete** |
+| Deferred commercial track | S16 Production ramp & release | `/soc:release` | Commercial PDK and tools; volume ATE; yield learning; test-time reduction; final datasheet; PCN process | Final datasheet, yield and DPPM report, release package | Yield, DPPM and Cpk targets met → **G12 Production release** |
 
 Sources for the exit checks:
 
@@ -225,7 +225,7 @@ Editable Mermaid version:
 
 ```mermaid
 flowchart TB
-  U["Engineer (you)"] --> C["Slash commands (35)<br/>/npu:init to /npu:release, user-invoked only"]
+  U["Engineer (you)"] --> C["Slash commands (35)<br/>/soc:init to /soc:release, user-invoked only"]
   C --> O["Orchestrator (main session)<br/>checks the entry gate, delegates"]
   O --- ST["State<br/>.npu/ files"]
   O --> A
@@ -394,7 +394,7 @@ The plugin ships 86 capability skills in `skills/<name>/SKILL.md`. Claude invoke
 There are 35 commands: 21 stage commands and 14 utilities. Claude Code has [merged commands into skills](https://code.claude.com/docs/en/skills), so each command is a skill.
 
 - **User-invoked only.** Each command sets `disable-model-invocation: true`, so Claude never advances a stage on its own.
-- **Namespace.** Setting `name: npu` in the manifest gives the `/npu:` prefix. The repo can keep the longer `holes-plugin-` name.
+- **Namespace.** Setting `name: npu` in the manifest gives the `/soc:` prefix. The repo can keep the longer `holes-plugin-` name.
 - **Gate checks.** Every stage command:
   1. reads `.npu/state.json`;
   2. refuses to start if the entry gate is open;
@@ -404,41 +404,41 @@ There are 35 commands: 21 stage commands and 14 utilities. Claude Code has [merg
 
 | Command | Arguments | What it does | Lead subagent |
 | --- | --- | --- | --- |
-| `/npu:init` | `[--segment edge\|client\|datacenter\|embedded] [--pdk sky130\|ihp-sg13g2\|gf180mcu\|none] [--shuttle NAME] [--tile estimate\|<WxH>\|<n>mm2] [--slots N] [--tracker markdown\|linear\|github] [--automotive on\|off] [--eda-vendor synopsys\|cadence\|siemens]` (asks for any not given) | S0: scaffold, install check, GitHub Actions CI, tracker | `cad-engineer` |
-| `/npu:concept` | `[segment]` | S1: business case, workload catalogue, NRE | `product-manager` |
-| `/npu:compete` | `[segment] [--refresh]` | S2: datasheet mining, scorecard, gap table | `competitive-analyst` |
-| `/npu:requirements` | `[--from mrd]` | S3: PRD, SRS, PPA budget, traceability seed | `requirements-engineer` |
-| `/npu:arch` | `[--sweep]` | S4: workload analysis, roofline, design-space exploration, golden model v1 | `chief-architect` |
-| `/npu:uarch` | `[block]` | S5: micro-architecture spec, register map, UPF draft | `rtl-designer` |
-| `/npu:rtl` | `[block]` | S6: RTL, lint, CDC, SDC | `rtl-designer` |
-| `/npu:verify` | `[block\|top] [--formal] [--fpga]` | S7: benches, bit-exact compare, coverage closure | `dv-engineer` |
-| `/npu:dft` |  | S8: scan, ATPG, MBIST, JTAG | `dft-engineer` |
-| `/npu:synth` | `[--corner]` | S9: synthesis and LEC | `physical-design-engineer` |
-| `/npu:pnr` | `[--trial name]` | S10: floorplan to route, one worktree per trial | `physical-design-engineer` |
-| `/npu:signoff` | `[timing\|power\|pv\|all]` | S11: STA, IR/EM, DRC/LVS, waiver log | `sta-engineer`, `power-integrity-engineer`, `pv-engineer` |
-| `/npu:tapeout` | `[--dry-run]` | S12: GDS/OASIS, checksum, checklist, shuttle submission (approve mode only) | `pv-engineer`, `silicon-ops` |
-| `/npu:package` |  | S13: bring-up board in KiCad; package choice for the shuttle | `package-engineer` |
-| `/npu:test-program` |  | S13: bench test program from the ATPG patterns (ATE deferred) | `test-engineer` |
-| `/npu:bringup` |  | S14: power-on, JTAG, smoke tests | `validation-engineer` |
-| `/npu:validate` | `[functional\|perf\|power]` | S14: validation against the golden and performance models | `validation-engineer` |
-| `/npu:characterize` |  | S15: shmoo, guardbands, datasheet limits | `test-engineer` |
-| `/npu:qualify` | `[--automotive]` | Deferred track: JESD47 plan and results, AEC-Q100 profile | `quality-engineer` |
-| `/npu:release` |  | Deferred track: production release package, final datasheet | `program-manager` |
-| `/npu:status` |  | Current stage, open gate items, PPA trend, top risks | `program-manager` |
-| `/npu:next` |  | Recommend the next action and the command for it | orchestrator |
-| `/npu:gate` | `<G0…G12> [--mode auto\|review\|approve]` | Run a gate review with `gate-reviewer` | `gate-reviewer` |
-| `/npu:trace` | `[REQ-id]` | Show or check traceability for one or all requirements | `requirements-engineer` |
-| `/npu:ppa` |  | PPA dashboard against budget | `chief-architect` |
-| `/npu:risk` | `[add\|review]` | Update the risk register | `program-manager` |
-| `/npu:eco` | `<reason>` | Open an ECO ticket that unlocks a frozen artifact | `program-manager` |
-| `/npu:waiver` | `<check> <reason>` | Record a waiver with owner and expiry | `pv-engineer` or check owner |
-| `/npu:doctor` |  | Tool, PDK and MCP health check | `cad-engineer` |
-| `/npu:research` | `<topic>` | Cited research note into `docs/research/` | `research-librarian` |
-| `/npu:datasheet` | `[--draft\|--final]` | Build the datasheet from current specs and results | `tech-writer` |
-| `/npu:report` | `[weekly\|gate]` | Status or gate report to Linear | `program-manager` |
-| `/npu:review` | `<path>` | Adversarial fresh-eyes review of any artifact | `gate-reviewer` |
-| `/npu:firmware` | `[build\|flash\|test]` | S13–S14: bring-up firmware and runtime; OpenOCD JTAG scripts | `validation-engineer`, `compiler-engineer` |
-| `/npu:stage` | `<1…7>` | Run one main stage's sub-stages in order, stopping at each gate | orchestrator |
+| `/soc:init` | `[--segment edge\|client\|datacenter\|embedded] [--pdk sky130\|ihp-sg13g2\|gf180mcu\|none] [--shuttle NAME] [--tile estimate\|<WxH>\|<n>mm2] [--slots N] [--tracker markdown\|linear\|github] [--automotive on\|off] [--eda-vendor synopsys\|cadence\|siemens]` (asks for any not given) | S0: scaffold, install check, GitHub Actions CI, tracker | `cad-engineer` |
+| `/soc:concept` | `[segment]` | S1: business case, workload catalogue, NRE | `product-manager` |
+| `/soc:compete` | `[segment] [--refresh]` | S2: datasheet mining, scorecard, gap table | `competitive-analyst` |
+| `/soc:requirements` | `[--from mrd]` | S3: PRD, SRS, PPA budget, traceability seed | `requirements-engineer` |
+| `/soc:arch` | `[--sweep]` | S4: workload analysis, roofline, design-space exploration, golden model v1 | `chief-architect` |
+| `/soc:uarch` | `[block]` | S5: micro-architecture spec, register map, UPF draft | `rtl-designer` |
+| `/soc:rtl` | `[block]` | S6: RTL, lint, CDC, SDC | `rtl-designer` |
+| `/soc:verify` | `[block\|top] [--formal] [--fpga]` | S7: benches, bit-exact compare, coverage closure | `dv-engineer` |
+| `/soc:dft` |  | S8: scan, ATPG, MBIST, JTAG | `dft-engineer` |
+| `/soc:synth` | `[--corner]` | S9: synthesis and LEC | `physical-design-engineer` |
+| `/soc:pnr` | `[--trial name]` | S10: floorplan to route, one worktree per trial | `physical-design-engineer` |
+| `/soc:signoff` | `[timing\|power\|pv\|all]` | S11: STA, IR/EM, DRC/LVS, waiver log | `sta-engineer`, `power-integrity-engineer`, `pv-engineer` |
+| `/soc:tapeout` | `[--dry-run]` | S12: GDS/OASIS, checksum, checklist, shuttle submission (approve mode only) | `pv-engineer`, `silicon-ops` |
+| `/soc:package` |  | S13: bring-up board in KiCad; package choice for the shuttle | `package-engineer` |
+| `/soc:test-program` |  | S13: bench test program from the ATPG patterns (ATE deferred) | `test-engineer` |
+| `/soc:bringup` |  | S14: power-on, JTAG, smoke tests | `validation-engineer` |
+| `/soc:validate` | `[functional\|perf\|power]` | S14: validation against the golden and performance models | `validation-engineer` |
+| `/soc:characterize` |  | S15: shmoo, guardbands, datasheet limits | `test-engineer` |
+| `/soc:qualify` | `[--automotive]` | Deferred track: JESD47 plan and results, AEC-Q100 profile | `quality-engineer` |
+| `/soc:release` |  | Deferred track: production release package, final datasheet | `program-manager` |
+| `/soc:status` |  | Current stage, open gate items, PPA trend, top risks | `program-manager` |
+| `/soc:next` |  | Recommend the next action and the command for it | orchestrator |
+| `/soc:gate` | `<G0…G12> [--mode auto\|review\|approve]` | Run a gate review with `gate-reviewer` | `gate-reviewer` |
+| `/soc:trace` | `[REQ-id]` | Show or check traceability for one or all requirements | `requirements-engineer` |
+| `/soc:ppa` |  | PPA dashboard against budget | `chief-architect` |
+| `/soc:risk` | `[add\|review]` | Update the risk register | `program-manager` |
+| `/soc:eco` | `<reason>` | Open an ECO ticket that unlocks a frozen artifact | `program-manager` |
+| `/soc:waiver` | `<check> <reason>` | Record a waiver with owner and expiry | `pv-engineer` or check owner |
+| `/soc:doctor` |  | Tool, PDK and MCP health check | `cad-engineer` |
+| `/soc:research` | `<topic>` | Cited research note into `docs/research/` | `research-librarian` |
+| `/soc:datasheet` | `[--draft\|--final]` | Build the datasheet from current specs and results | `tech-writer` |
+| `/soc:report` | `[weekly\|gate]` | Status or gate report to Linear | `program-manager` |
+| `/soc:review` | `<path>` | Adversarial fresh-eyes review of any artifact | `gate-reviewer` |
+| `/soc:firmware` | `[build\|flash\|test]` | S13–S14: bring-up firmware and runtime; OpenOCD JTAG scripts | `validation-engineer`, `compiler-engineer` |
+| `/soc:stage` | `<1…7>` | Run one main stage's sub-stages in order, stopping at each gate | orchestrator |
 
 ## Hooks
 
@@ -522,7 +522,7 @@ Apart from agents, skills, hooks and servers, the plugin needs eight other kinds
 | Evals | `evals/` | Per skill: input fixtures with checks on schema, required sections and numbers. Per hook: pytest cases with sample tool-input JSON. Per subagent: golden tasks scored by `gate-reviewer`. End to end: a small reference design (an INT8 MAC array plus a softmax unit) through S0 to S12 on sky130 in CI |
 | Project state | `.npu/` in the project | `state.json`, `gates/`, `eco/`, `waivers/`, `logs/`, `compact/`. Caches go in `${CLAUDE_PLUGIN_DATA}`, never in `${CLAUDE_PLUGIN_ROOT}`, which [changes on update](https://code.claude.com/docs/en/plugins-reference) |
 
-A `CLAUDE.md` at the plugin root is not loaded. Shared guidance therefore lives in skills, and `/npu:init` writes the project's own `CLAUDE.md`. CI runs `claude plugin validate --strict` on every change.
+A `CLAUDE.md` at the plugin root is not loaded. Shared guidance therefore lives in skills, and `/soc:init` writes the project's own `CLAUDE.md`. CI runs `claude plugin validate --strict` on every change.
 
 Plugin repository:
 
@@ -533,7 +533,7 @@ holes-plugin-nlp-npu-silicon/
 │   └── marketplace.json     # optional, for distribution
 ├── agents/                  # 29 subagents
 ├── skills/                  # 83 capability skills + 35 command skills
-│   ├── arch/SKILL.md        # /npu:arch, disable-model-invocation: true
+│   ├── arch/SKILL.md        # /soc:arch, disable-model-invocation: true
 │   └── roofline-analysis/
 │       ├── SKILL.md
 │       ├── scripts/
@@ -550,7 +550,7 @@ holes-plugin-nlp-npu-silicon/
 └── tests/
 ```
 
-Project created by `/npu:init`:
+Project created by `/soc:init`:
 
 ```text
 my-npu/
@@ -573,7 +573,7 @@ my-npu/
 Build the plugin in six phases. Each phase ends with a gate passed on a small reference design, so every component is proven before the next one depends on it. The default pilot deadline is the Tiny Tapeout TTSKY27a shuttle, estimated for [May 2027](https://www.tinytapeout.com/runs). It gives phase 4 a submission to aim at. A project that picks IHP can aim at TTIHP27a, which closes on 8 March 2027. Phases map to the main stages: phase 1 to stage 1, phase 2 to stage 2, phase 3 to stages 3 and 5, phase 4 to stages 4 and 6, phase 5 to stage 7, and phase 6 to the deferred commercial track.
 
 1. **Skeleton and front office (S0–S3).**
-   - Build: manifest, `/npu:init`, `/npu:status`, `/npu:gate`, the `npu-state` and `npu-gate` CLIs, hooks 1, 3, 9, 14 and 17, the strategy and requirements skills, and the GitHub, Linear, pdf and paper-search servers.
+   - Build: manifest, `/soc:init`, `/soc:status`, `/soc:gate`, the `npu-state` and `npu-gate` CLIs, hooks 1, 3, 9, 14 and 17, the strategy and requirements skills, and the GitHub, Linear, pdf and paper-search servers.
    - Exit: the strawman spec passes G2 in review mode. Status (December 2026): built and evaluated on six open-source designs; see the [Phase 1 contract](dev/phase1-contract.md) and evaluation report in the repository.
 2. **Architecture and golden model (S4).**
    - Build: workload analysis, roofline, design-space exploration, `npu-perfmodel`, the golden model skill, and hooks 7 and 8.
@@ -608,12 +608,12 @@ The biggest risk is the gap between open PDKs and a production node. The open fl
 | Vendor data gaps and contradictions | Unfair comparisons | `benchmark-normalization`; unstated values recorded as gaps, never zeros |
 | 118 skill folders is a large surface | Slow build, uneven quality | Phased roadmap; each phase ships only what its gate needs |
 
-Decisions for phase 1 (resolved 14 December 2026; binding detail in [phase1-update-1.md](dev/phase1-update-1.md)). Where a decision is "ask", `/npu:init` asks it with options, and a flag answers it up front.
+Decisions for phase 1 (resolved 14 December 2026; binding detail in [phase1-update-1.md](dev/phase1-update-1.md)). Where a decision is "ask", `/soc:init` asks it with options, and a flag answers it up front.
 
 | Decision | Resolution | Default | Recorded as |
 | --- | --- | --- | --- |
 | Segment | Ask at init. Every chip project gets a GitHub Actions workflow modelled on the [Tiny Tapeout Verilog template](https://github.com/TinyTapeout/ttsky-verilog-template) | edge | `profile`, `ci` |
-| Plugin name | `npu`, commands under `/npu:` | — | plugin manifest |
+| Plugin name | `npu`, commands under `/soc:` | — | plugin manifest |
 | Pilot PDK and shuttle | Ask with options; any open PDK (sky130, gf180mcu, ihp-sg13g2) | sky130 through Tiny Tapeout | `pdk`, `pilot`, `shuttle` |
 | Pilot tile size and slots | Ask. By default the harness estimates the tiles from the SoC and suggests them; if the user fixes a size, it proposes ways to fit or optimise the design into it | estimate | `tile`, `slots` |
 | Tracking | Ask with options: markdown, Linear or GitHub Issues | markdown | `tracker` |

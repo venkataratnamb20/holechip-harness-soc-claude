@@ -1,4 +1,4 @@
-# tb/<block>/Makefile: cocotb 2.x block bench (template of the npu plugin's cocotb-testbench skill).
+# tb/<block>/Makefile: cocotb 2.x block bench (template of the soc plugin's cocotb-testbench skill).
 # `npu-eda sim` runs `make` in every folder of the target's sim_dirs (eda/config.toml) and reads
 # results.xml. By hand: make              (Icarus, the default)
 #                       make SIM=verilator

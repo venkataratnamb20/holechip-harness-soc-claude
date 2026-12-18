@@ -1,6 +1,6 @@
 ---
 name: risk-register
-description: Use when a project risk is found, changes, or closes; when /npu:init seeds the register; when /npu:risk adds, reviews or closes a RISK-NNN entry; before any gate to refresh likelihood and impact; or when the status report needs the top risks by score.
+description: Use when a project risk is found, changes, or closes; when /soc:init seeds the register; when /soc:risk adds, reviews or closes a RISK-NNN entry; before any gate to refresh likelihood and impact; or when the status report needs the top risks by score.
 paths:
   - docs/program/risk-register.md
 ---
@@ -45,7 +45,7 @@ Keep one list of what could stop the chip, who owns each threat, what is being d
    5. Tag any number inside the Risk, Mitigation or Trigger text with `[S#]` or `[A#]` and add the entry to `## Sources` or `## Assumptions`.
 3. **Review.** For each `Open` or `Mitigating` risk: re-rate, update the mitigation, and move to `Mitigating` when the mitigation has started. Compute Score = Likelihood × Impact and band it: 15–25 High, 8–12 Medium, 1–6 Low. List High risks in the report.
 4. **Close.** Set `Status` to `Closed` only with evidence (a file path, gate record or ADR). Move the row under `## Closed risks` with the same table header, and add one line of evidence beneath it.
-5. **Gate refresh.** Before each gate, add risks found in that sub-stage (S1: market, cost and business model; S2: competitor moves, stale data, fewer real leads than differentiators; S3: budget margin, unproven IP, interface availability), then review all open risks. `/npu:compete` asks for this refresh before G1.
+5. **Gate refresh.** Before each gate, add risks found in that sub-stage (S1: market, cost and business model; S2: competitor moves, stale data, fewer real leads than differentiators; S3: budget margin, unproven IP, interface availability), then review all open risks. `/soc:compete` asks for this refresh before G1.
 6. **Version.** After any change, raise the control table's minor version (`0.1` → `0.2`; `1.0` → `1.1`), set its Date, and add a matching `## Revision history` row naming the change (for example "Added RISK-008 at S2").
 7. **Validate** (see Quality checks) and report the top five risks by score with owners.
 

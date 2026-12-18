@@ -1,6 +1,6 @@
 ---
 name: competitor-scorecard
-description: Use when competitors must be ranked against our target or differentiators chosen - S2 of /npu:compete once competitors.md and benchmarks.md exist, before the MRD's Differentiators are written, or whenever weights, scores or evidence change. Builds the weighted scorecard per segment with an evidence-confidence multiplier, the positioning matrix (Mermaid quadrantChart), the KPI gap table against OURS and the one-page competitive brief; writes docs/product-research/competition/scorecard.md (Scorecard table plus Weighted totals) and docs/product-research/competition/competitive-brief.md.
+description: Use when competitors must be ranked against our target or differentiators chosen - S2 of /soc:compete once competitors.md and benchmarks.md exist, before the MRD's Differentiators are written, or whenever weights, scores or evidence change. Builds the weighted scorecard per segment with an evidence-confidence multiplier, the positioning matrix (Mermaid quadrantChart), the KPI gap table against OURS and the one-page competitive brief; writes docs/product-research/competition/scorecard.md (Scorecard table plus Weighted totals) and docs/product-research/competition/competitive-brief.md.
 paths: "docs/product-research/competition/scorecard.md, docs/product-research/competition/competitive-brief.md"
 ---
 

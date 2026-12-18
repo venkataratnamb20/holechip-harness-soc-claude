@@ -72,7 +72,7 @@ Both documents end with `## Sources`, `## Assumptions` and `## Revision history`
 7. **Iterate until every KPI passes with margin.** A failed or thin KPI goes back to the chief architect with the numbers: change the design point (array, clock, SRAM, bandwidth, precision), choose another candidate, or, when no feasible point can meet a frozen target, raise a `RISK-` and propose an ECO on the requirement to the user. Never loosen a target in `perf/kpis.toml`: the target is the SRS number.
 8. **Write `performance-model.md`.** From the template: the operating points, the KPI rows pasted from both runs (each row cites its own run), the margins and the risks they carry (the thinnest margins go to the risk register), the requirements covered by Numerics or ISA rows instead, and the model's limits for this design.
 9. **Cross-check with an external tool (recommended before G4)**, as described under Model limitations, and cite the import run where it confirms or corrects the analytical model.
-10. **Hand off** the selected point to the chief architect for `architecture-spec.md`, and the run IDs to `/npu:arch` for `npu-trace allocation --write`. Delete superseded run records that nothing cites before G3: G3 freezes `perf/**`.
+10. **Hand off** the selected point to the chief architect for `architecture-spec.md`, and the run IDs to `/soc:arch` for `npu-trace allocation --write`. Delete superseded run records that nothing cites before G3: G3 freezes `perf/**`.
 
 ### Model limitations
 

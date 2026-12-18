@@ -77,7 +77,7 @@ def test_tool_rules_list_the_fifth_cli():
     assert "npu-source" in read(PLUGIN_ROOT / "AGENTS.md")
 
 
-# ------------------------------------------------------- /npu:sources and pdf-reading
+# ------------------------------------------------------- /soc:sources and pdf-reading
 
 MCP_NAME = re.compile(r"mcp__plugin_npu_sources__([a-z_]+)")
 
@@ -92,10 +92,10 @@ def frontmatter(path):
 
 
 def test_sources_command_builds_and_checks_the_pack():
-    """/npu:sources is user-invoked, takes subcommands and may run npu-source and its MCP tools."""
+    """/soc:sources is user-invoked, takes subcommands and may run npu-source and its MCP tools."""
     meta, body = frontmatter(SKILLS / "sources" / "SKILL.md")
     assert meta["name"] == "sources" and str(meta["disable-model-invocation"]).lower() == "true"
-    assert meta["description"].startswith("Use when the user runs /npu:sources")
+    assert meta["description"].startswith("Use when the user runs /soc:sources")
     for word in ("fetch", "add", "find", "check"):
         assert word in meta["argument-hint"]
     allowed = meta["allowed-tools"]

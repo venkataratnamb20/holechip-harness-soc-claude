@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- |
 | {{DOC_PREFIX}}-PRG-RISK-REGISTER | 0.1 | Draft | {{CREATED}} | program-manager |
 
-Created {{CREATED}} by `/npu:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
+Created {{CREATED}} by `/soc:init`. Owned by `program-manager`. Updated at every gate and whenever a risk is found, changes or closes.
 
 ## Scales
 
@@ -28,7 +28,7 @@ Bands [A1]: score 15 to 25 High, 8 to 12 Medium, 1 to 6 Low. Review High risks a
 | RISK-002 | PDK rules, foundry data or other NDA material leaks into prompts, web requests, commits or docs | 2 | 5 | cad-engineer | Keep PDK installs outside the repository; `.gitignore` NDA patterns; no web or external tool calls on NDA paths | Any NDA file appears in `git status` or a prompt | Open |
 | RISK-003 | Invented or unsourced numbers enter the market, competitor or spec documents and drive wrong requirements | 3 | 4 | program-manager | Evidence tags on every number; confidence on competitor and spec rows; independent gate reviews | A reviewer spot check finds an untagged number | Open |
 | RISK-004 | The open shuttle chosen for the pilot closes or changes terms before the design is ready | 3 | 4 | program-manager | Record the shuttle date with its source in the NRE model; plan an alternate shuttle and PDK | Shuttle date is inside the critical path of the schedule | Open |
-| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift | 3 | 3 | competitive-analyst | Date every source; refresh S2 with `/npu:compete --refresh` before G2 | A tracked competitor announces a new product | Open |
+| RISK-005 | Competitor data goes stale during the program, so the scorecard and differentiators drift | 3 | 3 | competitive-analyst | Date every source; refresh S2 with `/soc:compete --refresh` before G2 | A tracked competitor announces a new product | Open |
 | RISK-006 | Young open EDA tools or MCP servers break or change, stalling later stages | 3 | 3 | cad-engineer | Pin the container tag in the toolchain lock and an ADR; keep third-party servers optional | `npu-state doctor` reports a version change | Open |
 
 ## Closed risks
@@ -39,7 +39,7 @@ Move closed rows here with the date and the evidence that closed them; keep the 
 
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
-| 0.1 | {{CREATED}} | cad-engineer | Seeded by /npu:init |
+| 0.1 | {{CREATED}} | cad-engineer | Seeded by /soc:init |
 
 ## Assumptions
 

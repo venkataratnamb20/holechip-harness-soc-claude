@@ -55,7 +55,7 @@ def test_add_records_the_publication_date_and_the_stage(run_cli, tmp_path):
 
 def test_the_active_stage_wins_and_no_state_records_no_stage(run_cli, tmp_path):
     project(run_cli, tmp_path, stage="S0")
-    argv = ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+    argv = ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     assert run_cli(cli_state.main, argv).code == 0
     assert source(run_cli, tmp_path, "add", saved(tmp_path), "--url", URL).code == 0
     assert manifest(tmp_path)[0].stage == "S0"

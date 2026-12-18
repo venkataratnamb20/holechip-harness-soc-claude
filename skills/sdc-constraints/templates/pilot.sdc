@@ -1,5 +1,5 @@
 # constraints/sdc/pilot.sdc: timing constraints of the `pilot` target (Tiny Tapeout tile).
-# Template of the npu plugin's sdc-constraints skill (example values of the NX-1 example).
+# Template of the soc plugin's sdc-constraints skill (example values of the NX-1 example).
 #
 # Rules the G5 check sdc_valid reads:
 # - one create_clock -name <Clock> per Clock-table row (clock-reset.md) whose blocks the target

@@ -8,11 +8,11 @@ Run it from a checkout of the plugin repository (``install.sh`` and
 
 What each target does:
 
-* ``claude``: adds the ``holechip`` marketplace and installs ``npu@holechip``
+* ``claude``: adds the ``holechip`` marketplace and installs ``soc@holechip``
   with the ``claude`` CLI, or explains the app route when the CLI is missing.
 * ``codex``: adds the marketplace with ``codex plugin marketplace add``; the
   plugin is then installed from Codex's ``/plugins`` list.
-* ``cursor``: copies the skills (as ``npu-<skill>``), the always-on rule and the
+* ``cursor``: copies the skills (as ``soc-<skill>``), the always-on rule and the
   guard hook into ``.cursor/`` of the project (``--scope project``) or of the
   home folder (``--scope user``).
 * ``antigravity``: installs with ``agy plugin install`` when ``agy`` is on PATH,
@@ -45,7 +45,7 @@ from typing import TextIO
 
 REPO = "venkataratnamb20/holechip-harness-soc-claude"
 MARKETPLACE = "holechip"
-PLUGIN = "npu"
+PLUGIN = "soc"
 PYTHON = sys.executable or "python3"
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("claude", "codex", "cursor", "antigravity")
@@ -155,10 +155,10 @@ def describe(action: Action) -> str:
 
 
 def prefixed(name: str) -> str:
-    """Return a skill name with exactly one ``npu-`` prefix.
+    """Return a skill name with exactly one ``soc-`` prefix.
 
     Cursor and Antigravity have no plugin namespace, so the prefix keeps the
-    copies from clashing with other skills (``gate`` becomes ``npu-gate``).
+    copies from clashing with other skills (``gate`` becomes ``soc-gate``).
 
     Args:
         name: A skill name, prefixed or not.
@@ -166,7 +166,7 @@ def prefixed(name: str) -> str:
     Returns:
         The prefixed name.
     """
-    return "npu-" + name.removeprefix("npu-")
+    return "soc-" + name.removeprefix("soc-")
 
 
 def _instruction(match: re.Match[str]) -> str:
@@ -207,7 +207,7 @@ def copy_skills(root: Path, dest: Path) -> list[Path]:
     """Copy every skill of the plugin into another tool's skills folder.
 
     Each skill folder is copied whole (scripts, templates, references) under
-    its ``npu-`` name, then its SKILL.md is rendered in place. Copying again
+    its ``soc-`` name, then its SKILL.md is rendered in place. Copying again
     overwrites the earlier copies.
 
     Args:

@@ -107,19 +107,19 @@ def test_a_closed_stage_keeps_its_date(run_cli, tmp_path):
 
 def test_begin_records_the_stage_date(run_cli, tmp_path):
     init(run_cli, tmp_path)
-    argv = ["begin", "S0", "--command", "/npu:init", "--as-of", "today"]
+    argv = ["begin", "S0", "--command", "/soc:init", "--as-of", "today"]
     result = run_cli(cli_state.main, [*argv, "--project-dir", str(tmp_path)])
     assert result.code == 0, result.err
     assert "S0 as of 2026-12-14" in result.out
     assert stored(tmp_path)["stage_as_of"] == {"S0": "2026-12-14"}
-    bad = ["begin", "S0", "--command", "/npu:init", "--as-of", "2026-11-01"]
+    bad = ["begin", "S0", "--command", "/soc:init", "--as-of", "2026-11-01"]
     refused = run_cli(cli_state.main, [*bad, "--project-dir", str(tmp_path)])
     assert refused.code == 1 and "before the project's as_of" in refused.err
 
 
 def test_begin_without_as_of_records_nothing(run_cli, tmp_path):
     init(run_cli, tmp_path)
-    argv = ["begin", "S0", "--command", "/npu:init", "--project-dir", str(tmp_path)]
+    argv = ["begin", "S0", "--command", "/soc:init", "--project-dir", str(tmp_path)]
     result = run_cli(cli_state.main, argv)
     assert result.code == 0 and "as of" not in result.out
     assert "stage_as_of" not in stored(tmp_path)
