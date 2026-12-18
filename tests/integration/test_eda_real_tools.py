@@ -271,6 +271,13 @@ def test_a_verilog_target_with_a_systemverilog_file_passes_every_engine(run_cli,
     assert record(linted)["params"]["language"] == "verilog"
     synth = eda(run_cli, root, "synth", "--json")
     assert synth.code == 0 and record(synth)["results"]["flops"] == 8, synth.out
+    results = record(synth)["results"]
+    flops = {"module": "sub", "cells": 8, "area_um2": results["area_um2"]}
+    assert results["modules"] == [flops, {**flops, "module": "tt_um_demo"}], (
+        "per-module areas, each module with the instances below it (finding P-12)"
+    )
+    shown = eda(run_cli, root, "synth", "--no-record")
+    assert "modules by area (each with the instances below it): sub 160.154 µm²" in shown.out
     dft = eda(run_cli, root, "dftcheck", "--json")
     assert dft.code == 0 and record(dft)["results"]["flops_by_clock"] == {"clk": 8}, dft.out
     tools = lint.real_tools(real_env())

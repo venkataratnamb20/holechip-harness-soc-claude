@@ -85,6 +85,7 @@ def test_synth_results_with_tile_fit():
         "tile_area_um2": 17954.72,
         "fill_pct": 5.5696,
         "fits": True,
+        "modules": [],
     }
     full = sy.synth_results("top", cells, 11000.0, "estimate", 17954.72, 40.0)
     assert full["fits"] is False and full["fill_pct"] == 61.2652

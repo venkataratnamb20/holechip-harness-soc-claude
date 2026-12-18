@@ -1044,14 +1044,41 @@ def _fit(record: runs.RunRecord, headroom: float) -> tuple[str | None, str]:
     return None, summary
 
 
+def _largest_module(record: runs.RunRecord) -> str:
+    """Name the largest module below the top of a synthesis run, for the detail.
+
+    ``results.modules`` holds ``{module, cells, area_um2}`` per module, each
+    with the instances below it; a run recorded before the field existed has
+    none, and says so.
+    """
+    modules = record.results.get("modules")
+    if modules is None:
+        return "no per-module areas in this run (`npu-eda synth` records them)"
+    top = record.results.get("top")
+    rows = [
+        (area, str(row["module"]), row.get("cells"))
+        for row in (modules if isinstance(modules, list) else [])
+        if isinstance(row, dict) and row.get("module") != top
+        for area in [_number(row.get("area_um2"))]
+        if area is not None
+    ]
+    if not rows:
+        return "no module below the top in this run"
+    area, name, cells = max(rows, key=lambda row: row[0])
+    return f"largest module {name} {area:g} um2 ({cells} cells, with the instances below it)"
+
+
 def synth_fits(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the latest fresh synthesis run of each judged target.
 
     No latch unless each is waived (:func:`_latches`), no blackbox but
     the macros the IP table declares, and for an open-shuttle pilot ``fits``
     true and ``area_um2`` at most ``tile_area_um2 × (1 − tile_area_headroom_pct
-    / 100)``. The detail names the area method and says how the latches
-    pass (``latches 0`` or ``N latches waived in RUN-…``).
+    / 100)``. The detail names the area method, says how the latches
+    pass (``latches 0`` or ``N latches waived in RUN-…``) and names the
+    largest module below the top (:func:`_largest_module`): the areas per
+    module are the evidence a reviewer compares with the block budgets
+    (checklist item G5-H14); they are not part of the pass rule.
     """
     targets, problems = _judged(snap)
     headroom = snap.params.get("tile_area_headroom_pct", DEFAULT_HEADROOM_PCT)
@@ -1069,7 +1096,7 @@ def synth_fits(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
             fit, summary = _fit(record, headroom)
             found.append(fit)
         problems += [p for p in found if p]
-        done.append(f"{summary}; {note}")
+        done.append(f"{summary}; {note}; {_largest_module(record)}")
     return _verdict(problems, "; ".join(done))
 
 

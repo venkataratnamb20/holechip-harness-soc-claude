@@ -564,7 +564,17 @@ def render(record: runs.RunRecord) -> str:
             "fill_pct",
             "fits",
         )
-        return head + "".join(f"- {key}: {r[key]}\n" for key in keys)
+        modules = r.get("modules") or []
+        table = (
+            "Modules, each with the instances below it:\n"
+            + render_table(
+                ("Module", "Cells", "Area (µm²)"),
+                ((str(m["module"]), str(m["cells"]), f"{m['area_um2']:g}") for m in modules),
+            )
+            if modules
+            else ""
+        )
+        return head + "".join(f"- {key}: {r[key]}\n" for key in keys) + table
     files = "".join(f"- {path}\n" for path in r.get("files", {}))
     note = f"{r['note']}\n" if r.get("note") else ""
     return f"Imported from {r.get('tool', record.engine)}:\n{files}{note}"

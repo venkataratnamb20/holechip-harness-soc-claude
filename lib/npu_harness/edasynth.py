@@ -4,12 +4,24 @@
 
 ```text
 read_verilog [-sv] -D<def>… -I<dir>… <sources>   # one per run of files of one language
+design -save npu_read
 synth -flatten -top <top>
 tee -q -o <generic.json> stat -json
 # with a liberty file (--liberty, or liberty in the target):
 dfflibmap -liberty <lib>; abc -liberty <lib>; opt_clean
 tee -q -o <mapped.json> stat -json -liberty <lib>
+# the per-module statistics, from the same sources without flattening:
+design -load npu_read
+synth -top <top>                                 # then the liberty mapping, when there is one
+tee -q -o <modules.json> stat -json [-liberty <lib>]
 ```
+
+The second pass changes none of the flat numbers. It gives ``modules``: the
+cells and the area of every module with the instances below it
+(:func:`module_areas`), by the same area method (the estimate's typical
+cells, or the ``area`` of each liberty cell, :func:`liberty_areas`). G5 judges
+the tile fit on the flat area; the module areas are what a reviewer compares
+with the block budgets.
 
 The generic netlist gives the cell counts (``$scopeinfo`` left out), the
 flops, the latches and the blackboxes (cells of a module type rather than a
@@ -55,9 +67,11 @@ The ``synth`` results (contract §5.1): ``top``, ``cells`` (by type),
 ``total_cells``, ``flops``, ``latches``, ``blackboxes`` (sorted module names),
 ``area_um2``, ``area_method``, ``tile_area_um2`` (the ``pilot`` target: the
 die box of ``info.yaml``'s ``tiles`` on the target's PDK, :mod:`tttile`),
-``fill_pct`` and ``fits`` (``area_um2 ≤ tile_area_um2 × (1 − headroom / 100)``;
-null without a tile). The run is ok when Yosys succeeded, there is no latch
-and no undeclared blackbox, and the pilot's area is known and fits.
+``fill_pct``, ``fits`` (``area_um2 ≤ tile_area_um2 × (1 − headroom / 100)``;
+null without a tile) and ``modules`` (``{module, cells, area_um2}`` per
+module, largest first; empty when the second pass gave no statistics). The
+run is ok when Yosys succeeded, there is no latch and no undeclared blackbox,
+and the pilot's area is known and fits.
 """
 
 from __future__ import annotations
@@ -65,7 +79,7 @@ from __future__ import annotations
 import json
 import re
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -170,6 +184,9 @@ _COARSE_FLOPS = frozenset(
 )
 _LATCH = re.compile(r"^\$_(?:DLATCH|DLATCHSR|SR)_")
 _COARSE_LATCHES = frozenset({"$dlatch", "$adlatch", "$dlatchsr", "$sr"})
+_LIB_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+_LIB_CELL = re.compile(r"\bcell\s*\(\s*\"?(?P<name>[^\"()\s]+)\"?\s*\)\s*\{")
+_LIB_AREA = re.compile(r"\barea\s*:\s*(?P<value>[0-9.]+(?:[eE][-+]?[0-9]+)?)")
 _WARNING = re.compile(r"^Warning:")
 _ERROR = re.compile(r"\bERROR:")
 #: Yosys's error for a cell whose module no file it read declares.
@@ -249,6 +266,129 @@ def estimate_area(cells: Mapping[str, int], pdk: str) -> float | None:
     return sum(n * sum(table[c] for c in cell_classes(kind)) for kind, n in cells.items())
 
 
+def estimate_cell_area(pdk: str) -> Callable[[str], float]:
+    """Return the estimate's area of one cell of a type on a PDK.
+
+    Args:
+        pdk: A PDK with an area table (:data:`CELL_AREAS`).
+
+    Returns:
+        Cell type to µm²: the typical cells of :func:`cell_classes`, 0 for a
+        blackbox, as :func:`estimate_area` counts them.
+    """
+    table = CELL_AREAS[tt.normalise_pdk(pdk) or ""]
+    return lambda kind: sum(table[name] for name in cell_classes(kind))
+
+
+def liberty_areas(text: str) -> dict[str, float]:
+    """Read the cell areas of a liberty file.
+
+    Args:
+        text: The liberty file.
+
+    Returns:
+        Cell name to its ``area``, for every ``cell (<name>) { … area : <n> ; … }``
+        outside a comment; a cell without an area is left out.
+    """
+    code = _LIB_COMMENT.sub(" ", text)
+    cells = list(_LIB_CELL.finditer(code))
+    ends = [*(match.start() for match in cells[1:]), len(code)]
+    found = {}
+    for match, end in zip(cells, ends, strict=False):
+        area = _LIB_AREA.search(code, match.end(), end)
+        if area:
+            found[match["name"]] = float(area["value"])
+    return found
+
+
+def liberty_cell_area(areas: Mapping[str, float]) -> Callable[[str], float]:
+    """Return the area of one cell of a type from a liberty file's areas.
+
+    Args:
+        areas: What :func:`liberty_areas` read.
+
+    Returns:
+        Cell type to µm²; 0 for a cell the library gives no area (a blackbox,
+        an unmapped Yosys cell), as Yosys's ``stat -liberty`` counts it.
+    """
+    return lambda kind: areas.get(kind, 0.0)
+
+
+def module_areas(
+    stat: Mapping[str, Any], top: str, area_of: Callable[[str], float]
+) -> list[dict[str, Any]]:
+    """Return the cells and area of every module of a hierarchy-preserving netlist.
+
+    A module's numbers hold its own cells and those of every instance below
+    it, each instance counted once per instantiation, so a block's wrapper
+    module carries the block and the top carries the design. The netlist is
+    synthesized without flattening, so the modules were not optimised across
+    their boundaries: the top's area differs a little, either way, from the
+    flat ``area_um2`` the tile fit uses.
+
+    Args:
+        stat: ``stat -json`` of the netlist (its ``modules``; names with or
+            without Yosys's leading backslash).
+        top: The top module.
+        area_of: Area of one cell of a type (:func:`estimate_cell_area`,
+            :func:`liberty_cell_area`).
+
+    Returns:
+        ``{module, cells, area_um2}`` for the top and every module reachable
+        from it, largest area first, then by name; empty when the statistics
+        do not hold the top.
+    """
+    listed = stat.get("modules")
+    raw = listed if isinstance(listed, dict) else {}
+    own = {
+        name.removeprefix("\\"): {
+            kind: int(n)
+            for kind, n in (body.get("num_cells_by_type") or {}).items()
+            if kind != "$scopeinfo"
+        }
+        for name, body in raw.items()
+    }
+    totals: dict[str, tuple[int, float]] = {}
+
+    def total(name: str) -> tuple[int, float]:
+        if name not in totals:
+            cells, area = 0, 0.0
+            for kind, count in own[name].items():
+                one_cells, one_area = total(kind) if kind in own else (1, area_of(kind))
+                cells += count * one_cells
+                area += count * one_area
+            totals[name] = (cells, area)
+        return totals[name]
+
+    if top not in own:
+        return []
+    total(top)
+    rows = [
+        {"module": name, "cells": cells, "area_um2": round(area, 4)}
+        for name, (cells, area) in totals.items()
+    ]
+    return sorted(rows, key=lambda row: (-row["area_um2"], row["module"]))
+
+
+def modules_line(top: str, modules: Sequence[Mapping[str, Any]], shown: int = 5) -> str:
+    """Summarise the largest modules below the top for a terminal.
+
+    Args:
+        top: The top module.
+        modules: What :func:`module_areas` returned.
+        shown: How many modules to name.
+
+    Returns:
+        ``modules by area (each with the instances below it): <m> <area> µm²
+        (<n> cells), …``, or an empty string when the top holds no module.
+    """
+    below = [row for row in modules if row["module"] != top][:shown]
+    if not below:
+        return ""
+    parts = (f"{row['module']} {row['area_um2']:g} µm² ({row['cells']} cells)" for row in below)
+    return "modules by area (each with the instances below it): " + ", ".join(parts)
+
+
 def synth_results(
     top: str,
     cells: Mapping[str, int],
@@ -256,6 +396,7 @@ def synth_results(
     method: str,
     tile: float | None,
     headroom: float,
+    modules: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """Build the ``synth`` results of contract §5.1.
 
@@ -266,10 +407,11 @@ def synth_results(
         method: ``liberty`` or ``estimate``.
         tile: The tile's die area in µm², or None without a tile.
         headroom: Share of the tile kept free, in percent.
+        modules: The per-module cells and area (:func:`module_areas`).
 
     Returns:
         ``{top, cells, total_cells, flops, latches, blackboxes, area_um2,
-        area_method, tile_area_um2, fill_pct, fits}``.
+        area_method, tile_area_um2, fill_pct, fits, modules}``.
     """
     known = area is not None and tile is not None
     fill = round(area / tile * 100, 4) if known else None
@@ -286,6 +428,7 @@ def synth_results(
         "tile_area_um2": tile,
         "fill_pct": fill,
         "fits": fits,
+        "modules": [dict(row) for row in modules],
     }
 
 
@@ -386,8 +529,14 @@ def yosys_script(
     generic: str,
     mapped: str | None,
     liberty: str | None,
+    modules: str | None = None,
 ) -> str:
     """Write the Yosys script of a quick synthesis.
+
+    The flat netlist comes first and is what the run judges. With
+    ``modules`` the sources read are saved before it and synthesized a second
+    time without flattening, mapped the same way, for the per-module
+    statistics; the flat numbers are those of a script without that pass.
 
     Args:
         target: The target.
@@ -395,22 +544,29 @@ def yosys_script(
         generic: Where ``stat -json`` of the generic netlist goes.
         mapped: Where ``stat -json -liberty`` goes (liberty mode), or None.
         liberty: The liberty file (project-relative), or None.
+        modules: Where ``stat -json`` of the hierarchy-preserving netlist
+            goes, or None to leave that pass out.
 
     Returns:
         The script.
     """
+    lib = quote_arg(liberty) if mapped and liberty else None
+    mapping = [f"dfflibmap -liberty {lib}", f"abc -liberty {lib}", "opt_clean"] if lib else []
+    stat = f"stat -json -liberty {lib}" if lib else "stat -json"
     lines = [
         *read_commands(target, sources),
+        *(["design -save npu_read"] if modules else []),
         f"synth -flatten -top {target.top}",
         f"tee -q -o {quote_arg(generic)} stat -json",
+        *mapping,
+        *([f"tee -q -o {quote_arg(mapped or '')} {stat}"] if lib else []),
     ]
-    if mapped and liberty:
-        lib = quote_arg(liberty)
+    if modules:
         lines += [
-            f"dfflibmap -liberty {lib}",
-            f"abc -liberty {lib}",
-            "opt_clean",
-            f"tee -q -o {quote_arg(mapped)} stat -json -liberty {lib}",
+            "design -load npu_read",
+            f"synth -top {target.top}",
+            *mapping,
+            f"tee -q -o {quote_arg(modules)} {stat}",
         ]
     return "\n".join(lines) + "\n"
 
@@ -555,19 +711,28 @@ def run_synth(
     with tempfile.TemporaryDirectory(prefix="npu-eda-synth-") as folder:
         scratch = Path(folder)
         generic, mapped = scratch / "generic.json", scratch / "mapped.json"
-        script = yosys_script(target, sources, str(generic), str(mapped) if lib else None, lib)
+        hier = scratch / "modules.json"
+        script = yosys_script(
+            target, sources, str(generic), str(mapped) if lib else None, lib, str(hier)
+        )
         ran, notes = run_yosys(root, exe, script, scratch, box.env, timeout)
         messages += notes + missing_module_notes(root, target, sources, "\n".join(notes))
         stat, problem = _read_json(generic) if ran else (None, None)
         mapped_stat, mapped_problem = _read_json(mapped) if ran and lib else (None, None)
+        hier_stat, hier_problem = _read_json(hier) if ran else (None, None)
     messages += [p for p in (problem, mapped_problem) if p]
+    messages += [f"no per-module statistics: {hier_problem}"] if hier_problem else []
     cells = generic_cells(stat or {})
     if lib:
         area = (mapped_stat or {}).get("design", {}).get("area") if mapped_stat else None
+        library = (root / lib).read_text(encoding="utf-8", errors="replace")
+        area_of = liberty_cell_area(liberty_areas(library))
     else:
         area = estimate_area(cells, target.pdk) if stat else None
+        area_of = estimate_cell_area(target.pdk)
+    modules = module_areas(hier_stat or {}, target.top, area_of)
     results = synth_results(
-        target.top, cells, area, "liberty" if lib else "estimate", tile, headroom
+        target.top, cells, area, "liberty" if lib else "estimate", tile, headroom, modules
     )
     undeclared = [name for name in results["blackboxes"] if name not in target.macros]
     messages += [f"{results['latches']} latch(es) inferred"] if results["latches"] else []
@@ -577,6 +742,8 @@ def run_synth(
             f"the design does not fit: {results['area_um2']} µm² is {results['fill_pct']} % of "
             f"the {tile} µm² tile; at most {100 - headroom:g} % may be used"
         )
+    largest = modules_line(target.top, modules)
+    messages += [largest] if largest else []
     pilot_ok = target.name != ec.PILOT or results["fits"] is True
     ok = bool(stat) and area is not None and not results["latches"] and not undeclared
     ok = ok and pilot_ok and not mapped_problem

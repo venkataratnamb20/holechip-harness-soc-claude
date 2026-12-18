@@ -817,10 +817,28 @@ def test_tile_pins_and_ttcheck(snap):
 # ---------------------------------------------------------------- synth_fits
 
 
-def test_synth_fits(snap):
+def test_synth_fits_names_the_largest_module(snap):
+    """Finding P-12: the per-block evidence is in the detail; the pass rule is the tile's."""
     assert run(snap, "synth_fits")[1].endswith(
-        "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0"
+        "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0; largest module mac_array "
+        "5400 um2 (700 cells, with the instances below it)"
     )
+    for odd in ("none", [7, {"module": "x"}]):
+        unlisted = results(snap, "synth", lambda d, odd=odd: d["results"].update(modules=odd))
+        passed, detail = run(unlisted, "synth_fits")
+        assert passed and detail.endswith("latches 0; no module below the top in this run")
+    old = results(snap, "synth", lambda d: d["results"].pop("modules"))
+    passed, detail = run(old, "synth_fits")
+    assert passed, "a run recorded before the field existed still judges the tile"
+    assert detail.endswith(
+        "latches 0; no per-module areas in this run (`npu-eda synth` records them)"
+    )
+    over = results(snap, "synth", lambda d: d["results"]["modules"][1].update(area_um2=99999.0))
+    assert run(over, "synth_fits")[0], "module areas are evidence for the reviewer, not a rule"
+
+
+def test_synth_fits(snap):
+    assert "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0" in run(snap, "synth_fits")[1]
     fails(phase3kit.remove_run(snap, "synth"), "synth_fits", "npu-eda synth --target pilot")
     big = results(snap, "synth", lambda d: d["results"].update(area_um2=12000.0))
     fails(
@@ -853,7 +871,7 @@ def test_synth_latches(snap):
     waived = results(waived, "dftcheck", lambda d: d["results"].update(findings=[latch]))
     dftcheck = phase3kit.run_id(snap, "dftcheck")
     passed, detail = run(waived, "synth_fits")
-    assert passed and detail.endswith(f"; 1 latches waived in {dftcheck}"), detail
+    assert passed and f"; 1 latches waived in {dftcheck}; largest module " in detail, detail
     half = results(
         waived,
         "dftcheck",
@@ -891,7 +909,10 @@ def test_synth_of_a_production_target(snap):
         target="production",
     )
     passed, detail = run(add_run(prod, record), "synth_fits")
-    assert passed and detail == f"{record.id}: 90000 cells (liberty); latches 0"
+    assert passed and detail == (
+        f"{record.id}: 90000 cells (liberty); latches 0; "
+        "no per-module areas in this run (`npu-eda synth` records them)"
+    )
 
 
 # ---------------------------------------------------------------- tests_pass

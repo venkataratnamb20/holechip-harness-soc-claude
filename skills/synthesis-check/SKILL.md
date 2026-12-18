@@ -22,7 +22,7 @@ Find out in S6, not in S10, whether the RTL is synthesizable, latch-free and sma
 
 ## Outputs
 
-`eda/runs/RUN-<10 hex>.json`, kind `synth`, with `results`: `top`, `cells` (by type), `total_cells`, `flops`, `latches`, `blackboxes`, `area_um2`, `area_method` (`liberty` or `estimate`), `tile_area_um2` and `fill_pct` (open shuttle), `fits`. The run ID and the fit go in `docs/design/rtl-design.md` (`## 5. Constraints and quick synthesis`).
+`eda/runs/RUN-<10 hex>.json`, kind `synth`, with `results`: `top`, `cells` (by type), `total_cells`, `flops`, `latches`, `blackboxes`, `area_um2`, `area_method` (`liberty` or `estimate`), `tile_area_um2` and `fill_pct` (open shuttle), `fits`, and `modules`: one `{module, cells, area_um2}` per module, each with the instances below it, from a second synthesis that keeps the hierarchy (largest first; the top's area differs a little from the flat `area_um2`, because modules are not optimised across their boundaries; the tile fit uses the flat number). The run ID and the fit go in `docs/design/rtl-design.md` (`## 5. Constraints and quick synthesis`); a block whose area is over its budget leaf goes in its "Deviations from the micro-architecture" section.
 
 Tile sizes (contract §5.4, from the template comments): sky130 about 167 × 108 µm, IHP about 202 × 155 µm, GF180 about 340 × 160 µm per tile, times the `tiles` of `info.yaml`.
 
@@ -35,6 +35,7 @@ Tile sizes (contract §5.4, from the template comments): sky130 about 167 × 108
    - `blackboxes`: a module Yosys could not find (a source missing from `eda/config.toml`) or a declared macro; only declared macros may remain.
    - `flops` against the registers the micro-architecture implies; `total_cells` far below the expectation means logic was optimized away because an output is unconnected.
    - `fill_pct` and `fits` for the tile; `area_um2` against the block budget's cell-area leaves for a production target.
+   - `modules` against the budget, block by block: take each block's top module (its area includes the instances below it) and compare it with the block's `Area (pilot)` leaf in `block-budget.md`, and the total with the area requirement of the SRS. `synth_fits` compares the area only with the tile and names the largest module in its detail; a block over its leaf is not a failed check but a deviation the `rtl-designer` records in `rtl-design.md` (`## 6. Deviations from the micro-architecture`) for the chief architect to decide, and the gate reviewer checks it (G5-H14).
 4. **If it does not fit**, report the shortfall with the numbers to the `chief-architect`: cut or narrow a pilot block (S5 documents are frozen, so a change of scope is an ECO), or move to more tiles (a change of the state's `tile`, an ADR and the user's approval). Never lower `tile_area_headroom_pct`: a project may raise it, never lower it.
 5. **Repeat after every RTL change that adds logic**, and before the gate: a run is stale once a source, `eda/config.toml` or the liberty changes.
 6. **Know the limit of the estimate.** The Tiny Tapeout GDS action in CI (LibreLane: synthesis, placement at `PL_TARGET_DENSITY_PCT`, routing, timing at `CLOCK_PERIOD`) is the real test; its metrics may be recorded as an `import` run (contract §5.1). A quick synthesis that fits with headroom can still fail routing when the design is wire-heavy (wide multiplexers, crossbars).

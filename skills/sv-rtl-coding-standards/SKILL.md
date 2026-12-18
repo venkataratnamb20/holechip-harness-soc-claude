@@ -28,7 +28,7 @@ Write RTL that every open tool of this phase reads the same way: Icarus Verilog 
 ## Outputs
 
 - RTL: `rtl/<block>/<module>.v` or `.sv`, and for an open-shuttle pilot every tile source in `pilot/tt/src/` (Tiny Tapeout builds only `src/` and the files `info.yaml` lists).
-- `docs/design/rtl-design.md` (Document `{{DOC_PREFIX}}-DE-RTL-DESIGN`, Owner `rtl-designer`) with `## 1. Conventions`, `## 2. Modules`, `## 3. IP`, `## 4. Registers`, `## 5. Constraints and quick synthesis`, `## 6. Sign-off`, `## Sources`, `## Assumptions`, `## Revision history`.
+- `docs/design/rtl-design.md` (Document `{{DOC_PREFIX}}-DE-RTL-DESIGN`, Owner `rtl-designer`) with `## 1. Conventions`, `## 2. Modules`, `## 3. IP`, `## 4. Registers`, `## 5. Constraints and quick synthesis`, `## 6. Deviations from the micro-architecture` (a prose table `| Item | Frozen value | As built | Decision |`, or "None."), `## 7. Sign-off`, `## Sources`, `## Assumptions`, `## Revision history`.
 
 Exact headers (contract §4):
 
@@ -64,7 +64,8 @@ Exact headers (contract §4):
 6. **Registers.** Never hand-write a register block: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/register-map/scripts/regmap.py --emit-sv` writes one module per block into `rtl/regs/gen/` (for an open-shuttle pilot add `--out pilot/tt/src --block BLK-<block>` for each pilot block with registers, because the tile builds only `src/`), and the `compiler-engineer` owns those files. Instantiate them, add their glob (`"pilot/tt/src/*.sv"` or `"rtl/regs/gen/*.sv"`) to the target's `sources` without changing its `language` (`npu-eda` reads each file by its extension), list them in the Module table, and say the command in `## 4. Registers` (G5 `registers_implemented`).
 7. **Fill the Module table** as modules land, one row per module, and keep `eda/config.toml`'s `sources` in compile order (packages first). A block of the judged target with no `Implemented` module fails `rtl_plan_valid`; `Deferred` is only for a production-only block, with the reason. Every block of the Block table has at least one row: give a production-only block that has no RTL one `Deferred` row with its planned module name, File `—`, Target `production` and the reason in Note, so the plan states what is not built instead of leaving it out (a block with no row fails `rtl_plan_valid`).
 8. **Lint, then synthesize, after every block.** `npu-eda lint --target pilot` until zero errors and every warning fixed or waived (`rtl-lint`, `waiver-management`); `npu-eda synth --target pilot` for latches, blackboxes and the area (`synthesis-check`). Cite each run's `RUN-` ID in `## 5. Constraints and quick synthesis`.
-9. **Sign off.** Add the `rtl-designer` row (Scope `rtl, ip, sdc`) and ask the `chief-architect` for theirs (`rtl, ip, waivers`); run the Quality checks.
+9. **Record the deviations.** Compare each block's area in the synthesis run (`npu-eda show RUN-...`: the `modules` table gives each module with the instances below it) with its leaf in `block-budget.md`, the pins of the top with the frozen Port table, and the requirements the RTL was meant to meet. Write every difference into `## 6. Deviations from the micro-architecture` with the frozen value, the value as built and the decision (accepted by the chief architect, or the ECO to open): G5 compares the area only with the tile, so an overrun that is not written here is found by the reviewer (checklist item G5-H14) instead of decided by the owner.
+10. **Sign off.** Add the `rtl-designer` row (Scope `rtl, ip, sdc`) and ask the `chief-architect` for theirs (`rtl, ip, waivers`); run the Quality checks.
 
 ## Quality checks
 

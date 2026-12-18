@@ -44,6 +44,40 @@ def test_g5_human_items_cover_what_checks_cannot_see():
     assert "tile_area_headroom_pct" in body and "security-architect" in body
 
 
+def human_item(number: int) -> str:
+    """Return the row of human-judgement item G5-H<number>."""
+    rows = [line for line in g5_section().splitlines() if line.startswith(f"| G5-H{number} ")]
+    assert len(rows) == 1, number
+    return rows[0]
+
+
+def test_g5_human_items_are_numbered_without_gaps():
+    numbers = [int(n) for n in re.findall(r"^\| G5-H(\d+) ", g5_section(), re.M)]
+    assert numbers == list(range(1, len(numbers) + 1))
+
+
+def test_g5_asks_the_reviewer_to_compare_the_block_areas_with_the_budgets():
+    """Finding P-12: G5 judges the tile; the block budgets are a required judgement."""
+    row = human_item(14)
+    assert row.startswith("| G5-H14 Area against the budgets | required |")
+    assert (
+        "Area against the S3/S5 budgets: each pilot block's synthesized area is within its "
+        "block-budget leaf, or the overrun is recorded as a deviation in `rtl-design.md` with "
+        "the owner's decision" in row
+    )
+    assert "`results.modules`" in row and "npu-eda show" in row
+    rtl_design = PLUGIN_ROOT / "skills/sv-rtl-coding-standards/templates/rtl-design.md"
+    template = rtl_design.read_text("utf-8")
+    assert "## 6. Deviations from the micro-architecture" in template
+    assert "| Item | Frozen value | As built | Decision |" in template
+    for skill in ("rtl", "sv-rtl-coding-standards", "synthesis-check"):
+        text = (PLUGIN_ROOT / "skills" / skill / "SKILL.md").read_text("utf-8")
+        assert "Deviations from the micro-architecture" in text, skill
+    rtl = (PLUGIN_ROOT / "skills/rtl/SKILL.md").read_text("utf-8")
+    for word in ("budget overrun", "added pin", "`Could` requirement"):
+        assert word in rtl, word
+
+
 def test_g5_header_names_the_freeze_and_g4_freezes_only_the_systemrdl():
     assert "## G5 RTL freeze (closes S8, next S9, freeze: `rtl/**`" in CHECKLISTS
     assert "`constraints/upf/**`, `rtl/regs/*.rdl`)" in CHECKLISTS

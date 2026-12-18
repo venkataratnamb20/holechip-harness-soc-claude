@@ -490,6 +490,13 @@ def _runs(root: Path) -> dict[str, str]:
             "tile_area_um2": 18036.0,
             "fill_pct": 49.9,
             "fits": True,
+            "modules": [
+                {"module": TOP, "cells": 1210, "area_um2": 9100.0},
+                {"module": "mac_array", "cells": 700, "area_um2": 5400.0},
+                {"module": "sram_bank", "cells": 300, "area_um2": 2400.0},
+                {"module": "softmax_unit", "cells": 150, "area_um2": 900.0},
+                {"module": "host_if", "cells": 60, "area_um2": 400.0},
+            ],
         },
     )
     dft = eda_record(
