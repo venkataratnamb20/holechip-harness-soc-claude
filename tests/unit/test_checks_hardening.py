@@ -515,6 +515,155 @@ def test_a_state_is_named_without_its_qualifier_and_pilot_states_need_none(snap)
     failing("power_intent_valid", unsequenced, "Off (cold)")
 
 
+# ---------------------------------------------------------------- the pilot (G4)
+
+
+def test_pilot_blocks_come_from_the_pilot_domains_and_the_pilot_area_rows(snap):
+    every = {"BLK-mac-array", "BLK-softmax", "BLK-sram", "BLK-host-if"}
+    assert set(checks.pilot_blocks(snap)) == every
+    production = checks.with_files(
+        snap,
+        {
+            path(snap, "block_budget"): snap.files[path(snap, "block_budget")].replace(
+                "Area (pilot)", "Area (production)"
+            )
+        },
+    )
+    assert checks.pilot_blocks(production) == ()
+    domain = "\n## 4. Pilot die\n\n" + phase2kit.table(
+        "pilot_domain", [("PD_PILOT", "VDD", "1.2", "Active", "No", "—", "—", "BLK-sram", "—")]
+    )
+    assert checks.pilot_blocks(append(production, "power_intent", domain)) == ("BLK-sram",)
+    assert checks.pilot_blocks(state(snap, pilot="fpga")) == ()
+
+
+def test_verification_planned_passes_on_the_built_project(snap):
+    passing("verification_planned", snap, "4 pilot blocks have Stage S6 rows")
+
+
+def test_every_pilot_block_has_an_s6_row(snap):
+    """G5 asks a Pass test of every S6 row on a judged block: no row, nothing asked."""
+    later = edit(snap, "verification_plan", "(pass) | S6 |", "(pass) | S7 |")
+    failing("verification_planned", later, "BLK-sram", "no verification row with Stage S6")
+    unstaged = edit(snap, "verification_plan", f"{phase2kit.BIT_EXACT} | S6 |", "pass | S7 |")
+    detail = failing("verification_planned", unstaged, "BLK-mac-array", "Stage S6")
+    assert "bit-exact" not in detail  # one finding per block: the missing row comes first
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (
+            "| simulation | bit-exact with the golden model on 100% of vectors |",
+            "| simulation | 16 MACs per cycle counted |",
+        ),
+        (
+            "| simulation | bit-exact with the golden model on 100% of vectors |",
+            "| formal | bit-exact with the golden model on 100% of vectors |",
+        ),
+        (
+            "| simulation | bit-exact with the golden model on 100% of vectors |",
+            "| simulation | bit-exact on 100% of vectors |",
+        ),
+    ],
+)
+def test_a_pilot_datapath_block_is_compared_bit_exactly_with_the_golden_model_in_s6(snap, old, new):
+    weak = edit(snap, "verification_plan", old, new)
+    failing("verification_planned", weak, "BLK-mac-array", "bit-exact", "golden model")
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "bit for bit equal to the golden vectors (pass)",
+        "100% Bit-Exact against the golden model",
+        "pass: bit exact with the golden model",
+    ],
+)
+def test_bit_exact_wordings(snap, wording):
+    reworded = edit(
+        snap, "verification_plan", "bit-exact with the golden model on 100% of vectors", wording
+    )
+    passing("verification_planned", reworded)
+
+
+def test_a_project_without_an_open_shuttle_pilot_plans_its_stages_freely(snap):
+    later = edit(state(snap, pilot="fpga"), "verification_plan", "| S6 |", "| S7 |", 4)
+    passing("verification_planned", later, "no open-shuttle pilot")
+
+
+def test_the_pilot_cell_count_is_a_floor_under_every_pilot_leaf(snap):
+    passing("block_budget_valid", snap, "4 pilot leaves at or above their cell-count floor")
+
+
+def test_a_pilot_leaf_needs_a_cell_count(snap):
+    failing(
+        "block_budget_valid",
+        drop_lines(snap, "block_budget", "| BLK-softmax | 500 |"),
+        "BLK-softmax",
+        "no row in the Pilot cell-count table",
+    )
+
+
+def test_a_pilot_leaf_below_its_cell_count_cannot_be_built(snap):
+    """500 flops and 8,000 gates on IHP are 82,555 µm² of cells: more than 0.05 mm²."""
+    small = edit(
+        snap,
+        "block_budget",
+        "| BLK-softmax | Area (pilot) | 0.1 |",
+        "| BLK-softmax | Area (pilot) | 0.05 |",
+    )
+    failing("block_budget_valid", small, "BLK-softmax", "82555", "50000", "floor")
+    macro = edit(
+        snap, "block_budget", "| BLK-sram | 0 | 2000 | 350000 |", "| BLK-sram | 0 | 2000 | 390000 |"
+    )
+    failing("block_budget_valid", macro, "BLK-sram", "404515", "400000")
+
+
+def test_cell_counts_name_pilot_leaves_only(snap):
+    extra = edit(
+        snap,
+        "block_budget",
+        "| BLK-softmax | 500 |",
+        "| BLK-dsp | 1 | 1 | 0 | [A1] |\n| BLK-softmax | 500 |",
+    )
+    failing("block_budget_valid", extra, "BLK-dsp", "no 'Area (pilot)' leaf")
+    failing(
+        "block_budget_valid",
+        edit(snap, "block_budget", "| BLK-softmax | 500 |", "| BLK-softmax | many |"),
+        "[int-min]",
+    )
+
+
+def test_a_pdk_without_cell_areas_keeps_the_counts_and_skips_the_arithmetic(snap):
+    unknown = state(snap, pdk="tsmc-n16")
+    small = edit(
+        unknown,
+        "block_budget",
+        "| BLK-softmax | Area (pilot) | 0.1 |",
+        "| BLK-softmax | Area (pilot) | 0.05 |",
+    )
+    passing("block_budget_valid", small, "warning", "no cell areas for PDK 'tsmc-n16'")
+    failing(
+        "block_budget_valid",
+        drop_lines(unknown, "block_budget", "| BLK-softmax | 500 |"),
+        "BLK-softmax",
+    )
+
+
+def test_only_an_open_shuttle_pilot_needs_cell_counts(snap):
+    fpga = state(snap, pilot="fpga")
+    uncounted = drop_lines(
+        fpga,
+        "block_budget",
+        "| BLK-softmax | 500 |",
+        "| BLK-sram | 0 |",
+        "| BLK-host-if | 1000 |",
+        "| BLK-mac-array | 4000 |",
+    )
+    passing("block_budget_valid", uncounted)
+
+
 def test_isa_operands_needs_its_documents(snap):
     for key in ("isa", "numerics"):
         gone = checks.with_files(snap, {path(snap, key): None})

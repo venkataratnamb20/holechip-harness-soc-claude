@@ -76,7 +76,7 @@ def test_the_kit_scores_its_components(kit):
     comps = result["components"]
     assert comps["gates"] == {"ratio": 1.0, "numerator": 19, "denominator": 19, "failing": {}}
     assert comps["tests"]["numerator"] == 2 and comps["tests"]["ratio"] == 1.0
-    assert comps["s6_rows"] == {"ratio": 1.0, "numerator": 2, "denominator": 2, "uncovered": []}
+    assert comps["s6_rows"] == {"ratio": 1.0, "numerator": 4, "denominator": 4, "uncovered": []}
     assert comps["clean"]["ratio"] == 1.0 and len(comps["clean"]["runs"]) == 2
     assert comps["tile"]["ratio"] == 1.0 and comps["tile"]["fill_pct"] == pytest.approx(49.9, 0.01)
     lines = result["reported"]["rtl_lines"]

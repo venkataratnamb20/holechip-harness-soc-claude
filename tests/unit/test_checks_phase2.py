@@ -1931,6 +1931,8 @@ def test_a_production_area_row_is_enough_in_a_shuttle_project(snap):
         "| BLK-host-if | Area (production) | 0.2 | mm2 | — | NPU die |",
     )
     moved = edit(moved, "block_budget", "| Pilot tile |", root + "\n| Pilot tile |")
+    # A production-only block has no pilot leaf, so no pilot cell count either.
+    moved = drop_lines(moved, "block_budget", "| BLK-host-if | 1000 |")
     ok, detail = check("block_budget_valid", moved)
     assert ok, detail
 

@@ -974,24 +974,29 @@ BUDGET = [
     ("BLK-sram", "Area (pilot)", "0.4", "mm2", "—", "Pilot tile", "REQ-PROC-001"),
     ("BLK-host-if", "Area (pilot)", "0.2", "mm2", "—", "Pilot tile", "REQ-PROC-001"),
 ]
+#: Bottom-up count of each pilot leaf (contract §4.2, 0.7.0): the flops and gates
+#: at the PDK's cell areas are a floor under the leaf's budget.
+CELL_COUNTS = [
+    ("BLK-mac-array", "4000", "40000", "0", "[A1]"),
+    ("BLK-softmax", "500", "8000", "0", "[A1]"),
+    ("BLK-sram", "0", "2000", "350000", "[A1]"),
+    ("BLK-host-if", "1000", "15000", "0", "[A1]"),
+]
+#: Every block is a pilot block (an ``Area (pilot)`` row), so each has a Stage
+#: S6 row, and the two datapath blocks are compared bit-exactly with the golden
+#: model in S6 (0.7.0).
+BIT_EXACT = "bit-exact with the golden model on 100% of vectors"
 VPS = [
+    ("VP-001", "GEMM bit-exact", "BLK-mac-array", "REQ-NUM-001", "simulation", BIT_EXACT, "S6"),
+    ("VP-002", "Softmax bit-exact", "BLK-softmax", "REQ-NUM-001", "simulation", BIT_EXACT, "S6"),
     (
-        "VP-001",
-        "GEMM bit-exact",
-        "BLK-mac-array",
+        "VP-008",
+        "Weight tiles read back unchanged",
+        "BLK-sram",
         "REQ-NUM-001",
-        "simulation",
-        "100% of vectors pass",
-        "S7",
-    ),
-    (
-        "VP-002",
-        "Softmax error bound",
-        "BLK-softmax",
-        "REQ-NUM-001",
-        "simulation",
-        "max error <= 0.004",
-        "S7",
+        "formal",
+        "every address reads back what was written (pass)",
+        "S6",
     ),
     ("VP-003", "SRAM capacity", "BLK-sram", "REQ-MEM-001", "inspection", ">= 4 MB", "S11"),
     (
@@ -1003,7 +1008,7 @@ VPS = [
         ">= 15 tokens/s",
         "S13",
     ),
-    ("VP-005", "PCIe link", "BLK-host-if", "REQ-IF-001", "simulation", "link trains (pass)", "S7"),
+    ("VP-005", "PCIe link", "BLK-host-if", "REQ-IF-001", "simulation", "link trains (pass)", "S6"),
     (
         "VP-007",
         "Peak compute, core clock and external bandwidth",
@@ -1055,9 +1060,9 @@ def _s5_docs(root: Path) -> None:
         versioned("Power intent", "PWR", table("power_domain", DOMAINS) + "\n" + SEQUENCES),
     )
     _write(root, "constraints/upf/top.upf", UPF)
-    _write(
-        root, UARCH + "block-budget.md", versioned("Block budget", "BUD", table("budget", BUDGET))
-    )
+    budgets = table("budget", BUDGET) + "\n## Pilot cell count\n\n"
+    budgets += table("cell_count", CELL_COUNTS)
+    _write(root, UARCH + "block-budget.md", versioned("Block budget", "BUD", budgets))
     _write(
         root, UARCH + "verification-plan.md", versioned("Verification plan", "VP", table("vp", VPS))
     )

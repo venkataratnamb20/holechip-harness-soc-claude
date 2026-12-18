@@ -550,6 +550,8 @@ TESTS = [
     ("TEST-001", GEMM_TEST, "VP-001", "BLK-mac-array", "cocotb", "Pass"),
     ("TEST-002", SOFTMAX_TEST, "VP-002", "BLK-softmax", "cocotb", "Pass"),
     ("TEST-003", "formal/host_if.sby", "VP-005", "BLK-host-if", "formal", "Planned"),
+    ("TEST-004", "formal/host_link.sby", "VP-005", "BLK-host-if", "formal", "Pass"),
+    ("TEST-005", "formal/sram_bank.sby", "VP-008", "BLK-sram", "formal", "Pass"),
 ]
 TEST_SIGNOFFS = [("dv-engineer", "tests", "2026-12-17", "S6 rows bit-exact")]
 

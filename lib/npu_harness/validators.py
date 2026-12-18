@@ -1459,6 +1459,18 @@ _PHASE2_RULES: dict[str, TableRules] = {
         required=_ALL["pd"],
         columns=(ColumnRule("Basis", "basis", _pd_basis_check),),
     ),
+    "cell_count": TableRules(
+        "cell_count",
+        required=_ALL["cell_count"],
+        columns=(
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Flops", "int-min", _int_min_check(0)),
+            ColumnRule("Gates (NAND2)", "int-min", _int_min_check(0)),
+            ColumnRule("Macros (um2)", "nonnegative", _nonnegative_check),
+            ColumnRule("Basis", "basis", _pd_basis_check),
+        ),
+        table_checks=(_unique_rows("Block"),),
+    ),
 }
 
 #: Phase 3 rules (Phase 3 contract §4); cross-document rules are the G5 checks'.

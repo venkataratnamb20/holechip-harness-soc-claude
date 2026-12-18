@@ -853,7 +853,7 @@ def test_synth_of_a_production_target(snap):
 
 
 def test_tests_pass(snap):
-    assert run(snap, "tests_pass") == (True, "3 tests agree with the sim runs; S6 rows covered")
+    assert run(snap, "tests_pass") == (True, "5 tests agree with the sim runs; S6 rows covered")
     fails(checks.with_files(snap, {STATUS: None}), "tests_pass", f"{STATUS} is missing")
     fails(edit(snap, STATUS, "| cocotb | Pass |", "| cocotb | Passed |"), "tests_pass", "[enum]")
     unknown = edit(snap, STATUS, "| VP-005 | BLK-host-if |", "| VP-099 | BLK-dsp |")

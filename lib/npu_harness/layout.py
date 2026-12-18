@@ -823,6 +823,8 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "vp": ("ID", "Feature", "Block", "Req", "Method", "Coverage goal", "Stage"),
         "dft": ("Item", "Approach", "Target", "Blocks", "Req"),
         "pd": ("Item", "Value", "Unit", "Basis"),
+        # The pilot's bottom-up count (block-budget.md; contract §4.2, added in 0.7.0).
+        "cell_count": ("Block", "Flops", "Gates (NAND2)", "Macros (um2)", "Basis"),
         # Phase 3, S6 to S8 (Phase 3 contract §4)
         "module": ("Module", "File", "Block", "Target", "Status", "Note"),
         "ip": ("ID", "IP", "Source", "Version", "License", "Blocks", "Interface", "Note"),

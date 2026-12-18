@@ -2896,6 +2896,89 @@ def is_off_chip(block: str) -> bool:
 
 #: Section of block-budget.md that names the S3 power-state roots it does not split.
 _NOT_SPLIT = "Roots not split"
+_PILOT_AREA = "area (pilot)"
+
+
+def pilot_blocks(snap: Snapshot) -> tuple[str, ...]:
+    """Return the blocks the open-shuttle pilot builds, in Block-table order.
+
+    Args:
+        snap: Project snapshot.
+
+    Returns:
+        The blocks of the pilot-die power-domain table and of the
+        ``Area (pilot)`` rows of block-budget.md (what G5 judges); empty when
+        the pilot is not an open shuttle.
+    """
+    if not open_shuttle(snap.files):
+        return ()
+    intent = snap.files.get(snap.layout.path("power_intent"), "")
+    budgets = budget.rows_from_text(snap.files.get(snap.layout.path("block_budget"), ""))
+    found = _ids_in(_rows_of(intent, "pilot_domain"), "Blocks", "BLK")
+    found |= {row.block for row in budgets if row.metric.lower() == _PILOT_AREA}
+    text = snap.files.get(snap.layout.path("arch_spec"), "")
+    return tuple(row["ID"] for row in _rows_of(text, "block") if row["ID"] in found)
+
+
+def _cell_floor(
+    snap: Snapshot, rows: tuple[budget.BudgetRow, ...], text: str
+) -> tuple[list[str], str]:
+    """Check each pilot area leaf against its bottom-up cell count.
+
+    For an open-shuttle pilot every ``Area (pilot)`` leaf of a block has a row
+    in the Pilot cell-count table, and on a PDK with cell areas
+    (:data:`npu_harness.edasynth.CELL_AREAS`) the leaf's budget is at least
+    ``Flops × dff + Gates × nand2 + Macros``: the count is a floor, since it
+    takes the smallest flop and no routing or clock tree.
+
+    Returns:
+        The problems and a note for the check's detail.
+    """
+    if not open_shuttle(snap.files):
+        return [], ""
+    from npu_harness import edasynth, tttile  # edasynth imports gates, which imports this module
+
+    leaves = [
+        row
+        for row in rows
+        if row.metric.lower() == _PILOT_AREA
+        and row.parent.strip() not in _ROOTS
+        and row.block not in {r.parent for r in rows}
+        and not is_off_chip(row.block)
+    ]
+    counts = {row["Block"]: row for row in _rows_of(text, "cell_count")}
+    names = {row.block for row in leaves}
+    problems = [
+        f"{block} has a cell count but no 'Area (pilot)' leaf"
+        for block in counts
+        if block not in names
+    ]
+    uncounted = [row.block for row in leaves if row.block not in counts]
+    if uncounted:
+        problems.append(
+            f"pilot leaves with no row in the Pilot cell-count table (Flops, Gates (NAND2), "
+            f"Macros (um2), Basis): {', '.join(uncounted)}"
+        )
+    pdk = str(state_data(snap.files).get("pdk", ""))
+    areas = edasynth.CELL_AREAS.get(tttile.normalise_pdk(pdk) or "")
+    if areas is None:
+        return problems, f"; warning: no cell areas for PDK '{pdk}', so the counts are not costed"
+    for row in (r for r in leaves if r.block in counts):
+        count = counts[row.block]
+        flops, gates_, macros = (
+            validators.parse_value(count[column]) or 0.0
+            for column in ("Flops", "Gates (NAND2)", "Macros (um2)")
+        )
+        floor = flops * areas["dff"] + gates_ * areas["nand2"] + macros
+        leaf = (_area_mm2(row.budget, row.unit) or 0.0) * 1e6
+        if floor > leaf * (1 + 1e-9):
+            problems.append(
+                f"{row.block}: its cell count needs {floor:.0f} um2 on {pdk} ({flops:g} flops, "
+                f"{gates_:g} gates, {macros:g} um2 of macros), above its 'Area (pilot)' leaf of "
+                f"{leaf:.0f} um2; the count is a floor, so raise the leaf or cut the block"
+            )
+    noun = "leaf" if len(leaves) == 1 else "leaves"
+    return problems, f"; {len(leaves)} pilot {noun} at or above their cell-count floor"
 
 
 def _state_roots(
@@ -2997,12 +3080,13 @@ def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
             f"blocks without an 'Area (pilot)' or 'Area (production)' row: {', '.join(lacking)}"
         )
     unsplit, split, excused = _state_roots(snap, rows, texts["block_budget"])
-    problems += unsplit
+    uncounted, counted = _cell_floor(snap, rows, texts["block_budget"])
+    problems += unsplit + uncounted
     noun = "root" if split == 1 else "roots"
     return _verdict(
         problems,
         f"{len(rows)} block-budget rows close and tie to the S3 budget; {split} power-state "
-        f"{noun} split by block, {excused} not split, with a reason",
+        f"{noun} split by block, {excused} not split, with a reason{counted}",
     )
 
 
@@ -3040,9 +3124,71 @@ def verification_planned(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[b
     dangling = sorted(_ids_in(rows, "Req", "REQ") - {row["ID"] for row in _srs_rows(snap)})
     if dangling:
         problems.append(f"requirements not in the SRS: {', '.join(dangling)}")
+    staged, pilot = _pilot_rows(snap, rows)
     return _verdict(
-        problems, f"{len(rows)} verification items cover every block and Must requirement"
+        problems + staged,
+        f"{len(rows)} verification items cover every block and Must requirement; {pilot}",
     )
+
+
+_BIT_EXACT = re.compile(r"\bbit[- ](?:exact|for[- ]bit)\b", re.IGNORECASE)
+_GOLDEN = re.compile(r"\bgolden\b", re.IGNORECASE)
+
+
+def is_bit_exact_row(row: Mapping[str, str]) -> bool:
+    """Tell whether a VP row compares RTL with the golden model bit for bit in simulation.
+
+    Args:
+        row: A VP-table row.
+
+    Returns:
+        True when its Method is ``simulation`` and its Feature and Coverage
+        goal together say ``bit-exact`` (also ``bit exact``, ``bit-for-bit``,
+        ``bit for bit``) and ``golden``.
+    """
+    text = f"{row['Feature']} {row['Coverage goal']}"
+    return bool(row["Method"] == "simulation" and _BIT_EXACT.search(text) and _GOLDEN.search(text))
+
+
+def _pilot_rows(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> tuple[list[str], str]:
+    """Check that the verification plan can judge the open-shuttle pilot in S6.
+
+    G5 asks a passing test of every Stage S6 row on a block it judges, so a
+    pilot block without one is not verified before the tile is built. Every
+    pilot block (:func:`pilot_blocks`) has a Stage S6 row, and every pilot
+    block that executes a Numerics op (an ISA row on it names one) has a Stage
+    S6 row that compares it bit-exactly with the golden model
+    (:func:`is_bit_exact_row`).
+
+    Returns:
+        The problems and a note for the check's detail.
+    """
+    blocks = pilot_blocks(snap)
+    if not blocks:
+        return [], "no open-shuttle pilot blocks to stage"
+    s6 = [row for row in rows if row["Stage"] == "S6"]
+    isa = _rows_of(snap.files.get(snap.layout.path("isa"), ""), "isa")
+    computes = {row["Block"] for row in isa if numerics_ops(row["Numerics"], ())}
+    problems = []
+    unstaged = [b for b in blocks if not any(row["Block"] == b for row in s6)]
+    if unstaged:
+        problems.append(
+            f"pilot blocks with no verification row with Stage S6 (G5 then asks no test of "
+            f"them): {', '.join(unstaged)}"
+        )
+    inexact = [
+        b
+        for b in blocks
+        if b in computes
+        and b not in unstaged
+        and not any(row["Block"] == b and is_bit_exact_row(row) for row in s6)
+    ]
+    if inexact:
+        problems.append(
+            "pilot datapath blocks with no Stage S6 simulation row whose goal is bit-exact "
+            f"agreement with the golden model: {', '.join(inexact)}"
+        )
+    return problems, f"{len(blocks)} pilot blocks have Stage S6 rows"
 
 
 def dft_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
@@ -3439,7 +3585,7 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             CheckSpec(
                 "verification_planned",
                 verification_planned,
-                ("verification_plan", "arch_spec", "srs"),
+                ("verification_plan", "arch_spec", "srs", "isa", "block_budget", "power_intent"),
             ),
             CheckSpec("dft_plan_valid", dft_plan_valid, ("dft_plan", "arch_spec", "state")),
             CheckSpec(
