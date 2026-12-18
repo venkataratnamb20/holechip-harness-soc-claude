@@ -35,7 +35,7 @@ Record why the project chose what it chose, so that a later stage, a new teammat
    2. Options: at least two real options plus "do nothing" when that is possible; each with for, against and evidence (an `[S#]`, a `COMP-`, `WL-` or `REQ-` ID).
    3. Decision: one choice and the deciding criteria.
    4. Consequences: what gets easier, what gets harder, which IDs change, and what would reopen it.
-4. **Status.** Write `Proposed` when a subagent drafts it. It becomes `Accepted` when the decider agrees; for scope, cost or schedule decisions, the user must agree in chat, and the deciders line names them.
+4. **Status.** Write `Proposed` when a subagent drafts it. It becomes `Accepted` when the decider agrees; for scope, cost or schedule decisions, the user must agree in chat, and the deciders line names them. An agent never sets `Accepted` for the user. From G3 on the gate reads this line: `adrs_decided` fails G3 and G4 while a document of the stage cites an ADR that is not `Accepted` (a missing record, `Proposed`, superseded or deprecated), so list the open proposals for the user before `/npu:gate`, and re-point citations of a superseded ADR to the one that replaced it.
 5. **Supersede, never rewrite.** To change an accepted decision, write a new ADR and set the old one's status line to `Superseded by ADR-NNNN`; change nothing else in the old file.
 6. **Link back.** Put the ADR ID in the prose of the affected documents (for example under the spec-sheet table) and in the risk register if it mitigates a risk.
 
@@ -54,6 +54,7 @@ npu-gate check G2                               # G2 review samples ADRs (item G
 
 - Writing the ADR after the fact as a justification, with only one option, gives the reviewer nothing to check. List the options you actually rejected.
 - Editing an accepted ADR destroys the history; supersede it.
+- A budget, target or pilot limit changed in a `RISK-` row or an open item is a decision nobody took. Write the ADR (old value, new value, why) and cite it where the number is used; the risk row links to it.
 - Numbers in Context or Options without tags are defects, the same as in any other Phase 1 document.
 - Decisions that change frozen files also need an ECO; the ADR records why, and the ECO (`npu-state eco open --paths ... --reason ...`, run only with the user's approval) unlocks the paths.
 

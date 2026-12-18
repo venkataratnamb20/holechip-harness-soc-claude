@@ -39,7 +39,7 @@ You make sure the design can be laid out: before RTL, that the die or tile holds
 ## Rules
 
 1. The plan has `Die area` (mm2), `Utilisation` (%) and `Clock` (MHz) rows first, for the pilot die when the project has a shuttle pilot (its `Pilot` design point's clock) and for the production die otherwise; every row has a basis (`[S#]`, `[A#]`, `ADR-`, `RUN-` or `DP-`). Show the other die's fit in the area-fit section.
-2. Area fit: `Die area × Utilisation / 100` is at least the sum of that die's block-budget area leaves, which are cell area (µm² divided by 1e6); with a fixed tile, the die area is no larger than the tile's outline from the shuttle's tile sizes.
+2. Area fit: `Die area × Utilisation / 100` is at least the sum of that die's block-budget area leaves, which are cell area (µm² divided by 1e6); with a fixed tile, the die area is no larger than the tile's outline from the shuttle's tile sizes. On an open-shuttle pilot, check the fit against leaves that stand on the Pilot cell-count table and include the scan allowance; leaves split top-down from the tile always fit and prove nothing.
 3. If the design does not fit, report the shortfall to the chief architect; never shrink a budget, change the tile or lower `tile_area_headroom_pct` yourself.
 4. Machine tables use the exact contract header; no placeholders. The document has its control table and revision history; never set `Approved` yourself.
 5. Never run `npu-gate record`, `npu-state begin`, `end` or `eco`, and never write under `.npu/`.

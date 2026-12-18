@@ -19,7 +19,7 @@ EXAMPLE: Block benches in cocotb compare the RTL bit-exact with the golden model
 | --- | --- | --- | --- | --- | --- | --- |
 | EXAMPLE: VP-001 | Pilot INT8 matrix multiply matches the golden model | BLK-mac-array | REQ-PERF-003, REQ-NUM-001 | simulation | bit-exact with the golden model on 100% of the `gemm_i8` vectors [A1] | S6 |
 | EXAMPLE: VP-002 | Pilot softmax, RMSNorm and GELU match the golden model | BLK-nonlinear | REQ-NUM-001 | simulation | bit-exact with the golden model on 100% of the vectors of each unit [A1] | S6 |
-| EXAMPLE: VP-003 | SPI command set, including back-to-back frames | BLK-host-if | REQ-IF-002 | simulation | 100% functional coverage of opcodes and frame lengths [A2] | S6 |
+| EXAMPLE: VP-003 | SPI command set, including back-to-back frames | BLK-host-if | REQ-IF-002 | simulation | 100% functional coverage of opcodes and frame lengths [A2] | S7 |
 | EXAMPLE: VP-004 | Clock crossing keeps every command in order | BLK-host-if | REQ-IF-002 | formal | 100% of FIFO ordering properties proven | S7 |
 | EXAMPLE: VP-005 | Register access policies and reset values | BLK-ctrl | REQ-DBG-002 | formal | 100% of register properties proven | S6 |
 | EXAMPLE: VP-006 | Latch memory read after write at every address | BLK-sram | REQ-MEM-003 | simulation | 100% of 64 addresses [A3] | S6 |

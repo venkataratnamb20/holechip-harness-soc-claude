@@ -91,6 +91,8 @@ npu-state show
 - Recording a gate from the gate reviewer or any other subagent bypasses the human loop; only the main session records, after the user's yes where the mode needs one.
 - Auto mode on G1 to G4 still needs the required human items; green checks cannot see whether differentiators are agreed, change control is accepted, the survey is complete or the candidates are genuinely different.
 - At G3 a KPI that passes only on a stale or hand-edited run is no evidence; `perf_runs_intact` catches stale runs, the reviewer catches optimistic `[tech]` assumptions.
+- At G3 and G4 the hardened checks (0.7.0) read form, not truth: `accuracy_evidenced` sees a row and its run, `numerics_valid` a named parameter, `isa_delivered` a mnemonic at a port, `block_budget_valid` a count above a floor, `verification_planned` an S6 row. Whether the run evaluated that workload, the `none:` is true, the operands can reach the block, the count is honest and the test can run on the pilot are the reviewer's items (G3-H10, G3-H11, G4-H2, G4-H6, G4-H7): trace one command end to end, from pin to result, before scoring them.
+- A reviewer never accepts a decision record. `adrs_decided` failing means the user has not decided; report the ADRs and return `fail`.
 - A fork of the main conversation inherits the authors' reasoning and is not independent; the reviewer must be the named `npu:gate-reviewer` subagent.
 - A green automated run is not a pass in review mode; the required human items still need evidence.
 - Holding a non-NPU product, an FPGA pilot or a free IP to NPU, shuttle or revenue wording fails good projects; read the items against the project facts.

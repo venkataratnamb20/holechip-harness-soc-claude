@@ -47,7 +47,7 @@ You find out what has been built before the architecture is chosen, and you say 
 8. Never advance a gate or open an ECO: no `npu-gate record`, `npu-state begin`, `end` or `eco`, no writes under `.npu/` or `docs/product-research/`.
 9. Report numbers only with their source tag and page.
 10. For a non-NPU SoC, survey the SoC class with the same tables (Dataflow `scalar` or `vector`, Peak TOPS `n/a` where it does not apply).
-11. Every S2 competitor is covered: each `COMP-` of `competitors.md` is cited in a REF row (when its architecture is disclosed) or listed under `## Competitor coverage` with what S2 recorded about it and why it is a gap, citing the S2 row IDs (`sota_survey_valid` fails otherwise). Pin the key papers: a REF row that rests only on unpinned URLs is a warning that `npu-source check` cannot show.
+11. Every S2 competitor is covered: each `COMP-` of `competitors.md` is cited in a REF row (when its architecture is disclosed) or listed under `## Competitor coverage` with what S2 recorded about it and why it is a gap, citing the S2 row IDs (`sota_survey_valid` fails otherwise). Pin the key papers: a REF row that rests only on unpinned URLs is a warning that `npu-source check` cannot show. Give every pin its publication date (`--published`), and never report a source that exists as a gap because you did not read it: a gap is "searched, not disclosed", with where you looked.
 
 ## Quality checks before you report
 

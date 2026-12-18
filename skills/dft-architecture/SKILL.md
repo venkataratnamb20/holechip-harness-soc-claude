@@ -50,7 +50,12 @@ DFT table (exact header, phase2-contract §4.2):
 4. **Set ATPG targets**: stuck-at and transition coverage from the plan's typical bars, tightened if the product's DPPM target asks; the open flow is OpenROAD's `dft` with Fault for ATPG.
 5. **Plan memory test**: MBIST for compiled SRAM macros, a march test through the controller for small latch or flop memories.
 6. **For an IP block**, plan an IEEE 1500 wrapper; for a production die, plan IJTAG (IEEE 1687) access to embedded instruments.
-7. **Run the Quality checks.**
+7. **Check that the pilot's plan can be built on the tile.** Four questions, each answered in the document:
+   - **Area.** A scanned flop costs about one 2:1 multiplexer: multiply the Flops column of the Pilot cell-count table of `block-budget.md` by the PDK's mux area (sky130 11.26 µm², IHP SG13G2 18.14, GF180MCU 28.54; `npu_harness.edasynth.CELL_AREAS`), add the chain routing, and have the RTL designer put that allowance in the pilot area tree. If it does not fit, plan partial scan or a functional self-test and say what coverage that gives.
+   - **Flow.** Say whether the shuttle's flow inserts chains (the Tiny Tapeout flow does not by default) or the RTL carries them.
+   - **Test-mode entry.** A pin, or a sequence held in logic that is not on the chain it enables: a test-mode flop inside the scan chain is overwritten by the first shift.
+   - **Pins and ports.** Scan-enable, scan-in, scan-out and test-mode are pins of the pin map in the frozen `interfaces.md` with the direction the map gives them (an ECO moves a pin, the DFT plan does not), and ports of the Port table between the pilot blocks.
+8. **Run the Quality checks.**
 
 ## Quality checks
 
@@ -71,6 +76,7 @@ npu-gate check G4
 - **Ignoring latch memories**: ATPG cannot test them; plan a functional or march test.
 - **No IDCODE**: bring-up cannot confirm the TAP works before anything else.
 - **A JTAG row that only says there is no JTAG**: write it as a `Deferred` production row and plan the pilot's real access path in its own row.
+- **A scan plan that does not fit.** The one pilot built from an S5 plan needed about 9,200 µm² of scan multiplexers against a 3,300 µm² allowance, on a flow that inserted no chain, with test mode held in a flop on the chain and the scan pin assigned to another signal in the S3 pin map. Each of the four checks of step 7 would have caught one of these at S5.
 
 ## References
 
