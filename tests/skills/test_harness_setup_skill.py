@@ -225,6 +225,84 @@ def test_example_instructions_describe_stage_two(example):
     assert "npu-perf check" in agents
 
 
+#: Examples whose instruction files another branch migrates (remove once that branch is merged).
+STAGE3_PENDING = {"secure-iot-mcu"}
+STAGES_HEADING = "## Stages and commands"
+
+
+def _stage3_examples():
+    """Every example; the ones still to be migrated may fail (their folder is owned elsewhere)."""
+    pending = pytest.mark.xfail(strict=False, reason="migrated by the branch that owns the folder")
+    return [
+        pytest.param(p, id=p.name, marks=[pending] if p.name in STAGE3_PENDING else [])
+        for p in EXAMPLES
+    ]
+
+
+def _setting(claude: str, name: str) -> list[str]:
+    """Return the cells of one Project-settings row of a project's CLAUDE.md."""
+    block = claude.split("## Project settings", 1)[1].split("\n## ", 1)[0]
+    row = next(line for line in block.splitlines() if line.startswith(f"| {name} |"))
+    return [cell.strip() for cell in row.strip("|").split("|")]
+
+
+def _filled(template: str, example: Path, claude: str) -> str:
+    """Fill a template's placeholders with the example's own settings."""
+    values = {
+        "{{PROJECT}}": example.name,
+        "{{KIND}}": _setting(claude, "Product kind")[1],
+        "{{DOC_PREFIX}}": _setting(claude, "Document ID prefix")[1],
+        "{{TRACKER}}": claude.split("## Tracker\n\n", 1)[1].split("\n", 1)[0],
+    }
+    for placeholder, value in values.items():
+        template = template.replace(placeholder, value)
+    return template
+
+
+@pytest.mark.parametrize("example", _stage3_examples())
+def test_example_instructions_follow_the_templates_for_stage_three(example):
+    """Migrated as the skill's stage-3 note says: S6 to S8, G5 and the current G4 freeze.
+
+    From "Stages and commands" onward a project's CLAUDE.md is the filled
+    template (its own content sits above), and its AGENTS.md is the filled
+    template.
+    """
+    claude = (example / "CLAUDE.md").read_text(encoding="utf-8")
+    agents = (example / "AGENTS.md").read_text(encoding="utf-8")
+    for stale in ("not built yet (Phase 3+)", "| S6 onward |", "in main stages 1 and 2;"):
+        assert stale not in claude, (example.name, stale)
+    assert "`constraints/upf/**` and `rtl/regs/*.rdl`" in claude  # the G4 freeze of 0.7.0
+    assert "G4 freezes `docs/architecture-and-plan/**` and `constraints/upf/**`." not in claude
+    want = _filled(CLAUDE, example, claude)
+    assert STAGES_HEADING + claude.split(STAGES_HEADING, 1)[1] == (
+        STAGES_HEADING + want.split(STAGES_HEADING, 1)[1]
+    )
+    assert _setting(claude, "Flow")[2] == _setting(CLAUDE, "Flow")[2]
+    assert agents == _filled(AGENTS_TEMPLATE.read_text(encoding="utf-8"), example, claude)
+    assert "{{" not in claude and "{{" not in agents
+
+
+def test_skill_stage_three_migration_note_lists_what_the_examples_received():
+    note = SKILL.split("### Projects made before main stage 3 was built", 1)[1].split("\n## ", 1)[0]
+    for needle in (
+        "| S6 onward |",
+        "/npu:rtl",
+        "/npu:verify",
+        "/npu:dft",
+        "/npu:stage 3",
+        "`DE` and `VE`",
+        "`IP-NNN`, `WAIV-NNN`, `TEST-NNN`",
+        "G5 freeze line",
+        "`rtl/regs/*.rdl`",
+        "working rule 7",
+        "Flow row",
+        "`npu-eda doctor`",
+        "`npu-eda check`",
+        "-DE-<FILE>",
+    ):
+        assert needle in note, needle
+
+
 def test_workflow_comment_says_a_nested_workflow_never_runs():
     comment = "\n".join(line for line in WORKFLOW.splitlines() if line.startswith("#"))
     assert "examples/<name>/.github" in comment

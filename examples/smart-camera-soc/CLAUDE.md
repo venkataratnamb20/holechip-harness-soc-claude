@@ -19,7 +19,7 @@ Created 2026-12-14 by `/npu:init`. This project uses the `npu` Claude Code plugi
 | Research as-of date | 2026-12-14 | If in the past, as-of mode: only sources dated on or before it count, and what did not exist yet is recorded as not available |
 | Tracker | markdown | See "Tracker" below |
 | CI | github | `github`: `.github/workflows/npu-product-research.yaml` runs `npu-gate ci` on every push and pull request |
-| Flow | open | Open-source tools only in main stages 1 and 2; commercial tools wait for the deferred track |
+| Flow | open | Open-source tools only in main stages 1 to 3 (Icarus, Verilator, Yosys, SymbiYosys, cocotb; LibreLane in the Tiny Tapeout CI); commercial tools wait for the deferred track |
 
 ### Example project note
 
@@ -29,7 +29,7 @@ Because the example sits inside the plugin repository, `git rev-parse --show-top
 
 ## Stages and commands
 
-Main stage 1 (product research) and main stage 2 (architecture and plan) are built. Later stages are planned and not built yet.
+Main stage 1 (product research), main stage 2 (architecture and plan) and main stage 3 (design) are built. Later stages are planned and not built yet.
 
 | Sub-stage | Command | Lead subagent | Exit gate | Entry needs |
 | --- | --- | --- | --- | --- |
@@ -39,15 +39,20 @@ Main stage 1 (product research) and main stage 2 (architecture and plan) are bui
 | S3 Requirements and target spec sheet | `/npu:requirements` | `npu:requirements-engineer` (chief architect accountable) | G2 Spec freeze | G1 passed |
 | S4 Architecture and performance model (research-led) | `/npu:arch` | `npu:chief-architect`, with `npu:architecture-researcher`, `npu:performance-modeler`, `npu:ml-numerics-engineer` and `npu:compiler-engineer` | G3 Architecture review | G2 passed |
 | S5 Micro-architecture | `/npu:uarch` | `npu:rtl-designer` (chief architect accountable), with `npu:dv-engineer`, `npu:dft-engineer` and `npu:physical-design-engineer` | G4 Micro-architecture review | G3 passed |
-| S6 onward | `/npu:rtl` and later | — | G5 to G12 | not built yet (Phase 3+) |
+| S6 RTL and IP integration | `/npu:rtl` | `npu:rtl-designer` (chief architect accountable), with `npu:compiler-engineer`, `npu:dv-engineer`, `npu:physical-design-engineer` and `npu:security-architect` | G5 RTL freeze (with S8) | G4 passed |
+| S7 Functional verification (starts in stage 3, closes at G6) | `/npu:verify` | `npu:dv-engineer`, with `npu:formal-engineer` | G6 (not built yet); its S6 rows count at G5 | S6 begun |
+| S8 DFT | `/npu:dft` | `npu:dft-engineer`, with `npu:security-architect` | G5 RTL freeze | S6 begun |
+| S9 onward | `/npu:synth` and later | — | G6 to G12 | not built yet |
 
 S4 chooses the architecture from the state of the art rather than inventing it in isolation: `npu:architecture-researcher` surveys published, open-source and shipping NPU and accelerator architectures and techniques into `sota-survey.md` with every source pinned in the source pack; `npu:performance-modeler` analyses what the SRS workloads demand; `npu:chief-architect` builds at least three candidate architectures from the survey, models them with `npu-perf sweep`, scores them against the frozen `REQ-` IDs in `architecture-selection.md` and records the choice in an ADR; then the selected design point is proven (roofline, KPIs with margin at prefill and decode, numerics, golden model, ISA, architecture spec).
+
+Main stage 3 runs on open-source EDA tools that `npu-eda doctor` checks (Icarus Verilog, Verilator, Yosys, SymbiYosys, cocotb; the OSS CAD Suite provides them): `/npu:rtl` writes the RTL from the frozen micro-architecture, `/npu:verify` tests it bit-exactly against the golden vectors from the first block on, `/npu:dft` makes it scan-ready, and G5 RTL freeze judges all three. With an open-shuttle pilot, `/npu:rtl` builds the pilot tile from the official Tiny Tapeout template for the PDK (`npu-eda tt init`) in `pilot/tt/`, a valid Tiny Tapeout project when copied to a repository root; `.github/workflows/tt-test.yaml` and `tt-gds.yaml` (from `npu-eda tt workflows --write`) run the template's cocotb test and the GDS action in CI. Every `npu-eda` run (`lint`, `sim`, `synth`, `dftcheck`, `tt check`) writes a record in `eda/runs/`, the evidence G5 reads. S6, S7 and S8 may run at once (`npu-state show` prints `Running together: …`); each command closes its own stage by name (`npu-state end S6`, `npu-state end S7`, `npu-state end S8`), and a plain `npu-state end` exits 1 while several run. When G5 passes, S6 and S8 are closed and S7 continues to G6.
 
 Utility commands:
 
 | Command | Use it to |
 | --- | --- |
-| `/npu:stage 1`, `/npu:stage 2` | Run S0 to S3, or S4 and S5, in order, stopping at each gate |
+| `/npu:stage 1`, `/npu:stage 2`, `/npu:stage 3` | Run S0 to S3, S4 and S5, or S6 to S8, in order, stopping at each gate |
 | `/npu:arch-research [topic] [--refresh]` | Refresh the state-of-the-art survey (while S4 is open) or write a research note on one architecture topic |
 | `/npu:status` | See the stage, gate results, next-gate blockers and top risks (`--write` saves a weekly report) |
 | `/npu:next` | Get the next action and the command for it |
@@ -56,7 +61,7 @@ Utility commands:
 | `/npu:risk [add\|review\|close RISK-NNN]` | Update the risk register |
 | `/npu:research <topic>` | Write a cited note into `docs/research/` |
 | `/npu:review <path>` | Get an adversarial fresh-eyes review of one file |
-| `/npu:doctor [--write-lock]` | Check tools (and the optional stage-2 tools) and refresh the toolchain lock |
+| `/npu:doctor [--write-lock]` | Check tools (the optional stage-2 tools, and the stage-3 EDA tools through `npu-eda doctor`) and refresh the toolchain lock |
 | `/npu:sources [plan\|fetch\|add\|find\|read\|list\|check]` | Plan, download and read the datasheets and papers of the source pack |
 
 Stage commands are user-invoked only. Do not start a stage's work without its command, and do not skip a gate.
@@ -112,12 +117,26 @@ Stage commands are user-invoked only. Do not start a stage's work without its co
 | `docs/architecture-and-plan/micro-architecture/verification-plan.md` | S5 | VP table |
 | `docs/architecture-and-plan/micro-architecture/dft-plan.md` | S5 | DFT table |
 | `docs/architecture-and-plan/micro-architecture/pd-plan.md` | S5 | PD table |
+| `eda/config.toml` | S6 | TOML targets (top, sources, SDC, simulation folders) |
+| `eda/runs/RUN-<10 hex>.json` | S6–S8 | run records written by `npu-eda` (evidence for every lint, test, synthesis and DFT number) |
+| `pilot/tt/` (`info.yaml`, `src/`, `test/`, `docs/info.md`) | S6 | Tiny Tapeout template (open-shuttle pilot) |
+| `.github/workflows/tt-test.yaml`, `tt-gds.yaml` | S6 | written by `npu-eda tt workflows --write` |
+| `rtl/<block>/*.v`, `rtl/<block>/*.sv`, `rtl/regs/gen/` | S6 | RTL; the register RTL is generated by `regmap.py --emit-sv` |
+| `constraints/sdc/<target>.sdc` | S6 | SDC |
+| `docs/design/rtl-design.md` | S6 | Module, IP and Sign-off tables |
+| `docs/design/tile-integration.md` | S6 | Pin and Sign-off tables (open-shuttle pilot) |
+| `docs/design/cdc-review.md` | S6 | CDC review and Sign-off tables |
+| `docs/design/waivers.md` | S6–S12 | Waiver table |
+| `docs/design/dft-implementation.md` | S8 | DFT implementation and Sign-off tables |
+| `tb/<block>/` (`Makefile`, `test_*.py`), `pilot/tt/test/` | S7 | cocotb tests |
+| `formal/<name>.sby` | S7 | SymbiYosys jobs |
+| `docs/verification/verification-status.md` | S7 | Test and Sign-off tables |
 
-Machine tables use the exact headers in the plugin's interface contracts (`phase1-contract.md`, `phase2-contract.md`). The `npu-trace validate` hook checks them after every edit under `docs/product-research/` and `docs/architecture-and-plan/`; the `npu-lint` hook lints written UPF, SystemRDL, HDL, golden-model Python and `perf/*.toml` files.
+Machine tables use the exact headers in the plugin's interface contracts (`phase1-contract.md`, `phase2-contract.md`, `phase3-contract.md`). The `npu-trace validate` hook checks them after every edit under `docs/product-research/`, `docs/architecture-and-plan/`, `docs/design/` and `docs/verification/`; the `npu-lint` hook lints written UPF, SystemRDL, HDL (Verilator, with the approved waivers), SDC, the tile's `info.yaml` and `docs/info.md`, golden-model Python and `perf/*.toml` files.
 
 ## Document versioning
 
-Every markdown document under `docs/product-research/` and `docs/architecture-and-plan/`, and the risk register (not the generated `traceability.md` and `allocation.md`, not the `.toml` inputs), starts with its H1 title followed by a control table, and ends with a revision history. Format example (the values are illustrative, not project data):
+Every markdown document under `docs/product-research/`, `docs/architecture-and-plan/`, `docs/design/` and `docs/verification/`, and the risk register (not the generated `traceability.md` and `allocation.md`, not the `.toml` inputs), starts with its H1 title followed by a control table, and ends with a revision history. Format example (the values are illustrative, not project data):
 
 ```markdown
 # Market requirements document
@@ -136,16 +155,18 @@ Every markdown document under `docs/product-research/` and `docs/architecture-an
 | 0.3 | 2026-12-14 | product-manager | Differentiators confirmed from the S2 scorecard |
 ```
 
-- **Document ID:** `SMARTCAMERASOC-<AREA>-<FILE>`, with AREA `PR` for `docs/product-research/`, `AP` for `docs/architecture-and-plan/` and `PRG` for `docs/program/`, and FILE the file name upper-cased without its extension, for example `SMARTCAMERASOC-PR-TARGET-SPEC-SHEET` or `SMARTCAMERASOC-PRG-RISK-REGISTER`.
+- **Document ID:** `SMARTCAMERASOC-<AREA>-<FILE>`, with AREA `PR` for `docs/product-research/`, `AP` for `docs/architecture-and-plan/`, `DE` for `docs/design/`, `VE` for `docs/verification/` and `PRG` for `docs/program/`, and FILE the file name upper-cased without its extension, for example `SMARTCAMERASOC-PR-TARGET-SPEC-SHEET` or `SMARTCAMERASOC-PRG-RISK-REGISTER`.
 - **Version:** `0.x` while drafting (raise the minor number on every substantive change), `1.0` at first approval, then `1.1`, `2.0` and so on. The control table's version always has a matching revision-history row.
 - **Status:** `Draft` while written, `Review` while a gate reviews it, `Approved` once `/npu:gate` passes it, `Frozen` only if the team marks frozen documents explicitly.
 - **At a gate:** `/npu:gate` runs `npu-gate approve-docs`, which sets each of the gate's versioned documents (the stage's documents and the risk register; at G2 also any concept document edited after G1) to `Approved` with the next major version and a revision row. In any git work tree it then commits the project path (`git add -- .` and `git commit -m "docs(smart-camera-soc): approve for G<n>" -- .` from the project root), runs `npu-gate record`, which stores the document versions and the commit and tags the latest commit that touched the project path `npu/smart-camera-soc/G<n>`, and commits the files the record wrote (`chore(smart-camera-soc): record G<n>`). The `docs_versioned` check enforces the tables. Pushing commits and tags is the user's decision.
 
 ## IDs and the trace chain
 
-`IDEA-NN`, `WL-NN`, `MR-NNN`, `COMP-<slug>`, `PR-NNN`, `REQ-<AREA>-NNN`, `SPEC-NNN`, `RISK-NNN`, `ADR-NNNN`. The chain runs upward: a `SPEC` row's Req cell names `REQ` IDs; a `REQ`'s Source names `PR` or `MR` IDs; a `PR`'s Source names `MR` IDs. Never reuse or renumber an ID; retire it in prose instead.
+`IDEA-NN`, `WL-NN`, `MR-NNN`, `COMP-<slug>`, `PR-NNN`, `REQ-<AREA>-NNN`, `SPEC-NNN`, `RISK-NNN`, `ADR-NNNN`. The chain runs upward: a `SPEC` row's Req cell names `REQ` IDs; a `REQ`'s Source names `PR` or `MR` IDs; a `PR`'s Source names `MR` IDs. Never reuse or renumber an ID; retire it in prose instead, with the word `retired` or `withdrawn` on the same line as the ID (for example "KPI-02 is retired: …"), so the trace checks do not report it as dangling.
 
 Main stage 2 adds `REF-<slug>` (surveyed reference architecture), `TECH-NN` (technique), `CAND-NN` (candidate architecture), `DP-NN` (design point), `KPI-NN` (modelled KPI), `BLK-<slug>` (architecture block), `VP-NNN` (verification-plan item) and `RUN-<10 hex>` (a performance or golden-model run in `perf/runs/`). The allocation chain runs downward: `REQ` → `BLK` and `KPI` (S4) → `VP` (S5); `npu-trace allocation --write` regenerates `allocation.md`.
+
+Main stage 3 adds `IP-NNN` (integrated or reused IP), `WAIV-NNN` (a waiver of a tool finding or a gate rule) and `TEST-NNN` (a test, proof or check that verifies VP rows); `RUN-<10 hex>` also names an EDA run in `eda/runs/`. The allocation chain extends: `VP` → `TEST` (Test table), `BLK` → module (Module table), `BLK` → pin (Pin table). RTL modules, ports and instances keep their Verilog names.
 
 ## Evidence rules
 
@@ -159,6 +180,7 @@ Main stage 2 adds `REF-<slug>` (surveyed reference architecture), `TECH-NN` (tec
 - Competitor and spec rows carry a confidence: `High`, `Medium` or `Low`.
 - No `TBD`, `TBC`, `TODO`, `XXX` or lone `?` in a machine table. Write `n/a` for an unknown competitor value and `—` for an empty spec cell.
 - Numbers produced by `npu-perf` (operators, roofline, design points, KPIs) and by the golden model cite their `RUN-` ID; a run whose inputs changed is stale and is not evidence (`npu-perf check`), so re-run it after editing `perf/*.toml` or `model/`.
+- Numbers produced by `npu-eda` (lint counts, tests passed, cells, area, fill, DFT findings) cite their `RUN-` ID; editing a source, `eda/config.toml`, the SDC or `waivers.md` makes the runs that read it stale (`npu-eda check`). Only `Approved` waivers in `docs/design/waivers.md` waive a finding, and the approver is never the owner.
 - In S4 the survey's references are sourced, pinned with `npu-source`, and dated on or before the as-of date; candidates are scored only on criteria that cite `REQ-` IDs.
 - Report numbers in chat only with their source, a file citation or a run ID. A hook blocks an `npu:` subagent's final report once when a prose line states a number with neither.
 
@@ -172,7 +194,9 @@ Main stage 2 adds `REF-<slug>` (surveyed reference architecture), `TECH-NN` (tec
 
 ## Freeze and change control (ECO)
 
-- G1 freezes `docs/product-research/concept/mrd.md`. G2 freezes `docs/product-research/**`. G3 freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**` (the golden model v1 and its vectors). G4 freezes `docs/architecture-and-plan/**` and `constraints/upf/**`. Frozen files are hashed when the gate passes; the `frozen_intact` check (and `npu-gate ci`) fails if one changes without an open ECO, whatever tool changed it.
+- G1 freezes `docs/product-research/concept/mrd.md`. G2 freezes `docs/product-research/**`. G3 freezes `docs/architecture-and-plan/architecture/**`, `perf/**` and `model/**` (the golden model v1 and its vectors). G4 freezes `docs/architecture-and-plan/**`, `constraints/upf/**` and `rtl/regs/*.rdl` (the SystemRDL; the register RTL that S6 generates beside it freezes at G5).
+- G5 freezes `rtl/**`, `pilot/tt/src/**`, `pilot/tt/info.yaml`, `pilot/tt/docs/**`, `constraints/sdc/**`, `eda/config.toml` and `docs/design/**` except `docs/design/waivers.md`; `tb/**`, `pilot/tt/test/**`, `formal/**` and `docs/verification/**` stay open while S7 continues to G6.
+- Frozen files are hashed when the gate passes; the `frozen_intact` check (and `npu-gate ci`) fails if one changes without an open ECO, whatever tool changed it.
 - The `npu-guard` hook denies Write and Edit on frozen paths unless an open ECO lists them.
 - To change a frozen file, ask the user for an ECO with the reason and the paths. With their approval (the CLI asks for permission), run `npu-state eco open --paths <path> [<path> ...] --reason "<why>"`. Make the change, raise the document's version and add a revision row, rerun `npu-trace validate`, `npu-trace matrix` and `npu-gate check` for the gate that froze the path, then `npu-state eco close ECO-NNN`.
 - Record the reason for any change to a frozen number as an ADR.
@@ -195,3 +219,4 @@ Never create, post or update tracker items without the user's go-ahead.
 4. Record decisions as ADRs with the decision-record skill.
 5. Do not install tools, push to remotes, post to the tracker, open ECOs or change settings without asking.
 6. Keep PDK files, foundry data and anything under NDA out of prompts, web requests and commits.
+7. In main stage 3, run `npu-eda doctor` before the first RTL, `npu-eda lint` after every RTL change, and `npu-eda check` before citing a run; never silence a tool finding inline: propose a waiver in `docs/design/waivers.md`.
