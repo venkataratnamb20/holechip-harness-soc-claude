@@ -49,6 +49,22 @@ def test_module_cells():
     assert rules(RTL, table("module", [escaped])) == []
 
 
+def test_a_deferred_module_needs_no_file_and_an_implemented_one_does():
+    """A production block without RTL is a Deferred row with File `—` (finding P-06)."""
+    no_file = ("pcie_phy", "—", "BLK-pcie", "production", "Deferred", "production only: no RTL")
+    assert rules(RTL, table("module", [MODULE, no_file])) == []
+    unreasoned = (*no_file[:5], "—")
+    assert rules(RTL, table("module", [unreasoned])) == ["note"]
+    implemented = (*no_file[:4], "Implemented", "—")
+    issues = validators.errors(validators.validate_document(RTL, table("module", [implemented])))
+    assert [issue.rule for issue in issues] == ["file"]
+    assert "an Implemented row names the File that declares the module" in issues[0].message
+    bad_path = ("pcie_phy", "rtl/pcie.vhd", "BLK-pcie", "production", "Deferred", "later")
+    assert rules(RTL, table("module", [bad_path])) == ["path"]
+    blank = ("pcie_phy", "", "BLK-pcie", "production", "Deferred", "later")
+    assert rules(RTL, table("module", [blank])) == ["required"]
+
+
 def test_module_names_are_unique():
     assert rules(RTL, table("module", [MODULE, MODULE])) == ["duplicate-row"]
 

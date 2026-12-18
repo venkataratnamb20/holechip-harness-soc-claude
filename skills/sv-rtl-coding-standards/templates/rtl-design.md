@@ -7,7 +7,7 @@
 **Product:** EXAMPLE: NX-1 edge NLP inference NPU, pilot tile on a Tiny Tapeout sky130 shuttle
 **Inputs:** `docs/architecture-and-plan/micro-architecture/microarch-spec.md`, `register-map.md` and `clock-reset.md` (frozen at G4), `eda/config.toml`
 
-> Template from the `sv-rtl-coding-standards` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Every block G5 judges needs at least one `Implemented` module; `Deferred` is only for a block outside the judged target, with the reason in Note. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
+> Template from the `sv-rtl-coding-standards` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Every block of the architecture's Block table needs at least one row. Every block G5 judges needs an `Implemented` module; `Deferred` is only for a block outside the judged target, with the reason in Note and File `—` when the block has no RTL yet. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Conventions
 
@@ -27,6 +27,7 @@ EXAMPLE: Tile sources are Verilog-2005 in `pilot/tt/src/`, one module per file n
 | EXAMPLE: nx1_mac_lane | pilot/tt/src/nx1_mac_lane.v | BLK-mac-array | pilot | Implemented | One INT8 lane; four instances form the array |
 | EXAMPLE: nx1_nonlinear | pilot/tt/src/nx1_nonlinear.v | BLK-nonlinear | pilot | Implemented | Softmax, RMSNorm and GELU per the numerics table |
 | EXAMPLE: nx1_latch_bank | pilot/tt/src/nx1_latch_bank.v | BLK-sram | pilot | Implemented | Latch memory by design; its latches are waived as DFT findings (WAIV-003) |
+| EXAMPLE: nx1_ddr_ctrl | — | BLK-ddr-ctrl | production | Deferred | Production die only: no RTL in this program; the commercial track integrates the LPDDR5X controller and PHY |
 
 ## 3. IP
 

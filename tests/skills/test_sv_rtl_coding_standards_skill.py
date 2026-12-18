@@ -56,17 +56,30 @@ def test_module_rows_follow_the_contract():
     assert len(names) == len(set(names))
     for row in MODULES:
         assert re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", row["Module"]), row
-        assert re.fullmatch(r"(rtl|pilot/tt/src)/[\w./-]+\.s?v", row["File"]), row
+        no_file = row["Status"] == "Deferred" and row["File"] == "—"
+        assert no_file or re.fullmatch(r"(rtl|pilot/tt/src)/[\w./-]+\.s?v", row["File"]), row
         assert row["Target"] in ("pilot", "production", "both"), row
         assert row["Status"] in ("Implemented", "Deferred"), row
         if row["Status"] == "Deferred":
             assert row["Note"].strip() not in ("", "—"), row
 
 
+def test_the_template_shows_a_deferred_production_block_without_a_file():
+    """Finding P-06: a production-only block is listed, with File `—` and its reason."""
+    deferred = [row for row in MODULES if row["Status"] == "Deferred"]
+    assert [(row["File"], row["Target"]) for row in deferred] == [("—", "production")]
+    template = SPEC.template_text
+    assert "Every block of the architecture's Block table needs at least one row" in template
+    skill = SPEC.skill_text
+    assert "`—` only in a `Deferred` row" in skill
+    assert "Every block of the Block table has at least one row" in skill
+
+
 def test_one_module_per_file_named_after_it():
     """Verilator -Wall flags DECLFILENAME when a file is not named after its module."""
     for row in MODULES:
-        assert Path(row["File"]).stem == row["Module"], row
+        if row["File"] != "—":
+            assert Path(row["File"]).stem == row["Module"], row
 
 
 def test_every_block_of_the_s5_example_has_an_implemented_module():

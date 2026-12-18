@@ -892,10 +892,21 @@ def _verilog_name_check(cell: str) -> str | None:
 
 
 def _rtl_path_check(cell: str) -> str | None:
-    """Check an RTL File cell: a project-relative ``.v`` or ``.sv`` path."""
-    if _PROJECT_PATH.match(cell) and cell.endswith(_RTL_SUFFIXES):
+    """Check an RTL File cell: a project-relative ``.v`` or ``.sv`` path, or a dash.
+
+    A dash states that the module has no file yet, which only a ``Deferred``
+    row may say (:func:`_module_file_check`).
+    """
+    if _is_empty_value(cell) or (_PROJECT_PATH.match(cell) and cell.endswith(_RTL_SUFFIXES)):
         return None
     return f"'{cell}' must be a project-relative .v or .sv path"
+
+
+def _module_file_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check that only a ``Deferred`` Module row leaves its File out."""
+    if _is_empty_value(cell) and row["Status"] != "Deferred":
+        return "an Implemented row names the File that declares the module (— only when Deferred)"
+    return None
 
 
 def _note_needed(statuses: tuple[str, ...]) -> RowCheck:
@@ -1447,7 +1458,10 @@ _PHASE3_RULES: dict[str, TableRules] = {
             ColumnRule("Status", "enum", _enum_check(layout.MODULE_STATUSES)),
         ),
         table_checks=(_unique_rows("Module"),),
-        row_rules=(RowRule("Status", "note", _note_needed(("Deferred",))),),
+        row_rules=(
+            RowRule("File", "file", _module_file_check),
+            RowRule("Status", "note", _note_needed(("Deferred",))),
+        ),
     ),
     "ip": TableRules(
         "ip",

@@ -223,6 +223,51 @@ def test_a_block_outside_the_pilot_may_be_deferred(snap):
     assert run(deferred, "rtl_plan_valid")[0]
 
 
+def outside_pilot(snap):
+    """The kit with BLK-sram a production-only block (no pilot area row)."""
+    budget = UARCH + "block-budget.md"
+    return edit(snap, budget, "| BLK-sram | Area (pilot) |", "| BLK-sram | Area (production) |")
+
+
+SRAM_ROW = "| sram_bank | pilot/tt/src/sram_bank.v | BLK-sram | pilot | Implemented | — |"
+
+
+def test_a_deferred_production_block_needs_no_file(snap):
+    """Finding P-06: a production-only block without RTL is a Deferred row with File `—`."""
+    deferred = edit(
+        outside_pilot(snap),
+        RTL,
+        SRAM_ROW,
+        "| sram_macro | — | BLK-sram | production | Deferred | production SRAM macro, no RTL |",
+    )
+    passed, detail = run(deferred, "rtl_plan_valid")
+    assert passed, detail
+    assert detail == (
+        "7 modules (1 Deferred); 3 judged blocks implemented in target pilot; "
+        "every block has a row; signed off"
+    )
+    named = edit(deferred, RTL, "| sram_macro | — |", "| sram_macro | rtl/sram/sram_macro.v |")
+    fails(named, "rtl_plan_valid", "sram_macro: rtl/sram/sram_macro.v is missing")
+    implemented = edit(deferred, RTL, "| production | Deferred |", "| production | Implemented |")
+    fails(implemented, "rtl_plan_valid", "[file]")
+
+
+def test_every_block_has_a_module_row(snap):
+    """A block with neither RTL nor a Deferred row is missing from the plan."""
+    left_out = edit(outside_pilot(snap), RTL, SRAM_ROW + "\n", "")
+    fails(
+        left_out,
+        "rtl_plan_valid",
+        "BLK-sram has no Module row: list its module as Implemented, or as Deferred with "
+        "File — and the reason in the Note",
+    )
+    judged = edit(snap, RTL, SRAM_ROW + "\n", "")
+    detail = fails(judged, "rtl_plan_valid", "BLK-sram has no Implemented module of target pilot")
+    assert "BLK-sram has no Module row" in detail
+    no_file = edit(snap, RTL, SRAM_ROW, "| sram_bank | — | BLK-sram | pilot | Deferred | later |")
+    fails(no_file, "rtl_plan_valid", "sram_bank: BLK-sram is judged at G5 and cannot be Deferred")
+
+
 def test_rtl_plan_sign_off_and_targets(snap):
     unsigned = edit(snap, RTL, "| chief-architect | rtl |", "| chief-architect | ip |")
     fails(unsigned, "rtl_plan_valid", "no dated sign-off by chief-architect (rtl)")

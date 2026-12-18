@@ -378,9 +378,15 @@ def _empty(cell: str) -> bool:
 
 
 def _file_problems(snap: Snapshot, rows: Iterable[Mapping[str, str]]) -> list[str]:
-    """Report Module rows whose File is missing or does not declare the module."""
+    """Report Module rows whose File is missing or does not declare the module.
+
+    A ``Deferred`` row without a File (``—``, which the Module-table rules
+    allow only there) names no file to check.
+    """
     problems = []
     for row in rows:
+        if _empty(row["File"]):
+            continue
         text = snap.files.get(row["File"])
         if text is None:
             problems.append(f"{row['Module']}: {checks._absent(snap, row['File'])}")
@@ -416,9 +422,12 @@ def _coverage_problems(
 def rtl_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the Module table: files declare modules, every judged block implemented, signed off.
 
-    A ``Deferred`` row (with its Note) is allowed only for a block G5 does
-    not judge; every judged block has an ``Implemented`` module whose Target
-    covers the judged target and whose File is among that target's sources.
+    A ``Deferred`` row (with its Note, and with a File or ``—``) is allowed
+    only for a block G5 does not judge; every judged block has an
+    ``Implemented`` module whose Target covers the judged target and whose
+    File is among that target's sources; and every block of the Block table
+    has at least one row, so a block without RTL is stated as ``Deferred``
+    with its reason instead of being left out.
     """
     texts, missing = _require(snap, "rtl_design", "arch_spec")
     if missing:
@@ -439,12 +448,21 @@ def rtl_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
         if row["Status"] == "Deferred" and row["Block"] in judged
     ]
     problems += _coverage_problems(snap, rows, targets)
+    listed = {row["Block"] for row in rows}
+    blocks = _rows_of(texts["arch_spec"], "block")
+    problems += [
+        f"{block['ID']} has no Module row: list its module as Implemented, or as Deferred "
+        "with File — and the reason in the Note"
+        for block in blocks
+        if block["ID"] not in listed
+    ]
     problems += _signoff_problems(snap, "rtl_design")
     names = ", ".join(t.name for t in targets)
+    deferred = sum(1 for row in rows if row["Status"] == "Deferred")
     return _verdict(
         problems,
-        f"{len(rows)} modules; {len(judged)} judged blocks implemented in target {names}; "
-        "signed off",
+        f"{len(rows)} modules ({deferred} Deferred); {len(judged)} judged blocks implemented "
+        f"in target {names}; every block has a row; signed off",
     )
 
 
