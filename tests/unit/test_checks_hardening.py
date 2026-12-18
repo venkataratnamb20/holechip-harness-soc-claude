@@ -164,7 +164,10 @@ def test_one_passing_row_per_workload_is_enough(snap):
     extra = list(ACCURACY_ROW)
     extra[6], extra[4] = "proxy", "12.5"
     both = edit(
-        snap, "numerics", " | ".join(ACCURACY_ROW), " | ".join(ACCURACY_ROW) + " |\n| " + " | ".join(extra)
+        snap,
+        "numerics",
+        " | ".join(ACCURACY_ROW),
+        " | ".join(ACCURACY_ROW) + " |\n| " + " | ".join(extra),
     )
     passing("accuracy_evidenced", both)
 
@@ -184,9 +187,7 @@ def test_a_measured_result_cites_a_fresh_evaluation_run(snap):
 
 
 def test_a_cited_result_lists_its_source(snap):
-    failing(
-        "accuracy_evidenced", accuracy_row(snap, Evidence="[S9]"), "[S9]", "not listed under"
-    )
+    failing("accuracy_evidenced", accuracy_row(snap, Evidence="[S9]"), "[S9]", "not listed under")
 
 
 def test_an_unpinned_cited_source_is_a_warning(snap):
@@ -283,6 +284,168 @@ def test_the_golden_function_must_be_readable(snap):
     failing("isa_operands_complete", renamed, "gemm_w4a8", "not a function defined in")
     broken = checks.with_files(snap, {GEMM_SOURCE: "def gemm_w4a8(a,:\n"})
     failing("isa_operands_complete", broken, "gemm_w4a8", "not a function defined in")
+
+
+# ---------------------------------------------------------------- clocks_valid (G4)
+
+ROW_MEM = "| rst_mem_n | async-assert-sync-deassert | pad | core_clk | BLK-sram |"
+WAKE_ROW = "| async | pcie_clk | wake | 2-flop | BLK-host-if |"
+#: A 64-bit bus from the host interface (pcie_clk) into the MAC array (core_clk).
+CROSSING = (
+    ("| BLK-mac-array | cmd_in | in | 64 | AXI | core_clk |", "BLK-mac-array", "cmd_in"),
+    ("| BLK-host-if | cmd_out | out | 64 | AXI | core_clk |", "BLK-host-if", "cmd_out"),
+)
+
+
+def crossing(snap, protocol="AXI", width="64"):
+    """Clock the host interface's command port on pcie_clk, so the connection crosses."""
+    old = CROSSING[1][0]
+    new = old.replace("core_clk", "pcie_clk").replace("AXI", protocol).replace("64", width)
+    moved = edit(snap, "microarch_spec", old, new)
+    return edit(
+        moved,
+        "microarch_spec",
+        CROSSING[0][0],
+        CROSSING[0][0].replace("AXI", protocol).replace("64", width),
+    )
+
+
+def cdc(snap, *rows):
+    """Add CDC rows after the kit's command-FIFO row."""
+    anchor = "| pcie_clk | core_clk | cmd | async-fifo | BLK-host-if |"
+    return edit(snap, "clock_reset", anchor, "\n".join((anchor, *rows)))
+
+
+def test_clocks_valid_passes_on_the_built_project(snap):
+    passing("clocks_valid", snap)
+
+
+def test_every_block_has_a_reset_on_each_clock_it_runs_on(snap):
+    """The power-on reset row that is left has no clock: it is only the source."""
+    unreset = drop_lines(snap, "clock_reset", "| rst_host_n ")
+    failing("clocks_valid", unreset, "BLK-host-if", "pcie_clk", "no reset")
+    other = edit(
+        snap,
+        "clock_reset",
+        "| por_n | pcie_clk | BLK-host-if |",
+        "| por_n | core_clk | BLK-host-if |",
+    )
+    failing("clocks_valid", other, "BLK-host-if", "pcie_clk", "no reset")
+
+
+def test_a_switchable_domain_does_not_share_its_reset(snap):
+    shared = drop_lines(snap, "clock_reset", "| rst_mem_n ")
+    shared = edit(
+        shared,
+        "clock_reset",
+        "| BLK-mac-array, BLK-softmax |\n",
+        "| BLK-mac-array, BLK-softmax, BLK-sram |\n",
+    )
+    failing("clocks_valid", shared, "rst_n", "PD_CORE", "PD_MEM", "its own reset")
+
+
+def test_domains_that_never_power_down_may_share_a_reset(snap):
+    always_on = edit(snap, "power_intent", "| Yes | clamp 0 | none |", "| No | — | — |")
+    shared = drop_lines(always_on, "clock_reset", "| rst_mem_n ")
+    shared = edit(
+        shared,
+        "clock_reset",
+        "| BLK-mac-array, BLK-softmax |\n",
+        "| BLK-mac-array, BLK-softmax, BLK-sram |\n",
+    )
+    passing("clocks_valid", shared)
+
+
+def test_an_asynchronous_input_needs_its_synchroniser_row(snap):
+    failing(
+        "clocks_valid",
+        drop_lines(snap, "clock_reset", WAKE_ROW),
+        "BLK-host-if.wake",
+        "asynchronous input",
+        "From clock async",
+    )
+    elsewhere = edit(snap, "clock_reset", WAKE_ROW, WAKE_ROW.replace("| wake |", "| other pin |"))
+    failing("clocks_valid", elsewhere, "BLK-host-if.wake")
+
+
+@pytest.mark.parametrize("protocol", ["analog", "Clock input", "reset", "Power", "supply pin"])
+def test_pins_that_are_not_logic_inputs_need_no_synchroniser(snap, protocol):
+    pin = edit(
+        snap,
+        "microarch_spec",
+        "| wake | in | 1 | wire | async |",
+        f"| wake | in | 1 | {protocol} | async |",
+    )
+    passing("clocks_valid", drop_lines(pin, "clock_reset", WAKE_ROW))
+
+
+def test_an_asynchronous_output_needs_no_row(snap):
+    out = edit(
+        snap,
+        "microarch_spec",
+        "| wake | in | 1 | wire | async |",
+        "| wake | out | 1 | wire | async |",
+    )
+    passing("clocks_valid", drop_lines(out, "clock_reset", WAKE_ROW))
+
+
+@pytest.mark.parametrize("synchronizer", ["2-flop", "pulse"])
+def test_a_bus_does_not_cross_on_a_single_bit_synchroniser(snap, synchronizer):
+    """A multi-bit signal on per-bit synchronisers can be sampled half-changed."""
+    ranged = cdc(snap, f"| pcie_clk | core_clk | link_state[1:0] | {synchronizer} | BLK-host-if |")
+    failing("clocks_valid", ranged, "link_state[1:0]", synchronizer, "more than one bit")
+    named = cdc(snap, f"| pcie_clk | core_clk | pcie_rx lanes | {synchronizer} | BLK-host-if |")
+    failing("clocks_valid", named, "pcie_rx", "4 bits", synchronizer)
+
+
+@pytest.mark.parametrize("synchronizer", ["handshake", "async-fifo", "gray", "other"])
+def test_a_bus_may_cross_on_a_structure_that_keeps_it_whole(snap, synchronizer):
+    ranged = cdc(snap, f"| pcie_clk | core_clk | link_state[1:0] | {synchronizer} | BLK-host-if |")
+    passing("clocks_valid", ranged)
+
+
+def test_one_bit_of_a_range_is_a_single_bit(snap):
+    passing(
+        "clocks_valid",
+        cdc(snap, "| pcie_clk | core_clk | status[3:3] and err[0] | 2-flop | BLK-host-if |"),
+    )
+
+
+def test_connected_buses_across_clocks_need_a_multi_bit_crossing(snap):
+    wide = edit(
+        crossing(snap, "valid/ready"), "clock_reset", "| cmd | async-fifo |", "| cmd | 2-flop |"
+    )
+    failing("clocks_valid", wide, "BLK-host-if.cmd_out", "64 bits", "2-flop")
+    passing("clocks_valid", crossing(snap, "valid/ready"))
+    passing(
+        "clocks_valid",
+        edit(
+            crossing(snap, "wire", "1"), "clock_reset", "| cmd | async-fifo |", "| cmd | 2-flop |"
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "protocol", ["AXI", "AXI4-Lite", "APB", "ahb-lite", "OBI", "TL-UL", "Wishbone"]
+)
+def test_a_memory_mapped_bus_across_clocks_has_a_row_for_its_return_path(snap, protocol):
+    failing(
+        "clocks_valid",
+        crossing(snap, protocol),
+        "BLK-host-if.cmd_out",
+        "return path",
+        "from core_clk to pcie_clk",
+    )
+    back = cdc(
+        crossing(snap, protocol),
+        "| core_clk | pcie_clk | cmd response | async-fifo | BLK-mac-array |",
+    )
+    passing("clocks_valid", back)
+
+
+def test_a_stream_across_clocks_needs_one_row(snap):
+    """A valid/ready stream's back-pressure stays inside its FIFO or handshake."""
+    passing("clocks_valid", crossing(snap, "valid/ready"))
 
 
 def test_isa_operands_needs_its_documents(snap):

@@ -466,7 +466,7 @@ def test_a_waiver_that_waives_nothing_is_stale(snap):
 
 
 def test_cdc_reviewed(snap):
-    assert run(snap, "cdc_reviewed") == (True, "1 judged crossings reviewed; signed off")
+    assert run(snap, "cdc_reviewed") == (True, "2 judged crossings reviewed; signed off")
     fails(checks.with_files(snap, {CDC: None}), "cdc_reviewed", f"{CDC} is missing")
     fails(edit(snap, CDC, "| Reviewed |", "| OK |"), "cdc_reviewed", "[enum]")
     unreviewed = edit(

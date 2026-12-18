@@ -531,6 +531,7 @@ RTL_SIGNOFFS = [
 ]
 CDC_REVIEWS = [
     ("pcie_clk", "core_clk", "cmd", "async-fifo", "host_if.u_cmd_fifo", "Reviewed"),
+    ("async", "pcie_clk", "wake", "2-flop", "host_if", "Reviewed"),
 ]
 CDC_SIGNOFFS = [("rtl-designer", "cdc", "2026-12-17", "Every S5 crossing reviewed")]
 DFT_ROWS = [

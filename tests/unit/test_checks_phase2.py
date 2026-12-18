@@ -1576,6 +1576,13 @@ def test_s4_and_s5_review_scopes_do_not_replace_the_g4_sign_offs(snap):
 
 def test_connected_ports_on_different_clocks_need_a_cdc_row(snap):
     slow = edit(snap, "microarch_spec", CMD_OUT, CMD_OUT.replace("core_clk", "pcie_clk"))
+    # The ports are an AXI bus: its response has a row of its own (0.7.0).
+    slow = edit(
+        slow,
+        "clock_reset",
+        "| pcie_clk | core_clk | cmd |",
+        "| core_clk | pcie_clk | rsp | async-fifo | BLK-mac-array |\n| pcie_clk | core_clk | cmd |",
+    )
     ok, detail = check("clocks_valid", slow)
     assert ok, detail
     gap = drop_lines(slow, "clock_reset", "| pcie_clk | core_clk | cmd |")
@@ -1589,15 +1596,17 @@ def test_connected_ports_on_different_clocks_need_a_cdc_row(snap):
         slow, "clock_reset", "| pcie_clk | core_clk | cmd |", "| core_clk | pcie_clk | cmd |"
     )
     failing("clocks_valid", backwards, "without a CDC row from pcie_clk to core_clk")
-    # A bus (inout on both sides) may be synchronised in either direction.
+    # Two inout ports may be synchronised in either direction (a pad, a two-wire bus)...
+    out = CMD_OUT.replace("core_clk", "pcie_clk")
+    pads = edit(backwards, "microarch_spec", CMD_IN, CMD_IN.replace("| in |", "| inout |"))
+    pads = edit(pads, "microarch_spec", out, out.replace("| out |", "| inout |"))
+    pads = edit(pads, "microarch_spec", "| AXI | core_clk |", "| pads | core_clk |")
+    pads = edit(pads, "microarch_spec", "| AXI | pcie_clk |", "| pads | pcie_clk |")
+    assert check("clocks_valid", pads)[0]
+    # ... but a memory-mapped bus needs both of its directions.
     bus = edit(backwards, "microarch_spec", CMD_IN, CMD_IN.replace("| in |", "| inout |"))
-    bus = edit(
-        bus,
-        "microarch_spec",
-        CMD_OUT.replace("core_clk", "pcie_clk"),
-        CMD_OUT.replace("core_clk", "pcie_clk").replace("| out |", "| inout |"),
-    )
-    assert check("clocks_valid", bus)[0]
+    bus = edit(bus, "microarch_spec", out, out.replace("| out |", "| inout |"))
+    failing("clocks_valid", bus, "return path", "from pcie_clk to core_clk")
     loose = edit(gap, "microarch_spec", CMD_IN, CMD_IN.replace("core_clk", "async"))
     detail = check("clocks_valid", loose)[1]
     assert "drives" not in detail
@@ -1634,7 +1643,7 @@ def test_an_asynchronous_pin_input_is_listed_as_a_crossing(snap):
         snap, "clock_reset", "| pcie_clk | core_clk | cmd |", row + "| pcie_clk | core_clk | cmd |"
     )
     ok, detail = check("clocks_valid", pinned)
-    assert ok and detail.endswith("2 crossings cover every port"), detail
+    assert ok and detail.endswith("3 crossings cover every port and asynchronous input"), detail
     # The To clock is still a clock of the Clock table.
     into = edit(pinned, "clock_reset", "| async | core_clk | wake |", "| async | fast_clk | wake |")
     failing("clocks_valid", into, "CDC wake: fast_clk is not in the Clock table")

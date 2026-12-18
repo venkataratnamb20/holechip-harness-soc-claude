@@ -634,7 +634,7 @@ ACCURACY = [
     ),
 ]
 #: Golden parameters no ISA operand carries, each with its reason (contract §4.1).
-NOT_CARRIED = ["- GEMM: acc_bits is fixed by the 32-bit hardware accumulator."]
+NOT_CARRIED = ["- GEMM: acc_bits is fixed by the width of the hardware accumulator."]
 NO_ACCURACY = [
     "- WL-02: a latency workload; the intent model keeps INT8 and its accuracy is not a target.",
     "- WL-03: speech encoder, not modelled; it reuses the WL-02 datapath.",
@@ -898,17 +898,17 @@ CLOCKS = [
     ("core_clk", "PLL", "1000", "BLK-mac-array, BLK-softmax, BLK-sram", "REQ-CLK-001"),
     ("pcie_clk", "PCIe refclk", "250", "BLK-host-if", "—"),
 ]
+#: One reset per block and clock; the switchable core domain has its own (0.7.0).
 RESETS = [
-    (
-        "rst_n",
-        "async-assert-sync-deassert",
-        "pad",
-        "core_clk",
-        "BLK-mac-array, BLK-softmax, BLK-sram",
-    ),
+    ("rst_n", "async-assert-sync-deassert", "pad", "core_clk", "BLK-mac-array, BLK-softmax"),
+    ("rst_mem_n", "async-assert-sync-deassert", "pad", "core_clk", "BLK-sram"),
+    ("rst_host_n", "async-assert-sync-deassert", "por_n", "pcie_clk", "BLK-host-if"),
     ("por_n", "por", "POR cell", "—", "BLK-host-if"),
 ]
-CDC = [("pcie_clk", "core_clk", "cmd", "async-fifo", "BLK-host-if")]
+CDC = [
+    ("pcie_clk", "core_clk", "cmd", "async-fifo", "BLK-host-if"),
+    ("async", "pcie_clk", "wake", "2-flop", "BLK-host-if"),
+]
 DOMAINS = [
     (
         "PD_CORE",

@@ -2449,9 +2449,161 @@ def _connection_crossings(wires: Wiring, crossings: tuple[Mapping[str, str], ...
     return gaps
 
 
+#: Synchronisers that move one bit; a bus on them can be sampled half-changed.
+_SINGLE_BIT = ("2-flop", "pulse")
+#: A bit range in a CDC Signal cell: ``state[1:0]``.
+_BIT_RANGE = re.compile(r"\[(\d+):(\d+)\]")
+#: Port protocols of pins that are not logic inputs: no synchroniser row.
+_NOT_LOGIC = ("analog", "clock", "reset", "power", "supply")
+#: Memory-mapped buses: the response (read data) returns against the request.
+_BUSES = ("axi", "ahb", "apb", "obi", "tl-ul", "tlul", "wishbone")
+
+
+def _first_word(cell: str) -> str:
+    """Return the first word of a cell, lower-cased (empty for a blank cell)."""
+    return (cell.split() or [""])[0].casefold()
+
+
+def _reset_gaps(microarch: str, intent: str, resets: tuple[Mapping[str, str], ...]) -> list[str]:
+    """Check the Reset table against the sub-blocks' clocks and power domains.
+
+    Every block has a reset synchronised to each clock its sub-blocks run on
+    (a ``por`` row has no clock: it is the source of those resets). A reset
+    whose sub-blocks sit in a switchable power domain serves that domain
+    alone: the domain is held in reset while it is off and isolated, which
+    must not reset the logic that stays on.
+    """
+    subs = _rows_of(microarch, "subblock")
+    covered = {
+        (block, row["Clock"])
+        for row in resets
+        if row["Kind"] != "por"
+        for block in ids.find_ids(row["Blocks"], ("BLK",))
+    }
+    wanted = dict.fromkeys((row["Block"], row["Clock"]) for row in subs)
+    problems = [
+        f"{block} has sub-blocks on {clock} but no reset synchronised to {clock} in the Reset "
+        "table (a por row is only the source)"
+        for block, clock in wanted
+        if (block, clock) not in covered
+    ]
+    switchable = {
+        row["Domain"]
+        for _, rows in domain_tables(intent)
+        for row in rows
+        if row["Switchable"] == "Yes"
+    }
+    for row in (r for r in resets if r["Kind"] != "por"):
+        blocks = set(ids.find_ids(row["Blocks"], ("BLK",)))
+        domains = sorted(
+            {
+                sub["Power domain"]
+                for sub in subs
+                if sub["Block"] in blocks and sub["Clock"] == row["Clock"]
+            }
+        )
+        gated = [domain for domain in domains if domain in switchable]
+        if gated and len(domains) > 1:
+            problems.append(
+                f"reset {row['Reset']} serves the switchable domain {gated[0]} and also "
+                f"{', '.join(d for d in domains if d != gated[0])}: a domain that powers down "
+                "needs its own reset, held while it is off without resetting the others"
+            )
+    return problems
+
+
+def _async_gaps(wires: Wiring, crossings: tuple[Mapping[str, str], ...]) -> list[str]:
+    """List asynchronous inputs without a synchroniser row that names them."""
+    gaps = []
+    for (block, port), row in wires.ports.items():
+        if row["Clock"] != layout.ASYNC_CLOCK or row["Direction"] == "out":
+            continue
+        if _first_word(row["Protocol"]) in _NOT_LOGIC:
+            continue
+        named = any(
+            c["Block"] == block
+            and c["From clock"] == layout.ASYNC_CLOCK
+            and goldencov.carries(c["Signal"], port)
+            for c in crossings
+        )
+        if not named:
+            gaps.append(
+                f"{block}.{port} is an asynchronous input without a CDC row (From clock async, "
+                f"Signal naming {port}, Block {block}); a pin that is no logic input says so in "
+                f"its Protocol ({', '.join(_NOT_LOGIC)})"
+            )
+    return gaps
+
+
+def _bus_problems(wires: Wiring, crossings: tuple[Mapping[str, str], ...]) -> list[str]:
+    """Check the CDC rows of multi-bit signals and of memory-mapped buses.
+
+    A CDC row on a single-bit synchroniser (:data:`_SINGLE_BIT`) may not carry
+    a bit range wider than one bit, nor name a port of its block that is wider
+    than one bit. Two connected ports wider than one bit on different clocks
+    need a covering row on a structure that keeps the bus whole. A
+    memory-mapped bus (:data:`_BUSES`) across clocks needs a row for its
+    return path too.
+    """
+    problems = []
+    for row in (c for c in crossings if c["Synchronizer"] in _SINGLE_BIT):
+        ranges = [m.group(0) for m in _BIT_RANGE.finditer(row["Signal"]) if m[1] != m[2]]
+        wide = [
+            f"{port} ({wires.width((block, port)):g} bits)"
+            for block, port in wires.ports
+            if block == row["Block"]
+            and wires.width((block, port)) > 1
+            and goldencov.carries(row["Signal"], port)
+        ]
+        if ranges or wide:
+            problems.append(
+                f"CDC '{row['Signal']}' in {row['Block']} carries more than one bit "
+                f"({', '.join(ranges + wide)}) through a {row['Synchronizer']} synchroniser: use "
+                "handshake, async-fifo or gray, or other with the reason"
+            )
+    for key, other in wires.connections():
+        if wires.ports[key]["Direction"] == "in":
+            key, other = other, key
+        driver, receiver = wires.ports[key], wires.ports[other]
+        clocks = (driver["Clock"], receiver["Clock"])
+        if layout.ASYNC_CLOCK in clocks or clocks[0] == clocks[1]:
+            continue
+        between = [c for c in crossings if c["Block"] in (key[0], other[0])]
+        forward = [c for c in between if (c["From clock"], c["To clock"]) == clocks]
+        back = [c for c in between if (c["To clock"], c["From clock"]) == clocks]
+        covering = forward + (back if driver["Direction"] == "inout" else [])
+        if (
+            covering
+            and wires.width(key) > 1
+            and all(c["Synchronizer"] in _SINGLE_BIT for c in covering)
+        ):
+            problems.append(
+                f"{_label(key)} ({wires.width(key):g} bits) crosses from {clocks[0]} to "
+                f"{clocks[1]} only on {', '.join(sorted({c['Synchronizer'] for c in covering}))} "
+                "rows: a bus needs handshake, async-fifo or gray"
+            )
+        if (
+            covering
+            and _first_word(driver["Protocol"]).startswith(_BUSES)
+            and not (forward and back)
+        ):
+            missing = clocks[::-1] if forward else clocks
+            problems.append(
+                f"{_label(key)} is a {driver['Protocol']} bus to {_label(other)} across clocks: "
+                f"its return path needs its own CDC row from {missing[0]} to {missing[1]}"
+            )
+    return problems
+
+
 def clocks_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check clocks, resets and crossings: every port on a foreign clock has a CDC row."""
-    texts, missing = _require(snap, "clock_reset", "microarch_spec", "arch_spec")
+    """Check clocks, resets and crossings: every port on a foreign clock has a CDC row.
+
+    Since 0.7.0 also: a reset per block and clock, no reset shared with a
+    switchable power domain (:func:`_reset_gaps`), a synchroniser row for every
+    asynchronous input (:func:`_async_gaps`), and no bus on a single-bit
+    synchroniser or without its return path (:func:`_bus_problems`).
+    """
+    texts, missing = _require(snap, "clock_reset", "microarch_spec", "arch_spec", "power_intent")
     if missing:
         return False, missing
     errors = _document_errors(snap, "clock_reset")
@@ -2480,8 +2632,15 @@ def clocks_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str
     if unknown:
         problems.append(f"undefined blocks: {', '.join(unknown)}")
     problems += _crossing_gaps(texts["microarch_spec"], crossings)
-    problems += _connection_crossings(wiring(texts["microarch_spec"]), crossings)
-    return _verdict(problems, f"{len(clocks)} clocks; {len(crossings)} crossings cover every port")
+    wires = wiring(texts["microarch_spec"])
+    problems += _connection_crossings(wires, crossings)
+    problems += _reset_gaps(texts["microarch_spec"], texts["power_intent"], resets)
+    problems += _async_gaps(wires, crossings) + _bus_problems(wires, crossings)
+    return _verdict(
+        problems,
+        f"{len(clocks)} clocks; {len(resets)} resets cover every block and clock; "
+        f"{len(crossings)} crossings cover every port and asynchronous input",
+    )
 
 
 def upf_commands(text: str) -> tuple[tuple[str, ...], ...]:
@@ -3142,7 +3301,11 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
                 ("microarch_spec", "arch_spec", "clock_reset", "power_intent"),
             ),
             CheckSpec("regmap_valid", regmap_valid, ("register_map", "arch_spec")),
-            CheckSpec("clocks_valid", clocks_valid, ("clock_reset", "microarch_spec", "arch_spec")),
+            CheckSpec(
+                "clocks_valid",
+                clocks_valid,
+                ("clock_reset", "microarch_spec", "arch_spec", "power_intent"),
+            ),
             CheckSpec(
                 "power_intent_valid",
                 power_intent_valid,
