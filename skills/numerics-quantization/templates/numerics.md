@@ -31,13 +31,44 @@ EXAMPLE: Attention rows reach 4096 positions, so the attention softmax uses the 
 
 EXAMPLE: Every Max error above is the bound of the golden function in `model/vectors/manifest.toml`; the measured worst cases are in RUN-0123456789, the golden run cited by `golden-model.md`. GEMM is exact, so its bound is zero.
 
+### Datapath semantics
+
+What each accumulating operator does besides multiply and add. A cell names the golden function's parameter that carries it, the operator that applies it (`in <Op>:`), or says `none:` with the reason.
+
+| Op | Bias | Zero point | Clamp | Rounding |
+| --- | --- | --- | --- | --- |
+| EXAMPLE: GEMM | none: the reference decoder's projections have no bias term [S2] | none: weights and activations are symmetric, so both zero points are fixed at zero [S2] | in requantize: saturation at the output width | none: integer accumulation is exact |
+| EXAMPLE: GEMM (W4A8) | none: the reference decoder's projections have no bias term [S2] | none: weights and activations are symmetric, so both zero points are fixed at zero [S2] | in requantize: saturation at the output width | none: integer accumulation is exact |
+| EXAMPLE: requantize | none: a bias is added to the accumulator before requantisation, by the op that owns it | zero_point: output zero point, added after the shift | bits, signed: saturation to the output format; a fused ReLU needs its own bounds as parameters | ties away from zero after the right shift [S2] |
+| EXAMPLE: softmax | none: a softmax adds no bias | none: logits are symmetric signed values | none: outputs are probabilities inside the output range | half up at the output LSB; `frac_bits` sets the binary point of the logits |
+| EXAMPLE: softmax (long rows) | none: a softmax adds no bias | none: logits are symmetric signed values | none: outputs are probabilities inside the output range | half up at the output LSB; `frac_bits` sets the binary point of the logits |
+| EXAMPLE: RMSNorm | none: RMSNorm has a gain and no bias [S5] | none: activations are symmetric | none: the output saturates in the function at its width | `out_frac_bits`: rounded half away at the output binary point |
+| EXAMPLE: RoPE | none: a rotation adds no bias | none: activations are symmetric | none: the output saturates in the function at its width | `frac_bits`: rounded half away after the table product |
+
+EXAMPLE: A CNN workload changes this table: an ONNX `Conv` carries a bias (`bias: INT32 per output channel, added to the accumulator before the shift`), and a TFLite INT8 model has non-zero activation zero points (`input_offset, zero_point: …`), which padding must use.
+
 ## 3. Accumulator widths
 
 EXAMPLE: An INT8 × INT8 dot product of length 4096 needs a 28-bit signed accumulator (`npu_golden.gemm.required_acc_bits`), so INT32 leaves 4 bits of headroom; an INT4 × INT8 dot product of the same length needs 24 bits [A2]. RMSNorm's sum of squares fits INT32 for rows shorter than 131072 [A2]. A model that uses LayerNorm (`npu_golden.norm.layernorm_i8`) needs a 64-bit accumulator for its centred sum beyond rows of 32, or a two-pass mean with its own golden function and bound [A2].
 
 ## 4. Model-level accuracy
 
-EXAMPLE: W4A8 quantisation of the reference decoder is expected to cost at most 1.0 perplexity point against FP16 on the evaluation set of WL-01 [A3]; the pilot's INT8 model is checked against the same reference at S7.
+One row per result. `measured` rows cite the evaluation run (`npu-perf import`); `cited` rows a published result for this scheme; `proxy` rows (another scheme or model) are context and prove nothing. Every workload has a `measured` or `cited` row that meets its target, or a line under "No accuracy target".
+
+| Workload | Quality metric | Reference | Target | Result | Scheme | Kind | Evidence | Fallback | Req |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EXAMPLE: WL-01 | Perplexity on the evaluation set | 9.8 | <= 10.8 | 10.4 | INT4 per-channel weights, static per-tensor INT8 activations, integer softmax and RMSNorm | measured | RUN-0123456789 | GEMM | REQ-NUM-001 |
+| EXAMPLE: WL-01 | Perplexity on the evaluation set | 9.8 | <= 10.8 | 10.1 | INT4 group-wise weights, per-token dynamic INT8 activations, float softmax [S2] | proxy | [S2] | GEMM | REQ-NUM-001 |
+
+EXAMPLE: The measured row is an evaluation of the reference decoder with a NumPy implementation of the golden functions, checked bit for bit against the golden vectors and recorded with `npu-perf import` [A3]. The published result [S2] uses dynamic activation scales, so it is a proxy and not the evidence. The fallback is the INT8-weight GEMM row.
+
+## No accuracy target
+
+- EXAMPLE: WL-02: a latency workload on the WL-01 model; its accuracy is the WL-01 row.
+
+## 5. Open points
+
+EXAMPLE: None.
 
 ## Sources
 
@@ -54,7 +85,7 @@ EXAMPLE: W4A8 quantisation of the reference decoder is expected to cost at most 
 
 - [A1] EXAMPLE: The numerics ADR keeps INT8 activations for the pilot; MX formats [S3] stay an option for the production target.
 - [A2] EXAMPLE: The longest dot product is the FFN down-projection of the reference decoder, 4096 inputs.
-- [A3] EXAMPLE: Budget for quantisation loss agreed with the product manager; to be measured on the golden model before G3.
+- [A3] EXAMPLE: The evaluation uses the model card's evaluation set and the bit-equivalent implementation in `model/eval/`; its result files are the inputs of the cited run.
 
 ## Revision history
 

@@ -98,3 +98,44 @@ def test_skill_defines_area_scope_and_basis():
         assert needle in text, needle
     template = SPEC.template_text
     assert "cell area" in template and "placed area" in template
+
+
+# ---------------------------------------------------------------- 0.7.0: pilot count, state roots
+
+
+def test_template_pilot_leaves_reach_their_cell_count_floor():
+    """Each pilot leaf has a count that fits it at the Sky130 cell areas the gate uses."""
+    from npu_harness import edasynth, layout
+    from npu_harness.tables import find_tables, row_records
+
+    areas = edasynth.CELL_AREAS["sky130A"]
+    filled = chk.s3.fill(SPEC.template_text)
+    found = find_tables(filled, layout.HEADERS["cell_count"])
+    counts = {row["Block"]: row for table in found for row in row_records(table)}
+    leaves = {
+        row["Block"]: _number(row["Budget"])
+        for row in ROWS
+        if row["Metric"] == "Area (pilot)" and row["Parent"] != "—"
+    }
+    assert set(counts) == set(leaves)
+    for block, leaf in leaves.items():
+        row = counts[block]
+        floor = (
+            int(row["Flops"]) * areas["dff"]
+            + int(row["Gates (NAND2)"]) * areas["nand2"]
+            + float(row["Macros (um2)"])
+        )
+        assert 0.8 * leaf <= floor <= leaf, (block, floor, leaf)
+
+
+def test_skill_counts_the_pilot_and_splits_the_power_states():
+    text = SPEC.skill_text
+    for needle in (
+        "| Block | Flops | Gates (NAND2) | Macros (um2) | Basis |",
+        "## Roots not split",
+        "edasynth.CELL_AREAS",
+        "never carry an S3 estimate into a leaf",
+        "Idle, Standby, Retention and Off",
+    ):
+        assert needle in text, needle
+    assert "## Roots not split" in SPEC.template_text

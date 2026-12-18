@@ -18,13 +18,23 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0x01 | DMA.LOAD | descriptor | dram_addr, sram_addr, bytes, tag | EXAMPLE: Copy a tile from DRAM to SRAM, optionally decompressing weights | — | BLK-dma | REQ-MEM-001 |
 | 0x02 | DMA.STORE | descriptor | sram_addr, dram_addr, bytes, tag | EXAMPLE: Copy a tile from SRAM to DRAM (KV-cache append, outputs) | — | BLK-dma | REQ-MEM-002 |
-| 0x10 | GEMM | descriptor | a_addr, b_addr, c_addr, m, n, k, wfmt, afmt | EXAMPLE: Matrix multiply with INT4 or INT8 weights, INT8 activations and INT32 accumulation, requantized on write-back | GEMM; GEMM (W4A8); requantize | BLK-mac-array | REQ-PERF-001, REQ-NUM-003 |
-| 0x20 | SOFTMAX | descriptor | src, dst, rows, cols, scale | EXAMPLE: Row-wise softmax with causal masking | softmax; softmax (long rows) | BLK-nonlinear | REQ-NUM-004 |
-| 0x21 | NORM | descriptor | src, dst, rows, cols, gamma, beta, mode | EXAMPLE: RMSNorm or LayerNorm per row | RMSNorm | BLK-nonlinear | REQ-NUM-004 |
-| 0x22 | ACT | descriptor | src, dst, count, func | EXAMPLE: GELU or SiLU, optionally fused with an element-wise gate multiply | GELU; SiLU | BLK-nonlinear | REQ-NUM-004 |
-| 0x23 | ROPE | descriptor | src, dst, rows, head_dim, pos | EXAMPLE: Rotary position embedding on query and key rows | RoPE | BLK-nonlinear | REQ-NUM-004 |
+| 0x10 | GEMM | descriptor | a_addr (a), b_addr (b, packed_b), c_addr, m, n, k, wfmt, afmt, multiplier, shift, zero_point | EXAMPLE: Matrix multiply with INT4 or INT8 weights, INT8 activations and INT32 accumulation, requantized on write-back | GEMM; GEMM (W4A8); requantize | BLK-mac-array | REQ-PERF-001, REQ-NUM-003 |
+| 0x20 | SOFTMAX | descriptor | src (logits), dst, rows, cols, frac_bits | EXAMPLE: Row-wise softmax with causal masking | softmax; softmax (long rows) | BLK-nonlinear | REQ-NUM-004 |
+| 0x21 | NORM | descriptor | src (x), dst, rows, cols, gamma, mode | EXAMPLE: RMSNorm per row | RMSNorm | BLK-nonlinear | REQ-NUM-004 |
+| 0x22 | ACT | descriptor | src (x), dst, count, func, in_frac_bits, out_frac_bits | EXAMPLE: GELU or SiLU by lookup table | GELU; SiLU | BLK-nonlinear | REQ-NUM-004 |
+| 0x23 | ROPE | descriptor | src (x), dst, rows, head_dim, pos, table | EXAMPLE: Rotary position embedding on query and key rows, from the table at `table` | RoPE | BLK-nonlinear | REQ-NUM-004 |
 | 0x30 | SYNC | descriptor | wait_mask, signal_tag | EXAMPLE: Wait for tagged descriptors to finish before issuing the next | — | BLK-dma | — |
 | 0x31 | IRQ | descriptor | vector | EXAMPLE: Raise an interrupt to the host when a chain completes | — | BLK-ctrl-core | — |
+
+Every operand names the golden-function parameter it supplies, in brackets when the names differ. The operand widths and where each is carried (descriptor field, register, table in memory) are listed here and fixed bit by bit in S5.
+
+## Operands not carried
+
+Golden-function parameters that no operand carries, per command, each with its reason. G3 `isa_operands_complete` fails a parameter that is neither in the Operands cell nor here.
+
+- EXAMPLE: GEMM: acc is the accumulator, produced by the multiply inside the command and never visible to the compiler; acc_bits, a_bits, b_bits, bits and signed are fixed by the formats that `wfmt` and `afmt` select [A1].
+- EXAMPLE: NORM: gamma_frac_bits, out_frac_bits and eps are constants of the norm unit, fixed in hardware at the golden function's defaults [A1].
+- EXAMPLE: ROPE: frac_bits is the fixed binary point of the rotation table [A1].
 
 ## 3. Compiler mapping
 

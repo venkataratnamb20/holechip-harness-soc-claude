@@ -35,6 +35,8 @@
 
 - EXAMPLE: Two-flop synchronizers carry single-bit levels only; multi-bit values cross through the asynchronous FIFO (gray-coded pointers) or a handshake that holds the data stable [S1].
 - Every reset asserts asynchronously and releases synchronously to the clock it resets [S1].
+- Every block has a reset row for each clock its sub-blocks run on, and a power domain that switches off has reset rows of its own: its reset is held while it is off without resetting what stays on.
+- EXAMPLE: A path that carries data back (the response byte above) has its own row; an asynchronous logic input has a row from `async` that names the pin; the Signal cell gives the port name or the bit range that crosses.
 - No signal crosses between clocks outside the rows above; the S6 review and the formal properties check that.
 
 ## Sources

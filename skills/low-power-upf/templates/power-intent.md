@@ -21,7 +21,12 @@ EXAMPLE: The compute domain switches off in D3hot-retention; the weight SRAM kee
 
 ## 2. Sequences
 
-- EXAMPLE: Power down PD_CORE: finish the layer, assert isolation, save state, open the switch. Power up: close the switch, wait for the supply to settle, restore, release isolation [S1].
+One entry per power state of `power-states.md`, by its S3 name, the lowest included: how it is entered and left, in order, with the block that performs each step powered and unclamped at that step.
+
+- EXAMPLE: D0-active: entered from D0-idle when the doorbell is written; BLK-ctrl ungates the core clock, no domain switches.
+- EXAMPLE: D0-idle: BLK-ctrl gates the core clock once the queue drains; both domains stay on.
+- EXAMPLE: D3hot-retention: BLK-ctrl finishes the layer, asserts PD_CORE isolation, asserts the PD_CORE reset, then opens the switch; the SRAM array stays on its retention supply. Exit: close the switch, wait for the supply to settle, release the reset, release isolation [S1].
+- EXAMPLE: D3cold-off: the host removes the supply; nothing is retained and no domain is on. Exit is a cold boot through reset.
 - Isolation clamps sit on the outputs of the switchable domain, in the always-on parent.
 
 Paths that must work in the low-power states (wake, doorbell, watchdog): every block of a path is in a domain that is on in each state named.

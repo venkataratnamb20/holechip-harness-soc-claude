@@ -81,3 +81,45 @@ def test_skill_maps_operators_and_versions_the_contract():
 def test_functional_performance_requirements_go_in_isa_rows():
     text = SPEC.skill_text
     assert "`Must` `REQ-PERF-`" in text and "`kpis_met`" in text and "functional" in text
+
+
+# ---------------------------------------------------------------- 0.7.0: operands
+
+
+def test_template_operands_carry_every_parameter_of_the_template_golden_functions():
+    """The filled templates and the template golden package pass ``isa_operands_complete``."""
+    from types import MappingProxyType
+
+    from npu_harness import checks
+
+    model = chk.SKILLS / "python-golden-model" / "templates" / "model"
+    files = {
+        OUTPUT: chk.fill(SPEC.template_text),
+        "docs/architecture-and-plan/architecture/numerics.md": chk.fill(
+            NUMERICS.read_text(encoding="utf-8")
+        ),
+    }
+    snap = checks.Snapshot(MappingProxyType(files), {})
+    sources = {
+        rel: (model / rel.removeprefix("model/")).read_text(encoding="utf-8")
+        for rel in checks.golden_sources(files, snap.layout)
+    }
+    snap = checks.with_files(snap, sources)
+    ok, detail = checks.isa_operands_complete(snap, ())
+    assert ok, detail
+    assert "5 data-transforming instructions" in detail and "11 parameters not carried" in detail
+    silent = checks.with_files(snap, {OUTPUT: files[OUTPUT].replace("- NORM:", "- NORM")})
+    ok, detail = checks.isa_operands_complete(silent, ())
+    assert not ok and "NORM: the operands do not carry gamma_frac_bits" in detail
+
+
+def test_skill_names_the_operand_rules():
+    text = SPEC.skill_text
+    for needle in (
+        "`isa_operands_complete`",
+        "## Operands not carried",
+        "golden function",
+        "load path",
+        "width",
+    ):
+        assert needle in text, needle

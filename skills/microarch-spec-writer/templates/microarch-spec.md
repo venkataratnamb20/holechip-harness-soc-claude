@@ -29,18 +29,20 @@ EXAMPLE: This document refines the selected design point of the architecture spe
 
 Ports are frozen at G4: a later change needs an ECO the user approves.
 
-Every port names its counterpart in the Peer cell: `BLK-<block>.<port>` (several, comma-separated, for a broadcast or a concatenation), or `external` for a chip pin. G4 `microarch_valid` checks that the counterpart exists, names this port back, has a compatible direction and the same width (or the widths of several counterparts sum to it).
+Every port names its counterpart in the Peer cell: `BLK-<block>.<port>` (several, comma-separated, for a broadcast or a concatenation), or `external` for a chip pin. G4 `microarch_valid` checks that the counterpart exists, names this port back, has a compatible direction and the same width (or the widths of several counterparts sum to it). Every command of `isa.md` is named in the Description of the port that delivers it to its block (or in a register of that block): G4 `isa_delivered`. A memory has an address or request port per client beside its data ports.
 
 | Block | Port | Direction | Width | Protocol | Clock | Peer | Description |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| EXAMPLE: BLK-host-if | spi_sck | in | 1 | SPI mode 0 | async | external | Host SPI clock |
+| EXAMPLE: BLK-host-if | spi_sck | in | 1 | clock (SPI mode 0) | async | external | Host SPI clock: the source of clk_spi, so no synchroniser |
 | EXAMPLE: BLK-host-if | spi_mosi | in | 1 | SPI mode 0 | clk_spi | external | Command and data from the host |
 | EXAMPLE: BLK-host-if | spi_miso | out | 1 | SPI mode 0 | clk_spi | external | Response to the host |
 | EXAMPLE: BLK-host-if | cmd | out | 8 | valid/ready | clk_core | BLK-ctrl.cmd | Decoded command byte |
 | EXAMPLE: BLK-ctrl | cmd | in | 8 | valid/ready | clk_core | BLK-host-if.cmd | Command byte from the host interface |
 | EXAMPLE: BLK-ctrl | mac_start | out | 1 | pulse | clk_core | BLK-mac-array.start | Starts one tile of the MAC array |
+| EXAMPLE: BLK-ctrl | nl_cmd | out | 4 | valid/ready | clk_core | BLK-nonlinear.cmd | Unit select and start for the nonlinear block |
 | EXAMPLE: BLK-ctrl | sram_addr | out | 4 | wire | clk_core | BLK-sram.addr | Word address of the latch bank |
-| EXAMPLE: BLK-mac-array | start | in | 1 | pulse | clk_core | BLK-ctrl.mac_start | Tile start |
+| EXAMPLE: BLK-mac-array | start | in | 1 | pulse | clk_core | BLK-ctrl.mac_start | GEMM: tile start |
+| EXAMPLE: BLK-nonlinear | cmd | in | 4 | valid/ready | clk_core | BLK-ctrl.nl_cmd | SOFTMAX, NORM, ACT and ROPE: selects the unit and starts it |
 | EXAMPLE: BLK-mac-array | act_in | in | 32 | valid/ready | clk_core | BLK-sram.rdata | Four INT8 activations per cycle |
 | EXAMPLE: BLK-mac-array | acc_out | out | 128 | valid/ready | clk_core | BLK-nonlinear.acc_in | Four INT32 accumulators |
 | EXAMPLE: BLK-nonlinear | acc_in | in | 128 | valid/ready | clk_core | BLK-mac-array.acc_out | Four INT32 accumulators to requantise |

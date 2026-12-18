@@ -50,8 +50,12 @@ Exact headers (phase2-contract §4.2):
 
 1. **Read the state and the micro-architecture.** Copy `${CLAUDE_SKILL_DIR}/templates/clock-reset.md` and fill the control table (Document `{{DOC_PREFIX}}-AP-CLOCK-RESET`, Version `0.1`, Status `Draft`, Owner `rtl-designer`).
 2. **List the clocks**: the core clock of the selected design point, interface clocks that come from outside (SPI SCK, JTAG TCK, a PHY clock) and any divided or gated clock that defines its own timing domain. Name each once and reuse the name everywhere.
-3. **List the resets**: the external reset and one reset per clock, each asserted asynchronously and released through a reset synchronizer in its own clock (`async-assert-sync-deassert`), unless the logic is fully synchronous (`sync`). Note the release order if blocks depend on each other.
-4. **Find the crossings.** For every block, compare the clocks of its sub-blocks and ports; each pair that exchanges data is a crossing. Choose the synchronizer by what crosses: a single-bit level takes `2-flop`; an event takes `pulse` or `handshake`; a multi-bit value takes `async-fifo` (gray-coded pointers), `gray` (counters) or `handshake` with the data held stable. Never pass a multi-bit bus through parallel 2-flop synchronizers.
+3. **List the resets from the Sub-block table, not from memory.** Go down the Sub-block table of `microarch-spec.md`: every Block and Clock pair there needs a Reset row with that Clock that lists the block (a `por` row has no clock and is only the source). Each reset is asserted asynchronously and released through a reset synchronizer in its own clock (`async-assert-sync-deassert`), unless the logic is fully synchronous (`sync`). Then read the Power-domain table: a switchable domain gets its own reset rows, shared with no other domain, because it is held in reset while it is off and isolated. Walk each low-power entry and exit through the table: no reset asserted on the way may clear state the wake depends on (a secure-boot flag, a retention register). Note the release order if blocks depend on each other, and name no reset source (a watchdog) that has no sub-block.
+4. **Find the crossings.** For every block, compare the clocks of its sub-blocks and ports; each pair that exchanges data is a crossing. Choose the synchronizer by what crosses: a single-bit level takes `2-flop`; an event takes `pulse` or `handshake`; a multi-bit value takes `async-fifo` (gray-coded pointers), `gray` (counters) or `handshake` with the data held stable. Never pass a multi-bit bus through parallel 2-flop synchronizers. Then add the rows a port-by-port pass misses:
+   - **Asynchronous inputs**: every `in` or `inout` port with Clock `async` that is a logic input gets a row From `async` whose Signal names the port (a wake pin, a PMIC signal, a clock-gate enable; say which clock, gated or free-running, samples it);
+   - **Return paths**: a memory-mapped bus across clocks (AXI, AHB, APB, OBI, TL-UL, Wishbone) has a row for its request and one for its response; so does any path that carries data back (register read-back of a block on another clock, a transmit path, a command return);
+   - **Width in the Signal cell**: write the bit range of what crosses (`state[1:0]`) or the port's name, so the gate and the reviewer can see that no bus sits on a `2-flop` or `pulse` row; a `pulse` from a fast clock to a slow one states its minimum spacing or becomes a `handshake`;
+   - **Clocks that enter on pins** (an RGMII receive clock) are in the Clock table.
 5. **Write the rules** that the RTL and the review follow, and hand each CDC row to the `dv-engineer` for the verification plan (formal properties for FIFO ordering and handshake stability).
 6. **Run the Quality checks.**
 
@@ -65,6 +69,7 @@ npu-gate check G4
 
 - Every clock name used in `microarch-spec.md` exists here; every block whose sub-blocks or ports use two clocks has CDC rows (G4 `clocks_valid`).
 - Every reset names a kind and, unless `por`, a clock from the Clock table.
+- G4 `clocks_valid` also fails (0.7.0): a block with sub-blocks on a clock and no reset on that clock; a reset that serves a switchable power domain and another domain; an asynchronous logic input without a CDC row that names it; a bit range or a port wider than one bit on a `2-flop` or `pulse` row; a memory-mapped bus across clocks with a row in one direction only.
 - Every Source cell carries the tag of its frequency; G4's `docs_versioned` passes.
 
 ## Pitfalls
@@ -74,6 +79,9 @@ npu-gate check G4
 - **Forgotten external clocks**: an SPI or JTAG clock is a clock domain even when slow.
 - **Clock gating that creates a new domain** without a row; gated clocks with their own timing need their own name.
 - **Reset-domain crossings**: a signal from a block reset by one reset into a block that stays out of reset needs the same care as a clock crossing.
+- **One reset for everything.** A global reset that is also the only reset of three power-gated domains must be held while they are isolated, and then clears what the always-on logic needs for a warm wake. Give each gated domain its own row, sourced from the global one.
+- **Rules the tables do not follow.** If section 4 says a data-carrying return path has its own row, every such path has one; reviewers hold the tables to the document's own rules.
+- **"Status bits" on a 2-flop row.** A two-bit state sampled on two independent synchronisers can be read as a value it never held; gray-code it, hand-shake it, or cross one bit.
 
 ## References
 

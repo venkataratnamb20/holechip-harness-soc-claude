@@ -56,6 +56,8 @@ A second generation with the same seed must leave `git diff model/vectors` empty
 - **Float noise in outputs.** Outputs are the golden function's integers; never write a float reference value as an expected output.
 - **Bounds tighter than the measurement.** The generator exits 1 and `numerics_valid` fails at G3; raise the bound with a reason or fix the function.
 - **Changed files after G3.** `model/vectors/**` is frozen at G3; regenerating changes hashes and needs an ECO, a new golden run and updated documents.
+- **Operands the hardware cannot hold.** The vectors' `in` values are the operands the RTL will be fed: draw each from the range its register or descriptor field has (a pilot requantiser with a 16-bit multiplier register cannot run vectors with 31-bit mantissas and shifts of 31 to 50). Give the pilot its own case at the pilot's widths.
+- **Parameters left at their defaults.** A bias of zero, a zero point of 0 and a clamp that never bites test nothing: every parameter of the function takes non-trivial values in some vectors, including the padding value at the borders.
 
 ## References
 

@@ -36,13 +36,13 @@ Define the contract between the compiler and the hardware: every command the NPU
 | `Opcode` | Hex `0x…`, unique |
 | `Mnemonic` | Unique, upper case, letters, digits, `_` and `.` (`DMA.LOAD`) |
 | `Format` | `descriptor`, `CSR`, `R` or the project's format name |
-| `Operands` | The fields the command carries |
+| `Operands` | The fields the command carries, naming every parameter of the golden functions of its `Numerics` ops (`src (x)` when the names differ) |
 | `Operation` | What it does, including the number formats it accepts |
 | `Numerics` | The `Op` of the `numerics.md` row (or rows, separated by `;`) that the command computes, one per mode or format; `—` only for a command that moves, configures or synchronises data. An Op may hold a comma (`GEMM (W4A8, group 32)`): the gate matches whole Op names first (case and spacing aside), then splits on commas |
 | `Block` | One `BLK-` ID of the Block table |
 | `Req` | `REQ-` IDs, or `—` for plumbing commands |
 
-The document also states the programming model, the compiler mapping (operator → opcodes, and the operators left on the host with their cost), versioning, `## Sources`, `## Assumptions` and `## Revision history`.
+The document also states the programming model, the compiler mapping (operator → opcodes, and the operators left on the host with their cost), versioning, `## Operands not carried` (one line per command, `- <MNEMONIC>: <parameter>[, <parameter>] <why>`, for golden-function parameters no operand carries), `## Sources`, `## Assumptions` and `## Revision history`.
 
 ## Procedure
 
@@ -52,8 +52,15 @@ The document also states the programming model, the compiler mapping (operator �
 4. **Map every operator.** For each operator of the workload analysis, name its opcode or chain. An operator with no opcode runs on the host or the control core: list it with its estimated cost, and tell the chief architect if that cost breaks a KPI.
 5. **Assign blocks.** Every command names the `BLK-` that executes it; the block must exist in architecture-spec.md (G3 `isa_valid`). A command without a block means the architecture is missing one.
 6. **Give every data-transforming command a golden function.** Every operation that transforms data (GEMM, elementwise add or multiply, pooling, masking, a gated multiply, a convolution and its strides, each crypto or DSP mode such as CBC, CTR, GCM or GHASH) needs a Numerics row in `numerics.md` with a golden function and vectors (numerics-quantization and python-golden-model skills); a command with several modes needs one per mode. Name those rows in the command's `Numerics` cell (`GEMM; GEMM (W4A8)`); G3 `isa_numerics_mapped` fails a name with no Numerics row, or a row whose golden function the cited golden run does not measure. Hand the list to the ML numerics engineer. Only commands that move, configure or synchronise data (DMA, wait, signal, a register write) write `—`. Record the compiler engineer's dated review in a Sign-off table (`| Role | Scope | Date | Note |`, Scope `isa`, or `isa, numerics`).
-7. **Version the contract.** A version field in the descriptor or a version register lets compiler, runtime and hardware refuse to run when they disagree. After G3, a change is an ECO.
-8. **Write the document** from `${CLAUDE_SKILL_DIR}/templates/isa.md`: control table (Document `{{DOC_PREFIX}}-AP-ISA`, Version `0.1`, Status `Draft`, today, Owner `compiler-engineer`), the programming model, the ISA table, the mapping, sources, assumptions, revision history.
+7. **Make each command carry what its golden function reads.** Open the golden function of every op the command's `Numerics` cell names and go through its parameters one by one, defaults included:
+   - name each in the `Operands` cell (the parameter's own name, or the operand with the parameter in brackets: `ifm_addr (x)`, `bias_addr (bias)`); geometry (kernel, stride, padding, groups), per-channel tables (bias, multiplier, shift), zero points and offsets, clamp bounds and mode selectors are operands of a general-purpose command;
+   - list a parameter no operand carries under `## Operands not carried` with a reason that would survive review: produced inside the command by a named op (`acc`), fixed by a format the command selects, a constant of the unit, a float reference only the tests use. "Fixed in hardware" is not a reason for a stride or a bias;
+   - a parameter you can neither carry nor excuse means the ISA, the golden function or the Datapath table of `numerics.md` is wrong: settle it with the ML numerics engineer before G3 (G3 `isa_operands_complete`).
+
+   Then give every operand a width and a location (descriptor field, register, table in memory at an address operand) and check each width against the Numerics formats and the memory map (a count field as wide as the longest job; a 31-bit multiplier needs 31 bits wherever S5 puts it). Every table, lookup or microcode a command reads has a stated format and a load path: the command or register that writes it. An operator the mapping lowers onto another command (a depthwise convolution onto an elementwise command) has every operand it needs on that command.
+8. **Check that each command can reach its data.** For every command name the port or bus of its block (Block table, Interfaces) through which it reads its source and writes its result: a hash engine and the memory it hashes, a boot ROM and the image it verifies, a result command and the host ring it writes. A command whose block has no such path needs a port in `architecture-spec.md` now, not in S5.
+9. **Version the contract.** A version field in the descriptor or a version register lets compiler, runtime and hardware refuse to run when they disagree. After G3, a change is an ECO.
+10. **Write the document** from `${CLAUDE_SKILL_DIR}/templates/isa.md`: control table (Document `{{DOC_PREFIX}}-AP-ISA`, Version `0.1`, Status `Draft`, today, Owner `compiler-engineer`), the programming model, the ISA table, the mapping, sources, assumptions, revision history.
 
 ## Quality checks
 
@@ -65,6 +72,8 @@ npu-gate check G3
 
 - G3 `isa_valid`: unique opcodes and mnemonics, valid formats, every Block defined in the Block table.
 - G3 `isa_numerics_mapped`: every op a `Numerics` cell names is a row of `numerics.md`, and that row's golden function is in the golden run `golden-model.md` cites.
+- G3 `isa_operands_complete`: every parameter of the golden functions a command runs is named in its `Operands` cell or under `## Operands not carried` with a reason (read from `model/<package>/<module>.py`, so the functions are plain top-level `def`s).
+- G4 `isa_delivered` (S5): a Port Description or a Register row of the command's block names the mnemonic; tell the RTL designer which port or register delivers each command.
 - `allocation_complete` counts the ISA table's Req cells when it checks that every `Must` requirement is allocated.
 - A functional `Must` `REQ-PERF-` verified by `Analysis` or `Simulation` that the performance model cannot evaluate (an operator or command the engine must support, a fixed-function block's rate) is cited in the Req cell of the ISA row that provides it; `kpis_met` counts that row as its coverage. One verified by `Test`, `Inspection` or `Demonstration` is covered by its VP row at G4 instead.
 - G3-H11 (reviewer): no data-transforming command hides behind a `—` Numerics cell, and the vectors reach the production sizes.
@@ -77,6 +86,9 @@ npu-gate check G3
 - **No synchronisation story.** Without explicit wait and signal (or a decoupled access-execute queue), DMA and compute cannot overlap and the roofline's attainable throughput is not reached.
 - **A computing command without a golden function.** EWADD, POOL or a cipher mode in this table with no Numerics row leaves its RTL without a reference; the reviewer fails G3-H11.
 - **No version field.** A compiler and a driver of different versions will misread each other silently.
+- **A command that cannot express its own golden function.** Reviews failed an elementwise command that carried no window, stride or padding for the depthwise convolution lowered onto it, a requantise command with no clamp for the ReLU folded into it, descriptors with no bias, offsets or zero points, and a pilot command without the bias its Numerics row names.
+- **A table with no way in.** Microcode, a lookup table or per-channel constants with no format and no command or register that loads them cannot be used by the compiler.
+- **Two widths for one value** (a 16-bit count in the descriptor header, a 20-bit length register): state each width once here and have S5 copy it.
 
 ## References
 

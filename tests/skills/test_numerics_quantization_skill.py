@@ -125,3 +125,53 @@ def test_filled_template_passes_the_numerics_validator():
 def test_bit_exact_performance_requirements_go_in_numerics_rows():
     text = SPEC.skill_text
     assert "bit-exact" in text and "`Must` `REQ-PERF-`" in text and "`kpis_met`" in text
+
+
+# ---------------------------------------------------------------- 0.7.0: datapath and accuracy
+
+
+def _table(kind: str) -> list[dict[str, str]]:
+    """Rows of one of the filled template's machine tables, by header."""
+    from npu_harness import layout
+
+    header = layout.HEADERS[kind]
+    rows = chk.table_rows(chk.s3.fill(TEMPLATE.text), "| " + " | ".join(header) + " |")
+    return [dict(zip(header, row, strict=True)) for row in rows]
+
+
+def test_template_states_the_datapath_of_every_accumulating_op():
+    """Each named parameter exists in the template's golden function (numerics_valid)."""
+    from npu_harness import goldencov, validators
+
+    datapath = {row["Op"]: row for row in _table("datapath")}
+    accumulating = [row for row in _rows() if row["Accumulator"] != "—"]
+    assert [row["Op"] for row in accumulating] == list(datapath)
+    for row in accumulating:
+        source = (MODEL / goldencov.source_path(row["Golden"]).removeprefix("model/")).read_text()
+        known = goldencov.parameters(source, row["Golden"].rsplit(".", 1)[-1])
+        for column in validators.DATAPATH_TERMS:
+            kind, names = validators.parse_datapath(datapath[row["Op"]][column])
+            assert kind != "names" or set(names) <= set(known), (row["Op"], column)
+            assert kind != "in" or names[0] in datapath, (row["Op"], column)
+
+
+def test_template_shows_a_measured_result_beside_a_proxy():
+    rows = _table("accuracy")
+    assert [row["Kind"] for row in rows] == ["measured", "proxy"]
+    assert rows[0]["Evidence"].startswith("RUN-") and rows[0]["Fallback"] == "GEMM"
+    assert "## No accuracy target" in TEMPLATE.text
+
+
+def test_skill_asks_for_evidence_and_semantics_not_assumptions():
+    text = SPEC.skill_text
+    for needle in (
+        "| Op | Bias | Zero point | Clamp | Rounding |",
+        "| Workload | Quality metric | Reference | Target | Result | Scheme | Kind | Evidence",
+        "`npu-perf import",
+        "`proxy`",
+        "## No accuracy target",
+        "`accuracy_evidenced`",
+        "not literal zero",
+    ):
+        assert needle in text, needle
+    assert "as an assumption to be measured" not in text
