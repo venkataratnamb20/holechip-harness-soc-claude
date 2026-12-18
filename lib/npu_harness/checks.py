@@ -181,6 +181,11 @@ class CheckSpec:
             check reads; empty for scoped checks.
         scoped: True when the check works on the gate's artifact list.
         advisory: True when a miss is only a warning and never fails a gate.
+        decision: True when only the user can make the check pass (it judges
+            a decision of theirs, such as accepting an ADR). It fails
+            ``npu-gate check`` and ``record`` like any check, but the Stop
+            hook's exit check does not hold a stage command on it: an agent
+            must never take the decision to be allowed to stop.
     """
 
     id: str
@@ -188,6 +193,7 @@ class CheckSpec:
     reads: tuple[str, ...] = ()
     scoped: bool = False
     advisory: bool = False
+    decision: bool = False
 
 
 # --------------------------------------------------------------------------
@@ -264,6 +270,11 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
     _read_into(project_dir, rtlfiles.design_paths(project_dir, files), files, unreadable)
     # The golden functions the Numerics table names: G3 reads their parameters.
     _read_into(project_dir, golden_sources(files, lay), files, unreadable)
+    # The decision records: G3 and G4 read the status of those their documents cite.
+    decisions = sorted(project_dir.glob(f"{citations.DECISIONS_DIR}/ADR-*.md"))
+    _read_into(
+        project_dir, (p.relative_to(project_dir).as_posix() for p in decisions), files, unreadable
+    )
     records = integrity.parse_records(files)
     hashed = {path for record in records.values() for path in record.get("frozen_hashes") or {}}
     globs = integrity.freeze_globs(records, _state_field(files, "frozen"))
@@ -2222,6 +2233,111 @@ def allocation_complete(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bo
     return _verdict(problems, f"{len(report.rows)} requirements allocated; {path} current{warning}")
 
 
+_ADR_STATUS = re.compile(r"^\s*(?:[-*+]\s+)?\**Status\**\s*:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
+def adr_status(text: str) -> str | None:
+    """Read the status of a decision record.
+
+    Args:
+        text: The text of ``docs/decisions/ADR-NNNN-*.md``.
+
+    Returns:
+        The value of its first ``- Status:`` line without HTML comments and
+        emphasis marks (``Accepted``, ``Proposed``, ``Superseded by ADR-0009``),
+        or None when the record has no such line.
+    """
+    found = _ADR_STATUS.search(_HTML_COMMENT.sub("", text))
+    return found.group(1).replace("*", "").strip() if found else None
+
+
+def decision_records(files: Mapping[str, str]) -> dict[str, str]:
+    """Map each ``ADR-NNNN`` to the path of its record among the snapshot files."""
+    prefix = citations.DECISIONS_DIR + "/"
+    records = {}
+    for path in files:
+        if path.startswith(prefix):
+            records.update(dict.fromkeys(citations.adr_ids([path[len(prefix) :]]), path))
+    return records
+
+
+def adrs_decided(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that every decision the gate's documents rely on is accepted.
+
+    Every ``ADR-NNNN`` cited in a Markdown artifact of the gate (outside its
+    control table and revision history) has a record under ``docs/decisions/``
+    whose Status is ``Accepted``. A ``Proposed`` record is a proposal the user
+    has not agreed to, so the documents that rest on it cannot be frozen; a
+    superseded or deprecated one is no longer the decision. Only the user
+    accepts a decision, so the Stop hook does not hold a stage on this check
+    (:attr:`CheckSpec.decision`).
+    """
+    cited: dict[str, None] = {}
+    for path in (a for a in artifacts if a.endswith(".md") and a in snap.files):
+        cited.update(
+            dict.fromkeys(ids.find_ids(citations.without_records(snap.files[path]), ("ADR",)))
+        )
+    records = decision_records(snap.files)
+    problems = []
+    for adr in cited:
+        if adr not in records:
+            problems.append(f"{adr} has no file under {citations.DECISIONS_DIR}/")
+            continue
+        status = adr_status(snap.files[records[adr]])
+        if status is None:
+            problems.append(f"{adr}: {records[adr]} has no '- Status:' line")
+        elif not status.casefold().startswith("accepted"):
+            problems.append(
+                f"{adr} is {status}: the gate's documents rest on it, so the user accepts it "
+                "(Status: Accepted, the user among the Deciders) or the documents stop citing it"
+            )
+    accepted = ", all Accepted" if cited else ""
+    return _verdict(
+        problems, f"{len(cited)} decision records cited by the gate's documents{accepted}"
+    )
+
+
+#: Gate statuses that close a gate.
+_CLOSED = ("passed", "waived")
+
+
+def issued_after_g3(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that the S5 documents were issued after G3 was decided.
+
+    S5 builds on the architecture G3 freezes, so micro-architecture documents
+    written while G3 is open are a pre-draft: every fix G3 asks for reaches
+    into them. Each versioned document among the gate's artifacts carries a
+    control-table Date on or after the day G3 was passed or waived; while G3
+    is open the check fails.
+    """
+    gate = state_data(snap.files).get("gates", {}).get("G3", {})
+    decided = str(gate.get("decided_at") or "")[:10]
+    if gate.get("status") not in _CLOSED or not decided:
+        return False, (
+            "G3 is open: S5 documents written now are a pre-draft; pass G3, then re-issue each "
+            "one (a new version dated on or after the G3 decision)"
+        )
+    versioned = set(snap.layout.versioned_documents())
+    dated = {}
+    for path in (a for a in artifacts if a in versioned and a in snap.files):
+        control = versioning.control(snap.files[path])
+        if control is not None and validators.is_iso_date(control.date):
+            dated[path] = control.date
+    early = [f"{path} ({date})" for path, date in dated.items() if date < decided]
+    problems = (
+        [
+            f"issued before G3 was decided on {decided}: {', '.join(early)}; re-issue each with "
+            "the changes G3 asked for (a new version and revision row)"
+        ]
+        if early
+        else []
+    )
+    return _verdict(
+        problems, f"{len(dated)} S5 documents issued on or after the G3 decision of {decided}"
+    )
+
+
 # --------------------------------------------------------------------------
 # G4 checks
 # --------------------------------------------------------------------------
@@ -3627,6 +3743,8 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             ),
             CheckSpec("perf_runs_intact", perf_runs_intact, _STAGE2_DOCS),
             CheckSpec("allocation_complete", allocation_complete, _ALLOCATION_READS),
+            CheckSpec("adrs_decided", adrs_decided, scoped=True, decision=True),
+            CheckSpec("issued_after_g3", issued_after_g3, scoped=True),
             CheckSpec(
                 "microarch_valid",
                 microarch_valid,

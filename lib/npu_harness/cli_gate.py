@@ -469,6 +469,9 @@ def blocking_reason(
 
     Returns:
         A short, actionable reason listing failing check IDs and missing files.
+        A failing check that only the user can make pass
+        (:attr:`npu_harness.checks.CheckSpec.decision`, such as accepting an
+        ADR) does not block: the agent has nothing to fix there.
     """
     if state.active is None:
         return None
@@ -476,7 +479,8 @@ def blocking_reason(
     if fed is None:
         return None
     gate, partial = fed
-    failed = gates.failing(gates.run_gate(gate, snap, partial))
+    users = {cid for cid, spec in checks.REGISTRY.items() if spec.decision}
+    failed = [r for r in gates.failing(gates.run_gate(gate, snap, partial)) if r.id not in users]
     if not failed:
         return None
     missing = gates.missing_artifacts(gate, snap.files, partial, snap.layout)

@@ -191,6 +191,7 @@ checks = [
   "arch_spec_valid",
   "perf_runs_intact",
   "allocation_complete",
+  "adrs_decided",
   "frozen_intact",
   "no_placeholders",
 ]
@@ -228,6 +229,8 @@ checks = [
   "dft_plan_valid",
   "pd_plan_valid",
   "allocation_complete",
+  "adrs_decided",
+  "issued_after_g3",
   "frozen_intact",
   "no_placeholders",
 ]

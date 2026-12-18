@@ -851,13 +851,24 @@ def _scopes_check(cell: str) -> str | None:
     return f"'{cell}' must be one or more of: {', '.join(layout.SIGNOFF_SCOPES)}"
 
 
+def is_iso_date(cell: str) -> bool:
+    """Tell whether a text is a calendar date written ``YYYY-MM-DD``.
+
+    Args:
+        cell: The text.
+
+    Returns:
+        True for a real date in that form.
+    """
+    try:
+        return bool(_ISO_DATE.match(cell)) and bool(datetime.date.fromisoformat(cell))
+    except ValueError:
+        return False
+
+
 def _date_check(cell: str) -> str | None:
     """Check an ISO date ``YYYY-MM-DD``."""
-    try:
-        valid = bool(_ISO_DATE.match(cell)) and bool(datetime.date.fromisoformat(cell))
-    except ValueError:
-        valid = False
-    return None if valid else f"'{cell}' must be a date written YYYY-MM-DD"
+    return None if is_iso_date(cell) else f"'{cell}' must be a date written YYYY-MM-DD"
 
 
 def _accuracy_evidence_check(cell: str, row: Mapping[str, str]) -> str | None:

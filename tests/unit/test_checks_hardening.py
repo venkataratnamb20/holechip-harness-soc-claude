@@ -710,6 +710,168 @@ def test_isa_delivered_needs_its_documents(snap):
     failing("isa_delivered", edit(snap, "isa", "| 0x02 |", "| 2 |"), "[hex]")
 
 
+# ---------------------------------------------------------------- adrs_decided (G3, G4)
+
+ADR = "docs/decisions/ADR-0006-architecture.md"
+ADR_TEXT = "# ADR-0006: Architecture\n\n- Status: {status}\n- Date: 2026-12-16\n"
+G3_DOCS = (
+    phase2kit.ARCH + "architecture-selection.md",
+    phase2kit.ARCH + "isa.md",
+    "perf/arch.toml",
+)
+
+
+def cited(snap, status, where=G3_DOCS[0], text="\nThe choice is recorded in ADR-0006.\n"):
+    """Cite ADR-0006 in a G3 document and give it a status."""
+    files = {where: snap.files[where] + text}
+    if status is not None:
+        files[ADR] = ADR_TEXT.format(status=status)
+    return checks.with_files(snap, files)
+
+
+def adrs(snap, artifacts=G3_DOCS):
+    return checks.REGISTRY["adrs_decided"].func(snap, artifacts)
+
+
+def test_documents_that_cite_no_decision_pass(snap):
+    assert adrs(snap) == (True, "0 decision records cited by the gate's documents")
+
+
+@pytest.mark.parametrize("status", ["Accepted", "accepted (user, 2026-12-17)", "**Accepted**"])
+def test_an_accepted_decision_passes(snap, status):
+    ok, detail = adrs(cited(snap, status))
+    assert ok and detail == "1 decision records cited by the gate's documents, all Accepted"
+
+
+@pytest.mark.parametrize(
+    ("status", "part"),
+    [
+        ("Proposed", "is Proposed"),
+        ("Proposed <!-- Proposed | Accepted -->", "is Proposed"),
+        ("Superseded by ADR-0009", "is Superseded by ADR-0009"),
+        ("Deprecated", "is Deprecated"),
+    ],
+)
+def test_a_decision_the_gate_relies_on_must_be_accepted(snap, status, part):
+    ok, detail = adrs(cited(snap, status))
+    assert not ok and "ADR-0006" in detail and part in detail and "the user" in detail
+
+
+def test_a_cited_decision_needs_its_record_and_its_status(snap):
+    ok, detail = adrs(cited(snap, None))
+    assert not ok and "ADR-0006 has no file under docs/decisions" in detail
+    unstated = checks.with_files(cited(snap, "Accepted"), {ADR: "# ADR-0006: Architecture\n"})
+    ok, detail = adrs(unstated)
+    assert not ok and "ADR-0006" in detail and "no '- Status:' line" in detail
+
+
+def test_only_the_gates_documents_are_read(snap):
+    """An S5 citation is G4's; the revision history is history; TOML is not a document."""
+    uarch = phase2kit.UARCH + "microarch-spec.md"
+    assert adrs(cited(snap, "Proposed", where=uarch))[0]
+    assert not adrs(cited(snap, "Proposed", where=uarch), (uarch,))[0]
+    history = "| 0.2 | 2026-12-17 | chief-architect | After ADR-0006 |\n"
+    assert adrs(cited(snap, "Proposed", text=history))[0]
+    assert adrs(cited(snap, "Proposed", where="perf/arch.toml", text="# ADR-0006\n"))[0]
+    assert adrs(snap, (*G3_DOCS, "docs/absent.md"))[0]
+
+
+def test_the_snapshot_reads_the_decision_records(tmp_path):
+    root = phase2kit.build(tmp_path / "project")
+    record = root / ADR
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(ADR_TEXT.format(status="Proposed"), encoding="utf-8")
+    (record.parent / "notes.md").write_text("Not a record.\n", encoding="utf-8")
+    read = checks.read_snapshot(root, PLUGIN_ROOT)
+    assert ADR in read.files and "docs/decisions/notes.md" not in read.files
+
+
+def test_adrs_decided_is_the_users_decision_at_g3_and_g4():
+    spec = checks.REGISTRY["adrs_decided"]
+    assert spec.scoped and spec.decision
+    assert not checks.REGISTRY["accuracy_evidenced"].decision
+    for gate in (g for g in checks_gates() if g.id in ("G3", "G4")):
+        assert "adrs_decided" in gate.checks
+
+
+def test_the_stop_hook_does_not_hold_a_stage_on_the_users_decision(kit, snap):
+    """An agent must not accept an ADR to be allowed to stop; the gate still fails."""
+    from npu_harness import cli_gate, gates
+    from npu_harness import state as st
+
+    defs = gates.read_gates(kit, PLUGIN_ROOT)
+    busy = st.begin(st.read_state(kit, PLUGIN_ROOT), "S4", "/npu:arch", "2026-12-16T10:00:00Z", ())
+    gate = gates.gate_by_id(defs, "G3")
+    assert cli_gate.blocking_reason(busy, defs, snap) is None
+    proposed = cited(snap, "Proposed")
+    assert [r.id for r in gates.failing(gates.run_gate(gate, proposed))] == ["adrs_decided"]
+    assert cli_gate.blocking_reason(busy, defs, proposed) is None
+    unproven = accuracy_row(proposed, Kind="proxy")
+    reason = cli_gate.blocking_reason(busy, defs, unproven)
+    assert "accuracy_evidenced" in reason and "adrs_decided" not in reason
+
+
+# ---------------------------------------------------------------- issued_after_g3 (G4)
+
+G4_DOCS = (
+    phase2kit.UARCH + "microarch-spec.md",
+    phase2kit.UARCH + "register-map.md",
+    "constraints/upf/top.upf",
+    "docs/architecture-and-plan/allocation.md",
+)
+
+
+def g3(snap, status="passed", decided_at="2026-12-16T18:00:00Z"):
+    """Set the state's G3 entry."""
+    data = json.loads(snap.files[STATE])
+    data["gates"]["G3"] = {**data["gates"]["G3"], "status": status, "decided_at": decided_at}
+    return checks.with_files(snap, {STATE: json.dumps(data)})
+
+
+def issued(snap, artifacts=G4_DOCS):
+    return checks.REGISTRY["issued_after_g3"].func(snap, artifacts)
+
+
+def test_s5_documents_written_while_g3_is_open_are_a_pre_draft(snap):
+    ok, detail = issued(snap)
+    assert not ok and "G3 is open" in detail and "pre-draft" in detail and "re-issue" in detail
+
+
+@pytest.mark.parametrize("status", ["passed", "waived"])
+def test_s5_documents_dated_on_or_after_the_g3_decision_pass(snap, status):
+    ok, detail = issued(g3(snap, status))
+    assert ok and detail == "2 S5 documents issued on or after the G3 decision of 2026-12-16"
+
+
+def test_an_s5_document_older_than_g3_is_re_issued(snap):
+    late = g3(snap, decided_at="2026-12-18T09:00:00Z")
+    ok, detail = issued(late)
+    assert not ok and "microarch-spec.md (2026-12-16)" in detail and "2026-12-18" in detail
+    redated = edit(
+        late,
+        "microarch_spec",
+        "| HOLEN1-AP-UARCH | 0.1 | Draft | 2026-12-16 |",
+        "| HOLEN1-AP-UARCH | 0.2 | Draft | 2026-12-18 |",
+    )
+    ok, detail = issued(redated, G4_DOCS[:1])
+    assert ok, detail
+
+
+def test_issued_after_g3_reads_only_present_versioned_documents(snap):
+    """A missing document is artifacts_exist's; a document without a date is docs_versioned's."""
+    late = g3(snap, decided_at="2026-12-18T09:00:00Z")
+    undated = edit(late, "microarch_spec", "| 0.1 | Draft | 2026-12-16 |", "| 0.1 | Draft | soon |")
+    assert issued(undated, G4_DOCS[:1])[0]
+    assert issued(late, ("docs/absent.md", G4_DOCS[2]))[0]
+    broken = checks.with_files(snap, {STATE: "{"})
+    assert not issued(broken)[0]
+
+
+def test_issued_after_g3_is_a_g4_check():
+    gate = next(g for g in checks_gates() if g.id == "G4")
+    assert "issued_after_g3" in gate.checks and checks.REGISTRY["issued_after_g3"].scoped
+
+
 def test_isa_operands_needs_its_documents(snap):
     for key in ("isa", "numerics"):
         gone = checks.with_files(snap, {path(snap, key): None})
