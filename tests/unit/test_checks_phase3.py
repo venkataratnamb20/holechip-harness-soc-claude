@@ -819,6 +819,23 @@ def test_the_fixed_tile_pins_need_no_port_table_row(snap):
     )
 
 
+def test_tile_valid_does_not_read_the_pin_map_of_the_interface_spec(snap):
+    """Known limit (contract §6): the S3 pin map is a prose table, judged at G5-H15.
+
+    The kit's tile uses ``ui_in[4]`` as the ``wake`` input; an interface spec
+    frozen at G2 that gives the pin to another signal does not fail the check.
+    """
+    interfaces = snap.layout.path("interfaces")
+    pin_map = (
+        "\n### Pin map\n\n| Pin | Direction | Function |\n| --- | --- | --- |\n"
+        "| `ui_in[3:0]` | in | Host lanes |\n| `ui_in[4]` | in | `mode`: 0 run, 1 test |\n"
+    )
+    frozen = checks.with_files(snap, {interfaces: snap.files[interfaces] + pin_map})
+    passed, detail = run(frozen, "tile_valid")
+    assert passed and "5 pins mapped" in detail, detail
+    assert "interfaces" not in checks.REGISTRY["tile_valid"].reads
+
+
 def test_tile_pins_and_ttcheck(snap):
     fails(
         edit(snap, TILE, "| ui_in[4] | wake |", "| ui_in[4] | wakeup |"),

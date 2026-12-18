@@ -46,12 +46,12 @@ EXAMPLE: `constraints/sdc/pilot.sdc` defines `clk_core` and `clk_spi` from the C
 
 ## 6. Deviations from the micro-architecture
 
-Every point where the RTL as built differs from a frozen document: a block over its area budget, a pin that the Port table does not have, a `Could` requirement that is not met. One row each, with the frozen value, the value as built and its evidence, and the decision: accepted by the chief architect, or the ECO that changes the frozen document. Write "None." when there is none. The gate reviewer reads this table against `block-budget.md` and the synthesis run (checklist item G5-H14).
+Every point where the RTL as built differs from a frozen document: a block over its area budget, a pin that the Port table does not have or that the pin map of the interface spec gives to another signal or direction, a `Could` requirement that is not met. One row each, with the frozen value, the value as built and its evidence, and the decision: accepted by the chief architect, or the `ECO-NNN` that changes the frozen document (a tile pin that differs from the frozen pin map always needs the ECO). Write "None." when there is none. The gate reviewer reads this table against `block-budget.md` and the synthesis run (checklist item G5-H14) and against the pin map (G5-H15).
 
 | Item | Frozen value | As built | Decision |
 | --- | --- | --- | --- |
 | EXAMPLE: Area of BLK-mac-array | 15000 µm² (`block-budget.md`, Area (pilot)) [S4] | 16200 µm², module `nx1_mac_lane` four times with the glue around it (RUN-0123456789) [A4] | Accepted by the chief architect on 2026-12-17: the tile still fits with the G5 headroom; new leaf by ECO before G6 |
-| EXAMPLE: Pin `uio[7]` test_mode | Not in the Port table of `microarch-spec.md` [S5] | Static input that bypasses the reset synchronizer for scan (`dft-implementation.md`) | ECO requested: add the port to the Port table and the pin to the interface spec |
+| EXAMPLE: Pin `uio[7]` | `error` output in the pin map of `interfaces.md`; no such port in the Port table of `microarch-spec.md` [S5] | `test_mode` input that bypasses the reset synchronizer for scan (`dft-implementation.md`) | ECO-003, approved by the product owner on 2026-12-17: the pin map and the Port table take the pin as built |
 
 ## 7. Sign-off
 
@@ -67,7 +67,7 @@ Every point where the RTL as built differs from a frozen document: a block over 
 - [S2] EXAMPLE: The UART repository and its LICENSE file at the pinned tag (URL of the repository)
 - [S3] EXAMPLE: The project's `config/gates.toml`, G5 parameter `tile_area_headroom_pct`
 - [S4] EXAMPLE: The project's `docs/architecture-and-plan/micro-architecture/block-budget.md`, Budget table, row BLK-mac-array, Area (pilot)
-- [S5] EXAMPLE: The project's `docs/architecture-and-plan/micro-architecture/microarch-spec.md`, Port table
+- [S5] EXAMPLE: The project's `docs/product-research/requirements/interfaces.md`, Pin map, and `docs/architecture-and-plan/micro-architecture/microarch-spec.md`, Port table
 
 ## Assumptions
 

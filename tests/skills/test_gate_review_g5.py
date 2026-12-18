@@ -78,6 +78,24 @@ def test_g5_asks_the_reviewer_to_compare_the_block_areas_with_the_budgets():
         assert word in rtl, word
 
 
+def test_g5_asks_the_reviewer_to_compare_the_tile_pinout_with_the_frozen_pin_map():
+    """A tile contradicted its G2-frozen pin map and G5 passed: no check reads that prose table."""
+    row = human_item(15)
+    assert row.startswith("| G5-H15 Tile pinout against the frozen pin map | required, tile fit |")
+    assert (
+        "Tile pinout equals the frozen pin map of the interface spec, pin by pin and direction "
+        "by direction, or each difference has an approved ECO" in row
+    )
+    for needle in ("`ECO-NNN`", "Deviations from the micro-architecture", "`npu-state show`"):
+        assert needle in row, needle
+    assert "interfaces.md" in row and "`tile_valid`" in row
+    for skill in ("tiny-tapeout-tile", "rtl"):
+        text = (PLUGIN_ROOT / "skills" / skill / "SKILL.md").read_text("utf-8")
+        assert "copy the pin map from the interface spec" in text, skill
+        assert "before writing `info.yaml`" in text, skill
+    assert "G5-H15" in CONTRACT and "the pin map of interfaces.md is a prose table" in CONTRACT
+
+
 def test_g5_verification_depth_has_the_reviewer_open_the_golden_tests():
     """Finding P-13: golden_compared sees a path in a test file, not a comparison."""
     row = human_item(2)
