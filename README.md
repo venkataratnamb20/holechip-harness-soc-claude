@@ -110,7 +110,7 @@ Main stage 2 chooses the architecture from the state of the art and proves that 
 | Hooks | 2 new | `npu-lint --hook` after every write (golden-model ruff and pytest, HDL lint, UPF, SystemRDL, perf inputs); `npu-lint --evidence-hook` on SubagentStop (a report that states numbers without a source, run ID or trace ID is sent back) |
 | CLIs | 2 new | `npu-perf` (workload, sweep, kpi, golden, import, runs, check, show), `npu-lint`; `npu-trace allocation` maps requirements to blocks, KPIs and verification items |
 | MCP server | 1 new | `perfmodel` (`npu-perf mcp`): the performance model and the golden-model runner as tools |
-| Gate definitions | G3, G4 | 19 checks at G3 (survey, selection, workloads, roofline, design space, KPIs with margin at the frozen operating point, numerics, golden model and its coverage at production sizes, ISA and its golden functions, architecture spec, fresh runs from the current engine, allocation) and 14 at G4 (sub-blocks and connected ports with sign-offs, register map, clocks and CDC between blocks, power intent and UPF against the power states, block budgets and die fit, verification including analysis rows, DFT and PD plans) |
+| Gate definitions | G3, G4 | 22 checks at G3 (survey, selection, workloads, roofline, design space, KPIs with margin at the frozen operating point, numerics with the datapath terms of every accumulating op, quantised accuracy shown per workload, golden model and its coverage at production sizes, ISA with its golden functions and their operands, architecture spec, fresh runs from the current engine, allocation, accepted decision records) and 17 at G4 (sub-blocks and connected ports with sign-offs, register map, a port or register for every command, clocks, resets and CDC between blocks, power intent, sequences and UPF against the power states, block budgets with the power-state roots, the pilot's counted cells and die fit, verification including analysis rows and the pilot's S6 rows, DFT and PD plans, accepted decision records, S5 issued after G3) |
 
 How S4 picks an architecture:
 
@@ -210,7 +210,9 @@ Phase 2 was tested on the five example projects. Fresh agents took each one thro
 
 Independent architecture reviews of all five (round 1, plugin 0.5.0) then failed every project on judgement items that the automated checks had passed, at a mean of 22.4 of 40. Their 16 harness defects shaped 0.6.0: stricter G3 and G4 checks, a per-operator performance engine, and golden-model coverage at production sizes.
 
-Every example was then reworked, and it passes the 19 G3 and 14 G4 checks. Fresh reviewers (round 2) raised the mean to 26.8 of 40. No project is ready to record G3 yet; the common remaining blocker is accuracy evidence for the chosen quantisation. The examples' gates stay unrecorded.
+Every example was then reworked, and it passed the 19 G3 and 14 G4 checks of 0.6.0. Fresh reviewers (round 2) raised the mean to 26.8 of 40. No project is ready to record G3 yet; the common remaining blocker is accuracy evidence for the chosen quantisation. The examples' gates stay unrecorded.
+
+Independent gate reviews then failed G3 and G4 in all five on judgement items again, so 0.7.0 hardened both gates (22 and 17 checks) and the S4 and S5 skills. The examples fail the new checks until their documents are reworked; the [migration report](docs/dev/phase2-hardening-0.7.0.md) lists what each one lacks.
 
 Details are in the [Phase 2 report](evals/reports/phase2/report.md) and the [round-2 summary](evals/reports/phase2/architecture-review/round2/README.md).
 
