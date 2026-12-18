@@ -7,7 +7,7 @@
 **Product:** EXAMPLE: NX-1 edge NLP inference NPU, pilot tile on a Tiny Tapeout sky130 shuttle
 **Inputs:** `docs/architecture-and-plan/micro-architecture/microarch-spec.md`, `register-map.md` and `clock-reset.md` (frozen at G4), `eda/config.toml`
 
-> Template from the `sv-rtl-coding-standards` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Every block G5 judges needs at least one `Implemented` module; `Deferred` is only for a block outside the judged target, with the reason in Note. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
+> Template from the `sv-rtl-coding-standards` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Every block of the architecture's Block table needs at least one row. Every block G5 judges needs an `Implemented` module; `Deferred` is only for a block outside the judged target, with the reason in Note and File `—` when the block has no RTL yet. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Conventions
 
@@ -27,6 +27,7 @@ EXAMPLE: Tile sources are Verilog-2005 in `pilot/tt/src/`, one module per file n
 | EXAMPLE: nx1_mac_lane | pilot/tt/src/nx1_mac_lane.v | BLK-mac-array | pilot | Implemented | One INT8 lane; four instances form the array |
 | EXAMPLE: nx1_nonlinear | pilot/tt/src/nx1_nonlinear.v | BLK-nonlinear | pilot | Implemented | Softmax, RMSNorm and GELU per the numerics table |
 | EXAMPLE: nx1_latch_bank | pilot/tt/src/nx1_latch_bank.v | BLK-sram | pilot | Implemented | Latch memory by design; its latches are waived as DFT findings (WAIV-003) |
+| EXAMPLE: nx1_ddr_ctrl | — | BLK-ddr-ctrl | production | Deferred | Production die only: no RTL in this program; the commercial track integrates the LPDDR5X controller and PHY |
 
 ## 3. IP
 
@@ -43,12 +44,21 @@ EXAMPLE: The register-map skill's `regmap.py --emit-sv --out pilot/tt/src` write
 
 EXAMPLE: `constraints/sdc/pilot.sdc` defines `clk_core` and `clk_spi` from the Clock table. `npu-eda synth --target pilot` (RUN-0123456789): no latch outside the waived latch bank, no blackbox, area by estimate, fill 41 % of a 1x2 tile [A3], within the 40 % headroom of G5 [S3].
 
-## 6. Sign-off
+## 6. Deviations from the micro-architecture
+
+Every point where the RTL as built differs from a frozen document: a block over its area budget, a pin that the Port table does not have or that the pin map of the interface spec gives to another signal or direction, a `Could` requirement that is not met. One row each, with the frozen value, the value as built and its evidence, and the decision: accepted by the chief architect, or the `ECO-NNN` that changes the frozen document (a tile pin that differs from the frozen pin map always needs the ECO). Write "None." when there is none. The gate reviewer reads this table against `block-budget.md` and the synthesis run (checklist item G5-H14) and against the pin map (G5-H15).
+
+| Item | Frozen value | As built | Decision |
+| --- | --- | --- | --- |
+| EXAMPLE: Area of BLK-mac-array | 15000 µm² (`block-budget.md`, Area (pilot)) [S4] | 16200 µm², module `nx1_mac_lane` four times with the glue around it (RUN-0123456789) [A4] | Accepted by the chief architect on 2026-12-17: the tile still fits with the G5 headroom; new leaf by ECO before G6 |
+| EXAMPLE: Pin `uio[7]` | `error` output in the pin map of `interfaces.md`; no such port in the Port table of `microarch-spec.md` [S5] | `test_mode` input that bypasses the reset synchronizer for scan (`dft-implementation.md`) | ECO-003, approved by the product owner on 2026-12-17: the pin map and the Port table take the pin as built |
+
+## 7. Sign-off
 
 | Role | Scope | Date | Note |
 | --- | --- | --- | --- |
 | EXAMPLE: rtl-designer | rtl, ip, sdc | 2026-12-17 | Every module of the pilot blocks implemented; lint and synthesis clean |
-| EXAMPLE: chief-architect | rtl, ip, waivers | 2026-12-17 | Accepted against the micro-architecture; WAIV-002 to WAIV-004 approved |
+| EXAMPLE: chief-architect | rtl, ip, waivers | 2026-12-17 | Accepted against the micro-architecture and the deviations of section 6; WAIV-002 to WAIV-004 approved |
 | EXAMPLE: security-architect | rtl | 2026-12-17 | advisory: debug lock and test-mode lockout reviewed; no open finding |
 
 ## Sources
@@ -56,12 +66,15 @@ EXAMPLE: `constraints/sdc/pilot.sdc` defines `clk_core` and `clk_spi` from the C
 - [S1] EXAMPLE: The npu plugin's sv-rtl-coding-standards skill and the Verilator warning guide, https://veripool.org/guide/latest/warnings.html
 - [S2] EXAMPLE: The UART repository and its LICENSE file at the pinned tag (URL of the repository)
 - [S3] EXAMPLE: The project's `config/gates.toml`, G5 parameter `tile_area_headroom_pct`
+- [S4] EXAMPLE: The project's `docs/architecture-and-plan/micro-architecture/block-budget.md`, Budget table, row BLK-mac-array, Area (pilot)
+- [S5] EXAMPLE: The project's `docs/product-research/requirements/interfaces.md`, Pin map, and `docs/architecture-and-plan/micro-architecture/microarch-spec.md`, Port table
 
 ## Assumptions
 
 - [A1] EXAMPLE: Tool versions as printed by `npu-eda doctor` on the day of the lint and synthesis runs.
 - [A2] EXAMPLE: FIFO depth from the micro-architecture's command FIFO row.
 - [A3] EXAMPLE: Fill percentage from the synthesis run's `fill_pct`, area method `estimate`.
+- [A4] EXAMPLE: Block area from the synthesis run's `modules` entry of the block's top module (the module with the instances below it), area method `estimate`.
 
 ## Revision history
 

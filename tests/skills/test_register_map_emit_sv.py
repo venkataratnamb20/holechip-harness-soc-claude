@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.edakit import needs, real_env, real_tool, write
+from tests.edakit import CONFIG, needs, real_env, real_tool, write
 from tests.skills.test_register_map_regmap import DELIM, GOOD, HEADER, rm
 
 CONTROL = (
@@ -151,6 +151,56 @@ def test_emit_sv_into_the_tile_source_folder_leaves_hand_written_files(tmp_path,
     assert rm.main([*base, "--check", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert "pilot/tt/src/glue.sv" in data["compared"] and data["ok"]
+
+
+def test_emit_sv_says_when_no_target_lists_the_written_files(tmp_path, capsys):
+    """`tt init` lists `src/*.v`: the generated `.sv` file needs its own glob (finding P-05)."""
+    write(tmp_path, "rm.md", ALL)
+    out_dir = ["--emit-sv", "--out", "pilot/tt/src", "--block", "BLK-mac-array"]
+    base = ["rm.md", "--project-dir", str(tmp_path), *out_dir]
+    note = (
+        "Note: pilot/tt/src/mac_array_regs.sv is not matched by the `sources` of any target in "
+        'eda/config.toml: add "pilot/tt/src/*.sv" to the target that builds it, or `npu-eda '
+        "lint` reports `not-in-sources` and synthesis cannot find the module."
+    )
+    assert rm.main(base) == 0
+    assert note in capsys.readouterr().out, "no eda/config.toml yet"
+    write(tmp_path, "eda/config.toml", CONFIG)
+    assert rm.main(base) == 0
+    assert note in capsys.readouterr().out, "sources lists only *.v"
+    assert rm.main([*base, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["notes"] == [note]
+    listed = CONFIG.replace('["pilot/tt/src/*.v"]', '["pilot/tt/src/*.v", "pilot/tt/src/*.sv"]')
+    write(tmp_path, "eda/config.toml", listed)
+    assert rm.main(base) == 0
+    assert "Note:" not in capsys.readouterr().out
+    assert rm.main([*base, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["notes"] == []
+    write(tmp_path, "eda/config.toml", "not toml [")
+    assert rm.main(base) == 0
+    assert note in capsys.readouterr().out, "an unreadable configuration lists nothing"
+    assert rm.main([*base, "--check"]) == 0
+    assert "Note:" not in capsys.readouterr().out, "--check writes nothing"
+
+
+def test_source_globs_follow_the_harness_rules():
+    match = rm.glob_match
+    assert match("pilot/tt/src/*.sv", "pilot/tt/src/a_regs.sv")
+    assert not match("pilot/tt/src/*.sv", "pilot/tt/src/sub/a_regs.sv")
+    assert not match("pilot/tt/src/*.v", "pilot/tt/src/a_regs.sv")
+    assert match("rtl/**/*.sv", "rtl/regs/gen/a_regs.sv") and match("rtl/**/*.sv", "rtl/a.sv")
+    assert match("rtl/**", "rtl/regs/gen/a_regs.sv") and not match("rtl/**", "tb/a.sv")
+    assert match("rtl/regs/gen/?_regs.sv", "rtl/regs/gen/a_regs.sv")
+    text = '[[target]]\nname = "p"\nsources = ["rtl/**/*.sv", 7]\n[[target]]\nsources = "x"\n'
+    assert rm.unlisted_sources(text, ["rtl/regs/gen/a.sv", "hw/b.sv"]) == ["hw/b.sv"]
+    assert rm.unlisted_sources('target = "x"\n', ["a.sv"]) == ["a.sv"]
+    assert rm.unlisted_sources(None, []) == []
+    two = rm.sources_notes(None, ["hw/a_regs.sv", "hw/b_regs.sv"], "hw")
+    assert two == [
+        "Note: hw/a_regs.sv, hw/b_regs.sv are not matched by the `sources` of any target in "
+        'eda/config.toml: add "hw/*.sv" to the target that builds them, or `npu-eda lint` '
+        "reports `not-in-sources` and synthesis cannot find the modules."
+    ]
 
 
 def test_block_option_emits_and_checks_only_the_named_blocks(tmp_path, capsys):

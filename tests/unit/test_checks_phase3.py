@@ -223,6 +223,51 @@ def test_a_block_outside_the_pilot_may_be_deferred(snap):
     assert run(deferred, "rtl_plan_valid")[0]
 
 
+def outside_pilot(snap):
+    """The kit with BLK-sram a production-only block (no pilot area row)."""
+    budget = UARCH + "block-budget.md"
+    return edit(snap, budget, "| BLK-sram | Area (pilot) |", "| BLK-sram | Area (production) |")
+
+
+SRAM_ROW = "| sram_bank | pilot/tt/src/sram_bank.v | BLK-sram | pilot | Implemented | — |"
+
+
+def test_a_deferred_production_block_needs_no_file(snap):
+    """Finding P-06: a production-only block without RTL is a Deferred row with File `—`."""
+    deferred = edit(
+        outside_pilot(snap),
+        RTL,
+        SRAM_ROW,
+        "| sram_macro | — | BLK-sram | production | Deferred | production SRAM macro, no RTL |",
+    )
+    passed, detail = run(deferred, "rtl_plan_valid")
+    assert passed, detail
+    assert detail == (
+        "7 modules (1 Deferred); 3 judged blocks implemented in target pilot; "
+        "every block has a row; signed off"
+    )
+    named = edit(deferred, RTL, "| sram_macro | — |", "| sram_macro | rtl/sram/sram_macro.v |")
+    fails(named, "rtl_plan_valid", "sram_macro: rtl/sram/sram_macro.v is missing")
+    implemented = edit(deferred, RTL, "| production | Deferred |", "| production | Implemented |")
+    fails(implemented, "rtl_plan_valid", "[file]")
+
+
+def test_every_block_has_a_module_row(snap):
+    """A block with neither RTL nor a Deferred row is missing from the plan."""
+    left_out = edit(outside_pilot(snap), RTL, SRAM_ROW + "\n", "")
+    fails(
+        left_out,
+        "rtl_plan_valid",
+        "BLK-sram has no Module row: list its module as Implemented, or as Deferred with "
+        "File — and the reason in the Note",
+    )
+    judged = edit(snap, RTL, SRAM_ROW + "\n", "")
+    detail = fails(judged, "rtl_plan_valid", "BLK-sram has no Implemented module of target pilot")
+    assert "BLK-sram has no Module row" in detail
+    no_file = edit(snap, RTL, SRAM_ROW, "| sram_bank | — | BLK-sram | pilot | Deferred | later |")
+    fails(no_file, "rtl_plan_valid", "sram_bank: BLK-sram is judged at G5 and cannot be Deferred")
+
+
 def test_rtl_plan_sign_off_and_targets(snap):
     unsigned = edit(snap, RTL, "| chief-architect | rtl |", "| chief-architect | ip |")
     fails(unsigned, "rtl_plan_valid", "no dated sign-off by chief-architect (rtl)")
@@ -740,6 +785,57 @@ def test_tile_valid(snap):
     )
 
 
+WAKE_PIN = "| ui_in[4] | wake | BLK-host-if | in | Wake pin |"
+FIXED_PINS = (
+    "| clk | clk | BLK-host-if | in | Tile clock |\n"
+    "| rst_n | rst_n | BLK-host-if | in | Reset, active low |\n"
+    "| ena | ena | BLK-host-if | in | Tile enable |"
+)
+
+
+def test_the_fixed_tile_pins_need_no_port_table_row(snap):
+    """Finding P-09: clk, rst_n and ena are Tiny Tapeout's own pins, not ports of the design."""
+    fixed = edit(snap, TILE, WAKE_PIN, f"{WAKE_PIN}\n{FIXED_PINS}")
+    passed, detail = run(fixed, "tile_valid")
+    assert passed, detail
+    assert detail.endswith(
+        "8 pins mapped (fixed Tiny Tapeout pins that need no Port-table row: clk, rst_n, ena); "
+        "signed off"
+    )
+    fails(
+        edit(fixed, TILE, "| ui_in[4] | wake |", "| ui_in[4] | clk |"),
+        "tile_valid",
+        "ui_in[4]: BLK-host-if.clk is not an external port of the Port table",
+    )
+    fails(
+        edit(fixed, TILE, "| clk | clk | BLK-host-if | in |", "| clk | clk | BLK-host-if | out |"),
+        "tile_valid",
+        "[pin-direction]",
+    )
+    fails(
+        edit(fixed, TILE, "| ena | ena | BLK-host-if |", "| ena | ena | host |"),
+        "tile_valid",
+        "[bad-id]",
+    )
+
+
+def test_tile_valid_does_not_read_the_pin_map_of_the_interface_spec(snap):
+    """Known limit (contract §6): the S3 pin map is a prose table, judged at G5-H15.
+
+    The kit's tile uses ``ui_in[4]`` as the ``wake`` input; an interface spec
+    frozen at G2 that gives the pin to another signal does not fail the check.
+    """
+    interfaces = snap.layout.path("interfaces")
+    pin_map = (
+        "\n### Pin map\n\n| Pin | Direction | Function |\n| --- | --- | --- |\n"
+        "| `ui_in[3:0]` | in | Host lanes |\n| `ui_in[4]` | in | `mode`: 0 run, 1 test |\n"
+    )
+    frozen = checks.with_files(snap, {interfaces: snap.files[interfaces] + pin_map})
+    passed, detail = run(frozen, "tile_valid")
+    assert passed and "5 pins mapped" in detail, detail
+    assert "interfaces" not in checks.REGISTRY["tile_valid"].reads
+
+
 def test_tile_pins_and_ttcheck(snap):
     fails(
         edit(snap, TILE, "| ui_in[4] | wake |", "| ui_in[4] | wakeup |"),
@@ -772,10 +868,28 @@ def test_tile_pins_and_ttcheck(snap):
 # ---------------------------------------------------------------- synth_fits
 
 
-def test_synth_fits(snap):
+def test_synth_fits_names_the_largest_module(snap):
+    """Finding P-12: the per-block evidence is in the detail; the pass rule is the tile's."""
     assert run(snap, "synth_fits")[1].endswith(
-        "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0"
+        "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0; largest module mac_array "
+        "5400 um2 (700 cells, with the instances below it)"
     )
+    for odd in ("none", [7, {"module": "x"}]):
+        unlisted = results(snap, "synth", lambda d, odd=odd: d["results"].update(modules=odd))
+        passed, detail = run(unlisted, "synth_fits")
+        assert passed and detail.endswith("latches 0; no module below the top in this run")
+    old = results(snap, "synth", lambda d: d["results"].pop("modules"))
+    passed, detail = run(old, "synth_fits")
+    assert passed, "a run recorded before the field existed still judges the tile"
+    assert detail.endswith(
+        "latches 0; no per-module areas in this run (`npu-eda synth` records them)"
+    )
+    over = results(snap, "synth", lambda d: d["results"]["modules"][1].update(area_um2=99999.0))
+    assert run(over, "synth_fits")[0], "module areas are evidence for the reviewer, not a rule"
+
+
+def test_synth_fits(snap):
+    assert "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0" in run(snap, "synth_fits")[1]
     fails(phase3kit.remove_run(snap, "synth"), "synth_fits", "npu-eda synth --target pilot")
     big = results(snap, "synth", lambda d: d["results"].update(area_um2=12000.0))
     fails(
@@ -808,7 +922,7 @@ def test_synth_latches(snap):
     waived = results(waived, "dftcheck", lambda d: d["results"].update(findings=[latch]))
     dftcheck = phase3kit.run_id(snap, "dftcheck")
     passed, detail = run(waived, "synth_fits")
-    assert passed and detail.endswith(f"; 1 latches waived in {dftcheck}"), detail
+    assert passed and f"; 1 latches waived in {dftcheck}; largest module " in detail, detail
     half = results(
         waived,
         "dftcheck",
@@ -846,14 +960,56 @@ def test_synth_of_a_production_target(snap):
         target="production",
     )
     passed, detail = run(add_run(prod, record), "synth_fits")
-    assert passed and detail == f"{record.id}: 90000 cells (liberty); latches 0"
+    assert passed and detail == (
+        f"{record.id}: 90000 cells (liberty); latches 0; "
+        "no per-module areas in this run (`npu-eda synth` records them)"
+    )
 
 
 # ---------------------------------------------------------------- tests_pass
 
 
+HOST_ROW = "| VP-005 | BLK-host-if | cocotb | Pass |"
+PLAN = UARCH + "verification-plan.md"
+
+
+def test_every_judged_block_has_a_passing_cocotb_test(snap):
+    """Finding P-14: a plan without S6 rows asks nothing, so every judged block is tested."""
+    formal_only = edit(snap, STATUS, HOST_ROW, "| VP-005 | BLK-mac-array | cocotb | Pass |")
+    fails(
+        formal_only,
+        "tests_pass",
+        "BLK-host-if has no Pass cocotb test in the latest fresh sim run of target pilot",
+    )
+    planned = edit(snap, STATUS, HOST_ROW, "| VP-005 | BLK-host-if | cocotb | Planned |")
+    detail = fails(planned, "tests_pass", "TEST-005 is Planned but RUN-")
+    assert "BLK-host-if has no Pass cocotb test" in detail
+
+    def drop(data):
+        data["results"]["tests"] = data["results"]["tests"][:3]
+
+    not_run = results(snap, "sim", drop)
+    detail = fails(not_run, "tests_pass", "TEST-005 is Pass but", "did not run it")
+    assert "BLK-host-if has no Pass cocotb test" in detail
+    assert designchecks.tested_blocks(not_run) == {"BLK-mac-array", "BLK-softmax", "BLK-sram"}
+    assert designchecks.tested_blocks(phase3kit.remove_run(snap, "sim")) == set()
+
+
+def test_the_detail_counts_the_tested_blocks_and_the_s6_rows(snap):
+    """The rule on S6 rows is vacuous for a plan written before Phase 3: say so in the detail."""
+    assert run(snap, "tests_pass") == (
+        True,
+        "5 tests agree with the sim runs; 4 judged blocks tested; 2 S6 rows covered",
+    )
+    no_s6 = edit(snap, PLAN, "| S6 |", "| S7 |", count=2)
+    assert run(no_s6, "tests_pass") == (
+        True,
+        "5 tests agree with the sim runs; 4 judged blocks tested; 0 S6 rows covered",
+    )
+
+
 def test_tests_pass(snap):
-    assert run(snap, "tests_pass") == (True, "3 tests agree with the sim runs; S6 rows covered")
+    assert run(snap, "tests_pass")[0]
     fails(checks.with_files(snap, {STATUS: None}), "tests_pass", f"{STATUS} is missing")
     fails(edit(snap, STATUS, "| cocotb | Pass |", "| cocotb | Passed |"), "tests_pass", "[enum]")
     unknown = edit(snap, STATUS, "| VP-005 | BLK-host-if |", "| VP-099 | BLK-dsp |")
@@ -931,23 +1087,95 @@ def test_tests_of_a_production_target(snap):
 
 def test_golden_compared(snap):
     passed, detail = run(snap, "golden_compared")
-    assert passed and detail.startswith("2 ops compared with their golden vectors in RUN-")
+    sim = phase3kit.run_id(snap, "sim")
+    assert passed and detail == (
+        f"2 ops: each has a golden vector file named by a test file of the passing sim run {sim} "
+        "(the literal path is in a Python file of the folders run; G5-H2 confirms the test reads "
+        "the file and compares every line)"
+    ), "the check sees the path in a test file, not the comparison (finding P-13)"
     numerics = "docs/architecture-and-plan/architecture/numerics.md"
     fails(checks.with_files(snap, {numerics: None}), "golden_compared", f"{numerics} is missing")
     read_one = results(
         snap, "sim", lambda d: d["results"].update(vectors=["model/vectors/gemm_w4a8.jsonl"])
     )
-    fails(read_one, "golden_compared", "softmax: model/vectors/softmax_i8.jsonl not read by RUN-")
+    fails(
+        read_one,
+        "golden_compared",
+        "softmax: model/vectors/softmax_i8.jsonl is not named by a test file of RUN-",
+    )
     broken = results(snap, "sim", lambda d: d["results"].update(vectors="all"))
     fails(broken, "golden_compared", "GEMM:", "softmax:")
 
 
 def test_golden_compared_needs_a_passing_run(snap):
     failed = results(snap, "sim", lambda d: d.update(ok=False))
-    fails(failed, "golden_compared", "not read by any passing fresh sim run")
+    fails(failed, "golden_compared", "is not named by a test file of any passing fresh sim run")
     empty = results(snap, "sim", lambda d: d["results"].update(tests=[]))
-    fails(empty, "golden_compared", "not read by any passing fresh sim run")
+    fails(empty, "golden_compared", "is not named by a test file of any passing fresh sim run")
     fails(phase3kit.remove_run(snap, "sim"), "golden_compared", "any passing fresh sim run")
+
+
+ISA = "docs/architecture-and-plan/architecture/isa.md"
+NUMERICS = "docs/architecture-and-plan/architecture/numerics.md"
+MANIFEST = "model/vectors/manifest.toml"
+CONV_OP = (
+    "| convolution | INT8 | INT8 | INT32 | INT8 | integer MAC | 0 | lsb | "
+    "npu_golden.conv.conv_i8 | REQ-NUM-001 |"
+)
+CONV_ROW = (
+    "| 0x04 | CONV | descriptor | src, dst, k | Convolution (production die only) | "
+    "convolution | BLK-mac-array | REQ-NUM-001 |"
+)
+CONV_VECTORS = (
+    '\n[[vector]]\nop = "convolution"\nfunction = "npu_golden.conv.conv_i8"\n'
+    'file = "model/vectors/conv_i8.jsonl"\n'
+)
+
+
+def shared_block(snap):
+    """The kit with BLK-mac-array shared by the pilot and the production die.
+
+    Its ISA rows also name a convolution that only the production die runs,
+    with a golden function and vectors, as in ``examples/adas-vision-soc``
+    (``BLK-cnn-array``); the pilot tile implements and tests GEMM alone.
+    """
+    more = edit(snap, NUMERICS, "| softmax | — |", f"{CONV_OP}\n| softmax | — |")
+    more = edit(more, ISA, "| 0x02 | SOFTMAX |", f"{CONV_ROW}\n| 0x02 | SOFTMAX |")
+    return checks.with_files(more, {MANIFEST: more.files[MANIFEST] + CONV_VECTORS})
+
+
+def test_golden_compared_demands_every_op_of_a_block_the_pilot_shares(snap):
+    """What the check does today (contract §6): a judged block's ISA rows are taken whole."""
+    shared = shared_block(snap)
+    assert designchecks._executed_ops(shared) == ["GEMM", "convolution", "softmax"]
+    detail = fails(
+        shared,
+        "golden_compared",
+        "convolution: model/vectors/conv_i8.jsonl is not named by a test file of RUN-",
+    )
+    assert "GEMM:" not in detail and "softmax:" not in detail
+    one_row = edit(shared, ISA, CONV_ROW + "\n", "")
+    one_row = edit(one_row, ISA, "| Matrix multiply | GEMM |", "| Multiply | GEMM; convolution |")
+    fails(one_row, "golden_compared", "convolution: model/vectors/conv_i8.jsonl is not named")
+    both = edit(shared, RTL, "| BLK-mac-array | pilot |", "| BLK-mac-array | both |")
+    fails(both, "golden_compared", "convolution:")
+    moved = ("| convolution | BLK-mac-array |", "| convolution | BLK-sram |")
+    own_block = edit(outside_pilot(shared), ISA, *moved)
+    passed, detail = run(own_block, "golden_compared")
+    assert passed and detail.startswith("2 ops:"), (
+        "an op of a block the pilot does not hold is not asked for: pilot-only blocks are exact"
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="contract §6 (golden_compared, shared blocks): no S4 or S5 table tells a pilot "
+    "operation from a production one of the same block; the rule needs a decision first",
+)
+def test_golden_compared_should_ask_only_for_the_ops_the_pilot_tile_contains(snap):
+    """The wanted rule: a pilot that implements GEMM alone is not asked for convolution vectors."""
+    passed, detail = run(shared_block(snap), "golden_compared")
+    assert passed, detail
 
 
 def test_golden_compared_reads_the_manifest(snap):

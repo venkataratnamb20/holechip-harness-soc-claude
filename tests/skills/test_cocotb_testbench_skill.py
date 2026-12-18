@@ -91,6 +91,40 @@ def test_test_template_uses_the_cocotb_2_api():
         assert old not in TEST_PY, old
 
 
+def test_template_tests_never_end_on_a_pending_pin_write():
+    """Finding P-11: Icarus 14 with cocotb 2.1 crashes at exit after such a test."""
+    assert "def bench_test(function):" in TEST_PY
+    assert 'await Timer(1, unit="step")' in TEST_PY and "finally:" in TEST_PY
+    assert TEST_PY.count("\n@bench_test\n") == 2
+    assert "\n@cocotb.test()" not in TEST_PY, "tests are declared through the wrapper"
+    assert TEST_PY.count("\n    @cocotb.test()\n") == 1, "only inside the wrapper"
+    skill = SPEC.skill_text
+    for needle in (
+        "`bench_test`",
+        "the last test of a run",
+        "a pin write still pending",
+        "Segmentation fault",
+        "deletes `results.xml`",
+        "cocotb 2.1",
+        "Icarus Verilog 14",
+    ):
+        assert needle in skill, needle
+
+
+def test_skill_keeps_waveform_dumping_off_by_default():
+    """Finding P-10: a bench that dumps every signal on every run is slow for long tests."""
+    assert re.search(r"^WAVES \?= 0$", MAKEFILE, re.M)
+    skill = SPEC.skill_text
+    for needle in (
+        "npu-eda sim --target pilot --set WAVES=1",
+        '$test$plusargs("waves")',
+        "PLUSARGS += +waves",
+        "your copy `pilot/tt/test/tb.v`",
+    ):
+        assert needle in skill, needle
+    assert "exits 0 even when a test fails" not in skill + MAKEFILE
+
+
 def test_makefile_uses_cocotb_2_variables():
     assert "COCOTB_TOPLEVEL" in MAKEFILE and "COCOTB_TEST_MODULES" in MAKEFILE
     assert not re.search(r"^(TOPLEVEL|MODULE)\s*\??=", MAKEFILE, re.M)

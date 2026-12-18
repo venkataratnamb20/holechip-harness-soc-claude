@@ -44,6 +44,75 @@ def test_g5_human_items_cover_what_checks_cannot_see():
     assert "tile_area_headroom_pct" in body and "security-architect" in body
 
 
+def human_item(number: int) -> str:
+    """Return the row of human-judgement item G5-H<number>."""
+    rows = [line for line in g5_section().splitlines() if line.startswith(f"| G5-H{number} ")]
+    assert len(rows) == 1, number
+    return rows[0]
+
+
+def test_g5_human_items_are_numbered_without_gaps():
+    numbers = [int(n) for n in re.findall(r"^\| G5-H(\d+) ", g5_section(), re.M)]
+    assert numbers == list(range(1, len(numbers) + 1))
+
+
+def test_g5_asks_the_reviewer_to_compare_the_block_areas_with_the_budgets():
+    """Finding P-12: G5 judges the tile; the block budgets are a required judgement."""
+    row = human_item(14)
+    assert row.startswith("| G5-H14 Area against the budgets | required |")
+    assert (
+        "Area against the S3/S5 budgets: each pilot block's synthesized area is within its "
+        "block-budget leaf, or the overrun is recorded as a deviation in `rtl-design.md` with "
+        "the owner's decision" in row
+    )
+    assert "`results.modules`" in row and "npu-eda show" in row
+    rtl_design = PLUGIN_ROOT / "skills/sv-rtl-coding-standards/templates/rtl-design.md"
+    template = rtl_design.read_text("utf-8")
+    assert "## 6. Deviations from the micro-architecture" in template
+    assert "| Item | Frozen value | As built | Decision |" in template
+    for skill in ("rtl", "sv-rtl-coding-standards", "synthesis-check"):
+        text = (PLUGIN_ROOT / "skills" / skill / "SKILL.md").read_text("utf-8")
+        assert "Deviations from the micro-architecture" in text, skill
+    rtl = (PLUGIN_ROOT / "skills/rtl/SKILL.md").read_text("utf-8")
+    for word in ("budget overrun", "added pin", "`Could` requirement"):
+        assert word in rtl, word
+
+
+def test_g5_asks_the_reviewer_to_compare_the_tile_pinout_with_the_frozen_pin_map():
+    """A tile contradicted its G2-frozen pin map and G5 passed: no check reads that prose table."""
+    row = human_item(15)
+    assert row.startswith("| G5-H15 Tile pinout against the frozen pin map | required, tile fit |")
+    assert (
+        "Tile pinout equals the frozen pin map of the interface spec, pin by pin and direction "
+        "by direction, or each difference has an approved ECO" in row
+    )
+    for needle in ("`ECO-NNN`", "Deviations from the micro-architecture", "`npu-state show`"):
+        assert needle in row, needle
+    assert "interfaces.md" in row and "`tile_valid`" in row
+    for skill in ("tiny-tapeout-tile", "rtl"):
+        text = (PLUGIN_ROOT / "skills" / skill / "SKILL.md").read_text("utf-8")
+        assert "copy the pin map from the interface spec" in text, skill
+        assert "before writing `info.yaml`" in text, skill
+    assert "G5-H15" in CONTRACT and "the pin map of interfaces.md is a prose table" in CONTRACT
+
+
+def test_g5_verification_depth_has_the_reviewer_open_the_golden_tests():
+    """Finding P-13: golden_compared sees a path in a test file, not a comparison."""
+    row = human_item(2)
+    assert row.startswith("| G5-H2 Verification depth | required |")
+    assert "G5-A14 shows only that a passing test file names each vector file" in row
+    assert (
+        "open each test that names a vector file and confirm it reads the file and compares "
+        "every line with the RTL's output" in row
+    )
+    automated = next(line for line in g5_section().splitlines() if "`golden_compared`" in line)
+    assert "named by a passing test file" in automated and "not that the test reads" in automated
+    assert "named by a passing test file" in CONTRACT
+    for skill in ("bit-exact-compare", "cocotb-testbench"):
+        text = (PLUGIN_ROOT / "skills" / skill / "SKILL.md").read_text("utf-8")
+        assert "named by a passing test file" in text, skill
+
+
 def test_g5_header_names_the_freeze_and_g4_freezes_only_the_systemrdl():
     assert "## G5 RTL freeze (closes S8, next S9, freeze: `rtl/**`" in CHECKLISTS
     assert "`constraints/upf/**`, `rtl/regs/*.rdl`)" in CHECKLISTS

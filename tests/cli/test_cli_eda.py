@@ -106,6 +106,22 @@ def test_sim_runs_make_and_records(run_cli, tmp_path):
     assert done.code == 1 and "missing is not a folder" in done.err
 
 
+def test_sim_set_passes_make_variables(run_cli, tmp_path):
+    """Finding P-10: a make variable (a waveform switch, a plusarg) reaches the bench."""
+    root = _project(tmp_path)
+    log = tmp_path / "make.log"
+    bin_dir = _tools(tmp_path, {"test": RESULTS})
+    env = {"PATH": str(bin_dir), "MAKE_LOG": str(log), "ROOT": str(root)}
+    done = eda(run_cli, root, "sim", "--set", "WAVES=1", "--set", "DEPTH=4", "--json", env=env)
+    assert json.loads(done.out)["params"]["set"] == ["WAVES=1", "DEPTH=4"]
+    call = json.loads(log.read_text())
+    assert call["args"]["WAVES"] == "1" and call["args"]["DEPTH"] == "4"
+    refused = eda(run_cli, root, "sim", "--set", "GATES=yes", env=env)
+    assert refused.code == 2 and "GATES is not allowed" in refused.err
+    refused = eda(run_cli, root, "sim", "--set", "WAVES", env=env)
+    assert refused.code == 2 and "must be NAME=VALUE" in refused.err
+
+
 def test_synth_headroom_rules_and_liberty_path(run_cli, tmp_path):
     root = make_project(tmp_path / "chip")
     write(root, "pilot/tt/info.yaml", 'project:\n  tiles: "1x1"\n')
@@ -170,6 +186,26 @@ def test_tt_init_check_workflows_and_pinout(run_cli, tmp_path, plugin_root):
     done = eda(run_cli, root, "tt", "pinout")
     assert done.code == 0 and done.out.startswith(
         "| Pin | Port | Block | Direction | Description |"
+    )
+    assert done.err == "", "the template's pinout is blank: nothing to match"
+    info = root / "pilot/tt/info.yaml"
+    info.write_text(
+        info.read_text().replace('ui[0]: ""', 'ui[0]: "WAKE"').replace('uo[0]: ""', 'uo[0]: "X"')
+    )
+    ports = (
+        "| Block | Port | Direction | Width | Protocol | Clock | Peer | Description |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        "| BLK-host-if | wake | in | 1 | wire | async | external | Wake pin |\n"
+    )
+    write(root, "docs/architecture-and-plan/micro-architecture/microarch-spec.md", ports)
+    done = eda(run_cli, root, "tt", "pinout")
+    assert "| ui_in[0] | wake | BLK-host-if | in | WAKE |" in done.out
+    assert "| uo_out[0] | ? | BLK-? | out | X |" in done.out
+    assert done.err == (
+        "npu-eda tt pinout: no external port of the Port table matches the pinout text of "
+        "uo_out[0]: its Port is `?`, which the Pin table rules refuse; name a port of the Port "
+        "table (Peer `external`) or ask for an ECO that adds one. clk, rst_n and ena are fixed "
+        "Tiny Tapeout pins and need no Port-table row.\n"
     )
     (root / "pilot/tt/info.yaml").write_text("x: [1\n")
     done = eda(run_cli, root, "tt", "pinout")

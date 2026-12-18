@@ -10,7 +10,7 @@ top = "tt_um_acme_npu"             # top module
 sources = ["pilot/tt/src/*.v"]     # globs in order, project-relative
 include_dirs = ["pilot/tt/src"]
 defines = []                       # NAME or NAME=VALUE
-language = "verilog"               # verilog | systemverilog
+language = "verilog"               # verilog | systemverilog: how .v files are read
 sdc = "constraints/sdc/pilot.sdc"
 sim_dirs = ["pilot/tt/test"]       # cocotb make folders
 liberty = ""                       # optional: a pinned liberty file for synth --liberty
@@ -53,6 +53,8 @@ from npu_harness import guard, integrity
 #: The configuration file, project-relative.
 CONFIG_PATH = "eda/config.toml"
 LANGUAGES: tuple[str, ...] = ("verilog", "systemverilog")
+#: Extensions read as SystemVerilog whatever the target's ``language`` (:func:`file_language`).
+SV_SUFFIXES: tuple[str, ...] = (".sv", ".svh")
 #: The target ``npu-eda tt init`` adds and G5 judges for an open-shuttle pilot.
 PILOT = "pilot"
 
@@ -169,6 +171,24 @@ def path_problem(text: str) -> str | None:
     if any(char.isspace() for char in text):
         return "must not hold white space"
     return None
+
+
+def file_language(path: str, language: str) -> str:
+    """Return the language one source file is read in.
+
+    The extension decides before the target does: a ``.sv`` or ``.svh`` file
+    is SystemVerilog in any target (the generated register blocks of
+    ``regmap.py --emit-sv`` in a Verilog tile, for example), and any other
+    file is read in the target's ``language``.
+
+    Args:
+        path: The source file.
+        language: The target's ``language``.
+
+    Returns:
+        ``systemverilog`` or ``verilog``.
+    """
+    return "systemverilog" if path.endswith(SV_SUFFIXES) else language
 
 
 def is_work_file(path: str) -> bool:

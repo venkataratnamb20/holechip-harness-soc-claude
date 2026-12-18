@@ -3,12 +3,16 @@
 # results.xml. By hand: make              (Icarus, the default)
 #                       make SIM=verilator
 #                       make COCOTB_RANDOM_SEED=1377424946 COCOTB_TEST_FILTER=test_reset
-# `make` exits 0 even when a test fails: read results.xml, or run
+#                       make WAVES=1      (dump sim_build/<toplevel>.fst; by hand, because
+#                                          `npu-eda sim` builds in a scratch folder it removes)
+# Whether `make` fails when a test fails depends on the cocotb version (2.0 exits 0, 2.1 runs
+# the results check itself): read results.xml, or run
 #   python -m cocotb_tools.check_results results.xml
 
 SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
-WAVES ?= 1
+# Off by default: a regression of long tests should not write every signal on every run.
+WAVES ?= 0
 
 PROJECT := $(abspath ../..)
 

@@ -96,12 +96,17 @@ TOOLS: dict[str, Tool] = {
             "Run cocotb tests",
             "sim",
             "Run the cocotb tests of a target (make in each sim_dirs folder; Icarus by default) "
-            "and record a sim run with each test's result and the golden vectors the tests read.",
+            "and record a sim run with each test's result and the golden vector files the test "
+            "files name.",
             {
                 "target": _TARGET,
                 "dir": {"type": "string", "description": "one cocotb folder instead of sim_dirs"},
                 "test": {"type": "string", "description": "run one test (function name)"},
                 "seed": {"type": "integer", "minimum": 0, "description": "random seed"},
+                "set": {
+                    "type": "string",
+                    "description": "one make variable as NAME=VALUE, such as WAVES=1",
+                },
                 "simulator": {
                     "type": "string",
                     "enum": ["icarus", "verilator"],

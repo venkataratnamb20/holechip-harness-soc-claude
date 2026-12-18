@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -222,6 +223,7 @@ def test_run_sim_runs_make_and_records_everything(tmp_path, monkeypatch):
         "seed": 7,
         "test": "test_project",
         "dirs": ["pilot/tt/test"],
+        "set": [],
     }
     assert any("FAIL pilot/tt/test/test.py::test_fails" in line for line in outcome.messages)
     assert not (root / "pilot/tt/test/sim_build").exists()
@@ -259,6 +261,102 @@ def test_run_sim_without_results_fails_with_the_make_output(tmp_path):
     assert not outcome.ok and outcome.results["tests"] == []
     assert any("pilot/tt/test: make exited 2 without results.xml" in m for m in outcome.messages)
     assert any("make output" in m for m in outcome.messages)
+
+
+# Captured from cocotb 2.1 with Icarus Verilog 14 (OSS CAD Suite): the last test of the run
+# failed in the time step of a pin write, vvp crashed at exit and make deleted results.xml.
+CRASH = """\
+     0.00ns INFO     cocotb.regression                  running test.test_reset (1/2)
+ 50000.00ns INFO     cocotb.regression                  test.test_reset passed
+ 50000.00ns INFO     cocotb.regression                  running test.test_case (2/2)
+110000.00ns WARNING  cocotb.task.Test test_case         first divergence: expected 50
+                                                        assert False
+                                                        Traceback (most recent call last):
+                                                          File "/p/pilot/tt/test/test.py", line 21, in test_case
+                                                            assert False, "first divergence: expected 50"
+                                                        AssertionError: first divergence: expected 50
+                                                        assert False
+110000.00ns WARNING  cocotb.regression                  test.test_case failed
+110000.00ns INFO     cocotb.regression                  ********************************************
+                                                        ** TEST            STATUS  SIM TIME (ns)  **
+                                                        ********************************************
+                                                        ** test.test_reset  PASS       50000.00   **
+                                                        ** test.test_case   FAIL       60000.00   **
+                                                        ********************************************
+                                                        ** TESTS=2 PASS=1 FAIL=1 SKIP=0  110000.00 **
+                                                        ********************************************
+make[1]: *** [/opt/cocotb_tools/makefiles/simulators/Makefile.icarus:66: results.xml] Segmentation fault
+make[1]: *** Deleting file 'results.xml'
+make[1]: Leaving directory '/p/pilot/tt/test'
+make: *** [/opt/cocotb_tools/makefiles/Makefile.inc:17: sim] Error 2
+"""  # noqa: E501
+
+
+def test_a_crashed_simulator_still_says_what_its_tests_reported():
+    """Finding P-11: without results.xml the run kept only the tail of the output."""
+    report = es.failure_report(CRASH)
+    assert report[0] == (
+        "the simulator stopped after reporting 2 tests (1 passed, 1 failed): test.test_reset "
+        "passed, test.test_case failed"
+    )
+    assert "AssertionError: first divergence: expected 50" in report
+    assert any("Segmentation fault" in line for line in report)
+    assert report[-2].startswith("the simulator crashed at exit: with Icarus and cocotb 2.1")
+    assert "an awaited trigger" in report[-2] and "cocotb-testbench skill" in report[-2]
+    assert report[-1].startswith("last lines of the output:\n")
+    assert report[-1].endswith("Makefile.inc:17: sim] Error 2")
+    assert report.count("AssertionError: first divergence: expected 50") == 1
+    plain = es.failure_report("iverilog: syntax error\nmake: *** [sim] Error 1\n")
+    assert plain == ["last lines of the output:\niverilog: syntax error\nmake: *** [sim] Error 1"]
+    assert es.failure_report("") == []
+
+
+def test_run_sim_reports_a_crash_with_the_first_divergence(tmp_path):
+    root = _project(tmp_path)
+    bin_dir = _tools(tmp_path, {}, make_code=2)
+    stub(bin_dir, "make", f"sys.stdout.write({CRASH!r})\nsys.exit(2)\n")
+    env = {"PATH": str(bin_dir), "ROOT": str(root)}
+    outcome = es.run_sim(root, ec.read_config(root).targets[0], et.toolbox(env, None))
+    assert not outcome.ok and outcome.results["tests"] == []
+    text = "\n".join(outcome.messages)
+    assert "pilot/tt/test: make exited 2 without results.xml" in text
+    assert "test.test_case failed" in text
+    assert "AssertionError: first divergence: expected 50" in text
+    assert "the simulator crashed at exit" in text
+
+
+def test_make_variables_are_passed_and_recorded(tmp_path, monkeypatch):
+    """Finding P-10: `npu-eda sim --set WAVES=1` reaches make and is a param of the run."""
+    root = _project(tmp_path)
+    log = tmp_path / "make.log"
+    bin_dir = _tools(tmp_path, {"test": RESULTS})
+    env = {"PATH": str(bin_dir), "MAKE_LOG": str(log), "ROOT": str(root)}
+    target = ec.read_config(root).targets[0]
+    outcome = es.run_sim(
+        root, target, et.toolbox(env, None), variables=("WAVES=1", "PLUSARGS=+a=b +c")
+    )
+    call = json.loads(log.read_text())
+    assert call["args"]["WAVES"] == "1" and call["args"]["PLUSARGS"] == "+a=b +c"
+    assert call["args"]["SIM"] == "icarus", "npu-eda's own variables stay"
+    assert outcome.params["set"] == ["WAVES=1", "PLUSARGS=+a=b +c"]
+    plain = es.run_sim(root, target, et.toolbox(env, None))
+    assert plain.params["set"] == []
+    for bad, why in (
+        ("WAVES", "must be NAME=VALUE"),
+        ("1X=2", "must be NAME=VALUE"),
+        ("A B=1", "must be NAME=VALUE"),
+        ("X=a\nb", "must be NAME=VALUE"),
+        ("SIM=verilator", "SIM is set by npu-eda (use --simulator)"),
+        ("SIM_BUILD=x", "SIM_BUILD is set by npu-eda"),
+        ("COCOTB_RESULTS_FILE=x", "COCOTB_RESULTS_FILE is set by npu-eda"),
+        ("COCOTB_RANDOM_SEED=1", "COCOTB_RANDOM_SEED is set by npu-eda (use --seed)"),
+        ("COCOTB_TEST_FILTER=x", "COCOTB_TEST_FILTER is set by npu-eda (use --test)"),
+        ("GATES=yes", "GATES is not allowed: a sim run is evidence for the RTL of the target"),
+    ):
+        assert why in es.variable_problem(bad), bad
+        with pytest.raises(es.SimError, match="--set"):
+            es.run_sim(root, target, et.toolbox(env, None), variables=(bad,))
+    assert es.variable_problem("WAVES=") is None and es.variable_problem("W_1=x=y") is None
 
 
 def test_run_sim_with_nothing_passed_is_not_ok(tmp_path):

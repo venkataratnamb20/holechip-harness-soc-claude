@@ -157,7 +157,7 @@ ROLES: tuple[str, ...] = (
 EDA_OPTIONS: dict[str, frozenset[str]] = {
     "doctor": frozenset({"--json"}),
     "lint": frozenset({"--target", "--no-record", "--json"}),
-    "sim": frozenset({"--target", "--dir", "--test", "--seed", "--no-record", "--json"}),
+    "sim": frozenset({"--target", "--dir", "--test", "--seed", "--set", "--no-record", "--json"}),
     "synth": frozenset({"--target", "--liberty", "--no-record", "--json"}),
     "dftcheck": frozenset({"--target", "--no-record", "--json"}),
     "tt": frozenset(),

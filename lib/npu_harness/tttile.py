@@ -39,7 +39,7 @@ the rules that need no other file (:func:`hook_problems`).
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -48,7 +48,12 @@ from typing import Any
 from npu_harness import edaconfig as ec
 from npu_harness import edatools as et
 from npu_harness import ttyaml as ty
+from npu_harness.layout import PEER_EXTERNAL, TT_FIXED_PINS
 from npu_harness.tables import all_rows, find_tables, render_table
+
+#: The Port cell ``tt pinout`` writes for a pin no Port-table port matches: a
+#: placeholder the machine-table rules refuse, so it cannot stay in the Pin table.
+NO_PORT = "?"
 
 
 @dataclass(frozen=True)
@@ -632,28 +637,86 @@ def pin_problems(pinout: Mapping[str, Any], doc: str | None) -> list[str]:
     return problems
 
 
-def pinout_table(pinout: Mapping[str, Any]) -> str:
-    """Render the Pin table rows ``info.yaml``'s pinout implies, for review.
+def _port_for(
+    text: str, prefix: str, directions: Sequence[str], ports: Sequence[Mapping[str, str]]
+) -> Mapping[str, str] | None:
+    """The external port of a pin: by the meaning of its text, else named after its bus.
+
+    Only a port the pin's group can carry counts (an ``out`` port is never
+    the port of a ``ui_in`` pin).
+    """
+    usable = [
+        port
+        for port in ports
+        if port["Peer"].strip() == PEER_EXTERNAL
+        and port["Direction"] in directions
+        and port["Port"] not in TT_FIXED_PINS
+    ]
+    meant = (p for p in usable if _same(text, p["Port"], p.get("Description", "")))
+    return next(meant, next((p for p in usable if p["Port"] == prefix), None))
+
+
+def pinout_rows(
+    pinout: Mapping[str, Any], ports: Iterable[Mapping[str, str]]
+) -> list[tuple[str, str, str, str, str]]:
+    """Build the Pin table rows ``info.yaml``'s pinout implies.
+
+    A pin's Port and Block come from the project's Port table: the first
+    row with Peer ``external`` whose Direction the pin can have and that the
+    pinout text means (:func:`_same`: the text equals the port's name or
+    description, or names the port as words), else such a row named after the
+    pin's bus (``ui_in``, ``uo_out`` or ``uio``). A pin no port matches gets Port
+    :data:`NO_PORT` and Block ``BLK-?``, which the Pin table rules refuse, so
+    the gap cannot be overlooked: G5 ``tile_valid`` accepts only ports of the
+    Port table.
 
     Args:
         pinout: The ``pinout`` mapping.
+        ports: The Port table's rows (header-to-cell).
 
     Returns:
-        A Markdown Pin table: one row per non-blank pin, then ``clk`` and
-        ``rst_n``; the Block column says ``BLK-?`` for the designer to fill.
+        ``(Pin, Port, Block, Direction, Description)`` per non-blank pin, then
+        ``clk`` and ``rst_n``, the fixed Tiny Tapeout pins that need no
+        Port-table row (a port named ``clk`` or ``rst_n`` gives the row its
+        Block, and is never the port of another pin).
     """
+    known = tuple(ports)
     rows = []
     for key, prefix, directions in _GROUPS:
         for index in range(8):
             text = pinout.get(f"{key}[{index}]")
             if isinstance(text, str) and text.strip():
-                port = re.sub(r"\W+", "_", text.strip()).strip("_").lower() or "signal"
-                rows.append((f"{prefix}[{index}]", port, "BLK-?", directions[-1], text.strip()))
+                port = _port_for(text, prefix, directions, known)
+                rows.append(
+                    (
+                        f"{prefix}[{index}]",
+                        port["Port"] if port else NO_PORT,
+                        port["Block"] if port else "BLK-?",
+                        port["Direction"] if port else directions[-1],
+                        text.strip(),
+                    )
+                )
+    fixed = "fixed Tiny Tapeout pin: no Port-table row"
+    owners = {port["Port"]: port["Block"] for port in reversed(known)}
     rows += [
-        ("clk", "clk", "BLK-?", "in", "Tile clock"),
-        ("rst_n", "rst_n", "BLK-?", "in", "Reset, active low"),
+        ("clk", "clk", owners.get("clk", "BLK-?"), "in", f"Tile clock ({fixed})"),
+        ("rst_n", "rst_n", owners.get("rst_n", "BLK-?"), "in", f"Reset, active low ({fixed})"),
     ]
-    return render_table(PIN_HEADER, rows)
+    return rows
+
+
+def pinout_table(pinout: Mapping[str, Any], ports: Iterable[Mapping[str, str]] = ()) -> str:
+    """Render the Pin table skeleton ``info.yaml``'s pinout implies, for review.
+
+    Args:
+        pinout: The ``pinout`` mapping.
+        ports: The Port table's rows of microarch-spec.md.
+
+    Returns:
+        A Markdown Pin table of :func:`pinout_rows`; the designer fills the
+        ``?`` ports and the ``BLK-?`` blocks.
+    """
+    return render_table(PIN_HEADER, pinout_rows(pinout, ports))
 
 
 # --------------------------------------------------------------------------

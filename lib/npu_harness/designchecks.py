@@ -378,9 +378,15 @@ def _empty(cell: str) -> bool:
 
 
 def _file_problems(snap: Snapshot, rows: Iterable[Mapping[str, str]]) -> list[str]:
-    """Report Module rows whose File is missing or does not declare the module."""
+    """Report Module rows whose File is missing or does not declare the module.
+
+    A ``Deferred`` row without a File (``—``, which the Module-table rules
+    allow only there) names no file to check.
+    """
     problems = []
     for row in rows:
+        if _empty(row["File"]):
+            continue
         text = snap.files.get(row["File"])
         if text is None:
             problems.append(f"{row['Module']}: {checks._absent(snap, row['File'])}")
@@ -416,9 +422,12 @@ def _coverage_problems(
 def rtl_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the Module table: files declare modules, every judged block implemented, signed off.
 
-    A ``Deferred`` row (with its Note) is allowed only for a block G5 does
-    not judge; every judged block has an ``Implemented`` module whose Target
-    covers the judged target and whose File is among that target's sources.
+    A ``Deferred`` row (with its Note, and with a File or ``—``) is allowed
+    only for a block G5 does not judge; every judged block has an
+    ``Implemented`` module whose Target covers the judged target and whose
+    File is among that target's sources; and every block of the Block table
+    has at least one row, so a block without RTL is stated as ``Deferred``
+    with its reason instead of being left out.
     """
     texts, missing = _require(snap, "rtl_design", "arch_spec")
     if missing:
@@ -439,12 +448,21 @@ def rtl_plan_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, s
         if row["Status"] == "Deferred" and row["Block"] in judged
     ]
     problems += _coverage_problems(snap, rows, targets)
+    listed = {row["Block"] for row in rows}
+    blocks = _rows_of(texts["arch_spec"], "block")
+    problems += [
+        f"{block['ID']} has no Module row: list its module as Implemented, or as Deferred "
+        "with File — and the reason in the Note"
+        for block in blocks
+        if block["ID"] not in listed
+    ]
     problems += _signoff_problems(snap, "rtl_design")
     names = ", ".join(t.name for t in targets)
+    deferred = sum(1 for row in rows if row["Status"] == "Deferred")
     return _verdict(
         problems,
-        f"{len(rows)} modules; {len(judged)} judged blocks implemented in target {names}; "
-        "signed off",
+        f"{len(rows)} modules ({deferred} Deferred); {len(judged)} judged blocks implemented "
+        f"in target {names}; every block has a row; signed off",
     )
 
 
@@ -893,10 +911,18 @@ def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
 
 
 def _pin_problems(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> list[str]:
-    """Report Pin rows whose Port is not an external port of its Block."""
+    """Report Pin rows whose Port is not an external port of its Block.
+
+    ``clk``, ``rst_n`` and ``ena`` (:data:`layout.TT_FIXED_PINS`) are the
+    shuttle's own pins: every tile has them whatever the Port table says (a
+    design's clock may be a Clock-table row and no port), so their rows are
+    not looked up.
+    """
     wires = checks.wiring(snap.files.get(snap.layout.path("microarch_spec"), ""))
     problems = []
     for row in rows:
+        if row["Pin"] in layout.TT_FIXED_PINS:
+            continue
         port = wires.ports.get((row["Block"], row["Port"]))
         if port is None or port["Peer"].strip() != layout.PEER_EXTERNAL:
             problems.append(
@@ -910,8 +936,9 @@ def tile_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the Tiny Tapeout tile (open-shuttle pilot only).
 
     tile-integration.md's Pin table maps each pin to an external port of the
-    Port table on its block; the latest fresh ``ttcheck`` run of the pilot
-    target lists no errors; ``rtl-designer`` signed off ``tile``.
+    Port table on its block (the fixed pins ``clk``, ``rst_n`` and ``ena``
+    aside); the latest fresh ``ttcheck`` run of the pilot target lists no
+    errors; ``rtl-designer`` signed off ``tile``.
     """
     if not checks.open_shuttle(snap.files):
         return True, "no open-shuttle pilot"
@@ -944,7 +971,10 @@ def tile_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
             f"{results.get('tiles')} tiles, top {results.get('top_module')}); "
         )
     problems += _signoff_problems(snap, "tile_integration")
-    return _verdict(problems, f"{summary}{len(rows)} pins mapped; signed off")
+    fixed = [row["Pin"] for row in rows if row["Pin"] in layout.TT_FIXED_PINS]
+    note = f" (fixed Tiny Tapeout pins that need no Port-table row: {', '.join(fixed)})"
+    mapped = f"{len(rows)} pins mapped{note if fixed else ''}"
+    return _verdict(problems, f"{summary}{mapped}; signed off")
 
 
 # --------------------------------------------------------------------------
@@ -1026,14 +1056,41 @@ def _fit(record: runs.RunRecord, headroom: float) -> tuple[str | None, str]:
     return None, summary
 
 
+def _largest_module(record: runs.RunRecord) -> str:
+    """Name the largest module below the top of a synthesis run, for the detail.
+
+    ``results.modules`` holds ``{module, cells, area_um2}`` per module, each
+    with the instances below it; a run recorded before the field existed has
+    none, and says so.
+    """
+    modules = record.results.get("modules")
+    if modules is None:
+        return "no per-module areas in this run (`npu-eda synth` records them)"
+    top = record.results.get("top")
+    rows = [
+        (area, str(row["module"]), row.get("cells"))
+        for row in (modules if isinstance(modules, list) else [])
+        if isinstance(row, dict) and row.get("module") != top
+        for area in [_number(row.get("area_um2"))]
+        if area is not None
+    ]
+    if not rows:
+        return "no module below the top in this run"
+    area, name, cells = max(rows, key=lambda row: row[0])
+    return f"largest module {name} {area:g} um2 ({cells} cells, with the instances below it)"
+
+
 def synth_fits(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the latest fresh synthesis run of each judged target.
 
     No latch unless each is waived (:func:`_latches`), no blackbox but
     the macros the IP table declares, and for an open-shuttle pilot ``fits``
     true and ``area_um2`` at most ``tile_area_um2 × (1 − tile_area_headroom_pct
-    / 100)``. The detail names the area method and says how the latches
-    pass (``latches 0`` or ``N latches waived in RUN-…``).
+    / 100)``. The detail names the area method, says how the latches
+    pass (``latches 0`` or ``N latches waived in RUN-…``) and names the
+    largest module below the top (:func:`_largest_module`): the areas per
+    module are the evidence a reviewer compares with the block budgets
+    (checklist item G5-H14); they are not part of the pass rule.
     """
     targets, problems = _judged(snap)
     headroom = snap.params.get("tile_area_headroom_pct", DEFAULT_HEADROOM_PCT)
@@ -1051,7 +1108,7 @@ def synth_fits(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
             fit, summary = _fit(record, headroom)
             found.append(fit)
         problems += [p for p in found if p]
-        done.append(f"{summary}; {note}")
+        done.append(f"{summary}; {note}; {_largest_module(record)}")
     return _verdict(problems, "; ".join(done))
 
 
@@ -1096,14 +1153,45 @@ def _cocotb_problems(
     return problems
 
 
+def tested_blocks(snap: Snapshot) -> set[str]:
+    """Return the blocks a passing cocotb test of a judged target's sim run covers.
+
+    Args:
+        snap: Project snapshot.
+
+    Returns:
+        The Block cells of the Test rows of Kind ``cocotb`` and Status
+        ``Pass`` whose test the latest fresh ``sim`` run of a judged target
+        ran and passed (judged or not: the caller picks the judged ones).
+    """
+    status = snap.files.get(snap.layout.path("verification_status"), "")
+    latest = (latest_run(snap, "sim", name) for name in judged_targets(snap))
+    passed = {
+        name
+        for record in latest
+        if record is not None
+        for name, result in _test_results(record).items()
+        if result == "pass"
+    }
+    return {
+        row["Block"]
+        for row in _rows_of(status, "test")
+        if row["Kind"] == "cocotb" and row["Status"] == "Pass" and row["Test"] in passed
+    }
+
+
 def tests_pass(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check the Test table against the sim runs and the S6 verification-plan rows.
+    """Check the Test table against the sim runs, the judged blocks and the S6 rows.
 
     Every ``cocotb`` row's Status agrees with the latest fresh sim run of the
     target whose ``sim_dirs`` hold its file (``Pass``: run and passed;
     ``Fail``: run and failed; ``Planned``: not run); each judged target has a
-    latest fresh sim run in which no test fails; every VP row with Stage
-    ``S6`` on a judged block has a ``Pass`` test row.
+    latest fresh sim run in which no test fails; every judged block has a
+    ``Pass`` ``cocotb`` row that such a run passed (:func:`tested_blocks`);
+    every VP row with Stage ``S6`` on a judged block has a ``Pass`` test row.
+    A plan written before Phase 3 may hold no ``S6`` row at all: the block
+    rule is what then keeps the check from passing on nothing, and the detail
+    gives both counts.
     """
     texts, missing = _require(snap, "verification_status", "verification_plan")
     if missing:
@@ -1131,13 +1219,23 @@ def tests_pass(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     passed = {
         vp for row in rows if row["Status"] == "Pass" for vp in ids.find_ids(row["VP"], ("VP",))
     }
-    judged = set(judged_blocks(snap))
+    judged = judged_blocks(snap)
+    tested = tested_blocks(snap)
+    names = ", ".join(judged_targets(snap))
     problems += [
-        f"{vp['ID']} (S6, {vp['Block']}) has no Pass test"
-        for vp in vps
-        if vp["Stage"] == "S6" and vp["Block"] in judged and vp["ID"] not in passed
+        f"{block} has no Pass cocotb test in the latest fresh sim run of target {names}"
+        for block in judged
+        if block not in tested
     ]
-    return _verdict(problems, f"{len(rows)} tests agree with the sim runs; S6 rows covered")
+    s6 = [vp for vp in vps if vp["Stage"] == "S6" and vp["Block"] in judged]
+    problems += [
+        f"{vp['ID']} (S6, {vp['Block']}) has no Pass test" for vp in s6 if vp["ID"] not in passed
+    ]
+    return _verdict(
+        problems,
+        f"{len(rows)} tests agree with the sim runs; {len(judged)} judged blocks tested; "
+        f"{len(s6)} S6 rows covered",
+    )
 
 
 def _executed_ops(snap: Snapshot) -> list[str]:
@@ -1176,12 +1274,19 @@ def _vector_files(snap: Snapshot) -> dict[str, list[str]]:
 
 
 def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check that the RTL was compared with the golden vectors of every op it executes.
+    """Check that a passing test file names the golden vectors of every op the RTL executes.
 
     For each Numerics row whose op an Implemented judged block executes (an
     ISA row of the block names the op), the latest fresh sim run of a judged
     target passed and lists one of the op's vector files (the manifest's
     entries for the row's Golden function) in ``results.vectors``.
+
+    What that proves is narrow, and the detail says so: ``results.vectors``
+    holds the ``model/vectors/…`` files whose literal path stands in a Python
+    file of the cocotb folders the run executed. A file is **named by a
+    passing test file**; that the test opens it and compares every line with
+    the RTL is not something a path can show, so the gate reviewer confirms
+    it (checklist item G5-H2).
     """
     texts, missing = _require(snap, "numerics", "isa", "golden_manifest")
     if missing:
@@ -1205,9 +1310,17 @@ def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
             problems.append(f"{op}: the vector manifest has no file for {golden[op]}")
         elif not read & set(wanted):
             runs_named = ", ".join(r.id for r in passing) or "any passing fresh sim run"
-            problems.append(f"{op}: {', '.join(wanted)} not read by {runs_named}")
+            verb = "is" if len(wanted) == 1 else "are"
+            problems.append(
+                f"{op}: {', '.join(wanted)} {verb} not named by a test file of {runs_named}"
+            )
     names = ", ".join(r.id for r in passing)
-    return _verdict(problems, f"{len(ops)} ops compared with their golden vectors in {names}")
+    return _verdict(
+        problems,
+        f"{len(ops)} ops: each has a golden vector file named by a test file of the passing "
+        f"sim run {names} (the literal path is in a Python file of the folders run; G5-H2 "
+        "confirms the test reads the file and compares every line)",
+    )
 
 
 # --------------------------------------------------------------------------

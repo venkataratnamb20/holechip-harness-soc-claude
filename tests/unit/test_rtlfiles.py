@@ -216,6 +216,8 @@ def test_design_paths_lists_what_the_g5_checks_read(tmp_path: Path):
             "| mac | rtl/mac/mac.sv | BLK-a | production | Implemented | — |\n"
             "| res | tb/results.xml | BLK-a | production | Implemented | — |\n"
             "| gone | ../escape.sv | BLK-a | production | Implemented | — |\n"
+            "| later | — | BLK-b | production | Deferred | no RTL in this program |\n"
+            "| never | n/a | BLK-c | production | Deferred | no RTL in this program |\n"
         ),
     }
     for rel, text in files.items():

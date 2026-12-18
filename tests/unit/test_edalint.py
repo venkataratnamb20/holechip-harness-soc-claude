@@ -131,6 +131,7 @@ def test_verilator_argv():
         "-Wno-fatal",
         "--top-module",
         "top",
+        "+1364-2005ext+v",
         "-Iinc",
         "-DSIM",
         "-DW=8",
@@ -164,6 +165,9 @@ def _box(tmp_path, verilator_out, code=0, verible_out=None, version="Verilator 5
 if argv == ["--version"]:
     print({version!r}); sys.exit(0)
 Path("argv.json").write_text(json.dumps(argv))
+sources = [arg for arg in argv if arg.endswith((".v", ".sv"))]
+mdir = Path(argv[argv.index("--Mdir") + 1])
+(mdir / "Vtop__ver.d").write_text(f"{{mdir}}/Vtop__ver.d : " + " ".join(sources) + "\\n")
 sys.stderr.write({verilator_out!r})
 sys.exit({code})
 """,

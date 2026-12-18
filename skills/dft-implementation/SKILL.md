@@ -53,6 +53,7 @@ Exact headers (contract §4):
    - ATPG stuck-at and transition: `Deferred` to S8 and S9 on the netlist, judged at G7.
    - Memory test: MBIST for compiled SRAM macros; a march test through the controller and the register map for latch or flop memories.
    - A row that does not apply after all (no memory left in the pilot) is `Not applicable` with the reason.
+   - Every S5 row whose Blocks cell meets a judged block needs a row here, and Blocks `all` meets every judged block. So on an open-shuttle pilot the rows the plan wrote for the production die with Blocks `all` ("Production scan", "Production ATPG") need a row in the pilot's table too: copy the Item text, set Status `Deferred`, Implementation `—`, and say in the Note that the item belongs to the production die and where it is implemented. `dft_implemented` fails on a missing row; it does not read which die a row means.
 6. **Ask the `security-architect` to review the test-mode lockout**: entering test mode or opening the TAP must not read keys or bypass a debug lock; findings go back to you and the `rtl-designer`.
 7. **Re-run and record.** Re-run `npu-eda dftcheck` (and `npu-eda lint`, `npu-eda synth`: test logic costs area) after the changes; cite the `dftcheck` run in `## 2. Scan-ready rules`, write the rows, add your Sign-off row, and run the Quality checks.
 
