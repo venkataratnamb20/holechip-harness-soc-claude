@@ -1098,6 +1098,69 @@ def test_golden_compared_needs_a_passing_run(snap):
     fails(phase3kit.remove_run(snap, "sim"), "golden_compared", "any passing fresh sim run")
 
 
+ISA = "docs/architecture-and-plan/architecture/isa.md"
+NUMERICS = "docs/architecture-and-plan/architecture/numerics.md"
+MANIFEST = "model/vectors/manifest.toml"
+CONV_OP = (
+    "| convolution | INT8 | INT8 | INT32 | INT8 | integer MAC | 0 | lsb | "
+    "npu_golden.conv.conv_i8 | REQ-NUM-001 |"
+)
+CONV_ROW = (
+    "| 0x04 | CONV | descriptor | src, dst, k | Convolution (production die only) | "
+    "convolution | BLK-mac-array | REQ-NUM-001 |"
+)
+CONV_VECTORS = (
+    '\n[[vector]]\nop = "convolution"\nfunction = "npu_golden.conv.conv_i8"\n'
+    'file = "model/vectors/conv_i8.jsonl"\n'
+)
+
+
+def shared_block(snap):
+    """The kit with BLK-mac-array shared by the pilot and the production die.
+
+    Its ISA rows also name a convolution that only the production die runs,
+    with a golden function and vectors, as in ``examples/adas-vision-soc``
+    (``BLK-cnn-array``); the pilot tile implements and tests GEMM alone.
+    """
+    more = edit(snap, NUMERICS, "| softmax | — |", f"{CONV_OP}\n| softmax | — |")
+    more = edit(more, ISA, "| 0x02 | SOFTMAX |", f"{CONV_ROW}\n| 0x02 | SOFTMAX |")
+    return checks.with_files(more, {MANIFEST: more.files[MANIFEST] + CONV_VECTORS})
+
+
+def test_golden_compared_demands_every_op_of_a_block_the_pilot_shares(snap):
+    """What the check does today (contract §6): a judged block's ISA rows are taken whole."""
+    shared = shared_block(snap)
+    assert designchecks._executed_ops(shared) == ["GEMM", "convolution", "softmax"]
+    detail = fails(
+        shared,
+        "golden_compared",
+        "convolution: model/vectors/conv_i8.jsonl is not named by a test file of RUN-",
+    )
+    assert "GEMM:" not in detail and "softmax:" not in detail
+    one_row = edit(shared, ISA, CONV_ROW + "\n", "")
+    one_row = edit(one_row, ISA, "| Matrix multiply | GEMM |", "| Multiply | GEMM; convolution |")
+    fails(one_row, "golden_compared", "convolution: model/vectors/conv_i8.jsonl is not named")
+    both = edit(shared, RTL, "| BLK-mac-array | pilot |", "| BLK-mac-array | both |")
+    fails(both, "golden_compared", "convolution:")
+    moved = ("| convolution | BLK-mac-array |", "| convolution | BLK-sram |")
+    own_block = edit(outside_pilot(shared), ISA, *moved)
+    passed, detail = run(own_block, "golden_compared")
+    assert passed and detail.startswith("2 ops:"), (
+        "an op of a block the pilot does not hold is not asked for: pilot-only blocks are exact"
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="contract §6 (golden_compared, shared blocks): no S4 or S5 table tells a pilot "
+    "operation from a production one of the same block; the rule needs a decision first",
+)
+def test_golden_compared_should_ask_only_for_the_ops_the_pilot_tile_contains(snap):
+    """The wanted rule: a pilot that implements GEMM alone is not asked for convolution vectors."""
+    passed, detail = run(shared_block(snap), "golden_compared")
+    assert passed, detail
+
+
 def test_golden_compared_reads_the_manifest(snap):
     manifest = "model/vectors/manifest.toml"
     fails(
