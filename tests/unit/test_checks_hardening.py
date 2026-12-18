@@ -448,6 +448,73 @@ def test_a_stream_across_clocks_needs_one_row(snap):
     passing("clocks_valid", crossing(snap, "valid/ready"))
 
 
+# ---------------------------------------------------------------- power states (G4)
+
+POWER_ROOT = "Typical decode power (production)"
+POWER_LEAVES = tuple(
+    f"| {row[0]} | {POWER_ROOT} |" for row in phase2kit.BUDGET if row[5] == "NPU chip"
+)
+
+
+def test_block_budget_valid_passes_on_the_built_project(snap):
+    passing("block_budget_valid", snap, "1 power-state root split by block")
+
+
+def test_an_s3_power_state_root_is_split_by_block(snap):
+    """The S3 root shares REQ-PWR-001 with the Active and Idle states."""
+    unsplit = drop_lines(snap, "block_budget", *POWER_LEAVES)
+    failing("block_budget_valid", unsplit, POWER_ROOT, "NPU chip", "Roots not split")
+    absent = drop_lines(unsplit, "block_budget", f"| NPU chip | {POWER_ROOT} |")
+    failing("block_budget_valid", absent, POWER_ROOT, "power state")
+
+
+def test_a_root_that_is_not_split_gives_its_reason(snap):
+    unsplit = drop_lines(snap, "block_budget", *POWER_LEAVES, f"| NPU chip | {POWER_ROOT} |")
+    reasoned = append(
+        unsplit,
+        "block_budget",
+        f"\n## Roots not split\n\n- {POWER_ROOT}: set by the regulator, no block holds a share.\n",
+    )
+    passing("block_budget_valid", reasoned, "1 not split, with a reason")
+    bare = append(unsplit, "block_budget", f"\n## Roots not split\n\n- {POWER_ROOT}: n/a.\n")
+    failing("block_budget_valid", bare, POWER_ROOT)
+
+
+def test_roots_that_no_power_state_cites_need_no_split(snap):
+    """The SRAM-capacity root of S3 belongs to no power state."""
+    assert "On-chip SRAM capacity" not in snap.files[path(snap, "block_budget")]
+    passing("block_budget_valid", snap)
+
+
+def test_block_budget_needs_the_power_states(snap):
+    gone = checks.with_files(snap, {path(snap, "power_states"): None})
+    failing("block_budget_valid", gone, "is missing")
+
+
+def test_power_intent_valid_passes_on_the_built_project(snap):
+    passing("power_intent_valid", snap, "4 power states sequenced")
+
+
+def test_every_power_state_has_a_sequence(snap):
+    silent = drop_lines(snap, "power_intent", "- Off:")
+    failing("power_intent_valid", silent, "Off", "Sequences")
+    untitled = edit(snap, "power_intent", "## 2. Sequences", "## 2. Notes")
+    failing("power_intent_valid", untitled, "Active", "Idle", "Retention")
+
+
+def test_a_state_is_named_without_its_qualifier_and_pilot_states_need_none(snap):
+    states = path(snap, "power_states")
+    text = snap.files[states]
+    row = "| Off | All rails off |"
+    assert row in text
+    pilot = "| Run (pilot) | Tile clocked | 5 | mW | — | — | — | REQ-PWR-001 |\n"
+    renamed = text.replace(row, pilot + "| Off (cold) | All rails off |")
+    qualified = checks.with_files(snap, {states: renamed})
+    passing("power_intent_valid", qualified, "4 power states sequenced")
+    unsequenced = drop_lines(qualified, "power_intent", "- Off:")
+    failing("power_intent_valid", unsequenced, "Off (cold)")
+
+
 def test_isa_operands_needs_its_documents(snap):
     for key in ("isa", "numerics"):
         gone = checks.with_files(snap, {path(snap, key): None})

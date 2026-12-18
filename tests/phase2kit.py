@@ -942,7 +942,32 @@ create_power_domain PD_AON
 set_isolation iso_core -domain PD_CORE -clamp_value 0
 set_retention ret_core -domain PD_CORE
 """
+#: How each S3 power state is entered and left (power-intent.md, 0.7.0).
+SEQUENCES = """## 2. Sequences
+
+- Active: entered from Idle when the host rings the doorbell; the clocks are ungated.
+- Idle: the clocks are gated once the queue drains.
+- Retention: isolation is asserted, then the core switch opens; wake reverses the order.
+- Off: the host removes every rail; the exit is a cold boot.
+"""
+POWER_REQ = "REQ-PWR-001"
+#: The pilot area root, and the S3 decode-power root split by block: it cites
+#: REQ-PWR-001, the requirement of the Active and Idle power states (0.7.0).
 BUDGET = [
+    ("NPU chip", "Typical decode power (production)", "2.5", "W", "10%", "—", "REQ-PWR-001"),
+    ("BLK-mac-array", "Typical decode power (production)", "1.3", "W", "—", "NPU chip", POWER_REQ),
+    ("BLK-softmax", "Typical decode power (production)", "0.1", "W", "—", "NPU chip", POWER_REQ),
+    ("BLK-sram", "Typical decode power (production)", "0.35", "W", "—", "NPU chip", POWER_REQ),
+    ("BLK-host-if", "Typical decode power (production)", "0.25", "W", "—", "NPU chip", POWER_REQ),
+    (
+        "off-chip: LPDDR4X devices",
+        "Typical decode power (production)",
+        "0.2",
+        "W",
+        "—",
+        "NPU chip",
+        POWER_REQ,
+    ),
     ("Pilot tile", "Area (pilot)", "1.5", "mm2", "10%", "—", "REQ-PROC-001"),
     ("BLK-mac-array", "Area (pilot)", "0.6", "mm2", "—", "Pilot tile", "REQ-PROC-001"),
     ("BLK-softmax", "Area (pilot)", "0.1", "mm2", "—", "Pilot tile", "REQ-PROC-001"),
@@ -1027,7 +1052,7 @@ def _s5_docs(root: Path) -> None:
     _write(
         root,
         UARCH + "power-intent.md",
-        versioned("Power intent", "PWR", table("power_domain", DOMAINS)),
+        versioned("Power intent", "PWR", table("power_domain", DOMAINS) + "\n" + SEQUENCES),
     )
     _write(root, "constraints/upf/top.upf", UPF)
     _write(

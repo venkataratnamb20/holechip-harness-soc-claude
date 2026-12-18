@@ -1947,8 +1947,13 @@ POWER_TREE = (
 
 
 def with_power_tree(snap, tree=POWER_TREE):
-    """Add a decode-power tree under the S3 'NPU chip' root to the block budget."""
-    return edit(snap, "block_budget", "| Pilot tile |", tree + "| Pilot tile |")
+    """Replace the kit's decode-power tree under the S3 'NPU chip' root with another."""
+    rel = path(snap, "block_budget")
+    lines = snap.files[rel].splitlines(keepends=True)
+    kept = [line for line in lines if "Typical decode power" not in line]
+    assert len(kept) < len(lines)
+    bare = checks.with_files(snap, {rel: "".join(kept)})
+    return edit(bare, "block_budget", "| Pilot tile |", tree + "| Pilot tile |")
 
 
 def test_off_chip_leaves_sum_into_their_root(snap):

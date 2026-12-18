@@ -2708,6 +2708,52 @@ def domain_tables(text: str) -> tuple[tuple[str, tuple[Mapping[str, str], ...]],
     return (("Power-domain table", _rows_of(text, "power_domain")), ("pilot-die table", pilot))
 
 
+_HEADING2 = re.compile(r"^##\s+(.*?)\s*#*\s*$")
+#: A qualifier in brackets at the end of a power-state name: ``D0-active (peak)``.
+_QUALIFIER = re.compile(r"\s*\([^()]*\)\s*$")
+_PILOT_WORD = re.compile(r"\bpilot\b", re.IGNORECASE)
+
+
+def sections_named(text: str, word: str) -> str:
+    """Return the bodies of the level-2 sections whose heading holds a word.
+
+    Args:
+        text: Document text.
+        word: A word of the heading, any case (``sequence`` finds
+            ``## 2. Sequences``).
+
+    Returns:
+        The lines under every such heading, up to the next level-1 or level-2
+        heading, joined by newlines (empty when there is none).
+    """
+    kept: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        heading = _HEADING2.match(line)
+        if heading or line.startswith("# "):
+            inside = bool(heading) and word.casefold() in heading.group(1).casefold()
+        elif inside:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def _unsequenced(intent: str, states: Iterable[str]) -> list[str]:
+    """Return the S3 power states the Sequences section of power-intent.md does not name.
+
+    A state is named without the qualifier in brackets at the end of its
+    name, any case. States of the pilot die (the word ``pilot`` in the name)
+    need no sequence: a tile has no switched domain.
+    """
+    body = sections_named(intent, "sequence")
+    silent = []
+    for state in states:
+        name = _QUALIFIER.sub("", state)
+        named = re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", body, re.IGNORECASE)
+        if not named and not _PILOT_WORD.search(state):
+            silent.append(state)
+    return silent
+
+
 def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check power domains against the S3 power states and the UPF draft.
 
@@ -2717,7 +2763,8 @@ def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
     ones. A ``set_isolation ... -no_isolation`` strategy is a per-port
     exception, not the isolation of a domain. A switchable domain needs a
     ``set_retention`` strategy unless its Retention starts with ``none`` or
-    ``sram:`` (:func:`needs_retention_strategy`).
+    ``sram:`` (:func:`needs_retention_strategy`). Every production power state
+    of S3 is named in the document's Sequences section (:func:`_unsequenced`).
     """
     texts, missing = _require(snap, "power_intent", "upf", "power_states", "arch_spec")
     if missing:
@@ -2756,7 +2803,19 @@ def power_intent_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
     if unknown_blocks:
         problems.append(f"undefined blocks: {', '.join(unknown_blocks)}")
     problems += _placement_problems(snap, tables)
-    return _verdict(problems, f"{len(domains)} power domains match the power states and the UPF")
+    ordered = [row["State"] for row in _rows_of(texts["power_states"], "power_state")]
+    silent = _unsequenced(texts["power_intent"], ordered)
+    if silent:
+        problems.append(
+            f"power states without a sequence: {', '.join(silent)} (say how each is entered and "
+            "left in a '## ... Sequences' section of power-intent.md, by its S3 name)"
+        )
+    sequenced = len([s for s in ordered if not _PILOT_WORD.search(s)])
+    return _verdict(
+        problems,
+        f"{len(domains)} power domains match the power states and the UPF; {sequenced} power "
+        "states sequenced",
+    )
 
 
 def _placement_problems(
@@ -2835,13 +2894,67 @@ def is_off_chip(block: str) -> bool:
     return bool(_OFF_CHIP.match(block.strip()))
 
 
+#: Section of block-budget.md that names the S3 power-state roots it does not split.
+_NOT_SPLIT = "Roots not split"
+
+
+def _state_roots(
+    snap: Snapshot, rows: tuple[budget.BudgetRow, ...], text: str
+) -> tuple[list[str], int, int]:
+    """Check that the S3 budget roots of the power states are split by block.
+
+    A root of the S3 PPA budget belongs to a power state when it cites a
+    requirement a row of the S3 power-state table cites (the state's power, an
+    entry or exit latency, an energy). Each such root is a root of
+    block-budget.md with at least one child row, or its Metric is named under
+    ``## Roots not split`` with the reason.
+
+    Returns:
+        The problems, the number of roots split and the number excused.
+    """
+    states = _rows_of(snap.files.get(snap.layout.path("power_states"), ""), "power_state")
+    cited = _ids_in(states, "Req", "REQ")
+    s3 = budget.rows_from_text(snap.files.get(snap.layout.path("budget"), ""))
+    wanted = [
+        row
+        for row in s3
+        if row.parent.strip() in _ROOTS and cited & set(ids.find_ids(row.req, ("REQ",)))
+    ]
+    split = {(row.parent, row.metric) for row in rows if row.parent.strip() not in _ROOTS}
+    reasons = (validators.section_text(text, _NOT_SPLIT) or "").casefold().splitlines()
+    problems = []
+    excused = 0
+    for root in wanted:
+        if (root.block, root.metric) in split:
+            continue
+        metric = root.metric.casefold()
+        if any(
+            metric in line and _note_words(line.replace(metric, " ")) >= _MIN_NOTE_WORDS
+            for line in reasons
+        ):
+            excused += 1
+            continue
+        states_of = ", ".join(
+            row["State"]
+            for row in states
+            if set(ids.find_ids(row["Req"], ("REQ",))) & set(ids.find_ids(root.req, ("REQ",)))
+        )
+        problems.append(
+            f"S3 root '{root.block}' ({root.metric}) of the power state {states_of} is not split "
+            f"by block: give it a root row with child rows, or name the metric under "
+            f"'## {_NOT_SPLIT}' with the reason"
+        )
+    return problems, len(wanted) - excused - len(problems), excused
+
+
 def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the block budget: the tree, roots tied to the S3 budget, an area row per block.
 
     Every non-root row names a block of the Block table or an off-chip item
     (:func:`is_off_chip`), which sums into its parent but is not a block.
+    Every S3 root of a power state is split by block (:func:`_state_roots`).
     """
-    texts, missing = _require(snap, "block_budget", "budget", "arch_spec")
+    texts, missing = _require(snap, "block_budget", "budget", "arch_spec", "power_states")
     if missing:
         return False, missing
     errors = _document_errors(snap, "block_budget")
@@ -2883,7 +2996,14 @@ def block_budget_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[boo
         problems.append(
             f"blocks without an 'Area (pilot)' or 'Area (production)' row: {', '.join(lacking)}"
         )
-    return _verdict(problems, f"{len(rows)} block-budget rows close and tie to the S3 budget")
+    unsplit, split, excused = _state_roots(snap, rows, texts["block_budget"])
+    problems += unsplit
+    noun = "root" if split == 1 else "roots"
+    return _verdict(
+        problems,
+        f"{len(rows)} block-budget rows close and tie to the S3 budget; {split} power-state "
+        f"{noun} split by block, {excused} not split, with a reason",
+    )
 
 
 def verification_planned(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
@@ -3314,7 +3434,7 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             CheckSpec(
                 "block_budget_valid",
                 block_budget_valid,
-                ("block_budget", "budget", "arch_spec", "state"),
+                ("block_budget", "budget", "arch_spec", "state", "power_states"),
             ),
             CheckSpec(
                 "verification_planned",
