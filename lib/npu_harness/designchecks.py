@@ -41,6 +41,7 @@ from __future__ import annotations
 import fnmatch
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
@@ -1238,25 +1239,99 @@ def tests_pass(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     )
 
 
-def _executed_ops(snap: Snapshot) -> list[str]:
-    """Return the Numerics ops that the ISA rows of Implemented judged blocks name."""
+#: What the Op implementation table is called in a check's detail.
+_OP_TABLE = "Op implementation"
+
+
+def isa_ops(snap: Snapshot) -> tuple[list[tuple[str, str]], list[str]]:
+    """Return the Numerics ops the ISA gives the judged blocks.
+
+    Args:
+        snap: Project snapshot.
+
+    Returns:
+        ``(pairs, problems)``: every ``(op, block)`` an ISA row of a judged
+        block names (:func:`npu_harness.checks.numerics_ops`), in ISA order,
+        the op spelt as the Numerics table spells it; and one problem for
+        each name an ISA row gives that is no op of the Numerics table.
+    """
     judged = set(judged_blocks(snap))
-    covers = {name for t in judged_targets(snap) for name in _COVERS[t]}
-    built = {
-        row["Block"]
-        for row in _module_rows(snap)
-        if row["Status"] == "Implemented" and row["Block"] in judged and row["Target"] in covers
-    }
     numerics = snap.files.get(snap.layout.path("numerics"), "")
     known = [row["Op"] for row in _rows_of(numerics, "numerics")]
     isa = snap.files.get(snap.layout.path("isa"), "")
-    named = (
-        op
+    named = dict.fromkeys(
+        (op, row["Block"])
         for row in _rows_of(isa, "isa")
-        if row["Block"] in built and not _empty(row["Numerics"])
+        if row["Block"] in judged and not _empty(row["Numerics"])
         for op in checks.numerics_ops(row["Numerics"], known)
     )
-    return list(dict.fromkeys(named))
+    pairs = [pair for pair in named if pair[0] in known]
+    problems = [
+        f"{op} (ISA, {block}) is not an op of the Numerics table"
+        for op, block in named
+        if op not in known
+    ]
+    return pairs, problems
+
+
+def _op_key(op: str, block: str) -> tuple[str, str]:
+    """Return the key an op of a block is matched by (op names case and spacing aside)."""
+    return checks.op_key(op), block
+
+
+def _op_row_problems(
+    snap: Snapshot, pairs: list[tuple[str, str]], rows: tuple[Mapping[str, str], ...]
+) -> list[str]:
+    """Check the Op implementation rows against the pairs the ISA gives.
+
+    Every pair has exactly one row, every row is a pair, and an op that is
+    ``Implemented`` for a judged target sits in a block with an
+    ``Implemented`` module of that target in the Module table.
+    """
+    wanted = {_op_key(*pair): pair for pair in pairs}
+    count = Counter(_op_key(row["Op"], row["Block"]) for row in rows)
+    problems = [
+        f"{op} in {block} has no {_OP_TABLE} row"
+        if not count[key]
+        else f"{op} in {block} has {count[key]} {_OP_TABLE} rows"
+        for key, (op, block) in wanted.items()
+        if count[key] != 1
+    ]
+    problems += [
+        f"{row['Op']} in {row['Block']} is not an op that an ISA row of a judged block names"
+        for row in rows
+        if _op_key(row["Op"], row["Block"]) not in wanted
+    ]
+    modules = _module_rows(snap)
+    for target in judged_targets(snap):
+        built = {
+            row["Block"]
+            for row in modules
+            if row["Status"] == "Implemented" and row["Target"] in _COVERS[target]
+        }
+        problems += [
+            f"{row['Op']} is Implemented for target {target} in {row['Block']}, which has no "
+            "Implemented module of that target in the Module table"
+            for row in rows
+            if row["Status"] == "Implemented"
+            and row["Target"] in _COVERS[target]
+            and _op_key(row["Op"], row["Block"]) in wanted
+            and row["Block"] not in built
+        ]
+    return problems
+
+
+def _implemented_ops(
+    snap: Snapshot, pairs: list[tuple[str, str]], rows: tuple[Mapping[str, str], ...]
+) -> list[str]:
+    """Return the ops a row declares ``Implemented`` for a judged target, in ISA order."""
+    covers = {name for target in judged_targets(snap) for name in _COVERS[target]}
+    done = {
+        _op_key(row["Op"], row["Block"])
+        for row in rows
+        if row["Status"] == "Implemented" and row["Target"] in covers
+    }
+    return list(dict.fromkeys(op for op, block in pairs if _op_key(op, block) in done))
 
 
 def _vector_files(snap: Snapshot) -> dict[str, list[str]]:
@@ -1274,26 +1349,57 @@ def _vector_files(snap: Snapshot) -> dict[str, list[str]]:
 
 
 def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check that a passing test file names the golden vectors of every op the RTL executes.
+    """Check that a passing test file names the golden vectors of every op the RTL implements.
 
-    For each Numerics row whose op an Implemented judged block executes (an
-    ISA row of the block names the op), the latest fresh sim run of a judged
-    target passed and lists one of the op's vector files (the manifest's
-    entries for the row's Golden function) in ``results.vectors``.
+    The ISA gives the ops: every Numerics op an ISA row of a judged block
+    names (:func:`isa_ops`). The Op implementation table of ``rtl-design.md``
+    decides each: it holds exactly one row for every such op and block, no
+    other row, and says whether the judged target implements the op
+    (``Implemented`` with a Target that covers the judged target) or not
+    (``Deferred`` with its reason, or ``Implemented`` for the other die).
+    Without the table the check fails and names it: a block shared by the
+    pilot and the production die cannot be judged from the S4 and S5 tables
+    alone, and an op is never left out silently.
+
+    For each implemented op, the latest fresh sim run of a judged target
+    passed and lists one of the op's vector files (the manifest's entries for
+    the Numerics row's Golden function) in ``results.vectors``.
 
     What that proves is narrow, and the detail says so: ``results.vectors``
     holds the ``model/vectors/…`` files whose literal path stands in a Python
     file of the cocotb folders the run executed. A file is **named by a
     passing test file**; that the test opens it and compares every line with
     the RTL is not something a path can show, so the gate reviewer confirms
-    it (checklist item G5-H2).
+    it (checklist item G5-H2), as the reviewer confirms the reason of every
+    op that is not implemented (G5-H16).
     """
-    texts, missing = _require(snap, "numerics", "isa", "golden_manifest")
+    texts, missing = _require(snap, "numerics", "isa", "golden_manifest", "rtl_design")
     if missing:
         return False, missing
-    ops = _executed_ops(snap)
+    errors = checks._document_errors(snap, "rtl_design")
+    if errors:
+        return False, errors
+    pairs, problems = isa_ops(snap)
+    rows = _rows_of(texts["rtl_design"], "op_impl")
+    if pairs and not rows:
+        header = " | ".join(layout.HEADERS["op_impl"])
+        listed = ", ".join(f"{op} in {block}" for op, block in pairs)
+        return False, (
+            f"{snap.layout.path('rtl_design')} has no {_OP_TABLE} table (| {header} |) with a "
+            f"row for each of the {len(pairs)} ops the ISA rows of the judged blocks name: "
+            f"{listed}"
+        )
+    problems += _op_row_problems(snap, pairs, rows)
+    if not pairs:
+        return _verdict(problems, "no ISA row of a judged block names a Numerics op")
+    ops = _implemented_ops(snap, pairs, rows)
+    targets = ", ".join(judged_targets(snap))
+    deferred = (
+        f"{len({op for op, _ in pairs} - set(ops))} deferred ({_OP_TABLE} table: Deferred or "
+        f"not of target {targets}; G5-H16 reviews the reasons)"
+    )
     if not ops:
-        return True, "no judged block executes a Numerics op"
+        return _verdict(problems, f"no Numerics op is Implemented for target {targets}; {deferred}")
     golden = {row["Op"]: row["Golden"] for row in _rows_of(texts["numerics"], "numerics")}
     files = _vector_files(snap)
     latest = [latest_run(snap, "sim", t) for t in judged_targets(snap)]
@@ -1303,7 +1409,6 @@ def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
         for r in passing
         for v in (r.results.get("vectors") if isinstance(r.results.get("vectors"), list) else [])
     }
-    problems = []
     for op in ops:
         wanted = files.get(golden[op], [])
         if not wanted:
@@ -1319,7 +1424,7 @@ def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
         problems,
         f"{len(ops)} ops: each has a golden vector file named by a test file of the passing "
         f"sim run {names} (the literal path is in a Python file of the folders run; G5-H2 "
-        "confirms the test reads the file and compares every line)",
+        f"confirms the test reads the file and compares every line); {deferred}",
     )
 
 

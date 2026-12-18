@@ -9,7 +9,7 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from npu_harness import checks, designchecks, gates, layout, runs
@@ -1085,16 +1085,31 @@ def test_tests_of_a_production_target(snap):
 # ---------------------------------------------------------------- golden_compared
 
 
+GEMM_OP = "| GEMM | BLK-mac-array | pilot | Implemented | — |"
+SOFTMAX_OP = "| softmax | BLK-softmax | pilot | Implemented | — |"
+OP_HEADER = "| Op | Block | Target | Status | Note |"
+
+
+def compared(snap, ops: int, deferred: int, target: str = "pilot") -> str:
+    """The detail of a passing golden_compared: the ops compared and the ops deferred."""
+    return (
+        f"{ops} ops: each has a golden vector file named by a test file of the passing sim run "
+        f"{phase3kit.run_id(snap, 'sim')} (the literal path is in a Python file of the folders "
+        "run; G5-H2 confirms the test reads the file and compares every line); "
+        f"{deferred} deferred (Op implementation table: Deferred or not of target {target}; "
+        "G5-H16 reviews the reasons)"
+    )
+
+
 def test_golden_compared(snap):
     passed, detail = run(snap, "golden_compared")
-    sim = phase3kit.run_id(snap, "sim")
-    assert passed and detail == (
-        f"2 ops: each has a golden vector file named by a test file of the passing sim run {sim} "
-        "(the literal path is in a Python file of the folders run; G5-H2 confirms the test reads "
-        "the file and compares every line)"
-    ), "the check sees the path in a test file, not the comparison (finding P-13)"
+    assert passed and detail == compared(snap, 2, 0), (
+        "the check sees the path in a test file, not the comparison (finding P-13), and counts "
+        "the ops the Op implementation table defers"
+    )
     numerics = "docs/architecture-and-plan/architecture/numerics.md"
     fails(checks.with_files(snap, {numerics: None}), "golden_compared", f"{numerics} is missing")
+    fails(checks.with_files(snap, {RTL: None}), "golden_compared", f"{RTL} is missing")
     read_one = results(
         snap, "sim", lambda d: d["results"].update(vectors=["model/vectors/gemm_w4a8.jsonl"])
     )
@@ -1144,38 +1159,187 @@ def shared_block(snap):
     return checks.with_files(more, {MANIFEST: more.files[MANIFEST] + CONV_VECTORS})
 
 
-def test_golden_compared_demands_every_op_of_a_block_the_pilot_shares(snap):
-    """What the check does today (contract §6): a judged block's ISA rows are taken whole."""
+def op_row(op: str, block: str, target: str, status: str, note: str = "—") -> str:
+    """Render one Op implementation row."""
+    return f"| {op} | {block} | {target} | {status} | {note} |"
+
+
+CONV_DEFERRED = op_row(
+    "convolution", "BLK-mac-array", "production", "Deferred", "Production die only: no line buffer"
+)
+
+
+def with_op(snap, row: str):
+    """Add a row to the kit's Op implementation table."""
+    return edit(snap, RTL, SOFTMAX_OP, f"{SOFTMAX_OP}\n{row}")
+
+
+def test_golden_compared_demands_a_row_for_every_op_of_a_block_the_pilot_shares(snap):
+    """The shared-block case (contract §6): the ISA gives the pairs, the Op table decides each."""
     shared = shared_block(snap)
-    assert designchecks._executed_ops(shared) == ["GEMM", "convolution", "softmax"]
+    assert designchecks.isa_ops(shared) == (
+        [("GEMM", "BLK-mac-array"), ("convolution", "BLK-mac-array"), ("softmax", "BLK-softmax")],
+        [],
+    )
     detail = fails(
-        shared,
+        shared, "golden_compared", "convolution in BLK-mac-array has no Op implementation row"
+    )
+    assert "GEMM" not in detail and "softmax" not in detail, "the gate cannot pass by omission"
+    implemented = with_op(shared, op_row("convolution", "BLK-mac-array", "pilot", "Implemented"))
+    detail = fails(
+        implemented,
         "golden_compared",
         "convolution: model/vectors/conv_i8.jsonl is not named by a test file of RUN-",
     )
     assert "GEMM:" not in detail and "softmax:" not in detail
-    one_row = edit(shared, ISA, CONV_ROW + "\n", "")
-    one_row = edit(one_row, ISA, "| Matrix multiply | GEMM |", "| Multiply | GEMM; convolution |")
-    fails(one_row, "golden_compared", "convolution: model/vectors/conv_i8.jsonl is not named")
-    both = edit(shared, RTL, "| BLK-mac-array | pilot |", "| BLK-mac-array | both |")
-    fails(both, "golden_compared", "convolution:")
+    both = with_op(shared, op_row("convolution", "BLK-mac-array", "both", "Implemented"))
+    fails(both, "golden_compared", "convolution: model/vectors/conv_i8.jsonl is not named")
     moved = ("| convolution | BLK-mac-array |", "| convolution | BLK-sram |")
     own_block = edit(outside_pilot(shared), ISA, *moved)
-    passed, detail = run(own_block, "golden_compared")
-    assert passed and detail.startswith("2 ops:"), (
-        "an op of a block the pilot does not hold is not asked for: pilot-only blocks are exact"
+    assert run(own_block, "golden_compared") == (True, compared(snap, 2, 0)), (
+        "an op of a block the pilot does not hold needs no row"
+    )
+    fails(
+        with_op(own_block, op_row("convolution", "BLK-sram", "production", "Deferred", "later")),
+        "golden_compared",
+        "convolution in BLK-sram is not an op that an ISA row of a judged block names",
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="contract §6 (golden_compared, shared blocks): no S4 or S5 table tells a pilot "
-    "operation from a production one of the same block; the rule needs a decision first",
+def test_golden_compared_asks_only_for_the_ops_implemented_for_the_judged_target(snap):
+    """A pilot that implements GEMM alone defers the convolution and owes no vectors for it."""
+    shared = with_op(shared_block(snap), CONV_DEFERRED)
+    assert run(shared, "golden_compared") == (True, compared(snap, 2, 1))
+    one_row = edit(shared, ISA, CONV_ROW + "\n", "")
+    one_row = edit(one_row, ISA, "| Matrix multiply | GEMM |", "| Multiply | GEMM; convolution |")
+    assert run(one_row, "golden_compared") == (True, compared(snap, 2, 1)), (
+        "one ISA row with a pilot op and a production op, as in examples/adas-vision-soc"
+    )
+    module_both = edit(shared, RTL, "| BLK-mac-array | pilot |", "| BLK-mac-array | both |")
+    assert run(module_both, "golden_compared") == (True, compared(snap, 2, 1))
+    other_die = edit(shared, RTL, CONV_DEFERRED, CONV_DEFERRED.replace("Deferred", "Implemented"))
+    assert run(other_die, "golden_compared") == (True, compared(snap, 2, 1)), (
+        "Implemented for the die G5 does not judge is not compared either"
+    )
+    lower = edit(shared, RTL, "| convolution | BLK-mac-array |", "| Convolution  | BLK-mac-array |")
+    assert run(lower, "golden_compared")[0], "op names match as the ISA's Numerics cells do"
+
+
+_DECLARED = st.tuples(
+    st.sampled_from(layout.MODULE_TARGETS), st.sampled_from(layout.MODULE_STATUSES)
 )
-def test_golden_compared_should_ask_only_for_the_ops_the_pilot_tile_contains(snap):
-    """The wanted rule: a pilot that implements GEMM alone is not asked for convolution vectors."""
-    passed, detail = run(shared_block(snap), "golden_compared")
-    assert passed, detail
+
+
+@settings(max_examples=40, deadline=None)
+@given(gemm=_DECLARED, conv=_DECLARED, softmax=_DECLARED)
+def test_only_the_ops_implemented_for_the_pilot_need_vectors(snap, gemm, conv, softmax):
+    """Property: an op is compared exactly when its row is Implemented for pilot or both."""
+    declared = {"GEMM": gemm, "convolution": conv, "softmax": softmax}
+    blocks = {"GEMM": "BLK-mac-array", "convolution": "BLK-mac-array", "softmax": "BLK-softmax"}
+    table = "\n".join(
+        op_row(op, blocks[op], target, status, "the reason")
+        for op, (target, status) in declared.items()
+    )
+    shared = edit(shared_block(snap), RTL, f"{GEMM_OP}\n{SOFTMAX_OP}", table)
+    done = [
+        op
+        for op, (target, status) in declared.items()
+        if status == "Implemented" and target in ("pilot", "both")
+    ]
+    passed, detail = run(shared, "golden_compared")
+    assert passed == ("convolution" not in done), "the kit's tests name every file but the conv's"
+    if passed and done:
+        assert detail == compared(snap, len(done), 3 - len(done))
+    elif passed:
+        assert detail.startswith("no Numerics op is Implemented for target pilot; 3 deferred (")
+    else:
+        assert detail.startswith("convolution: model/vectors/conv_i8.jsonl is not named by")
+
+
+def test_golden_compared_names_the_missing_op_table(snap):
+    """No Op implementation table: the check fails and says which table (no old-rule fallback)."""
+    wanted = (
+        f"{RTL} has no Op implementation table ({OP_HEADER}) with a row for each of the 2 ops "
+        "the ISA rows of the judged blocks name: GEMM in BLK-mac-array, softmax in BLK-softmax"
+    )
+    renamed = edit(snap, RTL, OP_HEADER, "| Operation | Block | Target | Status | Note |")
+    assert run(renamed, "golden_compared") == (False, wanted)
+    empty = edit(snap, RTL, f"{GEMM_OP}\n{SOFTMAX_OP}\n", "")
+    assert run(empty, "golden_compared") == (False, wanted)
+    no_ops = edit(renamed, ISA, "| GEMM | BLK-mac-array |", "| — | BLK-mac-array |")
+    no_ops = edit(no_ops, ISA, "| softmax | BLK-softmax |", "| — | BLK-softmax |")
+    assert run(no_ops, "golden_compared") == (
+        True,
+        "no ISA row of a judged block names a Numerics op",
+    ), "nothing to declare, so no table is needed"
+
+
+def test_golden_compared_wants_exactly_one_row_for_each_pair(snap):
+    one = edit(snap, RTL, SOFTMAX_OP + "\n", "")
+    assert run(one, "golden_compared") == (
+        False,
+        "softmax in BLK-softmax has no Op implementation row",
+    )
+    wrong_block = with_op(snap, op_row("softmax", "BLK-mac-array", "pilot", "Deferred", "later"))
+    fails(
+        wrong_block,
+        "golden_compared",
+        "softmax in BLK-mac-array is not an op that an ISA row of a judged block names",
+    )
+    unknown = with_op(snap, op_row("layernorm", "BLK-softmax", "pilot", "Deferred", "later"))
+    fails(unknown, "golden_compared", "layernorm in BLK-softmax is not an op that an ISA row")
+    twice = with_op(snap, op_row("gemm", "BLK-mac-array", "production", "Deferred", "later"))
+    fails(twice, "golden_compared", "GEMM in BLK-mac-array has 2 Op implementation rows")
+    bad_status = edit(snap, RTL, GEMM_OP, GEMM_OP.replace("Implemented", "Done"))
+    fails(bad_status, "golden_compared", f"1 errors in {RTL}", "[enum]")
+    unreasoned = edit(snap, RTL, GEMM_OP, GEMM_OP.replace("Implemented", "Deferred"))
+    fails(unreasoned, "golden_compared", "[note] Status: a Deferred row needs a Note (the reason)")
+
+
+def test_golden_compared_reports_an_isa_op_the_numerics_table_lacks(snap):
+    odd = edit(snap, ISA, "| Matrix multiply | GEMM |", "| Matrix multiply | GEMM; rmsnorm |")
+    assert designchecks.isa_ops(odd) == (
+        [("GEMM", "BLK-mac-array"), ("softmax", "BLK-softmax")],
+        ["rmsnorm (ISA, BLK-mac-array) is not an op of the Numerics table"],
+    )
+    fails(odd, "golden_compared", "rmsnorm (ISA, BLK-mac-array) is not an op of the Numerics table")
+
+
+def test_a_block_may_defer_every_op_when_each_is_listed(snap):
+    """An Implemented block none of whose ops is Implemented: allowed, every op being listed."""
+    reason = "Not in this tile: the softmax runs on the host"
+    softmax_off = edit(
+        snap, RTL, SOFTMAX_OP, op_row("softmax", "BLK-softmax", "pilot", "Deferred", reason)
+    )
+    assert run(softmax_off, "golden_compared") == (True, compared(snap, 1, 1))
+    assert run(softmax_off, "rtl_plan_valid")[0], "the block's module stays Implemented"
+    none = edit(
+        softmax_off, RTL, GEMM_OP, op_row("GEMM", "BLK-mac-array", "pilot", "Deferred", reason)
+    )
+    assert run(none, "golden_compared") == (
+        True,
+        "no Numerics op is Implemented for target pilot; 2 deferred (Op implementation table: "
+        "Deferred or not of target pilot; G5-H16 reviews the reasons)",
+    )
+    unlisted = edit(softmax_off, RTL, GEMM_OP + "\n", "")
+    fails(unlisted, "golden_compared", "GEMM in BLK-mac-array has no Op implementation row")
+
+
+def test_golden_compared_reads_the_target_of_an_op_row(snap):
+    """Target covers the judged target as in the Module table: `both` counts for either die."""
+    fpga = production(snap)
+    passed, detail = run(fpga, "golden_compared")
+    assert passed and detail.startswith("no Numerics op is Implemented for target production; 2 ")
+    op_both = edit(fpga, RTL, GEMM_OP, op_row("GEMM", "BLK-mac-array", "both", "Implemented"))
+    fails(
+        op_both,
+        "golden_compared",
+        "GEMM is Implemented for target production in BLK-mac-array, which has no Implemented "
+        "module of that target in the Module table",
+    )
+    module = "| BLK-mac-array | pilot | Implemented |"
+    both = edit(op_both, RTL, module, module.replace("pilot", "both"))
+    fails(both, "golden_compared", "GEMM: model/vectors/gemm_w4a8.jsonl is not named by a test")
 
 
 def test_golden_compared_reads_the_manifest(snap):
@@ -1193,7 +1357,7 @@ def test_golden_compared_reads_the_manifest(snap):
     )
 
 
-def test_golden_compared_without_executed_ops(snap):
+def test_an_implemented_op_needs_an_implemented_module_of_the_judged_target(snap):
     deferred = snap
     for module in ("mac_array", "softmax_unit"):
         deferred = edit(
@@ -1214,7 +1378,17 @@ def test_golden_compared_without_executed_ops(snap):
         "| BLK-softmax | pilot | Implemented |",
         "| BLK-softmax | production | Implemented |",
     )
-    assert run(deferred, "golden_compared") == (True, "no judged block executes a Numerics op")
+    fails(
+        deferred,
+        "golden_compared",
+        "GEMM is Implemented for target pilot in BLK-mac-array, which has no Implemented module "
+        "of that target in the Module table",
+        "softmax is Implemented for target pilot in BLK-softmax",
+    )
+    for row in (GEMM_OP, SOFTMAX_OP):
+        deferred = edit(deferred, RTL, row, row.replace("| pilot |", "| production |"))
+    passed, detail = run(deferred, "golden_compared")
+    assert passed and detail.startswith("no Numerics op is Implemented for target pilot; 2 ")
 
 
 # ---------------------------------------------------------------- dft_implemented

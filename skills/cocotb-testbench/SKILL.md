@@ -47,7 +47,7 @@ Exact headers (contract §4):
 
 ## Procedure
 
-1. **Read the state and the plan.** Run `npu-state show --json`. List the VP rows of the judged blocks, the `S6` rows first; list the Numerics rows whose op an implemented block executes (the ISA rows of the block name the op): each needs a bit-exact test. Copy `${CLAUDE_SKILL_DIR}/templates/verification-status.md` and fill the control table (Document `{{DOC_PREFIX}}-VE-VERIFICATION-STATUS`, Version `0.1`, Status `Draft`, Owner `dv-engineer`).
+1. **Read the state and the plan.** Run `npu-state show --json`. List the VP rows of the judged blocks, the `S6` rows first; list the Numerics ops that the Op implementation table of `rtl-design.md` declares `Implemented` for the judged target (it has one row for each op the ISA rows of a judged block name): each needs a bit-exact test. Copy `${CLAUDE_SKILL_DIR}/templates/verification-status.md` and fill the control table (Document `{{DOC_PREFIX}}-VE-VERIFICATION-STATUS`, Version `0.1`, Status `Draft`, Owner `dv-engineer`).
 2. **Lay out the benches.** A block bench is `tb/<block>/` with the template `Makefile` (cocotb 2.x variables: `COCOTB_TOPLEVEL`, `COCOTB_TEST_MODULES`; `TOPLEVEL` and `MODULE` are deprecated) and `test_<block>.py`; list the folder in the target's `sim_dirs` in `eda/config.toml`. The tile test stays in the template's `pilot/tt/test/` (`test.py`, `tb.v`, `Makefile` with `PROJECT_SOURCES` naming every `src/` file).
 3. **Write one test per feature of a VP row**, from `${CLAUDE_SKILL_DIR}/templates/test_mac_lane.py`:
    - Start the clock at the Clock-table period (`Clock(dut.clk, 20, unit="ns")`), hold reset with every input driven, release it.
@@ -72,7 +72,7 @@ npu-gate check G5
 ```
 
 - `tests_pass`: Test table rules; every `cocotb` row's Status agrees with the latest fresh `sim` run of its target; no test of those runs fails; every judged block has a `Pass` row of Kind `cocotb`, with that block in its Block cell, that the latest fresh `sim` run of the judged target passed; every VP row with Stage `S6` of a judged block has a `Pass` row. A plan frozen before stage 3 may hold no `S6` row, so the block rule is the one that always asks something: give each pilot block its own test row (the detail reads "3 judged blocks tested; 0 S6 rows covered").
-- `golden_compared`: for every Numerics op an implemented judged block executes, that op's vector file is named by a passing test file (its literal path is in a Python file of the folders a passing fresh `sim` run executed). Reading the file and comparing every line is the test's job and the reviewer's to confirm (G5-H2).
+- `golden_compared`: for every Numerics op the Op implementation table declares `Implemented` for the judged target, that op's vector file is named by a passing test file (its literal path is in a Python file of the folders a passing fresh `sim` run executed). Reading the file and comparing every line is the test's job and the reviewer's to confirm (G5-H2).
 
 ## Pitfalls
 

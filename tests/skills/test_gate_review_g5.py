@@ -96,6 +96,36 @@ def test_g5_asks_the_reviewer_to_compare_the_tile_pinout_with_the_frozen_pin_map
     assert "G5-H15" in CONTRACT and "the pin map of interfaces.md is a prose table" in CONTRACT
 
 
+def test_g5_asks_the_reviewer_to_judge_every_deferred_op():
+    """An op the Op implementation table defers needs no vectors: a person accepts the reason."""
+    row = human_item(16)
+    assert row.startswith("| G5-H16 Deferred operations | required |")
+    assert (
+        "Each `Deferred` op of the Op implementation table has a reason the reviewer accepts, "
+        "and none hides an operation that the pilot's S6 verification rows or the pilot "
+        "instruction's Numerics row require" in row
+    )
+    for needle in ("`rtl-design.md`", "G5-A14", "`chief-architect`", "verification-plan.md"):
+        assert needle in row, needle
+    automated = next(line for line in g5_section().splitlines() if "`golden_compared`" in line)
+    assert "Op implementation table" in automated and "exactly one row" in automated
+    assert "G5-H16" in automated
+    for skill in ("rtl", "sv-rtl-coding-standards", "bit-exact-compare"):
+        text = (PLUGIN_ROOT / "skills" / skill / "SKILL.md").read_text("utf-8")
+        assert "Op implementation table" in text, skill
+    section = CONTRACT.split("\n## 6. ", 1)[1].split("\n## ", 1)[0]
+    rule = next(line for line in section.splitlines() if line.startswith("- `golden_compared`"))
+    for needle in (
+        "Op implementation table",
+        "exactly one row",
+        "no Op implementation table",
+        "G5-H16",
+        "`designchecks.isa_ops`",
+    ):
+        assert needle in rule, needle
+    assert "no S4 or S5 table tells" not in CONTRACT, "the shared-block limit is closed"
+
+
 def test_g5_verification_depth_has_the_reviewer_open_the_golden_tests():
     """Finding P-13: golden_compared sees a path in a test file, not a comparison."""
     row = human_item(2)

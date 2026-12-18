@@ -36,13 +36,14 @@ SPEC = chk.SkillSpec(
         "https://tinytapeout.com/",
     ),
     output=OUT,
-    tables=("module", "ip", "signoff"),
+    tables=("module", "ip", "op_impl", "signoff"),
     template="rtl-design.md",
     owner="rtl-designer",
     files=("templates/mac_lane.v", "references/language-subset.md"),
 )
 MODULES = chk.filled_rows(SPEC.template_text, "module")
 IPS = chk.filled_rows(SPEC.template_text, "ip")
+OPS = chk.filled_rows(SPEC.template_text, "op_impl")
 SIGNOFF = chk.filled_rows(SPEC.template_text, "signoff")
 
 
@@ -73,6 +74,28 @@ def test_the_template_shows_a_deferred_production_block_without_a_file():
     skill = SPEC.skill_text
     assert "`—` only in a `Deferred` row" in skill
     assert "Every block of the Block table has at least one row" in skill
+
+
+def test_the_template_declares_which_numerics_ops_the_judged_target_implements():
+    """A block shared with the production die: its ops are Implemented or Deferred, one by one."""
+    assert "### 2.1 Operations" in SPEC.template_text, "a subsection: no section is renumbered"
+    built = {row["Block"] for row in MODULES if row["Status"] == "Implemented"}
+    pairs = [(row["Op"], row["Block"]) for row in OPS]
+    assert len(pairs) == len(set(pairs)) >= 3
+    for row in OPS:
+        assert row["Target"] in ("pilot", "production", "both"), row
+        assert row["Status"] in ("Implemented", "Deferred"), row
+        assert row["Block"] in built, row
+        if row["Status"] == "Deferred":
+            assert row["Note"].strip() not in ("", "—"), row
+    statuses = {(row["Block"], row["Status"]) for row in OPS}
+    shared = [block for block, status in statuses if status == "Deferred"]
+    assert shared and all((block, "Implemented") in statuses for block in shared), (
+        "the example shows one block with an op the pilot implements and one it defers"
+    )
+    skill = SPEC.skill_text
+    assert "`golden_compared`" in skill and "Op implementation table" in skill
+    assert "exactly one row" in skill and "G5-H16" in skill
 
 
 def test_one_module_per_file_named_after_it():

@@ -59,12 +59,22 @@ HEADERS: dict[str, str] = {
     "waiver": "| ID | Tool | Rule | Location | Reason | Owner | Approver | Expiry | Status |",
     "dft_impl": "| Item | Approach | Implementation | Blocks | Status | Note |",
     "test": "| ID | Test | VP | Block | Kind | Status |",
+    "op_impl": "| Op | Block | Target | Status | Note |",
     "signoff": "| Role | Scope | Date | Note |",
     "doc_control": s3.HEADERS["doc_control"],
     "revision": s3.HEADERS["revision"],
 }
 #: Stage-3 table kinds the core worktree registers in ``npu_harness.layout.HEADERS`` (§4).
-KINDS: tuple[str, ...] = ("module", "ip", "pin", "cdc_review", "waiver", "dft_impl", "test")
+KINDS: tuple[str, ...] = (
+    "module",
+    "ip",
+    "pin",
+    "cdc_review",
+    "waiver",
+    "dft_impl",
+    "test",
+    "op_impl",
+)
 
 #: G5 checks (§6), in the contract's order.
 G5_CHECKS: tuple[str, ...] = (

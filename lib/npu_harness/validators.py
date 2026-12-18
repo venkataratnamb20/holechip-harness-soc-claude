@@ -1534,6 +1534,19 @@ _PHASE3_RULES: dict[str, TableRules] = {
         table_checks=(_unique_ids,),
         row_rules=(RowRule("Test", "test-ref", _test_ref_check),),
     ),
+    # Which Numerics ops of a judged block the RTL implements (``golden_compared``
+    # matches the rows with the ISA; Target and Status as in the Module table).
+    "op_impl": TableRules(
+        "op_impl",
+        required=_ALL["op_impl"][:-1],
+        columns=(
+            ColumnRule("Block", "bad-id", _BLK),
+            ColumnRule("Target", "enum", _enum_check(layout.MODULE_TARGETS)),
+            ColumnRule("Status", "enum", _enum_check(layout.MODULE_STATUSES)),
+        ),
+        table_checks=(_unique_rows("Op", "Block"),),
+        row_rules=(RowRule("Status", "note", _note_needed(("Deferred",))),),
+    ),
 }
 
 RULES: Mapping[str, TableRules] = MappingProxyType(

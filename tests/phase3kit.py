@@ -540,6 +540,11 @@ IPS = [
         "—",
     )
 ]
+#: One row for every Numerics op an ISA row of a judged block names (contract §4).
+OPS = [
+    ("GEMM", "BLK-mac-array", "pilot", "Implemented", "—"),
+    ("softmax", "BLK-softmax", "pilot", "Implemented", "—"),
+]
 RTL_SIGNOFFS = [
     ("rtl-designer", "rtl, ip", "2026-12-17", "Module plan complete"),
     ("chief-architect", "rtl", "2026-12-17", "Matches the micro-architecture"),
@@ -577,6 +582,8 @@ def _late_docs(root: Path, ids: Mapping[str, str]) -> None:
         + table("module", MODULES)
         + "\n## Integrated IP\n\n"
         + table("ip", IPS)
+        + "\n## Operations\n\n"
+        + table("op_impl", OPS)
         + "\n## Sign-off\n\n"
         + table("signoff", RTL_SIGNOFFS)
     )
