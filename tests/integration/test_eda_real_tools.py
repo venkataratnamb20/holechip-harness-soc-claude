@@ -135,6 +135,46 @@ def test_hook_13_lints_the_target_with_the_real_verilator(tmp_path):
     ]
 
 
+HALF_V = """\
+module half (
+    input  wire a,
+    output wire y
+);
+  wire spare;
+  assign y = a;
+endmodule
+"""
+
+
+@needs("verilator")
+def test_hook_13_lints_two_files_of_a_target_with_one_real_verilator_run(tmp_path):
+    instance = "  wire half_y;\n  half u_half (.a(ui_in[0]), .y(half_y));\n  wire _unused"
+    root = make_project(tmp_path / "chip", top=TOP_V.replace("  wire _unused", instance))
+    write(root, "pilot/tt/src/half.v", HALF_V)
+    tools = lint.real_tools(real_env())
+    runs = []
+    counting = lint.Tools(
+        lambda *args: runs.append(args[0]) or tools.run(*args),
+        tools.which,
+        tools.has_module,
+        tools.python,
+        tools.env,
+    )
+    rels = ["pilot/tt/src/half.v", "pilot/tt/src/project.v"]
+    found = lint.lint_files(root, rels, counting)
+    assert len(runs) == 1
+    assert [p.render() for p in found] == [
+        "pilot/tt/src/half.v: [verilator] pilot/tt/src/half.v:5: warning UNUSEDSIGNAL "
+        "Signal is not driven, nor used: 'spare'",
+        "pilot/tt/src/project.v: [verilator] pilot/tt/src/project.v:2: warning DECLFILENAME "
+        "Filename 'project' does not match MODULE name: 'tt_um_demo'",
+        "pilot/tt/src/project.v: [verilator] pilot/tt/src/project.v:19: warning UNUSEDSIGNAL "
+        "Signal is not used: 'half_y'",
+    ]
+    one_by_one = [p for rel in rels for p in lint.lint_file(root, rel, tools)]
+    assert list(found) == one_by_one
+
+
 @needs("iverilog")
 def test_hook_13_icarus_fallback_reports_a_syntax_error(tmp_path, monkeypatch):
     root = make_project(tmp_path / "chip", top="module tt_um_demo (input wire a)\nendmodule\n")

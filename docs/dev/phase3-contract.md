@@ -270,6 +270,10 @@ No new hook entries: the PostToolUse `npu-lint --hook` dispatch (Phase 2 §11) g
 | 14 | `constraints/sdc/*.sdc` | Structural (`lint.sdc_problems`): the file parses (`npu_harness.sdc`); `create_clock` names are Clock-table clocks with the right period (±0.5 %); exceptions carry a reason or a waiver. Which clocks a target must create, the waivers' status and the I/O delays are `sdc_valid`'s | Block with the problems |
 | 15 | `pilot/tt/info.yaml`, `pilot/tt/docs/info.md` | The `ttcheck` rules of §5.5 that need no other file (`tiles` checked against every PDK's sizes) | Block with the problems |
 
+**Several files in one invocation** (`lint.lint_files`: named paths, `npu-lint` with no PATH, a hook payload that names several files). RTL files of one target share one run of the tool (`edahook.lint_rtl_files`; `edahook.holders` places every file as `edahook.holder` places it alone): each linted file gets the unwaived findings in it, and an unwaived error elsewhere in the target or a tool failure is reported once, with the first linted file of the target. A file no target holds is still linted alone, and a single RTL file is linted exactly as hook 13 lints one written file.
+
+**`npu-lint` with no PATH** (`lint.find_lintable`) lints every HDL, UPF, SystemRDL, SDC and performance-input file of the project and the two tile files of hook 15; the golden model is linted when named. It skips hidden, cache and `node_modules` folders and the work output no gate reads (`rtlfiles.is_work_file`, §6 Snapshot).
+
 The guard (hook 3) freezes the G5 paths after G5 through `config/gates.toml` (§6).
 
 ## 12. CI and evals

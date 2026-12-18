@@ -146,6 +146,8 @@ The hooks `npu-lint --hook` runs after a write:
 | 14 | `constraints/sdc/*.sdc` | The file parses; `create_clock` names and periods match the Clock table; every timing exception carries a reason or a waiver |
 | 15 | `pilot/tt/info.yaml`, `pilot/tt/docs/info.md` | The Tiny Tapeout precheck rules that need no other file |
 
+`npu-lint` with no path runs the same checks on every such file of the project except the golden model, and skips simulation and formal work output (`sim_build/`, `results.xml`, `formal/<name>_<task>/`). RTL files of one target that are linted together share one Verilator run.
+
 How S6 to S8 reach G5:
 
 1. **Tools, tile and targets.** `npu-eda doctor` reports the tools. For an open-shuttle pilot, `npu-eda tt init --pdk sky130|ihp|gf180 --name <name>` copies the vendored template into `pilot/tt/` and adds the `pilot` target to `eda/config.toml`; a copy of `pilot/tt/` at the root of a repository is a valid Tiny Tapeout project.

@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import types
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from npu_harness import lint
+from npu_harness import lint, rtlfiles
 
 INTENT = "docs/architecture-and-plan/micro-architecture/power-intent.md"
 HEADER = (
@@ -480,6 +481,109 @@ def test_find_lintable_skips_python_hidden_and_cache_folders(tmp_path):
         "rtl/regs/a.rdl",
         "rtl/top.sv",
     )
+
+
+def test_find_lintable_skips_simulation_and_formal_work_output(tmp_path):
+    """The gate's own rule (``rtlfiles.is_work_file``) decides what is work output."""
+    kept = (
+        "formal/mac_lane_formal.sv",
+        "formal/props/mac_lane_props.sv",
+        "pilot/tt/src/project.v",
+        "pilot/tt/test/tb.v",
+        "tb/gemm/tb_gemm.sv",
+    )
+    work = (
+        "pilot/tt/test/sim_build/cocotb_iverilog_dump.v",
+        "tb/gemm/sim_build/Vtop.v",
+        "tb/gemm/sim_build/deep/er/x.sv",
+        "sim_build/top.v",
+        "formal/mac_lane_prove/src/mac_lane_formal.sv",
+        "formal/mac_lane_cover/model/design.v",
+        "formal/a_b/c.upf",
+    )
+    for rel in kept + work:
+        make(tmp_path, rel)
+    assert all(rtlfiles.is_work_file(rel) for rel in work)
+    assert lint.find_lintable(tmp_path) == tuple(sorted(kept))
+
+
+def test_find_lintable_picks_up_the_tiny_tapeout_tile_files(tmp_path):
+    for rel in (
+        "pilot/tt/info.yaml",
+        "pilot/tt/docs/info.md",
+        "pilot/tt/docs/other.md",
+        "pilot/tt/test/sim_build/info.yaml",
+        "docs/info.md",
+        "info.yaml",
+    ):
+        make(tmp_path, rel)
+    found = lint.find_lintable(tmp_path)
+    assert found == ("pilot/tt/docs/info.md", "pilot/tt/info.yaml")
+    assert {lint.kind_of(rel) for rel in found} == {"tile"}
+
+
+_FOLDERS = st.sampled_from(
+    [
+        "rtl",
+        "tb",
+        "formal",
+        "a_b",
+        "props",
+        "sim_build",
+        "pilot",
+        "tt",
+        "docs",
+        "src",
+        "test",
+        "perf",
+        "runs",
+        "constraints",
+        "sdc",
+        "model",
+        ".git",
+        "node_modules",
+        "__pycache__",
+    ]
+)
+_NAMES = st.sampled_from(
+    [
+        "top.sv",
+        "pkg.svh",
+        "old.v",
+        "results.xml",
+        "info.yaml",
+        "info.md",
+        "arch.toml",
+        "pilot.sdc",
+        "top.upf",
+        "ctrl.rdl",
+        "notes.md",
+        "a.py",
+    ]
+)
+_PATHS = st.builds(
+    lambda folders, name: "/".join([*folders, name]), st.lists(_FOLDERS, max_size=4), _NAMES
+)
+
+
+@settings(max_examples=60, deadline=None)
+@given(st.sets(_PATHS, max_size=12))
+def test_find_lintable_is_the_linted_kinds_minus_hidden_cache_and_work_files(paths):
+    """Property: the scan lists a file iff a scanned linter handles it and nothing hides it."""
+    scanned = (lint.HDL, lint.UPF, lint.RDL, lint.PERF, lint.SDC, "tile")
+    skipped = {"node_modules", "__pycache__"}
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for rel in paths:
+            make(root, rel)
+        expected = sorted(
+            rel
+            for rel in paths
+            if lint.kind_of(rel) in scanned
+            and not rtlfiles.is_work_file(rel)
+            and not any(part.startswith(".") or part in skipped for part in rel.split("/")[:-1])
+        )
+        assert lint.find_lintable(root) == tuple(expected)
 
 
 def test_run_command_captures_output_and_times_out(tmp_path):

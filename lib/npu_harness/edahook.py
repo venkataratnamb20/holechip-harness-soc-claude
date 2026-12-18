@@ -12,7 +12,11 @@ files here through :func:`npu_harness.lint.lint_file`:
   linted alone. When Verilator is missing, Icarus Verilog parses the same
   files (``iverilog -g2012 -t null``); when neither is installed the hook is
   silent. Tools are found on ``PATH``, then in ``$NPU_EDA_HOME/bin`` and
-  ``[tools] home``/bin.
+  ``[tools] home``/bin. When one ``npu-lint`` invocation lints several RTL
+  files (:func:`npu_harness.lint.lint_files`: named paths, the whole-project
+  scan, a hook payload with several files), :func:`lint_rtl_files` runs the
+  tool once per holding target and reports the unwaived findings in every
+  linted file of the target, and each unwaived error of the target once.
 * **Hook 15**, ``pilot/tt/info.yaml`` and ``pilot/tt/docs/info.md``: the
   ``ttcheck`` rules that need no other file (:func:`npu_harness.tttile.hook_problems`).
 
@@ -22,6 +26,7 @@ Other HDL files (testbenches, formal) keep hook 7.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from npu_harness import edaconfig as ec
@@ -32,7 +37,9 @@ from npu_harness import tttile as tt
 from npu_harness import waivers as wv
 
 #: The lint kind of the tile files (hook 15).
-TILE = "tile"
+TILE = lint.TILE
+#: A file's holding target, the target's sources and ``[tools] home`` (:func:`holder`).
+Held = tuple[ec.Target | None, tuple[str, ...], str | None]
 _RTL = re.compile(r"^(?:rtl/(?:.+/)?[^/]+\.(?:v|sv|svh)|pilot/tt/src/(?:.+/)?[^/]+\.(?:v|sv))$")
 _ICARUS = re.compile(r"^(?P<file>[^\s:][^:]*):(?P<line>\d+): (?P<message>.+)$")
 
@@ -86,6 +93,34 @@ def holder(root: Path, rel: str) -> tuple[ec.Target | None, tuple[str, ...], str
     return None, (rel,), config.home
 
 
+def holders(root: Path, rels: Sequence[str]) -> dict[str, Held]:
+    """Find the holding target of several files with one read of the configuration.
+
+    Args:
+        root: Project root.
+        rels: The files, project-relative.
+
+    Returns:
+        For every file what :func:`holder` returns for it alone: the first
+        target, in file order, whose sources hold or include it. Each target's
+        sources are expanded and scanned for includes once.
+    """
+    try:
+        config = ec.read_config(root)
+    except ec.ConfigError:
+        return {rel: (None, (rel,), None) for rel in rels}
+    found: dict[str, Held] = {}
+    for target in config.targets:
+        try:
+            sources = ec.expand_sources(root, target)
+        except ec.ConfigError:
+            continue
+        members = {*sources, *ec.included_files(root, target, sources)}
+        held = (target, sources, config.home)
+        found.update({rel: held for rel in rels if rel in members and rel not in found})
+    return {rel: found.get(rel, (None, (rel,), config.home)) for rel in rels}
+
+
 def _find(name: str, tools: lint.Tools, home: str | None) -> str | None:
     """A program on PATH (``tools.which``), else in the EDA folders."""
     eda_env = {"NPU_EDA_HOME": tools.env.get(et.HOME_ENV, "")}
@@ -94,17 +129,22 @@ def _find(name: str, tools: lint.Tools, home: str | None) -> str | None:
 
 def _verilator(
     root: Path,
-    rel: str,
+    rels: Sequence[str],
     exe: str,
     target: ec.Target | None,
     sources: tuple[str, ...],
     tools: lint.Tools,
 ) -> tuple[lint.Problem, ...]:
-    """Run Verilator on the holding target (or the file) and keep what concerns the hook."""
-    argv = el.verilator_argv(exe, target, sources) if target else [exe, *el.FLAGS, rel]
+    """Run Verilator once on the holding target (or the file) and keep what concerns the hook.
+
+    ``rels`` are the linted files of that target (one file when no target holds
+    it); a finding without a file is reported on the first of them.
+    """
+    first = rels[0]
+    argv = el.verilator_argv(exe, target, sources) if target else [exe, *el.FLAGS, first]
     done = tools.run(argv, root, tools.env, lint.HDL_TIMEOUT)
     if done is not None and done.timed_out:
-        return (lint.Problem(rel, "verilator", f"timed out after {lint.HDL_TIMEOUT:g} s"),)
+        return (lint.Problem(first, "verilator", f"timed out after {lint.HDL_TIMEOUT:g} s"),)
     completed = et.Completed(done.code, done.output, "") if done else None
     findings = el.parse_verilator(done.output if done else "", root)
     findings += el.failure_findings("verilator", completed, findings, lint.HDL_TIMEOUT)
@@ -112,13 +152,13 @@ def _verilator(
     kept = [
         f
         for f in el.apply_waivers(findings, waivers)
-        if f["waived_by"] is None and (f["file"] == rel or f["severity"] == "error")
+        if f["waived_by"] is None and (f["file"] in rels or f["severity"] == "error")
     ]
     return tuple(
         lint.Problem(
-            f["file"] or rel,
+            f["file"] or first,
             "verilator",
-            f"{f['file'] or rel}:{f['line']}: {f['severity']} {f['rule']} {f['message']}",
+            f"{f['file'] or first}:{f['line']}: {f['severity']} {f['rule']} {f['message']}",
         )
         for f in kept
     )
@@ -126,13 +166,13 @@ def _verilator(
 
 def _icarus(
     root: Path,
-    rel: str,
+    rels: Sequence[str],
     exe: str,
     target: ec.Target | None,
     sources: tuple[str, ...],
     tools: lint.Tools,
 ) -> tuple[lint.Problem, ...]:
-    """Parse the holding target (or the file) with Icarus Verilog."""
+    """Parse the holding target (or the file) once with Icarus Verilog."""
     argv = [exe, "-g2012", "-t", "null"]
     if target:
         argv += [f"-s{target.top}", *(f"-I{d}" for d in target.include_dirs)]
@@ -142,8 +182,20 @@ def _icarus(
         return ()
     lines = [m for line in done.output.splitlines() if (m := _ICARUS.match(line))]
     if not lines:
-        return (lint.Problem(rel, "iverilog", f"iverilog exited {done.code}"),)
+        return (lint.Problem(rels[0], "iverilog", f"iverilog exited {done.code}"),)
     return tuple(lint.Problem(m["file"], "iverilog", m.group(0)) for m in lines)
+
+
+def _lint_held(
+    root: Path, rels: Sequence[str], held: Held, tools: lint.Tools
+) -> tuple[lint.Problem, ...]:
+    """Lint one holding target (or one unheld file) once, for the files ``rels`` of it."""
+    target, sources, home = held
+    verilator = _find("verilator", tools, home)
+    if verilator:
+        return _verilator(root, rels, verilator, target, sources, tools)
+    icarus = _find("iverilog", tools, home)
+    return _icarus(root, rels, icarus, target, sources, tools) if icarus else ()
 
 
 def lint_rtl(root: Path, rel: str, tools: lint.Tools) -> tuple[lint.Problem, ...]:
@@ -157,12 +209,36 @@ def lint_rtl(root: Path, rel: str, tools: lint.Tools) -> tuple[lint.Problem, ...
     Returns:
         The problems; nothing when neither Verilator nor Icarus is installed.
     """
-    target, sources, home = holder(root, rel)
-    verilator = _find("verilator", tools, home)
-    if verilator:
-        return _verilator(root, rel, verilator, target, sources, tools)
-    icarus = _find("iverilog", tools, home)
-    return _icarus(root, rel, icarus, target, sources, tools) if icarus else ()
+    return _lint_held(root, (rel,), holder(root, rel), tools)
+
+
+def lint_rtl_files(
+    root: Path, rels: Sequence[str], tools: lint.Tools
+) -> dict[str, tuple[lint.Problem, ...]]:
+    """Hook 13 for several RTL files: lint each holding target once.
+
+    Args:
+        root: Project root.
+        rels: The RTL files, project-relative, each once.
+        tools: External tool access.
+
+    Returns:
+        The problems by linted file, in the order of ``rels``. Files of one
+        target share one run of the tool: each file gets the unwaived findings
+        in it, and the first of them also gets what names no linted file (an
+        unwaived error elsewhere in the target, a tool failure). A file no
+        target holds is linted alone, as :func:`lint_rtl` does.
+    """
+    held = holders(root, rels)
+    groups: dict[tuple[str, str], list[str]] = {}
+    for rel in rels:
+        target = held[rel][0]
+        groups.setdefault((target.name, "") if target else ("", rel), []).append(rel)
+    found: dict[str, list[lint.Problem]] = {rel: [] for rel in rels}
+    for group in groups.values():
+        for problem in _lint_held(root, group, held[group[0]], tools):
+            found[problem.path if problem.path in group else group[0]].append(problem)
+    return {rel: tuple(problems) for rel, problems in found.items()}
 
 
 def lint_tile(rel: str, text: str) -> tuple[lint.Problem, ...]:

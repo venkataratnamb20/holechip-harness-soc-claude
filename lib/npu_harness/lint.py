@@ -60,12 +60,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from npu_harness import citations, evidence, hosts, sdc
+from npu_harness import citations, evidence, hosts, rtlfiles, sdc
 from npu_harness.tables import all_rows, find_tables, row_records, split_lines
 
 HDL, GOLDEN, UPF, RDL, PERF = "hdl", "golden", "upf", "rdl", "perf"
 #: Hook 14: the SDC files of ``constraints/sdc/`` (Phase 3 contract §11).
 SDC = "sdc"
+#: Hook 15: the Tiny Tapeout ``info.yaml`` and ``docs/info.md`` (``edahook.TILE`` is this value).
+TILE = "tile"
+#: The kinds ``npu-lint`` without a path looks for (:func:`find_lintable`); no golden model.
+_SCANNED: tuple[str, ...] = (HDL, UPF, RDL, PERF, SDC, TILE)
 CLOCK_RESET = "docs/architecture-and-plan/micro-architecture/clock-reset.md"
 CLOCK_HEADER: tuple[str, ...] = ("Clock", "Source", "Frequency (MHz)", "Blocks", "Req")
 POWER_INTENT = "docs/architecture-and-plan/micro-architecture/power-intent.md"
@@ -194,8 +198,8 @@ def kind_of(rel: str) -> str | None:
         rel: Project-relative POSIX path.
 
     Returns:
-        :data:`HDL`, :data:`GOLDEN`, :data:`UPF`, :data:`RDL`, :data:`PERF`,
-        :data:`SDC` or None for files no linter handles.
+        :data:`TILE`, :data:`HDL`, :data:`GOLDEN`, :data:`UPF`, :data:`RDL`,
+        :data:`PERF`, :data:`SDC` or None for files no linter handles.
     """
     from npu_harness import edahook  # hook 15 (Phase 3 contract §11)
 
@@ -701,7 +705,7 @@ def lint_file(
     text, problem = _read(path)
     if text is None:
         return (Problem(rel, "read", f"cannot read: {problem}"),)
-    if kind == "tile":  # hook 15 (Phase 3 contract §11)
+    if kind == TILE:  # hook 15 (Phase 3 contract §11)
         from npu_harness import edahook
 
         return edahook.lint_tile(rel, text)
@@ -715,26 +719,67 @@ def lint_file(
     return perf_problems(rel, text, perf_checker() if perf is _DEFAULT else perf)
 
 
+def lint_files(
+    root: Path, rels: Iterable[str], tools: Tools, perf: PerfChecker | None = _DEFAULT
+) -> tuple[Problem, ...]:
+    """Lint several project files in one invocation, each RTL target once.
+
+    Args:
+        root: Project root.
+        rels: Project-relative POSIX paths; a path named twice is linted once.
+        tools: External tool access.
+        perf: Checker for ``perf/*.toml``, as for :func:`lint_file`.
+
+    Returns:
+        The problems, file by file in the order asked. With at most one RTL
+        file (hook 13) this is :func:`lint_file` for each path. With several,
+        the RTL files that exist are linted through
+        :func:`npu_harness.edahook.lint_rtl_files`: one run of the tool per
+        holding target instead of one per file, every file's findings kept and
+        an error of the target reported once.
+    """
+    from npu_harness import edahook  # hook 13 (Phase 3 contract §11)
+
+    asked = tuple(dict.fromkeys(rels))
+    rtl = tuple(rel for rel in asked if edahook.is_rtl(rel) and (root / rel).is_file())
+    shared = edahook.lint_rtl_files(root, rtl, tools) if len(rtl) > 1 else {}
+    return tuple(
+        problem
+        for rel in asked
+        for problem in (shared[rel] if rel in shared else lint_file(root, rel, tools, perf))
+    )
+
+
 def find_lintable(root: Path) -> tuple[str, ...]:
-    """List the HDL, UPF, SystemRDL, perf-input and SDC files of a project.
+    """List the HDL, UPF, SystemRDL, perf-input, SDC and Tiny Tapeout tile files of a project.
 
     Golden-model Python is left out: it is linted when named, and
-    ``npu-perf golden`` runs its whole test suite.
+    ``npu-perf golden`` runs its whole test suite. Simulation and formal work
+    output is left out by the gate's own rule (:func:`rtlfiles.is_work_file`):
+    a path with a ``sim_build/`` folder, a file named ``results.xml`` and a
+    path under ``formal/<name>_<task>/``. Such files are copies or generated
+    code, never design sources.
 
     Args:
         root: Project root.
 
     Returns:
-        Sorted project-relative paths; hidden, cache and ``node_modules``
-        folders are skipped.
+        Sorted project-relative paths; hidden, cache, ``node_modules`` and
+        work-output folders are skipped (the last are not walked at all).
     """
     found: list[str] = []
     for folder, dirs, files in os.walk(root):
-        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in _SKIP_DIRS]
         base = Path(folder).relative_to(root)
+        dirs[:] = [
+            d
+            for d in dirs
+            if not d.startswith(".")
+            and d not in _SKIP_DIRS
+            and not rtlfiles.is_work_file((base / d / "_").as_posix())
+        ]
         for name in files:
             rel = (base / name).as_posix()
-            if kind_of(rel) in (HDL, UPF, RDL, PERF, SDC):
+            if kind_of(rel) in _SCANNED and not rtlfiles.is_work_file(rel):
                 found.append(rel)
     return tuple(sorted(found))
 

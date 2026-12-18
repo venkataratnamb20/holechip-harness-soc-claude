@@ -1,13 +1,19 @@
-"""``npu-lint``: lint what agents write (hooks 7, 8, 10 and 12; Phase 2 contract §7, §11).
+"""``npu-lint``: lint what agents write (hooks 7, 8, 10 and 12 to 15; Phase 2 and 3 contracts §11).
 
 * ``npu-lint [PATH ...] [--json]``: lint the named files (a relative PATH is read
   from the current directory when it exists there, else from the project
-  root), or, with no PATH, every HDL, UPF, SystemRDL and ``perf/*.toml`` file of
-  the project. Exit 1 when there are problems.
+  root), or, with no PATH, every HDL, UPF, SystemRDL, SDC and ``perf/*.toml``
+  file of the project and the Tiny Tapeout ``pilot/tt/info.yaml`` and
+  ``pilot/tt/docs/info.md``, without simulation and formal work output
+  (``sim_build/`` folders, ``results.xml``, ``formal/<name>_<task>/``). Exit 1
+  when there are problems.
 * ``--hook``: the post-tool hook (Claude Code and Codex ``PostToolUse``, Cursor
   ``postToolUse``). It lints the written files and, on problems, prints the
   host's reply: ``{"decision": "block", "reason": …}``, or Cursor's
   ``{"additional_context": …}``.
+* In every mode, RTL files of one ``eda/config.toml`` target that are linted
+  together share one whole-target run of Verilator (hook 13); one RTL file is
+  linted exactly as the hook lints a single written file.
 * ``--evidence-hook``: the Claude Code ``SubagentStop`` hook (hook 12). For an
   ``npu:`` subagent it blocks a final report whose prose states numbers without
   an evidence tag, a URL, a trace ID or a project file path. It honours
@@ -109,9 +115,8 @@ def cmd_lint(args: argparse.Namespace, io: Io) -> int:
             rels.append(rel)
     if not args.paths:
         rels = list(lint.find_lintable(root))
-    tools = make_tools(io)
-    problems = [p for rel in dict.fromkeys(rels) for p in lint.lint_file(root, rel, tools)]
     files = list(dict.fromkeys(rels))
+    problems = lint.lint_files(root, files, make_tools(io))
     if args.json:
         data = {
             "ok": not problems,
@@ -173,8 +178,7 @@ def lint_hook(io: Io) -> int:
         return 0
     host, paths = lint.hook_paths(payload)
     rels = dict.fromkeys(rel for path in paths if (rel := relative_path(path, root)) is not None)
-    tools = make_tools(io)
-    problems = [p for rel in rels for p in lint.lint_file(root, rel, tools)]
+    problems = lint.lint_files(root, rels, make_tools(io))
     if problems:
         emit(io, lint.hook_reply(host, lint_reason(problems)))
     return 0

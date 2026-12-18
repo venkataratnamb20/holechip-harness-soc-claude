@@ -52,6 +52,8 @@ Main stage 3, design (S6–S8, gate G5): RTL and IP integration, the start of ve
 - `rtl-designer`, `dv-engineer`, `dft-engineer`, `physical-design-engineer`, `compiler-engineer` and `chief-architect` gain their S6–S8 duties and skills; `gate-reviewer` and the gate-review checklists cover G5.
 - The `eda-env-doctor`, `register-map`, `gate-review`, `gate`, `next`, `stage`, `status`, `uarch` and `harness-setup` skills cover stage 3; the project `CLAUDE.md` and `AGENTS.md` templates and the Cursor/Antigravity rule carry the stage-3 rules.
 - The project `.gitignore` template ignores the simulation and formal work output (`sim_build/`, `results.xml`, `*.fst`, `*.vcd` and the SymbiYosys folders `formal/*_*/`), which no gate check reads. It re-includes `eda/runs/` (`!eda/runs/`) beside `perf/runs/`, so a project with a broad `runs/` rule of its own still commits the G5 run records.
+- **`npu-lint` with no path** also lints `pilot/tt/info.yaml` and `pilot/tt/docs/info.md`, and skips simulation and formal work output by the gate's own rule (`rtlfiles.is_work_file`: `sim_build/` folders, `results.xml`, `formal/<name>_<task>/`).
+- **One Verilator run per target.** When one `npu-lint` invocation lints several RTL files of a target (named paths, no path, a hook payload naming several files), hook 13 lints the target once instead of once per file: each file keeps its findings and an error of the target is reported once. A single written file is linted as before.
 - `npu-trace validate` and `npu-trace evidence` include the stage-3 documents that exist; `npu-state show` and `npu-state context` report the design stages begun and running together.
 
 ## 0.6.0 — 2026-12-17

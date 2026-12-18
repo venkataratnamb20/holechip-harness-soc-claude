@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 
 import pytest
 
 from npu_harness import cli_lint, lint
+from tests.edakit import CONFIG, SDC, TOP_V, stub
+from tests.unit.test_tttile import INFO, INFO_MD
 
 INTENT = "docs/architecture-and-plan/micro-architecture/power-intent.md"
 DOMAINS = "\n".join(
@@ -94,6 +97,144 @@ def test_lint_reads_a_relative_path_from_the_project_root(run_cli, good_project)
     make(good_project, "rtl/regs/a.rdl", "regfile a { };\n")
     result = run_cli(cli_lint.main, ["rtl/regs/a.rdl", "--project-dir", str(good_project)])
     assert result.code == 1 and "1 problem." in result.out
+
+
+# ---------------------------------------------------------------- hook 13: one run per target
+
+SOURCES = ("pilot/tt/src/alu.v", "pilot/tt/src/mul.v", "pilot/tt/src/project.v")
+#: What the stub Verilator prints for a whole-target run (``--top-module``).
+TARGET_OUT = (
+    "%Warning-WIDTH: pilot/tt/src/alu.v:1:1: a\n"
+    "%Warning-WIDTH: pilot/tt/src/mul.v:1:1: m\n"
+    "%Warning-UNUSED: pilot/tt/src/project.v:12:1: p\n"
+    "%Error: pilot/tt/src/mul.v:2:1: syntax error\n"
+    "%Error: Exiting due to 1 error(s)\n"
+)
+ALU = "pilot/tt/src/alu.v: [verilator] pilot/tt/src/alu.v:1: warning WIDTH a"
+MUL = "pilot/tt/src/mul.v: [verilator] pilot/tt/src/mul.v:1: warning WIDTH m"
+MUL_ERROR = "pilot/tt/src/mul.v: [verilator] pilot/tt/src/mul.v:2: error error syntax error"
+PROJECT = "pilot/tt/src/project.v: [verilator] pilot/tt/src/project.v:12: warning UNUSED p"
+
+
+@pytest.fixture
+def tile_project(good_project, tmp_path, monkeypatch):
+    """A project with a pilot target of three sources and a stub Verilator that logs its runs.
+
+    Returns:
+        ``(root, runs)``: the project and a function listing the stub's
+        command lines so far, one string per invocation.
+    """
+    make(good_project, "eda/config.toml", CONFIG)
+    make(good_project, "constraints/sdc/pilot.sdc", SDC)
+    make(good_project, "pilot/tt/src/project.v", TOP_V)
+    make(good_project, "pilot/tt/src/alu.v", "module alu; endmodule\n")
+    make(good_project, "pilot/tt/src/mul.v", "module mul; endmodule\n")
+    log = tmp_path / "verilator.log"
+    body = f"""
+        with open({str(log)!r}, "a", encoding="utf-8") as handle:
+            handle.write(" ".join(argv) + "\\n")
+        if "--top-module" in argv:
+            sys.stderr.write({TARGET_OUT!r})
+            sys.exit(1)
+    """
+    folder = stub(tmp_path / "stubs", "verilator", body).parent
+    tools = lint.Tools(
+        lint.run_command,
+        lambda name: shutil.which(name, path=str(folder)),
+        lambda name: False,
+        sys.executable,
+        {"PATH": str(folder)},
+    )
+    monkeypatch.setattr(cli_lint, "make_tools", lambda io: tools)
+
+    def runs():
+        """Return the stub's command lines so far."""
+        return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+    return good_project, runs
+
+
+def target_runs(runs):
+    """Return the stub's whole-target runs."""
+    return [line for line in runs() if "--top-module tt_um_demo" in line]
+
+
+def test_lint_without_paths_lints_the_target_once_and_skips_work_output(run_cli, tile_project):
+    root, runs = tile_project
+    make(root, "pilot/tt/info.yaml", INFO)
+    make(root, "pilot/tt/docs/info.md", INFO_MD)
+    make(root, "pilot/tt/test/tb.v", "module tb; endmodule\n")
+    for work in (
+        "pilot/tt/test/sim_build/sim.v",
+        "pilot/tt/test/results.xml",
+        "formal/alu_prove/src/alu.v",
+        "formal/alu_prove/model/design.sv",
+    ):
+        make(root, work, "not Verilog at all\n")
+    result = run_cli(cli_lint.main, ["--json", "--project-dir", str(root)])
+    data = result.json()
+    assert data["files"] == [
+        "constraints/sdc/pilot.sdc",
+        "pilot/tt/docs/info.md",
+        "pilot/tt/info.yaml",
+        *SOURCES,
+        "pilot/tt/test/tb.v",
+    ]
+    rendered = [f"{p['path']}: [{p['tool']}] {p['message']}" for p in data["problems"]]
+    assert rendered == [ALU, MUL, MUL_ERROR, PROJECT]
+    assert result.code == 1
+    assert len(target_runs(runs)) == 1  # three sources, one whole-target run
+    alone = [line for line in runs() if "--top-module" not in line]
+    assert len(alone) == 1 and alone[0].endswith("pilot/tt/test/tb.v")  # hook 7 stays per file
+
+
+def test_lint_named_files_of_one_target_run_the_target_once(run_cli, tile_project):
+    root, runs = tile_project
+    result = run_cli(
+        cli_lint.main, ["pilot/tt/src/mul.v", "pilot/tt/src/alu.v", "--project-dir", str(root)]
+    )
+    assert result.out.splitlines() == [MUL, MUL_ERROR, ALU, "2 files checked, 3 problems."]
+    assert len(runs()) == 1
+
+
+def test_hook_on_one_rtl_file_is_the_single_file_lint(run_cli, tile_project):
+    """The single-file hook path: one run, the file's findings and the target's errors."""
+    root, runs = tile_project
+    out = run_cli(
+        cli_lint.main, ["--hook"], stdin=write_payload(root, "pilot/tt/src/project.v")
+    ).json()
+    assert out == {
+        "decision": "block",
+        "reason": "npu-lint: 2 problems in pilot/tt/src/project.v, pilot/tt/src/mul.v:\n"
+        f"- {PROJECT}\n- {MUL_ERROR}",
+    }
+    assert len(runs()) == 1
+    tools = cli_lint.make_tools(None)
+    alone = lint.lint_file(root, "pilot/tt/src/project.v", tools)
+    assert [p.render() for p in alone] == [PROJECT, MUL_ERROR]
+
+
+def test_hook_on_a_patch_of_several_rtl_files_runs_the_target_once(run_cli, tile_project):
+    root, runs = tile_project
+    patch = "\n".join(
+        ["*** Begin Patch", *(f"*** Update File: {rel}\n+x" for rel in SOURCES), "*** End Patch"]
+    )
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "turn_id": "t",
+        "cwd": str(root),
+        "tool_name": "apply_patch",
+        "tool_input": {"command": patch},
+    }
+    out = run_cli(cli_lint.main, ["--hook"], stdin=json.dumps(payload)).json()
+    assert out["reason"].splitlines() == [
+        "npu-lint: 4 problems in pilot/tt/src/alu.v, pilot/tt/src/mul.v, pilot/tt/src/project.v:",
+        f"- {ALU}",
+        f"- {MUL}",
+        f"- {MUL_ERROR}",
+        f"- {PROJECT}",
+    ]
+    assert len(runs()) == 1
 
 
 def test_tools_text_and_json(run_cli, monkeypatch):
