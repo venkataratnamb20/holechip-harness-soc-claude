@@ -18,7 +18,7 @@ The codes `npu-eda lint` reports most often under `verilator --lint-only -Wall`,
 | `BLKANDNBLK` | One variable assigned both blocking and non-blocking | Mixed styles in one block | Fix |
 | `MULTIDRIVEN` | A signal is driven from more than one `always` block | Two processes writing one register | Fix: one process per register |
 | `UNOPTFLAT` | A combinational loop, or a signal Verilator cannot order | A real loop, or a bus that feeds its own bits through logic | Fix a real loop (Yosys `check` reports `found logic loop`); split the bus into separate signals otherwise |
-| `DECLFILENAME` | The file name differs from the module name | The Tiny Tapeout template's `src/project.v` holding `tt_um_<name>` | `npu-eda tt init` already names the top file after its module (`src/tt_um_<name>.v`); in a tile made another way, fix: rename the file (and `info.yaml`, `test/Makefile`); waive only if a tool requires the name |
+| `DECLFILENAME` | The file name differs from the module name | The Tiny Tapeout template's `src/project.v` holding `tt_um_<name>` | Fix: rename the file (and `info.yaml`, `test/Makefile`); waive only if a tool requires the name. `npu-eda tt init` already names the top file after its module (`src/tt_um_<name>.v`), so a tile it made does not show this |
 | `PINCONNECTEMPTY` | An instance leaves a port connected to nothing, `.port()` | An output that is not needed | Waive: when the open port is intended; prefer connecting it to a named `_unused` wire |
 | `PINMISSING` | An instance omits a port | Port added to a module, instance not updated | Fix |
 | `IMPLICIT` | A net is declared implicitly | A missing declaration (with `` `default_nettype wire``) | Fix: declare it; `` `default_nettype none`` turns this into an error |

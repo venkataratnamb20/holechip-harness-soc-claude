@@ -84,7 +84,8 @@ def test_tt_init_names_the_top_file_so_no_text_tells_the_author_to_rename_it():
     """Finding P-08: `tt init` already writes src/tt_um_<name>.v."""
     for skill in ("rtl", "sv-rtl-coding-standards", "tiny-tapeout-tile"):
         text = (s3.SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
-        assert "rename `src/project.v`" not in text and "rename it to `src/tt_um_" not in text, skill
+        assert "rename `src/project.v`" not in text, skill
+        assert "rename it to `src/tt_um_" not in text, skill
         assert "src/tt_um_<name>.v" in text, skill
     warnings = (s3.SKILLS / "rtl-lint" / "references" / "verilator-warnings.md").read_text()
     assert "`npu-eda tt init` already names the top file after its module" in warnings
