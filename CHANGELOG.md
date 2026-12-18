@@ -85,6 +85,7 @@ Five example projects passed every automated check of G3 and G4 and failed both 
 
 ### Fixed
 
+- **`npu-eda sim` tells `make` the folder it runs in.** The Tiny Tapeout test Makefile finds its sources as `$(PWD)/../src`, and `make` inherited the caller's `PWD`, so a run started from another folder (the `tt-examples` workflow runs from the repository root) could fail with "No rule to make target '<root>/../src/<top>.v'". `PWD` is now the simulation folder, as a shell sets it after `cd`.
 - **The gate and `npu-eda` read `eda/config.toml` the same way.** The G5 checks and the gate snapshot now use `npu-eda`'s own parser and source expansion (`npu_harness.edaconfig`), so the gate judges the files the tools ran on. No run-result shape and no engine version changes.
   - Work output (`sim_build/` folders, `results.xml`, `formal/<name>_<task>/`) is never a target source, an included file or a cocotb-folder input of a run: a leftover `pilot/tt/test/sim_build/dump.v` under `sources = ["pilot/tt/**/*.v"]` is no longer linted and synthesised.
   - A file `npu-eda` rejects (no or empty `sources`, an unknown key or table, a bad `name`, `top`, `language`, `macros`, `pdk` or `[tools]`, a name used twice) gives the gate no target: the G5 checks that read the judged targets fail with `eda/config.toml: ` and the message `npu-eda` prints, instead of judging what they could still make out. Messages count the `[[target]]` tables from 1 (`target 1: name is required`; they were `target[0].name is required` in `npu-eda`).

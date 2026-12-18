@@ -162,7 +162,7 @@ args = dict(a.split("=", 1) for a in argv if "=" in a)
 Path(os.environ["MAKE_LOG"]).open("a").write(json.dumps({{
     "cwd": os.getcwd(), "args": args,
     "env": {{k: os.environ.get(k) for k in ("COCOTB_RANDOM_SEED", "RANDOM_SEED",
-            "COCOTB_TEST_FILTER", "TESTCASE", "PYTHONDONTWRITEBYTECODE", "GATES")}},
+            "COCOTB_TEST_FILTER", "TESTCASE", "PYTHONDONTWRITEBYTECODE", "GATES", "PWD")}},
     "path0": os.environ["PATH"].split(os.pathsep)[0]}}) + "\\n")
 text = results.get(Path.cwd().name)
 if text is not None:
@@ -323,6 +323,23 @@ def test_run_sim_reports_a_crash_with_the_first_divergence(tmp_path):
     assert "test.test_case failed" in text
     assert "AssertionError: first divergence: expected 50" in text
     assert "the simulator crashed at exit" in text
+
+
+def test_make_is_told_the_folder_it_runs_in(tmp_path):
+    """The Tiny Tapeout Makefile finds its sources as `$(PWD)/../src`.
+
+    A child process inherits the caller's PWD, not the folder it is started
+    in, so a run from the repository root looked for `<root>/../src` (seen in
+    the tt-examples workflow). make gets PWD as a shell would set it after
+    `cd <sim folder>`.
+    """
+    root = _project(tmp_path)
+    log = tmp_path / "make.log"
+    bin_dir = _tools(tmp_path, {"test": RESULTS})
+    env = {"PATH": str(bin_dir), "MAKE_LOG": str(log), "PWD": str(tmp_path / "elsewhere")}
+    es.run_sim(root, ec.read_config(root).targets[0], et.toolbox(env, None))
+    call = json.loads(log.read_text())
+    assert call["env"]["PWD"] == call["cwd"] == str((root / "pilot/tt/test").resolve())
 
 
 def test_make_variables_are_passed_and_recorded(tmp_path, monkeypatch):

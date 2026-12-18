@@ -361,7 +361,13 @@ def _run_dir(
     timeout: float,
     variables: Sequence[str] = (),
 ) -> tuple[list[dict[str, Any]] | None, list[str]]:
-    """Run ``make`` in one folder; return its tests (None on failure) and messages."""
+    """Run ``make`` in one folder; return its tests (None on failure) and messages.
+
+    ``PWD`` is set to the folder, as a shell sets it after ``cd``: the Tiny
+    Tapeout Makefile finds its sources as ``$(PWD)/../src``, and a child
+    process otherwise inherits the caller's ``PWD``.
+    """
+    folder = (root / sim_dir).resolve()
     with tempfile.TemporaryDirectory(prefix="npu-eda-sim-") as scratch:
         results = Path(scratch) / "results.xml"
         argv = [
@@ -371,7 +377,7 @@ def _run_dir(
             f"SIM_BUILD={Path(scratch) / 'sim_build'}",
             f"COCOTB_RESULTS_FILE={results}",
         ]
-        done = et.run(argv, root / sim_dir, env, timeout)
+        done = et.run(argv, folder, {**env, "PWD": str(folder)}, timeout)
         if done is None:
             return None, [f"{sim_dir}: make could not start"]
         if done.timed_out:
