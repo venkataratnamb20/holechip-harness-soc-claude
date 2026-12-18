@@ -745,6 +745,19 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
             "Golden",
             "Req",
         ),
+        # Accuracy evidence per workload (numerics.md; contract §4.1, added in 0.7.0).
+        "accuracy": (
+            "Workload",
+            "Quality metric",
+            "Reference",
+            "Target",
+            "Result",
+            "Scheme",
+            "Kind",
+            "Evidence",
+            "Fallback",
+            "Req",
+        ),
         "isa": (
             "Opcode",
             "Mnemonic",
@@ -928,6 +941,9 @@ YES_NO: tuple[str, ...] = ("Yes", "No")
 SELECTIONS: tuple[str, ...] = ("Yes", "No", "Pilot")
 VERDICTS: tuple[str, ...] = ("Pass", "Fail")
 ERROR_METRICS: tuple[str, ...] = ("abs", "rel", "lsb", "ulp")
+#: Accuracy-table ``Kind``: an evaluation of the chosen formats, a published
+#: result for the same scheme, or one for another scheme (context, never proof).
+ACCURACY_KINDS: tuple[str, ...] = ("measured", "cited", "proxy")
 PARTITIONS: tuple[str, ...] = ("HW", "FW", "SW", "Host")
 DIRECTIONS: tuple[str, ...] = ("in", "out", "inout")
 REGISTER_WIDTHS: tuple[str, ...] = ("8", "16", "32", "64")

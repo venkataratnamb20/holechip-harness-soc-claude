@@ -262,6 +262,8 @@ def read_snapshot(project_dir: Path, plugin_root: Path, extra: Iterable[str] = (
     _read_into(project_dir, rels, files, unreadable)
     # The stage-3 files are named by eda/config.toml and rtl-design.md, read above.
     _read_into(project_dir, rtlfiles.design_paths(project_dir, files), files, unreadable)
+    # The golden functions the Numerics table names: G3 reads their parameters.
+    _read_into(project_dir, golden_sources(files, lay), files, unreadable)
     records = integrity.parse_records(files)
     hashed = {path for record in records.values() for path in record.get("frozen_hashes") or {}}
     globs = integrity.freeze_globs(records, _state_field(files, "frozen"))
@@ -1011,18 +1013,30 @@ def _pinned(reference: str, names: frozenset[str], urls: frozenset[str]) -> bool
 
 
 def _unpinned_references(
-    snap: Snapshot, text: str, refs: tuple[Mapping[str, str], ...]
+    snap: Snapshot,
+    text: str,
+    refs: tuple[Mapping[str, str], ...],
+    source: str = "Source",
+    label: str = "ID",
 ) -> list[str]:
-    """Return the REF- rows whose sources are URLs and none of them is pinned."""
+    """Return the rows whose sources are URLs and none of them is pinned.
+
+    Args:
+        snap: Project snapshot (the source pack).
+        text: The document, whose ``## Sources`` resolves ``[S#]`` tags.
+        refs: Table rows.
+        source: The column holding the URL or ``[S#]`` tags.
+        label: The column that names the row in the result.
+    """
     names, urls = _source_pack(snap)
     entries = _source_entries(text)
     unpinned = []
     for row in refs:
-        cell = row["Source"]
+        cell = row[source]
         references = [cell, *(entries.get(tag, "") for tag in _S_TAG.findall(cell))]
         has_url = any(_links(reference) for reference in references)
         if has_url and not any(_pinned(reference, names, urls) for reference in references):
-            unpinned.append(row["ID"])
+            unpinned.append(row[label])
     return unpinned
 
 
@@ -1884,6 +1898,238 @@ def isa_numerics_mapped(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bo
         problems,
         f"{mapped} data-transforming instructions map to Numerics rows measured in {record.id}; "
         f"{len(rows) - mapped} control, DMA or synchronisation",
+    )
+
+
+#: Section of isa.md that names the golden parameters no operand carries, with the reason.
+_NOT_CARRIED = "Operands not carried"
+#: A line of that section: ``- MNEMONIC: parameter[, parameter] and why``.
+_NOT_CARRIED_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+`?([A-Z][A-Z0-9_.]*)`?\s*:(.*)$")
+
+
+def golden_sources(files: Mapping[str, str], lay: layout.Layout) -> tuple[str, ...]:
+    """Return the golden-model modules the Numerics table's Golden cells name.
+
+    Args:
+        files: Snapshot files holding numerics.md.
+        lay: The project's layout.
+
+    Returns:
+        Project-relative paths (``model/npu_golden/conv.py``), each once.
+    """
+    rows = _rows_of(files.get(lay.path("numerics"), ""), "numerics")
+    paths = (goldencov.source_path(row["Golden"]) for row in rows)
+    return tuple(dict.fromkeys(path for path in paths if path))
+
+
+def _excused(text: str, names: set[str]) -> dict[str, list[str]]:
+    """Read ``## Operands not carried``: per mnemonic, its lines that hold a reason.
+
+    A line counts when, besides the parameter names it lists, it has at least
+    :data:`_MIN_NOTE_WORDS` words saying why no operand carries them.
+    """
+    excused: dict[str, list[str]] = {}
+    for line in (validators.section_text(text, _NOT_CARRIED) or "").splitlines():
+        found = _NOT_CARRIED_ITEM.match(line)
+        if not found:
+            continue
+        reason = [word for word in _WORD.findall(found.group(2)) if word.casefold() not in names]
+        if len(reason) >= _MIN_NOTE_WORDS:
+            excused.setdefault(found.group(1), []).append(found.group(2))
+    return excused
+
+
+def isa_operands_complete(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that every instruction carries what its golden functions read.
+
+    For each ISA row whose Numerics cell names ops, every parameter of each
+    op's Golden function (read from the golden package's source, never run)
+    is named in the row's Operands cell (:func:`goldencov.carries`), or the
+    row's mnemonic lists it under ``## Operands not carried`` of isa.md with
+    the reason (fixed in hardware, produced inside the command, a test-only
+    reference). So a stride, a bias table, a zero point or a clamp that the
+    golden function needs cannot be missing from the command that runs it.
+    """
+    texts, missing = _require(snap, "isa", "numerics")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "isa") or _document_errors(snap, "numerics")
+    if errors:
+        return False, errors
+    golden = {row["Op"]: row["Golden"] for row in _rows_of(texts["numerics"], "numerics")}
+    signatures: dict[str, tuple[str, ...] | None] = {}
+    problems = []
+    for function in dict.fromkeys(golden.values()):
+        path = goldencov.source_path(function) or ""
+        if path not in snap.files:
+            problems.append(f"{function}: {_absent(snap, path)}")
+            continue
+        signatures[function] = goldencov.parameters(snap.files[path], function.rsplit(".", 1)[-1])
+        if signatures[function] is None:
+            problems.append(f"{function} is not a function defined in {path}")
+    # The words of every parameter name: they name operands, they are no reason.
+    words = (name.casefold().split("_") for found in signatures.values() for name in found or ())
+    excused = _excused(texts["isa"], {word for parts in words for word in parts})
+    judged = spared = 0
+    for row in _rows_of(texts["isa"], "isa"):
+        ops = [op for op in numerics_ops(row["Numerics"], golden) if op in golden]
+        judged += bool(ops)
+        for function in dict.fromkeys(golden[op] for op in ops):
+            lines = excused.get(row["Mnemonic"], [])
+            absent = []
+            for name in signatures.get(function) or ():
+                if goldencov.carries(row["Operands"], name):
+                    continue
+                if any(goldencov.carries(line, name) for line in lines):
+                    spared += 1
+                else:
+                    absent.append(name)
+            if absent:
+                problems.append(
+                    f"{row['Mnemonic']}: the operands do not carry {', '.join(absent)} of "
+                    f"{function} (name each in the Operands cell, or list it under "
+                    f"'## {_NOT_CARRIED}' as '- {row['Mnemonic']}: <parameter> <why>')"
+                )
+    noun = "parameter" if spared == 1 else "parameters"
+    return _verdict(
+        problems,
+        f"{judged} data-transforming instructions carry every parameter of their golden "
+        f"functions; {spared} {noun} not carried, each with a reason",
+    )
+
+
+#: Section of numerics.md that names the workloads without an accuracy target.
+_NO_ACCURACY = "No accuracy target"
+#: Accuracy-table kinds that show a result: ``proxy`` rows are context only.
+_PROOF_KINDS = ("measured", "cited")
+#: Run kinds a ``measured`` accuracy result may cite: an evaluation recorded
+#: with ``npu-perf import``, or the golden run.
+_EVALUATION_RUNS = ("import", "golden")
+
+
+def _first_ids(section: str, kind: str) -> tuple[set[str], set[str]]:
+    """Read a section whose lines each name one ID first, then say why.
+
+    Returns:
+        ``(reasoned, bare)``: the IDs whose line holds a reason of at least
+        :data:`_MIN_NOTE_WORDS` words, and the IDs whose line does not. IDs
+        later in a line belong to its reason and are not listed.
+    """
+    reasoned: set[str] = set()
+    bare: set[str] = set()
+    for line in section.splitlines():
+        found = ids.find_ids(line, (kind,))
+        if found:
+            (reasoned if _note_words(line) >= _MIN_NOTE_WORDS else bare).add(found[0])
+    return reasoned, bare
+
+
+def _evidence_problem(snap: Snapshot, row: Mapping[str, str], listed: set[str]) -> str | None:
+    """Explain why an Accuracy row's evidence cannot be opened, or return None."""
+    where = f"{row['Workload']} ({row['Kind']})"
+    if row["Kind"] == "measured":
+        rid = ids.find_ids(row["Evidence"], ("RUN",))[0]
+        problem = _run_problem(snap, rid, None)
+        record = _record(snap, rid)
+        if problem is None and record is not None and record.kind not in _EVALUATION_RUNS:
+            problem = (
+                f"{rid} is a {record.kind} run; a measured result cites an "
+                f"{' or '.join(_EVALUATION_RUNS)} run"
+            )
+        return f"{where}: {problem}" if problem else None
+    unlisted = sorted(set(_S_TAG.findall(row["Evidence"])) - listed)
+    if unlisted:
+        return f"{where}: {', '.join(unlisted)} not listed under '## Sources' of numerics.md"
+    return None
+
+
+def _unproven(rows: list[Mapping[str, str]]) -> str | None:
+    """Explain why a workload's Accuracy rows show no result that meets its target."""
+    proof = [row for row in rows if row["Kind"] in _PROOF_KINDS]
+    if not proof:
+        return (
+            "no measured or cited result (a proxy result is for another scheme and proves nothing)"
+        )
+    misses = []
+    for row in proof:
+        margin = validators.kpi_margin(row["Target"], validators.parse_value(row["Result"]) or 0.0)
+        if margin is not None and margin >= 0:
+            return None
+        misses.append(f"{row['Result']} misses {row['Target']}")
+    return "; ".join(misses)
+
+
+def accuracy_evidenced(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
+    """Check that the quantised accuracy of every workload is shown, not asserted.
+
+    The Accuracy table of numerics.md holds, per workload, the result of the
+    chosen quantisation scheme: ``measured`` by an evaluation run or ``cited``
+    from a published result for the same scheme. Every workload of the
+    catalogue has such a row whose Result meets its Target, or is named under
+    ``## No accuracy target`` with the reason. A ``proxy`` row (another scheme,
+    model or precision) is context and never satisfies the check. A Fallback
+    names a Numerics op or an ISA command that exists. Cited sources that the
+    source pack does not pin are a warning.
+    """
+    texts, missing = _require(snap, "numerics", "workloads", "isa", "srs")
+    if missing:
+        return False, missing
+    errors = _document_errors(snap, "numerics")
+    if errors:
+        return False, errors
+    text = texts["numerics"]
+    rows = _rows_of(text, "accuracy")
+    catalogue = [row["ID"] for row in _rows_of(texts["workloads"], "workload")]
+    reasoned, bare = _first_ids(validators.section_text(text, _NO_ACCURACY) or "", "WL")
+    by_workload: dict[str, list[Mapping[str, str]]] = {}
+    for row in rows:
+        by_workload.setdefault(row["Workload"], []).append(row)
+    problems = []
+    unknown = sorted(set(by_workload) - set(catalogue))
+    if unknown:
+        problems.append(f"Accuracy rows not in the workload catalogue: {', '.join(unknown)}")
+    silent = [wl for wl in catalogue if wl not in by_workload and wl not in reasoned]
+    unreasoned = [wl for wl in silent if wl in bare]
+    if unreasoned:
+        problems.append(
+            f"workloads listed under '## {_NO_ACCURACY}' without a reason: {', '.join(unreasoned)}"
+        )
+    absent = [wl for wl in silent if wl not in bare]
+    if absent:
+        problems.append(
+            "workloads with neither a row of the Accuracy table (a measured or cited result of "
+            f"the chosen scheme) nor a reason under '## {_NO_ACCURACY}': {', '.join(absent)}"
+        )
+    problems += [
+        f"{wl}: {reason}" for wl, found in by_workload.items() if (reason := _unproven(found))
+    ]
+    listed = set(_source_entries(text))
+    problems += [p for row in rows if (p := _evidence_problem(snap, row, listed))]
+    paths = {op_key(row["Op"]) for row in _rows_of(text, "numerics")}
+    paths |= {op_key(row["Mnemonic"]) for row in _rows_of(texts["isa"], "isa")}
+    problems += [
+        f"{row['Workload']}: Fallback '{row['Fallback']}' is neither a Numerics Op nor an ISA "
+        "Mnemonic (write none when no higher-precision path exists)"
+        for row in rows
+        if op_key(row["Fallback"]) not in (*paths, "none")
+    ]
+    dangling = sorted(_ids_in(rows, "Req", "REQ") - {row["ID"] for row in _srs_rows(snap)})
+    if dangling:
+        problems.append(f"requirements not in the SRS: {', '.join(dangling)}")
+    cited = tuple(row for row in rows if row["Kind"] == "cited")
+    unpinned = list(dict.fromkeys(_unpinned_references(snap, text, cited, "Evidence", "Workload")))
+    warning = (
+        f"; warning: cited results resting only on unpinned URLs: {', '.join(unpinned)} "
+        "(pin each with `npu-source fetch` so the reviewer can open it)"
+        if unpinned
+        else ""
+    )
+    shown = len([wl for wl in catalogue if wl in by_workload])
+    return _verdict(
+        problems,
+        f"accuracy shown for {shown} of {len(catalogue)} workloads by a measured or cited "
+        f"result that meets its target; {len(reasoned - set(by_workload))} with a stated "
+        f"reason{warning}",
     )
 
 
@@ -2881,6 +3127,10 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             CheckSpec(
                 "isa_numerics_mapped", isa_numerics_mapped, ("isa", "numerics", "golden_model")
             ),
+            CheckSpec(
+                "accuracy_evidenced", accuracy_evidenced, ("numerics", "workloads", "isa", "srs")
+            ),
+            CheckSpec("isa_operands_complete", isa_operands_complete, ("isa", "numerics")),
             CheckSpec(
                 "arch_spec_valid", arch_spec_valid, ("arch_spec", "design_space", "power_states")
             ),

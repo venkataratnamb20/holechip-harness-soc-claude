@@ -69,6 +69,7 @@ the manifest (:func:`missing_row_sums`).
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -305,4 +306,76 @@ def missing_row_sums(functions: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:
         for f in functions
         if is_probability(str(f.get("op", "")), str(f.get("function", "")))
         and f.get("sum_error") is None
+    )
+
+
+# --------------------------------------------------------------------------
+# Signatures: what a golden function reads (contract §4.1 "Operands", 0.7.0)
+# --------------------------------------------------------------------------
+
+
+def source_path(function: str) -> str | None:
+    """Return the project file that defines a golden function.
+
+    Args:
+        function: The dotted name of a Numerics row's Golden cell, for example
+            ``npu_golden.conv.conv2d_i8``.
+
+    Returns:
+        ``model/npu_golden/conv.py`` (the golden package lives in ``model/``);
+        None for a name without a module part.
+    """
+    parts = function.split(".")
+    if len(parts) < 2:
+        return None
+    return "model/" + "/".join(parts[:-1]) + ".py"
+
+
+def parameters(source: str, name: str) -> tuple[str, ...] | None:
+    """Read the parameter names of a top-level function from Python source.
+
+    The source is parsed, never run. Positional-only, positional and
+    keyword-only parameters are listed in order; ``*args`` and ``**kwargs``
+    name no operand and are left out.
+
+    Args:
+        source: The text of a golden-model module.
+        name: The function's name.
+
+    Returns:
+        The parameter names, or None when the text does not parse or defines
+        no function of that name at module level.
+    """
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == name:
+            found = (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
+            return tuple(arg.arg for arg in found)
+    return None
+
+
+def carries(text: str, parameter: str) -> bool:
+    """Tell whether a text names a parameter of a golden function.
+
+    Both are read as lower-case words (runs of letters and digits, so ``_``
+    and punctuation separate words): the parameter is named when its words
+    appear in the text in order and next to each other. ``tag_len`` is named
+    by ``tag len`` and ``TAG_LEN[3:0]``, ``x`` by ``src (x)`` but not by
+    ``3x3``, and ``bias`` not by ``biases``.
+
+    Args:
+        text: An ISA Operands cell, or a line of ``## Operands not carried``.
+        parameter: A parameter name.
+
+    Returns:
+        Whether the text names the parameter.
+    """
+    words = _WORD.findall(text.lower())
+    wanted = _WORD.findall(parameter.lower())
+    size = len(wanted)
+    return bool(wanted) and any(
+        words[start : start + size] == wanted for start in range(len(words) - size + 1)
     )

@@ -145,6 +145,22 @@ id = "KPI-01"
 """
 
 GOLDEN_INIT = '"""Golden model for the kit project."""\n'
+#: The golden functions the Numerics table names: G3 reads their parameters
+#: (``isa_operands_complete``), so the modules exist with real signatures.
+GOLDEN_SOURCES = {
+    "model/npu_golden/gemm.py": (
+        '"""GEMM (kit stub)."""\n\n\n'
+        "def gemm_w4a8(a, packed_b, n, acc_bits=32):\n"
+        '    """Multiply a by packed INT4 weights."""\n'
+        "    return [[acc_bits * n * len(packed_b)] for _ in a]\n"
+    ),
+    "model/npu_golden/softmax.py": (
+        '"""Softmax (kit stub)."""\n\n\n'
+        "def softmax_i8(logits, frac_bits=4):\n"
+        '    """Return one probability per logit."""\n'
+        "    return [frac_bits for _ in logits]\n"
+    ),
+}
 GOLDEN_TEST = (
     "import unittest\n\n\nclass T(unittest.TestCase):\n    def test(self):\n        pass\n"
 )
@@ -186,6 +202,8 @@ def _inputs(root: Path) -> None:
     _write(root, "perf/arch.toml", ARCH_TOML)
     _write(root, "perf/kpis.toml", KPIS_TOML)
     _write(root, "model/npu_golden/__init__.py", GOLDEN_INIT)
+    for rel, text in GOLDEN_SOURCES.items():
+        _write(root, rel, text)
     _write(root, "model/tests/test_softmax.py", GOLDEN_TEST)
     for rel, text in VECTORS.items():
         _write(root, rel, text)
@@ -374,6 +392,7 @@ FUNCTIONS = [
 ]
 GOLDEN_INPUTS = [
     "model/npu_golden/__init__.py",
+    *GOLDEN_SOURCES,
     "model/tests/test_softmax.py",
     "model/vectors/manifest.toml",
     *VECTORS,
@@ -598,6 +617,28 @@ CANDIDATES = [
         "Misses REQ-PWR-001 decode power",
     ),
 ]
+#: Accuracy evidence per workload (contract §4.1, added in 0.7.0): one cited
+#: result of the chosen scheme, and a reason for each workload without a target.
+ACCURACY = [
+    (
+        "WL-01",
+        "Perplexity on the evaluation set",
+        "9.8",
+        "<= 10.8",
+        "10.4",
+        "INT4 per-channel weights, static INT8 activations",
+        "cited",
+        "[S1]",
+        "none",
+        "REQ-NUM-001",
+    ),
+]
+#: Golden parameters no ISA operand carries, each with its reason (contract §4.1).
+NOT_CARRIED = ["- GEMM: acc_bits is fixed by the 32-bit hardware accumulator."]
+NO_ACCURACY = [
+    "- WL-02: a latency workload; the intent model keeps INT8 and its accuracy is not a target.",
+    "- WL-03: speech encoder, not modelled; it reuses the WL-02 datapath.",
+]
 BLOCKS = [
     (
         "BLK-mac-array",
@@ -749,22 +790,40 @@ def _s4_docs(root: Path, ids: dict[str, str]) -> None:
             "REQ-NUM-001",
         ),
     ]
-    _write(root, ARCH + "numerics.md", versioned("Numerics", "NUM", table("numerics", numerics)))
+    body = (
+        table("numerics", numerics)
+        + "\n## Model-level accuracy\n\n"
+        + table("accuracy", ACCURACY)
+        + "\n## No accuracy target\n\n"
+        + "\n".join(NO_ACCURACY)
+        + f"\n\n## Sources\n\n{SOURCES}\n"
+    )
+    _write(root, ARCH + "numerics.md", versioned("Numerics", "NUM", body))
     isa = [
         (
             "0x01",
             "GEMM",
             "descriptor",
-            "src, dst, k",
+            "a (src), packed_b (weights), dst, n",
             "Matrix multiply",
             "GEMM",
             "BLK-mac-array",
             "REQ-NUM-001",
         ),
-        ("0x02", "SOFTMAX", "descriptor", "src, dst", "Row softmax", "softmax", "BLK-softmax", "—"),
+        (
+            "0x02",
+            "SOFTMAX",
+            "descriptor",
+            "logits (src), dst, frac_bits",
+            "Row softmax",
+            "softmax",
+            "BLK-softmax",
+            "—",
+        ),
         ("0x03", "DMA", "descriptor", "src, dst, len", "Copy", "—", "BLK-host-if", "REQ-IF-001"),
     ]
-    _write(root, ARCH + "isa.md", versioned("ISA", "ISA", table("isa", isa)))
+    carried = table("isa", isa) + "\n## Operands not carried\n\n" + "\n".join(NOT_CARRIED) + "\n"
+    _write(root, ARCH + "isa.md", versioned("ISA", "ISA", carried))
     spec = (
         "The selected design point is DP-02.\n\n"
         + table("block", BLOCKS)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import keyword
 
 import pytest
 from hypothesis import given
@@ -221,3 +222,64 @@ def test_a_stated_reduction_counts_as_reach():
     )
     assert gc.reach(functions[0]) == 4608 and gc.reach(functions[2]) == 16
     assert gc.reach({"max_dim": True, "reduction": "x"}) == 0
+
+
+# ---------------------------------------------------------------- signatures (0.7.0)
+
+
+def test_source_path_of_a_golden_function():
+    assert gc.source_path("npu_golden.conv.conv2d_i8") == "model/npu_golden/conv.py"
+    assert gc.source_path("pkg.sub.mod.fn") == "model/pkg/sub/mod.py"
+    assert gc.source_path("conv2d_i8") is None
+
+
+def test_parameters_reads_every_named_parameter():
+    source = (
+        "import x\n\n"
+        "def other(q):\n    return q\n\n"
+        "def conv(x, weights, /, stride=1, *rest, pad: int = 0, **more):\n    return x\n\n"
+        "async def later(a, b):\n    return a\n"
+    )
+    assert gc.parameters(source, "conv") == ("x", "weights", "stride", "pad")
+    assert gc.parameters(source, "later") == ("a", "b")
+    assert gc.parameters(source, "missing") is None
+    assert gc.parameters("def conv(x,:\n", "conv") is None
+
+
+def test_parameters_ignores_nested_functions():
+    source = "def outer(a):\n    def inner(b):\n        return b\n    return inner\n"
+    assert gc.parameters(source, "inner") is None
+
+
+_NAME = st.from_regex(r"[a-z][a-z0-9]{0,6}(_[a-z0-9]{1,4}){0,2}", fullmatch=True).filter(
+    lambda name: not keyword.iskeyword(name)
+)
+
+
+@given(st.lists(_NAME, min_size=0, max_size=6, unique=True))
+def test_parameters_round_trip(names):
+    source = f"def fn({', '.join(names)}):\n    return 0\n"
+    assert gc.parameters(source, "fn") == tuple(names)
+
+
+@given(st.lists(_NAME, min_size=1, max_size=6, unique=True), st.sampled_from([", ", "; ", " and "]))
+def test_a_cell_listing_parameters_carries_each(names, joiner):
+    cell = joiner.join(names)
+    assert all(gc.carries(cell, name) for name in names)
+
+
+@pytest.mark.parametrize(
+    ("text", "parameter", "expected"),
+    [
+        ("src (x), dst", "x", True),
+        ("3x3 window", "x", False),
+        ("tag len", "tag_len", True),
+        ("TAG_LEN[3:0]", "tag_len", True),
+        ("len, tag", "tag_len", False),
+        ("biases", "bias", False),
+        ("", "bias", False),
+        ("anything", "_", False),
+    ],
+)
+def test_carries_matches_whole_word_sequences(text, parameter, expected):
+    assert gc.carries(text, parameter) is expected

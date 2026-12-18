@@ -860,6 +860,19 @@ def _date_check(cell: str) -> str | None:
     return None if valid else f"'{cell}' must be a date written YYYY-MM-DD"
 
 
+def _accuracy_evidence_check(cell: str, row: Mapping[str, str]) -> str | None:
+    """Check an Accuracy-table Evidence cell against the row's Kind.
+
+    A ``measured`` result cites the one run that evaluated it; a ``cited`` or
+    ``proxy`` result cites its published source.
+    """
+    if row.get("Kind") == "measured":
+        if len(ids.find_ids(cell, ("RUN",))) == 1:
+            return None
+        return f"'{cell}' must be the one RUN- ID of the evaluation a measured result comes from"
+    return _source_check(cell)
+
+
 # --------------------------------------------------------------------------
 # Phase 3 cell and row checks (Phase 3 contract §4)
 # --------------------------------------------------------------------------
@@ -1293,6 +1306,20 @@ _PHASE2_RULES: dict[str, TableRules] = {
             ColumnRule("Golden", "golden", _golden_check),
             ColumnRule("Req", "refs", _REQ),
         ),
+    ),
+    "accuracy": TableRules(
+        "accuracy",
+        required=_ALL["accuracy"],
+        columns=(
+            ColumnRule("Workload", "bad-id", _id_check("WL")),
+            ColumnRule("Reference", "number", _or_dash(_value_check)),
+            ColumnRule("Target", "target", _target_check),
+            ColumnRule("Result", "number", _value_check),
+            ColumnRule("Kind", "enum", _enum_check(layout.ACCURACY_KINDS)),
+            ColumnRule("Req", "refs", _REQ),
+        ),
+        row_rules=(RowRule("Evidence", "evidence", _accuracy_evidence_check),),
+        blank_hint=" (write — for an unknown Reference, none for no Fallback)",
     ),
     "isa": TableRules(
         "isa",
