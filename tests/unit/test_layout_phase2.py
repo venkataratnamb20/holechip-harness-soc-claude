@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from npu_harness import layout
+from tests.conftest import PLUGIN_ROOT
 
 V1 = layout.layout_for(1)
 V2 = layout.layout_for(2)
@@ -131,7 +132,20 @@ HEADERS = {
     "vp": "ID | Feature | Block | Req | Method | Coverage goal | Stage",
     "dft": "Item | Approach | Target | Blocks | Req",
     "pd": "Item | Value | Unit | Basis",
+    # Added in 0.7.0 (optional for the validators, required by the G3 and G4 checks).
+    "datapath": "Op | Bias | Zero point | Clamp | Rounding",
+    "accuracy": "Workload | Quality metric | Reference | Target | Result | Scheme | Kind"
+    " | Evidence | Fallback | Req",
+    "cell_count": "Block | Flops | Gates (NAND2) | Macros (um2) | Basis",
 }
+
+
+def test_the_hardening_tables_are_in_the_contract_and_optional():
+    contract = (PLUGIN_ROOT / "docs" / "dev" / "phase2-contract.md").read_text(encoding="utf-8")
+    for kind in ("datapath", "accuracy", "cell_count"):
+        assert f"`| {HEADERS[kind]} |`" in contract, kind
+        assert all(kind not in a.table_kinds for a in layout.LAYOUTS[2].artifacts)
+    assert layout.ACCURACY_KINDS == ("measured", "cited", "proxy")
 
 
 @pytest.mark.parametrize("kind", sorted(HEADERS))

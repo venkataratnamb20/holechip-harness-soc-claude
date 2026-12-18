@@ -2357,7 +2357,7 @@ def adrs_decided(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]
 _CLOSED = ("passed", "waived")
 
 
-def issued_after_g3(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
+def issued_after_architecture(snap: Snapshot, artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check that the S5 documents were issued after G3 was decided.
 
     S5 builds on the architecture G3 freezes, so micro-architecture documents
@@ -3820,7 +3820,7 @@ REGISTRY: Mapping[str, CheckSpec] = MappingProxyType(
             CheckSpec("perf_runs_intact", perf_runs_intact, _STAGE2_DOCS),
             CheckSpec("allocation_complete", allocation_complete, _ALLOCATION_READS),
             CheckSpec("adrs_decided", adrs_decided, scoped=True, decision=True),
-            CheckSpec("issued_after_g3", issued_after_g3, scoped=True),
+            CheckSpec("issued_after_architecture", issued_after_architecture, scoped=True),
             CheckSpec(
                 "microarch_valid",
                 microarch_valid,

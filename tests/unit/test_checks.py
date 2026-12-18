@@ -39,7 +39,7 @@ PHASE2_CHECKS = frozenset(
         "isa_operands_complete",
         "isa_delivered",
         "adrs_decided",
-        "issued_after_g3",
+        "issued_after_architecture",
     }
 )
 #: The G5 checks (Phase 3 contract §6); tests/unit/test_checks_phase3.py tests them.

@@ -288,6 +288,49 @@ def test_an_unreadable_golden_function_is_left_to_the_operand_check(snap):
     passing("numerics_valid", named)
 
 
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("none: folded into the weights offline", ("none", ())),
+        ("None: the op is exact here", ("none", ())),
+        ("none: no", None),
+        ("none", None),
+        ("in requantize: after the shift", ("in", ("requantize",))),
+        ("in GEMM (W4A8): saturates", ("in", ("GEMM (W4A8)",))),
+        ("in requantize:", None),
+        ("bias: INT32 per output channel", ("names", ("bias",))),
+        ("`act_min`, act_max: clamps the output", ("names", ("act_min", "act_max"))),
+        ("per channel: added before the shift", None),
+        ("bias:", None),
+        ("added before the shift", None),
+    ],
+)
+def test_parse_datapath(cell, expected):
+    from npu_harness import validators
+
+    assert validators.parse_datapath(cell) == expected
+
+
+def test_a_measured_accuracy_row_cites_exactly_one_run(snap):
+    failing("accuracy_evidenced", accuracy_row(snap, Kind="measured"), "[evidence]", "one RUN- ID")
+    two = accuracy_row(snap, Kind="measured", Evidence="RUN-0123456789, RUN-abcdef0123")
+    failing("accuracy_evidenced", two, "[evidence]")
+    failing("accuracy_evidenced", accuracy_row(snap, Evidence="a paper"), "[evidence]")
+
+
+def test_the_new_tables_are_optional_for_the_validators():
+    """A document without them validates: only the gate checks require them."""
+    from npu_harness import validators
+
+    for name, kinds in (
+        ("numerics.md", ("datapath", "accuracy")),
+        ("block-budget.md", ("cell_count",)),
+    ):
+        folder = phase2kit.ARCH if name == "numerics.md" else phase2kit.UARCH
+        assert not set(kinds) & set(validators.expected_kinds(folder + name))
+    assert validators.errors(validators.validate_tables("notes.md", "No tables here.\n")) == ()
+
+
 # ---------------------------------------------------------------- isa_operands_complete (G3)
 
 GEMM_SOURCE = "model/npu_golden/gemm.py"
@@ -905,7 +948,7 @@ def test_the_stop_hook_does_not_hold_a_stage_on_the_users_decision(kit, snap):
     assert "accuracy_evidenced" in reason and "adrs_decided" not in reason
 
 
-# ---------------------------------------------------------------- issued_after_g3 (G4)
+# ---------------------------------------------------------------- issued_after_architecture (G4)
 
 G4_DOCS = (
     phase2kit.UARCH + "microarch-spec.md",
@@ -923,7 +966,7 @@ def g3(snap, status="passed", decided_at="2026-12-16T18:00:00Z"):
 
 
 def issued(snap, artifacts=G4_DOCS):
-    return checks.REGISTRY["issued_after_g3"].func(snap, artifacts)
+    return checks.REGISTRY["issued_after_architecture"].func(snap, artifacts)
 
 
 def test_s5_documents_written_while_g3_is_open_are_a_pre_draft(snap):
@@ -951,7 +994,7 @@ def test_an_s5_document_older_than_g3_is_re_issued(snap):
     assert ok, detail
 
 
-def test_issued_after_g3_reads_only_present_versioned_documents(snap):
+def test_issued_after_architecture_reads_only_present_versioned_documents(snap):
     """A missing document is artifacts_exist's; a document without a date is docs_versioned's."""
     late = g3(snap, decided_at="2026-12-18T09:00:00Z")
     undated = edit(late, "microarch_spec", "| 0.1 | Draft | 2026-12-16 |", "| 0.1 | Draft | soon |")
@@ -961,9 +1004,12 @@ def test_issued_after_g3_reads_only_present_versioned_documents(snap):
     assert not issued(broken)[0]
 
 
-def test_issued_after_g3_is_a_g4_check():
+def test_issued_after_architecture_is_a_g4_check():
     gate = next(g for g in checks_gates() if g.id == "G4")
-    assert "issued_after_g3" in gate.checks and checks.REGISTRY["issued_after_g3"].scoped
+    assert (
+        "issued_after_architecture" in gate.checks
+        and checks.REGISTRY["issued_after_architecture"].scoped
+    )
 
 
 def test_isa_operands_needs_its_documents(snap):
