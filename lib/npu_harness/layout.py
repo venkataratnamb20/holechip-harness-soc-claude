@@ -1017,6 +1017,9 @@ TT_PINS: tuple[str, ...] = (
     "rst_n",
     "ena",
 )
+#: The pins every Tiny Tapeout tile has, whatever the design: the shuttle's
+#: clock, reset and enable. A Pin row for one of them needs no Port-table row.
+TT_FIXED_PINS: tuple[str, ...] = ("clk", "rst_n", "ena")
 WAIVER_TOOLS: tuple[str, ...] = (
     "verilator",
     "verible",

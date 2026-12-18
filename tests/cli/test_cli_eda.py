@@ -171,6 +171,26 @@ def test_tt_init_check_workflows_and_pinout(run_cli, tmp_path, plugin_root):
     assert done.code == 0 and done.out.startswith(
         "| Pin | Port | Block | Direction | Description |"
     )
+    assert done.err == "", "the template's pinout is blank: nothing to match"
+    info = root / "pilot/tt/info.yaml"
+    info.write_text(
+        info.read_text().replace('ui[0]: ""', 'ui[0]: "WAKE"').replace('uo[0]: ""', 'uo[0]: "X"')
+    )
+    ports = (
+        "| Block | Port | Direction | Width | Protocol | Clock | Peer | Description |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        "| BLK-host-if | wake | in | 1 | wire | async | external | Wake pin |\n"
+    )
+    write(root, "docs/architecture-and-plan/micro-architecture/microarch-spec.md", ports)
+    done = eda(run_cli, root, "tt", "pinout")
+    assert "| ui_in[0] | wake | BLK-host-if | in | WAKE |" in done.out
+    assert "| uo_out[0] | ? | BLK-? | out | X |" in done.out
+    assert done.err == (
+        "npu-eda tt pinout: no external port of the Port table matches the pinout text of "
+        "uo_out[0]: its Port is `?`, which the Pin table rules refuse; name a port of the Port "
+        "table (Peer `external`) or ask for an ECO that adds one. clk, rst_n and ena are fixed "
+        "Tiny Tapeout pins and need no Port-table row.\n"
+    )
     (root / "pilot/tt/info.yaml").write_text("x: [1\n")
     done = eda(run_cli, root, "tt", "pinout")
     assert done.code == 1 and "unterminated flow sequence" in done.err

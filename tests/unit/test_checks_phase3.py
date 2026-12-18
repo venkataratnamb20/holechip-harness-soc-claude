@@ -785,6 +785,40 @@ def test_tile_valid(snap):
     )
 
 
+WAKE_PIN = "| ui_in[4] | wake | BLK-host-if | in | Wake pin |"
+FIXED_PINS = (
+    "| clk | clk | BLK-host-if | in | Tile clock |\n"
+    "| rst_n | rst_n | BLK-host-if | in | Reset, active low |\n"
+    "| ena | ena | BLK-host-if | in | Tile enable |"
+)
+
+
+def test_the_fixed_tile_pins_need_no_port_table_row(snap):
+    """Finding P-09: clk, rst_n and ena are Tiny Tapeout's own pins, not ports of the design."""
+    fixed = edit(snap, TILE, WAKE_PIN, f"{WAKE_PIN}\n{FIXED_PINS}")
+    passed, detail = run(fixed, "tile_valid")
+    assert passed, detail
+    assert detail.endswith(
+        "8 pins mapped (fixed Tiny Tapeout pins that need no Port-table row: clk, rst_n, ena); "
+        "signed off"
+    )
+    fails(
+        edit(fixed, TILE, "| ui_in[4] | wake |", "| ui_in[4] | clk |"),
+        "tile_valid",
+        "ui_in[4]: BLK-host-if.clk is not an external port of the Port table",
+    )
+    fails(
+        edit(fixed, TILE, "| clk | clk | BLK-host-if | in |", "| clk | clk | BLK-host-if | out |"),
+        "tile_valid",
+        "[pin-direction]",
+    )
+    fails(
+        edit(fixed, TILE, "| ena | ena | BLK-host-if |", "| ena | ena | host |"),
+        "tile_valid",
+        "[bad-id]",
+    )
+
+
 def test_tile_pins_and_ttcheck(snap):
     fails(
         edit(snap, TILE, "| ui_in[4] | wake |", "| ui_in[4] | wakeup |"),

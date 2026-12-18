@@ -35,7 +35,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from npu_harness import citations, runs
+from npu_harness import citations, layout, runs
 from npu_harness import edaconfig as ec
 from npu_harness import edadft as dft
 from npu_harness import edalint as el
@@ -54,7 +54,7 @@ from npu_harness.cli_common import (
     relative_path,
     warn,
 )
-from npu_harness.tables import render_table
+from npu_harness.tables import find_tables, render_table, row_records
 
 #: Folders whose Markdown documents cite EDA runs (contract §2).
 DOC_DIRS: tuple[str, ...] = ("docs/design", "docs/verification")
@@ -438,14 +438,33 @@ def tt_workflows(args: argparse.Namespace, io: Io, root: Path) -> int:
 
 
 def tt_pinout(args: argparse.Namespace, io: Io, root: Path) -> int:
-    """Print the Pin table ``info.yaml``'s pinout implies."""
+    """Print the Pin table skeleton ``info.yaml``'s pinout implies.
+
+    The Port and Block of a pin come from the Port table of microarch-spec.md
+    where an external port matches the pinout text; the pins no port matches
+    are named on standard error.
+    """
     path = root / tt.INFO_YAML
     if not path.is_file():
         warn(io, f"npu-eda tt pinout: {tt.INFO_YAML} is missing; run npu-eda tt init")
         return 1
     data = ty.load(path.read_text(encoding="utf-8"))
     pinout = data.get("pinout") if isinstance(data, dict) else None
-    io.stdout.write(tt.pinout_table(pinout if isinstance(pinout, dict) else {}))
+    spec = root / layout.for_project(root).path("microarch_spec")
+    text = spec.read_text(encoding="utf-8", errors="replace") if spec.is_file() else ""
+    tables = find_tables(text, layout.HEADERS["port"])
+    ports = [row for table in tables for row in row_records(table)]
+    rows = tt.pinout_rows(pinout if isinstance(pinout, dict) else {}, ports)
+    io.stdout.write(render_table(tt.PIN_HEADER, rows))
+    unmatched = [row[0] for row in rows if row[1] == tt.NO_PORT]
+    if unmatched:
+        warn(
+            io,
+            "npu-eda tt pinout: no external port of the Port table matches the pinout text of "
+            f"{', '.join(unmatched)}: its Port is `{tt.NO_PORT}`, which the Pin table rules "
+            "refuse; name a port of the Port table (Peer `external`) or ask for an ECO that "
+            "adds one. clk, rst_n and ena are fixed Tiny Tapeout pins and need no Port-table row.",
+        )
     return 0
 
 

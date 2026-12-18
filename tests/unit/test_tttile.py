@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 from npu_harness import edaconfig as ec
 from npu_harness import tttile as tt
 from npu_harness import ttyaml as ty
+from npu_harness import validators
 from tests.conftest import PLUGIN_ROOT
 from tests.edakit import CONFIG, TOP_V, write
 
@@ -258,13 +259,77 @@ def test_pinout_words_match_ports_with_underscores():
     assert not any("ui[0]" in p for p in tt.pin_problems(pinout, doc))
 
 
-def test_pinout_table_for_review():
+PORTS = [
+    {"Block": "BLK-ctrl", "Port": "step", "Direction": "in", "Peer": "external"},
+    {"Block": "BLK-ctrl", "Port": "count_bit_0", "Direction": "out", "Peer": "BLK-x.count_in"},
+    {"Block": "BLK-io", "Port": "sda", "Direction": "inout", "Peer": "external"},
+    {"Block": "BLK-io", "Port": "scl", "Direction": "out", "Peer": " external "},
+    {"Block": "BLK-io", "Port": "irq", "Direction": "out", "Peer": "external"},
+    {"Block": "BLK-io", "Port": "busy", "Direction": "out", "Peer": "external"},
+]
+for _port in PORTS:
+    _port.setdefault("Description", "Wake pin" if _port["Port"] == "irq" else "—")
+
+
+def test_pinout_table_takes_the_port_from_the_port_table():
+    """Finding P-09: a Port the helper prints must be one tile_valid accepts."""
+    pinout = {
+        **ty.load(INFO)["pinout"],
+        "uio[3]": "SDA (I2C)",
+        "uio[4]": "scl",
+        "uio[5]": "Wake pin",
+        "ui[5]": "BUSY",
+    }
+    lines = tt.pinout_table(pinout, PORTS).splitlines()
+    assert lines[0] == "| Pin | Port | Block | Direction | Description |"
+    assert "| ui_in[0] | step | BLK-ctrl | in | STEP |" in lines
+    assert "| uo_out[0] | ? | BLK-? | out | count bit 0 |" in lines, "not an external port"
+    assert "| uio[3] | sda | BLK-io | inout | SDA (I2C) |" in lines
+    assert "| uio[4] | scl | BLK-io | out | scl |" in lines, "a uio pin takes the port's direction"
+    assert "| uio[5] | irq | BLK-io | out | Wake pin |" in lines, "matched by the description"
+    assert "| ui_in[5] | ? | BLK-? | in | BUSY |" in lines, "an input pin cannot be an out port"
+    assert lines[-2:] == [
+        "| clk | clk | BLK-? | in | Tile clock (fixed Tiny Tapeout pin: no Port-table row) |",
+        "| rst_n | rst_n | BLK-? | in | Reset, active low (fixed Tiny Tapeout pin: no "
+        "Port-table row) |",
+    ]
+
+
+def test_pinout_table_falls_back_to_a_port_named_after_the_pin_bus():
+    """A Port table may give the tile's pins as buses named `ui_in`, `uo_out` and `uio`."""
+    buses = [
+        {"Block": "BLK-hostif", "Port": "ui_in", "Direction": "in", "Peer": "external"},
+        {"Block": "BLK-hostif", "Port": "uo_out", "Direction": "in", "Peer": "external"},
+        {"Block": "BLK-hostif", "Port": "uio", "Direction": "inout", "Peer": "external"},
+        {"Block": "BLK-hostif", "Port": "ready", "Direction": "out", "Peer": "external"},
+    ]
+    pinout = {"ui[3]": "Host byte in, bit 3", "uo[1]": "Byte out, bit 1", "uio[2]": "READY"}
+    lines = tt.pinout_table(pinout, buses).splitlines()
+    assert "| ui_in[3] | ui_in | BLK-hostif | in | Host byte in, bit 3 |" in lines
+    assert "| uo_out[1] | ? | BLK-? | out | Byte out, bit 1 |" in lines, "uo_out is not an out port"
+    assert "| uio[2] | ready | BLK-hostif | out | READY |" in lines, "the meaning comes first"
+    assert "| uio[2] | uio | BLK-hostif | inout | STATUS |" in tt.pinout_table(
+        {"uio[2]": "STATUS"}, buses
+    )
+    reset = {"Block": "BLK-hostif", "Port": "rst_n", "Direction": "in", "Peer": "external"}
+    lines = tt.pinout_table({"uio[7]": "test_mode: the rst_n pin resets"}, [reset, *buses])
+    assert "| uio[7] | uio | BLK-hostif | inout | test_mode: the rst_n pin resets |" in lines, (
+        "a fixed pin's port is not the port of another pin"
+    )
+    assert lines.splitlines()[-1].startswith("| rst_n | rst_n | BLK-hostif | in | Reset")
+    assert lines.splitlines()[-2].startswith("| clk | clk | BLK-? | in | Tile clock")
+
+
+def test_pinout_table_without_a_port_table_leaves_the_placeholder_the_validator_flags():
     table = tt.pinout_table({**ty.load(INFO)["pinout"], "uio[3]": "SDA (I2C)"})
-    assert table.splitlines()[0] == "| Pin | Port | Block | Direction | Description |"
-    assert "| ui_in[0] | step | BLK-? | in | STEP |" in table
-    assert "| uio[3] | sda_i2c | BLK-? | inout | SDA (I2C) |" in table
-    assert table.splitlines()[-1] == "| rst_n | rst_n | BLK-? | in | Reset, active low |"
-    assert "| uio[4] | signal | BLK-? | inout | ... |" in tt.pinout_table({"uio[4]": "..."})
+    assert "| ui_in[0] | ? | BLK-? | in | STEP |" in table
+    assert "| uio[3] | ? | BLK-? | inout | SDA (I2C) |" in table
+    assert "| uio[4] | ? | BLK-? | inout | ... |" in tt.pinout_table({"uio[4]": "..."})
+    issues = validators.errors(validators.validate_document(tt.TILE_INTEGRATION, table))
+    assert {issue.rule for issue in issues} == {"placeholder", "bad-id"}
+    rows = tt.pinout_rows({**ty.load(INFO)["pinout"], "uio[3]": "SDA (I2C)"}, ())
+    assert [row[0] for row in rows if row[1] == tt.NO_PORT] == ["ui_in[0]", "uo_out[0]", "uio[3]"]
+    assert tt.NO_PORT not in [row[1] for row in tt.pinout_rows({"ui[0]": "STEP"}, PORTS)]
 
 
 def test_tt_check_source_and_top_module_problems(tmp_path):

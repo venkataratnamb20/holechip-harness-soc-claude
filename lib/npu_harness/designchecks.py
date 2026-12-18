@@ -911,10 +911,18 @@ def registers_implemented(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[
 
 
 def _pin_problems(snap: Snapshot, rows: tuple[Mapping[str, str], ...]) -> list[str]:
-    """Report Pin rows whose Port is not an external port of its Block."""
+    """Report Pin rows whose Port is not an external port of its Block.
+
+    ``clk``, ``rst_n`` and ``ena`` (:data:`layout.TT_FIXED_PINS`) are the
+    shuttle's own pins: every tile has them whatever the Port table says (a
+    design's clock may be a Clock-table row and no port), so their rows are
+    not looked up.
+    """
     wires = checks.wiring(snap.files.get(snap.layout.path("microarch_spec"), ""))
     problems = []
     for row in rows:
+        if row["Pin"] in layout.TT_FIXED_PINS:
+            continue
         port = wires.ports.get((row["Block"], row["Port"]))
         if port is None or port["Peer"].strip() != layout.PEER_EXTERNAL:
             problems.append(
@@ -928,8 +936,9 @@ def tile_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
     """Check the Tiny Tapeout tile (open-shuttle pilot only).
 
     tile-integration.md's Pin table maps each pin to an external port of the
-    Port table on its block; the latest fresh ``ttcheck`` run of the pilot
-    target lists no errors; ``rtl-designer`` signed off ``tile``.
+    Port table on its block (the fixed pins ``clk``, ``rst_n`` and ``ena``
+    aside); the latest fresh ``ttcheck`` run of the pilot target lists no
+    errors; ``rtl-designer`` signed off ``tile``.
     """
     if not checks.open_shuttle(snap.files):
         return True, "no open-shuttle pilot"
@@ -962,7 +971,10 @@ def tile_valid(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
             f"{results.get('tiles')} tiles, top {results.get('top_module')}); "
         )
     problems += _signoff_problems(snap, "tile_integration")
-    return _verdict(problems, f"{summary}{len(rows)} pins mapped; signed off")
+    fixed = [row["Pin"] for row in rows if row["Pin"] in layout.TT_FIXED_PINS]
+    note = f" (fixed Tiny Tapeout pins that need no Port-table row: {', '.join(fixed)})"
+    mapped = f"{len(rows)} pins mapped{note if fixed else ''}"
+    return _verdict(problems, f"{summary}{mapped}; signed off")
 
 
 # --------------------------------------------------------------------------

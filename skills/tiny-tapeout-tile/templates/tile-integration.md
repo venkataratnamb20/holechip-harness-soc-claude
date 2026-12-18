@@ -7,7 +7,7 @@
 **Product:** EXAMPLE: NX-1 edge NLP inference NPU, Tiny Tapeout pilot tile
 **Inputs:** `docs/architecture-and-plan/micro-architecture/microarch-spec.md` (Port table, frozen at G4), `pilot/tt/info.yaml`, `eda/config.toml`
 
-> Template from the `tiny-tapeout-tile` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Each pin of `pilot/tt/info.yaml` that is not blank has a Pin row with the same meaning; `npu-eda tt pinout` prints the rows the pinout implies, `npu-eda tt check` records the agreement. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
+> Template from the `tiny-tapeout-tile` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Each pin of `pilot/tt/info.yaml` that is not blank has a Pin row with the same meaning; `npu-eda tt pinout` prints the rows the pinout implies, with each Port taken from the Port table (`?` where it finds none: replace it with a Port-table port, never with a made-up name), and `npu-eda tt check` records the agreement. The rows of `clk`, `rst_n` and `ena` are the shuttle's own pins and need no Port-table row. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Tile
 
