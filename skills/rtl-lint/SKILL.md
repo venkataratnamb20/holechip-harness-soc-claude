@@ -15,7 +15,7 @@ Keep the RTL at zero unwaived lint findings from the first module on, because G5
 ## Inputs
 
 - `.npu/state.json` through `npu-state show --json`: `pilot`, frozen paths.
-- `eda/config.toml`: each target's `top`, `sources` (in compile order), `include_dirs`, `defines`, `language`.
+- `eda/config.toml`: each target's `top`, `sources` (in compile order), `include_dirs`, `defines`, `language` (how `.v` files are read: `.sv` and `.svh` files are always SystemVerilog, so a `verilog` target may hold both).
 - `docs/design/waivers.md`: the Waiver table (`waiver-management` skill).
 - `${CLAUDE_SKILL_DIR}/references/verilator-warnings.md`: what each common warning means and whether to fix or waive it.
 
@@ -28,7 +28,7 @@ Keep the RTL at zero unwaived lint findings from the first module on, because G5
 
 1. **Read the state and the target.** Run `npu-state show --json`; take the targets G5 judges (`pilot` for an open-shuttle pilot, else `production`) from `eda/config.toml`.
 2. **Run the linter**: `npu-eda lint --target pilot --json` (MCP: `mcp__plugin_npu_eda__eda_lint`). Exit 1 means at least one unwaived finding; exit 2 means a missing tool or a usage error (run `npu-eda doctor`). Note the run ID it prints.
-3. **Read the findings** from the JSON (or `npu-eda show RUN-...`): sort by file and rule. An `error` (a syntax error, `USEBEFOREDECL`, a missing module) stops everything else: fix it first, then re-run, because Verilator reports later problems only once the source elaborates.
+3. **Read the findings** from the JSON (or `npu-eda show RUN-...`): sort by file and rule. An `error` (a syntax error, `USEBEFOREDECL`, a missing module) stops everything else: fix it first, then re-run, because Verilator reports later problems only once the source elaborates. An error `[npu not-in-sources]` is the harness's own: Verilator read a module of the design from a file that is not one of the target's `sources` (it finds `<module>.sv` in an include folder, or a source includes the file). No waiver covers it: add the file or its glob to `sources` in `eda/config.toml`, as the message says, so that lint, synthesis and the gate judge the same files.
 4. **Decide per finding: fix or waive.** The default is fix. Use `${CLAUDE_SKILL_DIR}/references/verilator-warnings.md`: width, latch, multi-driven, blocking-in-sequential, combinational-loop and case-coverage findings are bugs or near-bugs and are fixed in the RTL; unused bits of a fixed interface (the tile's unused inputs, the low bits of an address), a file name that a template fixes, and a pin left unconnected on purpose may be waived. Never silence a finding with a `/* verilator lint_off */` comment in the source: the run would not see it, no one approves it, and `waivers_valid` cannot check it. Unused tile inputs go into `wire _unused = &{...};`, which Verilator exempts by name.
 5. **Fix and re-run** until only findings you mean to waive remain. Re-run after every RTL change: a run is stale as soon as one of its inputs (any source, `eda/config.toml`, `waivers.md`) changes, and G5 reads only the latest fresh run.
 6. **Propose waivers** for what stays: one `WAIV-NNN` row per rule and location in `docs/design/waivers.md` (Tool `verilator` or `verible`, Rule the warning code exactly as printed, Location `path:line` or `path`, a reason that says why the code is right), Status `Proposed`, Owner you, Approver another role (`waiver-management`). Only `Approved` waivers waive: ask the approver, then re-run `npu-eda lint` so the run's `waived_by` fields carry the IDs.

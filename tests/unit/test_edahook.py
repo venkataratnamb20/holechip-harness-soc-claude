@@ -150,7 +150,7 @@ def test_icarus_parse_when_verilator_is_missing(tmp_path):
     runner = Runner({"iverilog": lint.Done(2, out)})
     found = lint.lint_file(root, "pilot/tt/src/alu.v", tools(runner, {"iverilog"}))
     argv = runner.calls[0][0]
-    assert argv[:4] == ["/bin/iverilog", "-g2012", "-t", "null"]
+    assert argv[:4] == ["/bin/iverilog", "-g2005", "-t", "null"]
     assert "-stt_um_demo" in argv and "-Ipilot/tt/src" in argv
     assert [p.message for p in found] == [
         "pilot/tt/src/alu.v:2: syntax error",

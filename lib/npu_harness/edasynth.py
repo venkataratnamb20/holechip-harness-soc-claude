@@ -3,7 +3,7 @@
 ``npu-eda synth`` reads the target's sources into Yosys and runs
 
 ```text
-read_verilog [-sv] -D<def>… -I<dir>… <sources>
+read_verilog [-sv] -D<def>… -I<dir>… <sources>   # one per run of files of one language
 synth -flatten -top <top>
 tee -q -o <generic.json> stat -json
 # with a liberty file (--liberty, or liberty in the target):
@@ -66,10 +66,11 @@ import json
 import re
 import tempfile
 from collections.abc import Mapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from npu_harness import edaconfig as ec
+from npu_harness import edalint as el
 from npu_harness import edatools as et
 from npu_harness import gates
 from npu_harness import tttile as tt
@@ -170,6 +171,9 @@ _COARSE_FLOPS = frozenset(
 _LATCH = re.compile(r"^\$_(?:DLATCH|DLATCHSR|SR)_")
 _COARSE_LATCHES = frozenset({"$dlatch", "$adlatch", "$dlatchsr", "$sr"})
 _WARNING = re.compile(r"^Warning:")
+_ERROR = re.compile(r"\bERROR:")
+#: Yosys's error for a cell whose module no file it read declares.
+_MISSING = re.compile(r"ERROR: Module `\\?([^']+)' referenced in module ")
 
 
 class SynthError(ValueError):
@@ -297,20 +301,83 @@ def quote_arg(text: str) -> str:
     return f'"{text}"' if any(char.isspace() for char in text) else text
 
 
-def read_command(target: ec.Target, sources: Sequence[str]) -> str:
-    """Write the ``read_verilog`` command of a target.
+def read_commands(target: ec.Target, sources: Sequence[str]) -> list[str]:
+    """Write the ``read_verilog`` commands of a target, each file in its own language.
+
+    Yosys reads one command in one language, so the sources are read in
+    order, in runs of the same language (:func:`npu_harness.edaconfig.file_language`:
+    ``.sv`` and ``.svh`` with ``-sv``, the rest as the target says). Macros
+    and packages a file defines stay known to the commands after it.
 
     Args:
         target: The target (language, defines, include folders).
         sources: Its sources, project-relative.
 
     Returns:
-        ``read_verilog [-sv] -D… -I… <sources>``.
+        One ``read_verilog [-sv] -D… -I… <files>`` per run of files.
     """
-    read = ["read_verilog", *(["-sv"] if target.language == "systemverilog" else [])]
-    read += [f"-D{define}" for define in target.defines]
-    read += [f"-I{folder}" for folder in target.include_dirs]
-    return " ".join(quote_arg(part) for part in (*read, *sources))
+    options = [f"-D{define}" for define in target.defines]
+    options += [f"-I{folder}" for folder in target.include_dirs]
+    groups: list[tuple[bool, list[str]]] = []
+    for source in sources:
+        sv = ec.file_language(source, target.language) == "systemverilog"
+        if groups and groups[-1][0] == sv:
+            groups[-1][1].append(source)
+        else:
+            groups.append((sv, [source]))
+    return [
+        " ".join(
+            quote_arg(part) for part in ("read_verilog", *(["-sv"] if sv else []), *options, *files)
+        )
+        for sv, files in groups
+    ]
+
+
+def missing_module_notes(
+    root: Path, target: ec.Target, sources: Sequence[str], output: str
+) -> list[str]:
+    """Explain the modules Yosys could not find among a target's sources.
+
+    Yosys resolves a module only from the files it is given, so a module in
+    a file that ``sources`` leaves out ends the run with "Module <name>
+    referenced in module … is not part of the design".
+
+    Args:
+        root: Project root.
+        target: The target.
+        sources: Its expanded sources.
+        output: Yosys's messages.
+
+    Returns:
+        One note per missing module: the file outside the sources that
+        declares it (looked for in the include folders and beside the
+        sources, :func:`npu_harness.edalint.outside_message`), or that no
+        such file was found. Nothing for a module a source does declare.
+    """
+    listed = set(sources)
+    folders = dict.fromkeys(
+        (*target.include_dirs, *(PurePosixPath(source).parent.as_posix() for source in sources))
+    )
+    candidates = [
+        rel
+        for folder in folders
+        for path in sorted((root / folder).glob("*"))
+        if path.suffix in (".v", ".sv") and path.is_file()
+        for rel in [PurePosixPath(folder, path.name).as_posix()]
+        if rel not in listed and not ec.is_work_file(rel)
+    ]
+    notes = []
+    for name in dict.fromkeys(_MISSING.findall(output)):
+        if any(name in el.declared_in(root, source)[0] for source in sources):
+            continue
+        home = next((rel for rel in candidates if name in el.declared_in(root, rel)[0]), None)
+        notes.append(
+            el.outside_message(target.name, (name,), home)
+            if home
+            else f"module {name} is not declared by any source of target {target.name}: add "
+            f"its file to `sources` in {ec.CONFIG_PATH}"
+        )
+    return notes
 
 
 def yosys_script(
@@ -333,7 +400,7 @@ def yosys_script(
         The script.
     """
     lines = [
-        read_command(target, sources),
+        *read_commands(target, sources),
         f"synth -flatten -top {target.top}",
         f"tee -q -o {quote_arg(generic)} stat -json",
     ]
@@ -435,7 +502,8 @@ def run_yosys(
 
     Returns:
         ``(succeeded, messages)``: Yosys's warnings (at most 20) and, on
-        failure, why.
+        failure, why: the first lines it printed and every ``ERROR:`` line
+        after them.
     """
     (scratch / "synth.ys").write_text(script, encoding="utf-8")
     done = et.run([exe, "-q", "-s", str(scratch / "synth.ys")], root, env, timeout)
@@ -445,7 +513,10 @@ def run_yosys(
         return False, [f"yosys timed out after {timeout:g} s"]
     warnings = [line for line in done.output.splitlines() if _WARNING.match(line)][:20]
     if done.code != 0:
-        return False, [*warnings, f"yosys exited {done.code}: {et.excerpt(done.output, 12)}"]
+        first = et.excerpt(done.output, 12)
+        errors = [line.rstrip() for line in done.output.splitlines() if _ERROR.search(line)]
+        later = [line for line in errors if line not in first.splitlines()]
+        return False, [*warnings, "\n".join([f"yosys exited {done.code}: {first}", *later])]
     return True, warnings
 
 
@@ -486,7 +557,7 @@ def run_synth(
         generic, mapped = scratch / "generic.json", scratch / "mapped.json"
         script = yosys_script(target, sources, str(generic), str(mapped) if lib else None, lib)
         ran, notes = run_yosys(root, exe, script, scratch, box.env, timeout)
-        messages += notes
+        messages += notes + missing_module_notes(root, target, sources, "\n".join(notes))
         stat, problem = _read_json(generic) if ran else (None, None)
         mapped_stat, mapped_problem = _read_json(mapped) if ran and lib else (None, None)
     messages += [p for p in (problem, mapped_problem) if p]

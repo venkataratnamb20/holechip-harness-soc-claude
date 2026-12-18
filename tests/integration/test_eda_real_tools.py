@@ -198,6 +198,116 @@ def test_hook_13_icarus_fallback_reports_a_syntax_error(tmp_path, monkeypatch):
     assert problem.tool == "iverilog" and "syntax error" in problem.message
 
 
+# A Verilog-2005 top (``bit`` is an ordinary name there, a keyword in SystemVerilog) over
+# a SystemVerilog block, as a tile is once ``regmap.py --emit-sv`` has written a register
+# block beside it.
+MIXED_TOP = TOP_V.replace(
+    "  reg [7:0] count;\n"
+    "  always @(posedge clk or negedge rst_n)\n"
+    "    if (!rst_n) count <= 8'd0;\n"
+    "    else count <= count + ui_in;\n"
+    "  assign uo_out  = count;\n",
+    "  wire [7:0] bit;\n  assign bit = ui_in;\n  sub u_sub (.clk(clk), .a(bit), .y(uo_out));\n",
+).replace("&{ena, uio_in, 1'b0}", "&{ena, uio_in, rst_n, 1'b0}")
+SUB_SV = """\
+`default_nettype none
+module sub (input logic clk, input logic [7:0] a, output logic [7:0] y);
+  always_ff @(posedge clk) y <= a;
+endmodule
+"""
+NOT_LISTED = (
+    "module sub is declared in pilot/tt/src/sub.sv, which is not one of target pilot's sources: "
+    'add it to `sources` in eda/config.toml (for example "pilot/tt/src/*.sv")'
+)
+
+
+def mixed_tile(root: Path, sources: str) -> Path:
+    """A ``verilog`` target whose top instantiates a module of a ``.sv`` file."""
+    config = CONFIG.replace('["pilot/tt/src/*.v"]', sources)
+    make_project(root, config=config, top=MIXED_TOP)
+    (root / "pilot/tt/src/project.v").rename(root / "pilot/tt/src/tt_um_demo.v")
+    write(root, "pilot/tt/src/sub.sv", SUB_SV)
+    write(root, "pilot/tt/info.yaml", 'project:\n  tiles: "1x1"\n')
+    return root
+
+
+@needs("verilator")
+def test_lint_reports_the_module_verilator_finds_outside_the_sources(run_cli, tmp_path):
+    root = mixed_tile(tmp_path / "chip", '["pilot/tt/src/*.v"]')
+    done = eda(run_cli, root, "lint", "--json")
+    data = record(done)
+    assert done.code == 1 and data["ok"] is False
+    assert data["results"]["findings"] == [
+        {
+            "tool": "npu",
+            "rule": "not-in-sources",
+            "severity": "error",
+            "file": "pilot/tt/src/sub.sv",
+            "line": 2,
+            "message": NOT_LISTED,
+            "waived_by": None,
+        }
+    ]
+    assert "pilot/tt/src/sub.sv" in data["inputs"]
+    tools = lint.real_tools(real_env())
+    (problem,) = lint.lint_file(root, "pilot/tt/src/tt_um_demo.v", tools)
+    assert problem.tool == "npu" and NOT_LISTED in problem.message
+
+
+@needs("yosys")
+def test_synth_and_dftcheck_name_the_file_a_missing_module_is_in(run_cli, tmp_path):
+    root = mixed_tile(tmp_path / "chip", '["pilot/tt/src/*.v"]')
+    for command in ("synth", "dftcheck"):
+        done = eda(run_cli, root, command, "--no-record")
+        assert done.code == 1 and NOT_LISTED in done.out, (command, done.out)
+        assert "is not part of the design" in done.out
+
+
+@needs("verilator", "yosys")
+def test_a_verilog_target_with_a_systemverilog_file_passes_every_engine(run_cli, tmp_path):
+    root = mixed_tile(tmp_path / "chip", '["pilot/tt/src/*.v", "pilot/tt/src/*.sv"]')
+    linted = eda(run_cli, root, "lint", "--json")
+    assert linted.code == 0, linted.out
+    assert record(linted)["params"]["language"] == "verilog"
+    synth = eda(run_cli, root, "synth", "--json")
+    assert synth.code == 0 and record(synth)["results"]["flops"] == 8, synth.out
+    dft = eda(run_cli, root, "dftcheck", "--json")
+    assert dft.code == 0 and record(dft)["results"]["flops_by_clock"] == {"clk": 8}, dft.out
+    tools = lint.real_tools(real_env())
+    assert lint.lint_file(root, "pilot/tt/src/sub.sv", tools) == ()
+
+
+@needs("iverilog")
+def test_hook_13_icarus_reads_a_verilog_target_as_verilog_2005(tmp_path, monkeypatch):
+    root = mixed_tile(tmp_path / "chip", '["pilot/tt/src/*.v"]')
+    (root / "pilot/tt/src/sub.sv").unlink()
+    sub_v = (
+        "module sub (input wire clk, input wire [7:0] a, output reg [7:0] y);\n"
+        "  always @(posedge clk) y <= a;\nendmodule\n"
+    )
+    write(root, "pilot/tt/src/sub.v", sub_v)
+    tools = lint.real_tools(real_env())
+    hidden = lint.Tools(
+        tools.run,
+        lambda name: None if name == "verilator" else tools.which(name),
+        tools.has_module,
+        tools.python,
+        {"PATH": real_env()["PATH"], "NPU_EDA_HOME": real_env().get("NPU_EDA_HOME", "")},
+    )
+    monkeypatch.setattr(
+        "npu_harness.edatools.locate",
+        lambda name, env, home: (
+            None
+            if name == "verilator"
+            else __import__("tests.edakit", fromlist=["real_tool"]).real_tool(name)
+        ),
+    )
+    assert lint.lint_file(root, "pilot/tt/src/tt_um_demo.v", hidden) == ()
+    write(root, "eda/config.toml", CONFIG.replace('"verilog"', '"systemverilog"'))
+    found = lint.lint_file(root, "pilot/tt/src/tt_um_demo.v", hidden)
+    assert found and "tt_um_demo.v:12: syntax error" in found[0].message
+
+
 @needs("verilator", "cocotb-config")
 def test_cocotb_on_verilator(run_cli, tmp_path):
     root = tmp_path / "v"
