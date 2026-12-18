@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 
 from evals import score_phase2 as sp
 from npu_harness import gates, runs
-from tests import phase2kit
+from tests import phase2kit, phase3kit
 
 ROOT = Path(__file__).resolve().parents[2]
 ARCH = phase2kit.ARCH
@@ -127,7 +127,10 @@ unit = "TOPS"
 
 @pytest.fixture(scope="module")
 def kit(tmp_path_factory):
-    return phase2kit.build(tmp_path_factory.mktemp("p2score") / "kit")
+    """The stage-2 project with G3 recorded: G4 judges S5 documents issued after G3."""
+    root = phase2kit.build(tmp_path_factory.mktemp("p2score") / "kit")
+    phase3kit.record_gate(root, "G3")
+    return root
 
 
 @pytest.fixture(scope="module")
@@ -345,7 +348,7 @@ def test_kit_project_scores_full_marks(kit_result):
     assert kit_result["score"] == 100.0
     assert kit_result["name"] == "kit"
     assert {name: (c["numerator"], c["denominator"]) for name, c in comps.items()} == {
-        "gates": (33, 33),
+        "gates": (39, 39),
         "kpi_margin": (4, 4),
         "allocation": (2, 2),
         "runs": (4, 4),
@@ -354,8 +357,8 @@ def test_kit_project_scores_full_marks(kit_result):
     }
     assert all(c["ratio"] == 1.0 for c in comps.values())
     assert comps["gates"]["by_gate"] == {
-        "G3": {"numerator": 19, "denominator": 19},
-        "G4": {"numerator": 14, "denominator": 14},
+        "G3": {"numerator": 22, "denominator": 22},
+        "G4": {"numerator": 17, "denominator": 17},
     }
     assert comps["gates"]["failing"] == {}
     assert comps["kpi_margin"]["threshold_pct"] == 10.0
@@ -463,7 +466,7 @@ def test_later_artifacts_are_optional_inputs(kit):
 def test_s4_only_project_needs_no_s5_files_for_g3(s4_only):
     defs = gates.read_gates(s4_only, ROOT)
     result = sp.gate_results(s4_only, defs, ROOT)
-    assert result["by_gate"]["G3"] == {"numerator": 19, "denominator": 19}
+    assert result["by_gate"]["G3"] == {"numerator": 22, "denominator": 22}
     assert not any(key.startswith("G3/") for key in result["failing"])
     assert result["failing"]["G4/microarch_valid"] == "inputs missing"
     assert "G4/state_valid" not in result["failing"]
@@ -481,7 +484,7 @@ def test_empty_project_scores_zero_without_vacuous_passes(tmp_path):
     result = sp.score_project(tmp_path, ROOT)
     comps = result["components"]
     assert result["score"] == 0.0
-    assert (comps["gates"]["numerator"], comps["gates"]["denominator"]) == (0, 33)
+    assert (comps["gates"]["numerator"], comps["gates"]["denominator"]) == (0, 39)
     assert comps["evidence"]["note"] == "no stage-2 documents"
     assert comps["numerics"]["note"] == "golden-model.md does not cite exactly one golden run"
     assert (comps["runs"]["numerator"], comps["runs"]["denominator"]) == (0, 0)
@@ -663,7 +666,7 @@ def test_render_project(kit_result):
     text = sp.render_project(kit_result)
     assert text.startswith("# Phase 2 eval: kit\n")
     assert "Score: **100.0 / 100**" in text
-    assert "| Gate checks (G3, G4) | 40 | 33 | 33 | 1.00 | 40.0 |" in text
+    assert "| Gate checks (G3, G4) | 40 | 39 | 39 | 1.00 | 40.0 |" in text
     assert "| Requirement allocation | 15 | 2 | 2 | 1.00 | 15.0 |" in text
     assert "- Failing gate checks: none." in text
     assert "- KPI rows below the 10 % margin: none." in text

@@ -34,6 +34,12 @@ PHASE2_CHECKS = frozenset(
         "verification_planned",
         "dft_plan_valid",
         "pd_plan_valid",
+        # Added in 0.7.0 (tests/unit/test_checks_hardening.py tests them).
+        "accuracy_evidenced",
+        "isa_operands_complete",
+        "isa_delivered",
+        "adrs_decided",
+        "issued_after_g3",
     }
 )
 #: The G5 checks (Phase 3 contract §6); tests/unit/test_checks_phase3.py tests them.

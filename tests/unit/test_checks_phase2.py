@@ -141,10 +141,12 @@ def test_every_phase_two_check_passes_on_the_built_project(cid, snap):
 def test_g3_and_g4_pass_through_the_gate_runner(kit):
     snapshot = checks.read_snapshot(kit, PLUGIN_ROOT)
     defs = gates.read_gates(kit, PLUGIN_ROOT)
-    for gid in ("G3", "G4"):
+    # G3 is open in the kit, so its S5 documents are a pre-draft: G4 says so (0.7.0).
+    for gid, expected in (("G3", []), ("G4", ["issued_after_g3"])):
         gate = gates.gate_by_id(defs, gid)
         found = gates.run_gate(gate, snapshot, None)
-        assert gates.failing(found) == (), [(r.id, r.detail) for r in found]
+        failed = [r.id for r in gates.failing(found)]
+        assert failed == expected, [(r.id, r.detail) for r in found]
 
 
 def test_success_details(snap):
