@@ -22,7 +22,7 @@ Prove that the RTL computes exactly what the golden model computes, operation by
 ## Outputs
 
 - One cocotb test per golden operation of each implemented block (`tb/<block>/test_<block>.py`, or the tile test), passing on every vector of the file.
-- The `sim` run (`eda/runs/RUN-<10 hex>.json`) whose `results.vectors` lists the files the tests read.
+- The `sim` run (`eda/runs/RUN-<10 hex>.json`) whose `results.vectors` lists the vector files the test files name (the literal paths found in the Python files of the folders run).
 - In `docs/verification/verification-status.md`: the Test rows, and under `## 3. Golden comparison` each vector file with its test and run; a mismatch goes under `## 4. Failures and bugs` with its first-divergence report.
 
 ## Procedure
@@ -45,7 +45,7 @@ npu-eda show RUN-0123456789    # results.vectors lists every op's file; no test 
 npu-gate check G5
 ```
 
-- `golden_compared`: every Numerics op of an implemented judged block has its vector file in the `results.vectors` of a passing fresh `sim` run.
+- `golden_compared`: every Numerics op of an implemented judged block has its vector file in the `results.vectors` of a passing fresh `sim` run, that is, named by a passing test file. The check cannot see the comparison: the gate reviewer opens the test and confirms that it reads the file and compares every line (G5-H2), so make that easy to see, with one loop over the file's lines and one exact comparison per line.
 - `tests_pass`: the comparison tests are `Pass` in the Test table and passed in that run.
 
 ## Pitfalls

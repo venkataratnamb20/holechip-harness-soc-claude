@@ -1262,12 +1262,19 @@ def _vector_files(snap: Snapshot) -> dict[str, list[str]]:
 
 
 def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, str]:
-    """Check that the RTL was compared with the golden vectors of every op it executes.
+    """Check that a passing test file names the golden vectors of every op the RTL executes.
 
     For each Numerics row whose op an Implemented judged block executes (an
     ISA row of the block names the op), the latest fresh sim run of a judged
     target passed and lists one of the op's vector files (the manifest's
     entries for the row's Golden function) in ``results.vectors``.
+
+    What that proves is narrow, and the detail says so: ``results.vectors``
+    holds the ``model/vectors/…`` files whose literal path stands in a Python
+    file of the cocotb folders the run executed. A file is **named by a
+    passing test file**; that the test opens it and compares every line with
+    the RTL is not something a path can show, so the gate reviewer confirms
+    it (checklist item G5-H2).
     """
     texts, missing = _require(snap, "numerics", "isa", "golden_manifest")
     if missing:
@@ -1291,9 +1298,17 @@ def golden_compared(snap: Snapshot, _artifacts: tuple[str, ...]) -> tuple[bool, 
             problems.append(f"{op}: the vector manifest has no file for {golden[op]}")
         elif not read & set(wanted):
             runs_named = ", ".join(r.id for r in passing) or "any passing fresh sim run"
-            problems.append(f"{op}: {', '.join(wanted)} not read by {runs_named}")
+            verb = "is" if len(wanted) == 1 else "are"
+            problems.append(
+                f"{op}: {', '.join(wanted)} {verb} not named by a test file of {runs_named}"
+            )
     names = ", ".join(r.id for r in passing)
-    return _verdict(problems, f"{len(ops)} ops compared with their golden vectors in {names}")
+    return _verdict(
+        problems,
+        f"{len(ops)} ops: each has a golden vector file named by a test file of the passing "
+        f"sim run {names} (the literal path is in a Python file of the folders run; G5-H2 "
+        "confirms the test reads the file and compares every line)",
+    )
 
 
 # --------------------------------------------------------------------------

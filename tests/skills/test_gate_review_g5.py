@@ -78,6 +78,23 @@ def test_g5_asks_the_reviewer_to_compare_the_block_areas_with_the_budgets():
         assert word in rtl, word
 
 
+def test_g5_verification_depth_has_the_reviewer_open_the_golden_tests():
+    """Finding P-13: golden_compared sees a path in a test file, not a comparison."""
+    row = human_item(2)
+    assert row.startswith("| G5-H2 Verification depth | required |")
+    assert "G5-A14 shows only that a passing test file names each vector file" in row
+    assert (
+        "open each test that names a vector file and confirm it reads the file and compares "
+        "every line with the RTL's output" in row
+    )
+    automated = next(line for line in g5_section().splitlines() if "`golden_compared`" in line)
+    assert "named by a passing test file" in automated and "not that the test reads" in automated
+    assert "named by a passing test file" in CONTRACT
+    for skill in ("bit-exact-compare", "cocotb-testbench"):
+        text = (PLUGIN_ROOT / "skills" / skill / "SKILL.md").read_text("utf-8")
+        assert "named by a passing test file" in text, skill
+
+
 def test_g5_header_names_the_freeze_and_g4_freezes_only_the_systemrdl():
     assert "## G5 RTL freeze (closes S8, next S9, freeze: `rtl/**`" in CHECKLISTS
     assert "`constraints/upf/**`, `rtl/regs/*.rdl`)" in CHECKLISTS

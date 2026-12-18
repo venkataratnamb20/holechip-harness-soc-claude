@@ -148,7 +148,7 @@ def sim_results(
 
     Args:
         tests: The parsed tests of every folder.
-        vectors: The vector files the tests read.
+        vectors: The vector files the test files name (:func:`vector_refs`).
         simulator: ``icarus`` or ``verilator``.
 
     Returns:

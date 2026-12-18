@@ -1036,22 +1036,31 @@ def test_tests_of_a_production_target(snap):
 
 def test_golden_compared(snap):
     passed, detail = run(snap, "golden_compared")
-    assert passed and detail.startswith("2 ops compared with their golden vectors in RUN-")
+    sim = phase3kit.run_id(snap, "sim")
+    assert passed and detail == (
+        f"2 ops: each has a golden vector file named by a test file of the passing sim run {sim} "
+        "(the literal path is in a Python file of the folders run; G5-H2 confirms the test reads "
+        "the file and compares every line)"
+    ), "the check sees the path in a test file, not the comparison (finding P-13)"
     numerics = "docs/architecture-and-plan/architecture/numerics.md"
     fails(checks.with_files(snap, {numerics: None}), "golden_compared", f"{numerics} is missing")
     read_one = results(
         snap, "sim", lambda d: d["results"].update(vectors=["model/vectors/gemm_w4a8.jsonl"])
     )
-    fails(read_one, "golden_compared", "softmax: model/vectors/softmax_i8.jsonl not read by RUN-")
+    fails(
+        read_one,
+        "golden_compared",
+        "softmax: model/vectors/softmax_i8.jsonl is not named by a test file of RUN-",
+    )
     broken = results(snap, "sim", lambda d: d["results"].update(vectors="all"))
     fails(broken, "golden_compared", "GEMM:", "softmax:")
 
 
 def test_golden_compared_needs_a_passing_run(snap):
     failed = results(snap, "sim", lambda d: d.update(ok=False))
-    fails(failed, "golden_compared", "not read by any passing fresh sim run")
+    fails(failed, "golden_compared", "is not named by a test file of any passing fresh sim run")
     empty = results(snap, "sim", lambda d: d["results"].update(tests=[]))
-    fails(empty, "golden_compared", "not read by any passing fresh sim run")
+    fails(empty, "golden_compared", "is not named by a test file of any passing fresh sim run")
     fails(phase3kit.remove_run(snap, "sim"), "golden_compared", "any passing fresh sim run")
 
 
