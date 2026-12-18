@@ -77,6 +77,7 @@ npu-gate check G5
 - **A test mode that unlocks debug or reads keys**: the security architect's review exists for this.
 - **Test pins without the pin map**: a shared `uio` pin needs its `uio_oe` and the Pin table to agree in both modes.
 - **Rewording an S5 Item**: `dft_implemented` matches the text exactly.
+- **Leaving out the production die's rows**: an S5 row with Blocks `all` meets every judged block, so `dft_implemented` wants a row for it even when the item is about the production die ("Production scan"); on a pilot it is a `Deferred` row whose Note says so.
 
 ## References
 

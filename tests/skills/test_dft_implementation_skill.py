@@ -122,6 +122,17 @@ def test_reference_names_the_dftcheck_rules(rule):
     assert "copy the rule name from the finding" in RULES.lower()
 
 
+def test_skills_say_that_production_die_items_of_all_blocks_need_a_row_too():
+    """Finding P-15: an S5 row with Blocks `all` meets every pilot block at G5."""
+    for text in (SPEC.skill_text, chk.SKILLS.joinpath("dft", "SKILL.md").read_text("utf-8")):
+        assert "Blocks `all`" in text
+        assert "production die" in text and "`Deferred`" in text
+    assert "meets every judged block" in SPEC.skill_text
+    contract = chk.contract_text()
+    assert "(`all` meets every block)" in contract
+    assert "no ranges" in contract, "character ranges in source globs: already in §5.2"
+
+
 def test_scan_insertion_example_names_only_a_module():
     """The validator wants `<module>` or `<module>.<instance>` in Implementation."""
     row = next(row for row in ROWS if row["Item"] == "Scan insertion")
