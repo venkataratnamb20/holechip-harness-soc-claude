@@ -1032,7 +1032,7 @@ VPS = [
         "Weight tiles read back unchanged",
         "BLK-sram",
         "REQ-NUM-001",
-        "formal",
+        "simulation",
         "every address reads back what was written (pass)",
         "S6",
     ),

@@ -226,7 +226,7 @@ def test_example_instructions_describe_stage_two(example):
 
 
 #: Examples whose instruction files another branch migrates (remove once that branch is merged).
-STAGE3_PENDING = {"secure-iot-mcu"}
+STAGE3_PENDING: set[str] = set()
 STAGES_HEADING = "## Stages and commands"
 
 

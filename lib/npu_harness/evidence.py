@@ -10,8 +10,17 @@ the heuristic the evaluation scripts use (``evals/score_phase1.py``
 
 * Text that holds digits but states no numeric claim is removed first:
   standard names (ISO 26262, IEC 61508-2, ISO/SAE 21434, IEEE 802.15.4,
-  JESD 22), qualification grades ("Grade 2") and a document version cited
-  after a code-span path (`` `docs/.../srs.md` (0.2, frozen)``).
+  JESD 22), qualification grades ("Grade 2"), a document version cited
+  after a code-span path (`` `docs/.../srs.md` (0.2, frozen)``) and
+  cross-references, which name a place and state no quantity: ``section 3``,
+  ``§4.2``, ``step 5``, ``row 12``, ``line 340``, ``Table 2``, ``Figure 7``
+  (any case; ``subsection`` too), and in the plural a list or a range of
+  them (``sections 3 and 4``, ``steps 2 to 5``, ``rows 3-5``). Only the
+  number that directly follows the word is a reference: "section 3 lists 14
+  blocks" still states 14, "step 2 and 5 tokens/s" still states 5, and "3
+  rows" is a count. An operand or a count given as a named value is written
+  as code (`` `lane count 0` ``, `` `lanes = 0` ``): inline code is never
+  counted, so no further rule is needed for it.
 * In each prose line (not tables, headings, code, comments, ``## Sources``,
   ``## Assumptions`` or metadata lines such as ``Version: 0.2``) the numbers
   left after removing inline code, URLs, evidence tags, dates, stage and gate
@@ -32,6 +41,10 @@ from npu_harness import citations
 from npu_harness.tables import mask_ignored_lines
 from npu_harness.validators import Issue
 
+#: The number of a cross-reference: ``3``, ``4.2``, ``7a``.
+_REF = r"\d+(?:\.\d+)*[a-z]?\b"
+#: The places a cross-reference names.
+_PLACE = r"(?:sub)?section|step|row|line|table|figure"
 #: Text that contains digits but states no numeric claim.
 NON_CLAIMS: tuple[re.Pattern[str], ...] = (
     # a document version cited after its path: `docs/.../srs.md` (0.2, frozen)
@@ -40,6 +53,12 @@ NON_CLAIMS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:ISO/SAE|ISO|IEC|IEEE|JESD)[ \t]*\d+(?:[-:.]\d+)*", re.IGNORECASE),
     # qualification grades: AEC-Q100 Grade 2
     re.compile(r"\bGrade[ \t]+\d\b"),
+    # several places at once: sections 3 and 4, steps 2 to 5, rows 3-5, lines 10, 12 and 14
+    re.compile(
+        rf"\b(?:{_PLACE})s[ \t]+{_REF}(?:[ \t]*(?:,|-|–|and|to|or)[ \t]*{_REF})*", re.IGNORECASE
+    ),
+    # one place: section 3, §4.2, step 5, row 12, line 340, Table 2, Figure 7a
+    re.compile(rf"(?:\b(?:{_PLACE})[ \t]+|§[ \t]*){_REF}", re.IGNORECASE),
 )
 _SKIP_SECTIONS = ("Sources", "Assumptions")
 _META_LINE = re.compile(r"^[\s>*_|-]*(Revision|Rev|Date|Version)\b", re.IGNORECASE)

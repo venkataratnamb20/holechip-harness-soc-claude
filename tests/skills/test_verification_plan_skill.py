@@ -82,3 +82,21 @@ def test_every_example_coverage_goal_in_the_skill_is_measurable():
     goals = re.findall(r"`([^`]+)`", step)
     assert len(goals) >= 3, goals
     assert [goal for goal in goals if not validators.is_measurable(goal)] == []
+
+
+def test_the_example_pilot_is_judged_in_s6():
+    """0.7.0 ``verification_planned``: the example is a pilot tile, so every block has an S6 row.
+
+    The two datapath blocks are compared bit-exactly with the golden model in
+    S6, and the host interface's command frames (VP-003) are an S6 row too:
+    the cocotb-testbench template gives that row its passing tile test.
+    """
+    from npu_harness import checks
+
+    staged = [row for row in ROWS if row["Stage"] == "S6"]
+    assert {row["Block"] for row in ROWS} == {row["Block"] for row in staged}
+    exact = {row["Block"] for row in staged if checks.is_bit_exact_row(row)}
+    assert exact == {"BLK-mac-array", "BLK-nonlinear"}
+    host = next(row for row in ROWS if row["ID"] == "VP-003")
+    assert (host["Block"], host["Method"], host["Stage"]) == ("BLK-host-if", "simulation", "S6")
+    assert "pilot block needs a Stage `S6` row" in SPEC.template_text

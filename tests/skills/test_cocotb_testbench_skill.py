@@ -76,6 +76,21 @@ def test_every_s6_vp_row_of_the_example_has_a_passing_test():
     assert s6 and s6 <= passing, s6 - passing
 
 
+def test_the_host_interface_tile_test_passes_its_s6_row():
+    """0.7.0: the S5 example stages VP-003 in S6, so its tile test is Pass, not Planned."""
+    row = next(row for row in ROWS if row["Test"] == "pilot/tt/test/test.py::test_spi_frames")
+    assert (row["VP"], row["Block"], row["Kind"], row["Status"]) == (
+        "VP-003",
+        "BLK-host-if",
+        "cocotb",
+        "Pass",
+    )
+    assert next(vp for vp in VP if vp["ID"] == "VP-003")["Stage"] == "S6"
+    # Every block the S5 example stages in S6 has a Pass row of one of its S6 rows.
+    staged = {vp["Block"] for vp in VP if vp["Stage"] == "S6"}
+    assert staged == {row["Block"] for row in ROWS if row["Status"] == "Pass"}
+
+
 def test_signoff_has_the_dv_engineer_covering_tests():
     rows = chk.filled_rows(SPEC.template_text, "signoff")
     assert any(r["Role"] == "dv-engineer" and "tests" in chk.refs(r["Scope"]) for r in rows)
@@ -89,6 +104,40 @@ def test_test_template_uses_the_cocotb_2_api():
     assert "@cocotb.test()" in TEST_PY and 'unit="ns"' in TEST_PY
     for old in ("units=", ".integer", "BinaryValue", "cocotb.fork", ".signed_integer"):
         assert old not in TEST_PY, old
+
+
+def test_template_tests_never_end_on_a_pending_pin_write():
+    """Finding P-11: Icarus 14 with cocotb 2.1 crashes at exit after such a test."""
+    assert "def bench_test(function):" in TEST_PY
+    assert 'await Timer(1, unit="step")' in TEST_PY and "finally:" in TEST_PY
+    assert TEST_PY.count("\n@bench_test\n") == 2
+    assert "\n@cocotb.test()" not in TEST_PY, "tests are declared through the wrapper"
+    assert TEST_PY.count("\n    @cocotb.test()\n") == 1, "only inside the wrapper"
+    skill = SPEC.skill_text
+    for needle in (
+        "`bench_test`",
+        "the last test of a run",
+        "a pin write still pending",
+        "Segmentation fault",
+        "deletes `results.xml`",
+        "cocotb 2.1",
+        "Icarus Verilog 14",
+    ):
+        assert needle in skill, needle
+
+
+def test_skill_keeps_waveform_dumping_off_by_default():
+    """Finding P-10: a bench that dumps every signal on every run is slow for long tests."""
+    assert re.search(r"^WAVES \?= 0$", MAKEFILE, re.M)
+    skill = SPEC.skill_text
+    for needle in (
+        "npu-eda sim --target pilot --set WAVES=1",
+        '$test$plusargs("waves")',
+        "PLUSARGS += +waves",
+        "your copy `pilot/tt/test/tb.v`",
+    ):
+        assert needle in skill, needle
+    assert "exits 0 even when a test fails" not in skill + MAKEFILE
 
 
 def test_makefile_uses_cocotb_2_variables():

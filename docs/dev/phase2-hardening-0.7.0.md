@@ -45,7 +45,7 @@ The harness failed twice: the authoring skills let the gaps be written, and the 
 | The counts are honest | Checklist: G4-H6 | The gate cannot count registers from prose. |
 | Decisions are accepted | Automated: G3 and G4 `adrs_decided` | Reads every `ADR-` the stage's documents cite and the Status line of its record. Five of five reviews. |
 | S5 not written while G3 is open | Automated: G4 `issued_after_architecture` | Reads the G3 record in the state and each S5 document's control-table Date. Five of five reviews. |
-| Pilot pins of S5 agree with the frozen pin map | Checklist: G3-H20, G4-H2, G4-H8 | The S3 pin map is not a machine table and differs per project; the Port table mixes pilot and production ports. One of five reviews, so no new table. |
+| Pilot pins of S5 agree with the frozen pin map | Checklist: G3-H20, G4-H2, G4-H8 (and G5-H15 for the tile itself) | The S3 pin map is not a machine table and differs per project; the Port table mixes pilot and production ports. One of five reviews, so no new table. |
 | Pilot throughput against what its port can deliver | Checklist: G3-H20, G4-H1 | Needs the port's protocol overhead; one of five reviews. |
 | Scan fits the pilot (area, flow, test-mode entry, pins) | Checklist: G4-H8; skill rule in `dft-architecture` | The DFT table has no area column; the cell-count floor now bounds the leaf the allowance sits in. |
 | Sources dated | Checklist: G3-H2 | `npu-source check` already prints a note per undated source; a note is not a failure because a README on a branch has no date. |

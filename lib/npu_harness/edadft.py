@@ -3,7 +3,7 @@
 ``npu-eda dftcheck`` reads the target into Yosys and runs
 
 ```text
-read_verilog [-sv] -D<def>… -I<dir>… <sources>
+read_verilog [-sv] -D<def>… -I<dir>… <sources>   # one per run of files of one language
 hierarchy -check -top <top>; proc; flatten
 tee -q -o <check.log> check            # undriven, multi-driven nets, logic loops
 synth -flatten -top <top> -noabc
@@ -669,7 +669,7 @@ def yosys_script(target: ec.Target, sources: Sequence[str], check: str, netlist:
     return (
         "\n".join(
             [
-                sy.read_command(target, sources),
+                *sy.read_commands(target, sources),
                 f"hierarchy -check -top {target.top}",
                 "proc",
                 "flatten",
@@ -741,7 +741,7 @@ def run_dftcheck(
         check, netlist = scratch / "check.log", scratch / "net.json"
         script = yosys_script(target, sources, str(check), str(netlist))
         ok_run, notes = sy.run_yosys(root, exe, script, scratch, box.env, timeout)
-        messages += notes
+        messages += notes + sy.missing_module_notes(root, target, sources, "\n".join(notes))
         if ok_run:
             try:
                 rules, flops = analyse(_netlist(netlist, target.top), clocks)

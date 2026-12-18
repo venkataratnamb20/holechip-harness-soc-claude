@@ -81,7 +81,12 @@ def _digest(root: Path, rel: str) -> str:
 
 
 def _prepare_s5(root: Path) -> None:
-    """Move VP-001 and VP-002 to Stage S6 (bit-exact GEMM and softmax in S6)."""
+    """Move VP-001 and VP-002 to Stage S6 (bit-exact GEMM and softmax in S6).
+
+    Since 0.7.0 the Phase 2 kit already stages every pilot block in S6 (G4
+    ``verification_planned``), so this changes nothing there; it stays for a
+    plan that still holds the two rows at S7.
+    """
     path = root / UARCH / "verification-plan.md"
     text = path.read_text(encoding="utf-8")
     for vp in ("VP-001", "VP-002"):
@@ -322,9 +327,15 @@ TEST_FILES = {
     "pilot/tt/test/test_softmax.py": (
         "import cocotb\n\n\n@cocotb.test()\nasync def test_softmax_vectors(dut):\n    pass\n"
     ),
+    "pilot/tt/test/test_tile.py": (
+        "import cocotb\n\n\n@cocotb.test()\nasync def test_sram_readback(dut):\n    pass\n"
+        "\n\n@cocotb.test()\nasync def test_host_frames(dut):\n    pass\n"
+    ),
 }
 GEMM_TEST = "pilot/tt/test/test_gemm.py::test_gemm_vectors"
 SOFTMAX_TEST = "pilot/tt/test/test_softmax.py::test_softmax_vectors"
+SRAM_TEST = "pilot/tt/test/test_tile.py::test_sram_readback"
+HOST_TEST = "pilot/tt/test/test_tile.py::test_host_frames"
 VECTORS = ("model/vectors/gemm_w4a8.jsonl", "model/vectors/softmax_i8.jsonl")
 
 
@@ -453,13 +464,15 @@ def _runs(root: Path) -> dict[str, str]:
     tests = [
         {"name": GEMM_TEST, "status": "pass", "sim_time_ns": 1200.0, "seed": 1},
         {"name": SOFTMAX_TEST, "status": "pass", "sim_time_ns": 800.0, "seed": 1},
+        {"name": SRAM_TEST, "status": "pass", "sim_time_ns": 400.0, "seed": 1},
+        {"name": HOST_TEST, "status": "pass", "sim_time_ns": 300.0, "seed": 1},
     ]
     sim = eda_record(
         "sim",
         digests(*sources, *TEST_FILES, *VECTORS),
         {
             "tests": tests,
-            "passed": 2,
+            "passed": 4,
             "failed": 0,
             "skipped": 0,
             "vectors": list(VECTORS),
@@ -482,6 +495,13 @@ def _runs(root: Path) -> dict[str, str]:
             "tile_area_um2": 18036.0,
             "fill_pct": 49.9,
             "fits": True,
+            "modules": [
+                {"module": TOP, "cells": 1210, "area_um2": 9100.0},
+                {"module": "mac_array", "cells": 700, "area_um2": 5400.0},
+                {"module": "sram_bank", "cells": 300, "area_um2": 2400.0},
+                {"module": "softmax_unit", "cells": 150, "area_um2": 900.0},
+                {"module": "host_if", "cells": 60, "area_um2": 400.0},
+            ],
         },
     )
     dft = eda_record(
@@ -525,6 +545,11 @@ IPS = [
         "—",
     )
 ]
+#: One row for every Numerics op an ISA row of a judged block names (contract §4).
+OPS = [
+    ("GEMM", "BLK-mac-array", "pilot", "Implemented", "—"),
+    ("softmax", "BLK-softmax", "pilot", "Implemented", "—"),
+]
 RTL_SIGNOFFS = [
     ("rtl-designer", "rtl, ip", "2026-12-17", "Module plan complete"),
     ("chief-architect", "rtl", "2026-12-17", "Matches the micro-architecture"),
@@ -550,8 +575,8 @@ TESTS = [
     ("TEST-001", GEMM_TEST, "VP-001", "BLK-mac-array", "cocotb", "Pass"),
     ("TEST-002", SOFTMAX_TEST, "VP-002", "BLK-softmax", "cocotb", "Pass"),
     ("TEST-003", "formal/host_if.sby", "VP-005", "BLK-host-if", "formal", "Planned"),
-    ("TEST-004", "formal/host_link.sby", "VP-005", "BLK-host-if", "formal", "Pass"),
-    ("TEST-005", "formal/sram_bank.sby", "VP-008", "BLK-sram", "formal", "Pass"),
+    ("TEST-004", SRAM_TEST, "VP-008", "BLK-sram", "cocotb", "Pass"),
+    ("TEST-005", HOST_TEST, "VP-005", "BLK-host-if", "cocotb", "Pass"),
 ]
 TEST_SIGNOFFS = [("dv-engineer", "tests", "2026-12-17", "S6 rows bit-exact")]
 
@@ -563,6 +588,8 @@ def _late_docs(root: Path, ids: Mapping[str, str]) -> None:
         + table("module", MODULES)
         + "\n## Integrated IP\n\n"
         + table("ip", IPS)
+        + "\n## Operations\n\n"
+        + table("op_impl", OPS)
         + "\n## Sign-off\n\n"
         + table("signoff", RTL_SIGNOFFS)
     )

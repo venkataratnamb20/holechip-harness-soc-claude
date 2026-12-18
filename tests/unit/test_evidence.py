@@ -42,6 +42,45 @@ def test_untagged_numbers_in_line(line, count):
     assert evidence.untagged_numbers_in_line(line) == count
 
 
+@pytest.mark.parametrize(
+    ("line", "count"),
+    [
+        # a cross-reference names a place, it states no quantity (finding P-16)
+        ("The reset rule is in section 3 of the DFT plan.", 0),
+        ("See §4.2, § 6 and Section 5.1.", 0),
+        ("Step 5 writes the Pin table; step 3.2 says how.", 0),
+        ("Row 12 and line 340 of the vector file differ.", 0),
+        ("Table 2 and Figure 7 show it; so does figure 7a.", 0),
+        ("Sections 3 and 4, steps 2 to 5, rows 3-5 and lines 10, 12 and 14.", 0),
+        # a named value in backticks is code, not a claim
+        ("`lane count 0` keeps the sums; so does `lanes = 0`.", 0),
+        # every quantity around a reference still counts
+        ("Section 3 lists 14 production blocks.", 1),
+        ("Step 5 takes 31 cycles.", 1),
+        ("The table has 3 rows and 120 lines.", 2),
+        ("A line rate of 4 Gb/s.", 1),
+        ("In step 2 and 5 tokens/s later.", 1),
+        ("Lane count 0 keeps the sums.", 1),
+        ("The figure is 12 W in section 3.", 1),
+        ("Rows 3 to 5 hold 4096 words.", 1),
+        ("A 2-step pipeline of 3 steps.", 2),
+    ],
+)
+def test_ordinal_references_are_not_numeric_claims(line, count):
+    found = evidence.scan("docs/x.md", line + "\n")
+    assert sum(f.count for f in found.findings) == count, found.findings
+    assert evidence.count_numbers(line) == count
+
+
+def test_references_are_stripped_only_where_they_are_references():
+    strip = evidence.strip_non_claims
+    assert strip("in section 3 and §4") == "in   and  "
+    assert strip("Table 12 of 3 tables") == "  of 3 tables"
+    assert strip("subsection3 and step5") == "subsection3 and step5"
+    assert strip("a dissection 3") == "a dissection 3"
+    assert strip("12 lines") == "12 lines"
+
+
 DOC = """# Business case
 
 | Document | Version | Status | Date | Owner |

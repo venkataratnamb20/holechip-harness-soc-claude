@@ -845,10 +845,21 @@ HEADERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
         ),
         "dft_impl": ("Item", "Approach", "Implementation", "Blocks", "Status", "Note"),
         "test": ("ID", "Test", "VP", "Block", "Kind", "Status"),
+        # The Numerics ops of the judged blocks (rtl-design.md); ``op`` is the S4 table.
+        "op_impl": ("Op", "Block", "Target", "Status", "Note"),
     }
 )
 #: The machine-table kinds of Phase 3 (contract §4), in contract order.
-STAGE3_KINDS: tuple[str, ...] = ("module", "ip", "pin", "cdc_review", "waiver", "dft_impl", "test")
+STAGE3_KINDS: tuple[str, ...] = (
+    "module",
+    "ip",
+    "pin",
+    "cdc_review",
+    "waiver",
+    "dft_impl",
+    "test",
+    "op_impl",
+)
 
 #: The scorecard header is ``Criterion | Weight | <COMP- IDs> | OURS``.
 SCORECARD_PREFIX: tuple[str, ...] = ("Criterion", "Weight")
@@ -1037,6 +1048,9 @@ TT_PINS: tuple[str, ...] = (
     "rst_n",
     "ena",
 )
+#: The pins every Tiny Tapeout tile has, whatever the design: the shuttle's
+#: clock, reset and enable. A Pin row for one of them needs no Port-table row.
+TT_FIXED_PINS: tuple[str, ...] = ("clk", "rst_n", "ena")
 WAIVER_TOOLS: tuple[str, ...] = (
     "verilator",
     "verible",

@@ -7,13 +7,13 @@
 **Product:** EXAMPLE: NX-1 edge NLP inference NPU, Tiny Tapeout pilot tile
 **Inputs:** `docs/architecture-and-plan/micro-architecture/microarch-spec.md` (Port table, frozen at G4), `pilot/tt/info.yaml`, `eda/config.toml`
 
-> Template from the `tiny-tapeout-tile` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Each pin of `pilot/tt/info.yaml` that is not blank has a Pin row with the same meaning; `npu-eda tt pinout` prints the rows the pinout implies, `npu-eda tt check` records the agreement. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
+> Template from the `tiny-tapeout-tile` skill. Every row marked EXAMPLE shows the format only: replace it and delete the marker. Keep the table headers exactly. Each pin of `pilot/tt/info.yaml` that is not blank has a Pin row with the same meaning; `npu-eda tt pinout` prints the rows the pinout implies, with each Port taken from the Port table (`?` where it finds none: replace it with a Port-table port, never with a made-up name), and `npu-eda tt check` records the agreement. The rows of `clk`, `rst_n` and `ena` are the shuttle's own pins and need no Port-table row. Replace `{{DOC_PREFIX}}` with the document prefix recorded in the project's `CLAUDE.md`.
 
 ## 1. Tile
 
 - EXAMPLE: Shuttle Tiny Tapeout sky130 (`TinyTapeout/tt-gds-action@ttsky27a`, pdk `sky130A`) [S1]; 1x1 tile of 161.00 × 111.52 µm [S2]; top module `tt_um_acme_nx1`.
 - EXAMPLE: Clock `clk` at 50 MHz from the board's clock generator [A1]; reset `rst_n`, active low, synchronised in `BLK-ctrl`.
-- EXAMPLE: Quick synthesis fills 41 % of the tile with the per-PDK estimate, under the 60 % G5 allows; cite the `synth` run ID here once it is recorded.
+- EXAMPLE: Quick synthesis fills 41 % of the tile with the per-PDK estimate, under the 60 % G5 allows [A2]; the `synth` run is cited in `docs/design/rtl-design.md`, section 5.
 
 ## 2. Pins
 
@@ -30,7 +30,7 @@
 
 ## 3. Tiny Tapeout checks
 
-- EXAMPLE: `npu-eda tt check` passes: info.yaml, docs/info.md, the eight top-module ports and this Pin table [S3]; cite its `ttcheck` run ID here.
+- EXAMPLE: `npu-eda tt check` passes: info.yaml, docs/info.md, the eight top-module ports and this Pin table [S3]. Do not write its run ID in this file: this document is an input of the `ttcheck` run, so any edit after the run makes the run stale (`npu-eda check`, G5 `tile_valid`). Run `npu-eda tt check` once this file is final and cite the run ID in `docs/design/rtl-design.md`, section 5.
 - EXAMPLE: The GDS action, precheck and gate-level test run in `.github/workflows/tt-gds.yaml`; record their results with `npu-eda import` when they pass.
 
 ## 4. Sign-off
@@ -50,6 +50,7 @@ The RTL designer signs the tile (G5 `tile_valid` needs the row).
 ## Assumptions
 
 - [A1] EXAMPLE: The demo board's programmable clock reaches 50 MHz on `clk`; the template's `src/config.json` keeps `CLOCK_PERIOD` 20 ns to match.
+- [A2] EXAMPLE: Fill and limit as the quick synthesis reports them; the run and its ID are in `docs/design/rtl-design.md`.
 
 ## Revision history
 

@@ -11,7 +11,7 @@
 
 ## 1. Regression
 
-EXAMPLE: `npu-eda sim --target pilot` runs `tb/mac`, `tb/nonlinear`, `tb/sram` and `pilot/tt/test` on Icarus; the latest fresh run is RUN-0123456789 with 5 tests passed and none failed [A1].
+EXAMPLE: `npu-eda sim --target pilot` runs `tb/mac`, `tb/nonlinear`, `tb/sram` and `pilot/tt/test` on Icarus; the latest fresh run is RUN-0123456789 with 6 tests passed and none failed [A1]; the tile test `pilot/tt/test/test.py` drives the SPI frames of VP-003 through the tile's pins.
 
 ## 2. Tests
 
@@ -19,7 +19,7 @@ EXAMPLE: `npu-eda sim --target pilot` runs `tb/mac`, `tb/nonlinear`, `tb/sram` a
 | --- | --- | --- | --- | --- | --- |
 | EXAMPLE: TEST-001 | tb/mac/test_mac_lane.py::test_dot_i8_golden_vectors | VP-001 | BLK-mac-array | cocotb | Pass |
 | EXAMPLE: TEST-002 | tb/nonlinear/test_nonlinear.py::test_softmax_golden_vectors | VP-002 | BLK-nonlinear | cocotb | Pass |
-| EXAMPLE: TEST-003 | pilot/tt/test/test.py::test_spi_frames | VP-003 | BLK-host-if | cocotb | Planned |
+| EXAMPLE: TEST-003 | pilot/tt/test/test.py::test_spi_frames | VP-003 | BLK-host-if | cocotb | Pass |
 | EXAMPLE: TEST-004 | formal/cmd_fifo.sby | VP-004 | BLK-host-if | formal | Planned |
 | EXAMPLE: TEST-005 | formal/ctrl_regs.sby | VP-005 | BLK-ctrl | formal | Pass |
 | EXAMPLE: TEST-006 | tb/sram/test_latch_bank.py::test_read_after_write | VP-006 | BLK-sram | cocotb | Pass |

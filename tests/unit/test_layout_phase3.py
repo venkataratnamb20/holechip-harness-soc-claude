@@ -110,6 +110,9 @@ def test_stage3_headers_are_exact():
     )
     assert headers["dft_impl"] == ("Item", "Approach", "Implementation", "Blocks", "Status", "Note")
     assert headers["test"] == ("ID", "Test", "VP", "Block", "Kind", "Status")
+    assert headers["op_impl"] == ("Op", "Block", "Target", "Status", "Note"), (
+        "the ops a judged block implements; `op` is the S4 workload-analysis table"
+    )
     assert len(set(headers.values())) == len(headers)
     assert layout.STAGE3_KINDS == (
         "module",
@@ -119,6 +122,7 @@ def test_stage3_headers_are_exact():
         "waiver",
         "dft_impl",
         "test",
+        "op_impl",
     )
 
 

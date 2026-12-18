@@ -49,6 +49,22 @@ def test_module_cells():
     assert rules(RTL, table("module", [escaped])) == []
 
 
+def test_a_deferred_module_needs_no_file_and_an_implemented_one_does():
+    """A production block without RTL is a Deferred row with File `—` (finding P-06)."""
+    no_file = ("pcie_phy", "—", "BLK-pcie", "production", "Deferred", "production only: no RTL")
+    assert rules(RTL, table("module", [MODULE, no_file])) == []
+    unreasoned = (*no_file[:5], "—")
+    assert rules(RTL, table("module", [unreasoned])) == ["note"]
+    implemented = (*no_file[:4], "Implemented", "—")
+    issues = validators.errors(validators.validate_document(RTL, table("module", [implemented])))
+    assert [issue.rule for issue in issues] == ["file"]
+    assert "an Implemented row names the File that declares the module" in issues[0].message
+    bad_path = ("pcie_phy", "rtl/pcie.vhd", "BLK-pcie", "production", "Deferred", "later")
+    assert rules(RTL, table("module", [bad_path])) == ["path"]
+    blank = ("pcie_phy", "", "BLK-pcie", "production", "Deferred", "later")
+    assert rules(RTL, table("module", [blank])) == ["required"]
+
+
 def test_module_names_are_unique():
     assert rules(RTL, table("module", [MODULE, MODULE])) == ["duplicate-row"]
 
@@ -148,6 +164,36 @@ def test_dft_implementation_rules():
     assert rules(DFT, table("dft_impl", [missing_impl])) == ["implementation"]
     bad = ("Scan", "x", "scan mux", "everything", "Done", "")
     assert rules(DFT, table("dft_impl", [bad])) == ["instance", "refs", "enum"]
+
+
+OP = ("GEMM (W4A8, group 32)", "BLK-mac-array", "pilot", "Implemented", "—")
+
+
+def with_ops(*rows: tuple[str, ...]) -> str:
+    """Render an rtl-design.md body: the Module table, then an Op implementation table."""
+    return table("module", [MODULE]) + "\n## Operations\n\n" + table("op_impl", list(rows))
+
+
+def test_op_implementation_rules():
+    """The table that says which Numerics ops of a judged block the RTL implements."""
+    assert rules(RTL, with_ops(OP)) == []
+    assert validators.expected_kinds(RTL) == ("module",), (
+        "optional where no ISA row of a judged block names an op: golden_compared asks for it"
+    )
+    deferred = ("convolution", "BLK-mac-array", "production", "Deferred", "production die only")
+    blank_note = ("softmax", "BLK-softmax", "both", "Implemented", "")
+    assert rules(RTL, with_ops(OP, deferred, blank_note)) == []
+    unreasoned = (*deferred[:4], "—")
+    issues = validators.errors(validators.validate_document(RTL, with_ops(unreasoned)))
+    assert [issue.rule for issue in issues] == ["note"]
+    assert "a Deferred row needs a Note (the reason)" in issues[0].message
+    bad = ("GEMM", "mac", "fpga", "Done", "")
+    assert rules(RTL, with_ops(bad)) == ["bad-id", "enum", "enum"]
+    no_op = ("", "BLK-mac-array", "pilot", "Implemented", "")
+    assert rules(RTL, with_ops(no_op)) == ["required"]
+    assert rules(RTL, with_ops(OP, OP)) == ["duplicate-row"]
+    other_block = (OP[0], "BLK-softmax", *OP[2:])
+    assert rules(RTL, with_ops(OP, other_block)) == []
 
 
 TEST = ("TEST-001", "pilot/tt/test/test_gemm.py::test_gemm_vectors", "VP-001", "BLK-a", "cocotb")

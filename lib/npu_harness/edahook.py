@@ -9,8 +9,12 @@ files here through :func:`npu_harness.lint.lint_file`:
   with the Approved waivers of ``docs/design/waivers.md`` applied. The hook
   reports the unwaived findings in the written file and every unwaived error
   of the target (an error stops the whole design). A file no target holds is
-  linted alone. When Verilator is missing, Icarus Verilog parses the same
-  files (``iverilog -g2012 -t null``); when neither is installed the hook is
+  linted alone. A module Verilator read from a file outside the target's
+  sources is reported as ``npu`` ``not-in-sources``, as ``npu-eda lint``
+  reports it (:func:`npu_harness.edalint.outside_findings`). When Verilator
+  is missing, Icarus Verilog parses the same files (``iverilog -t null``,
+  ``-g2005`` for a ``verilog`` target of ``.v`` files and ``-g2012``
+  otherwise, :func:`icarus_generation`); when neither is installed the hook is
   silent. Tools are found on ``PATH``, then in ``$NPU_EDA_HOME/bin`` and
   ``[tools] home``/bin. When one ``npu-lint`` invocation lints several RTL
   files (:func:`npu_harness.lint.lint_files`: named paths, the whole-project
@@ -26,6 +30,7 @@ Other HDL files (testbenches, formal) keep hook 7.
 from __future__ import annotations
 
 import re
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -127,6 +132,26 @@ def _find(name: str, tools: lint.Tools, home: str | None) -> str | None:
     return tools.which(name) or et.locate(name, eda_env, home)
 
 
+def icarus_generation(target: ec.Target | None, sources: Sequence[str]) -> str:
+    """Return the language generation Icarus Verilog parses a target in.
+
+    Icarus takes one generation for a whole command, not one per file.
+
+    Args:
+        target: The holding target, or None for a file linted alone.
+        sources: The files parsed.
+
+    Returns:
+        ``-g2005`` when every file is Verilog by
+        :func:`npu_harness.edaconfig.file_language` (a ``verilog`` target of
+        ``.v`` files), else ``-g2012``.
+    """
+    verilog = target is not None and all(
+        ec.file_language(source, target.language) == "verilog" for source in sources
+    )
+    return "-g2005" if verilog else "-g2012"
+
+
 def _verilator(
     root: Path,
     rels: Sequence[str],
@@ -141,23 +166,29 @@ def _verilator(
     it); a finding without a file is reported on the first of them.
     """
     first = rels[0]
-    argv = el.verilator_argv(exe, target, sources) if target else [exe, *el.FLAGS, first]
-    done = tools.run(argv, root, tools.env, lint.HDL_TIMEOUT)
+    with tempfile.TemporaryDirectory(prefix="npu-lint-") as mdir:
+        held = el.verilator_argv(exe, target, sources, mdir) if target else None
+        done = tools.run(held or [exe, *el.FLAGS, first], root, tools.env, lint.HDL_TIMEOUT)
+        read = el.files_read(Path(mdir), root) or ()
     if done is not None and done.timed_out:
         return (lint.Problem(first, "verilator", f"timed out after {lint.HDL_TIMEOUT:g} s"),)
     completed = et.Completed(done.code, done.output, "") if done else None
     findings = el.parse_verilator(done.output if done else "", root)
     findings += el.failure_findings("verilator", completed, findings, lint.HDL_TIMEOUT)
     _, waivers = wv.read_waivers(root)
+    outside = []
+    if target:
+        others = (*ec.included_files(root, target, sources), *read)
+        outside = el.outside_findings(root, target, sources, others)
     kept = [
         f
-        for f in el.apply_waivers(findings, waivers)
+        for f in (*el.apply_waivers(findings, waivers), *outside)
         if f["waived_by"] is None and (f["file"] in rels or f["severity"] == "error")
     ]
     return tuple(
         lint.Problem(
             f["file"] or first,
-            "verilator",
+            f["tool"],
             f"{f['file'] or first}:{f['line']}: {f['severity']} {f['rule']} {f['message']}",
         )
         for f in kept
@@ -173,7 +204,7 @@ def _icarus(
     tools: lint.Tools,
 ) -> tuple[lint.Problem, ...]:
     """Parse the holding target (or the file) once with Icarus Verilog."""
-    argv = [exe, "-g2012", "-t", "null"]
+    argv = [exe, icarus_generation(target, sources), "-t", "null"]
     if target:
         argv += [f"-s{target.top}", *(f"-I{d}" for d in target.include_dirs)]
         argv += [f"-D{d}" for d in target.defines]

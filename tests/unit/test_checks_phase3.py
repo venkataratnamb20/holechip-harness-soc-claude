@@ -9,7 +9,7 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from npu_harness import checks, designchecks, gates, layout, runs
@@ -221,6 +221,51 @@ def test_a_block_outside_the_pilot_may_be_deferred(snap):
         "| BLK-sram | production | Deferred | production SRAM macro |",
     )
     assert run(deferred, "rtl_plan_valid")[0]
+
+
+def outside_pilot(snap):
+    """The kit with BLK-sram a production-only block (no pilot area row)."""
+    budget = UARCH + "block-budget.md"
+    return edit(snap, budget, "| BLK-sram | Area (pilot) |", "| BLK-sram | Area (production) |")
+
+
+SRAM_ROW = "| sram_bank | pilot/tt/src/sram_bank.v | BLK-sram | pilot | Implemented | — |"
+
+
+def test_a_deferred_production_block_needs_no_file(snap):
+    """Finding P-06: a production-only block without RTL is a Deferred row with File `—`."""
+    deferred = edit(
+        outside_pilot(snap),
+        RTL,
+        SRAM_ROW,
+        "| sram_macro | — | BLK-sram | production | Deferred | production SRAM macro, no RTL |",
+    )
+    passed, detail = run(deferred, "rtl_plan_valid")
+    assert passed, detail
+    assert detail == (
+        "7 modules (1 Deferred); 3 judged blocks implemented in target pilot; "
+        "every block has a row; signed off"
+    )
+    named = edit(deferred, RTL, "| sram_macro | — |", "| sram_macro | rtl/sram/sram_macro.v |")
+    fails(named, "rtl_plan_valid", "sram_macro: rtl/sram/sram_macro.v is missing")
+    implemented = edit(deferred, RTL, "| production | Deferred |", "| production | Implemented |")
+    fails(implemented, "rtl_plan_valid", "[file]")
+
+
+def test_every_block_has_a_module_row(snap):
+    """A block with neither RTL nor a Deferred row is missing from the plan."""
+    left_out = edit(outside_pilot(snap), RTL, SRAM_ROW + "\n", "")
+    fails(
+        left_out,
+        "rtl_plan_valid",
+        "BLK-sram has no Module row: list its module as Implemented, or as Deferred with "
+        "File — and the reason in the Note",
+    )
+    judged = edit(snap, RTL, SRAM_ROW + "\n", "")
+    detail = fails(judged, "rtl_plan_valid", "BLK-sram has no Implemented module of target pilot")
+    assert "BLK-sram has no Module row" in detail
+    no_file = edit(snap, RTL, SRAM_ROW, "| sram_bank | — | BLK-sram | pilot | Deferred | later |")
+    fails(no_file, "rtl_plan_valid", "sram_bank: BLK-sram is judged at G5 and cannot be Deferred")
 
 
 def test_rtl_plan_sign_off_and_targets(snap):
@@ -740,6 +785,57 @@ def test_tile_valid(snap):
     )
 
 
+WAKE_PIN = "| ui_in[4] | wake | BLK-host-if | in | Wake pin |"
+FIXED_PINS = (
+    "| clk | clk | BLK-host-if | in | Tile clock |\n"
+    "| rst_n | rst_n | BLK-host-if | in | Reset, active low |\n"
+    "| ena | ena | BLK-host-if | in | Tile enable |"
+)
+
+
+def test_the_fixed_tile_pins_need_no_port_table_row(snap):
+    """Finding P-09: clk, rst_n and ena are Tiny Tapeout's own pins, not ports of the design."""
+    fixed = edit(snap, TILE, WAKE_PIN, f"{WAKE_PIN}\n{FIXED_PINS}")
+    passed, detail = run(fixed, "tile_valid")
+    assert passed, detail
+    assert detail.endswith(
+        "8 pins mapped (fixed Tiny Tapeout pins that need no Port-table row: clk, rst_n, ena); "
+        "signed off"
+    )
+    fails(
+        edit(fixed, TILE, "| ui_in[4] | wake |", "| ui_in[4] | clk |"),
+        "tile_valid",
+        "ui_in[4]: BLK-host-if.clk is not an external port of the Port table",
+    )
+    fails(
+        edit(fixed, TILE, "| clk | clk | BLK-host-if | in |", "| clk | clk | BLK-host-if | out |"),
+        "tile_valid",
+        "[pin-direction]",
+    )
+    fails(
+        edit(fixed, TILE, "| ena | ena | BLK-host-if |", "| ena | ena | host |"),
+        "tile_valid",
+        "[bad-id]",
+    )
+
+
+def test_tile_valid_does_not_read_the_pin_map_of_the_interface_spec(snap):
+    """Known limit (contract §6): the S3 pin map is a prose table, judged at G5-H15.
+
+    The kit's tile uses ``ui_in[4]`` as the ``wake`` input; an interface spec
+    frozen at G2 that gives the pin to another signal does not fail the check.
+    """
+    interfaces = snap.layout.path("interfaces")
+    pin_map = (
+        "\n### Pin map\n\n| Pin | Direction | Function |\n| --- | --- | --- |\n"
+        "| `ui_in[3:0]` | in | Host lanes |\n| `ui_in[4]` | in | `mode`: 0 run, 1 test |\n"
+    )
+    frozen = checks.with_files(snap, {interfaces: snap.files[interfaces] + pin_map})
+    passed, detail = run(frozen, "tile_valid")
+    assert passed and "5 pins mapped" in detail, detail
+    assert "interfaces" not in checks.REGISTRY["tile_valid"].reads
+
+
 def test_tile_pins_and_ttcheck(snap):
     fails(
         edit(snap, TILE, "| ui_in[4] | wake |", "| ui_in[4] | wakeup |"),
@@ -772,10 +868,28 @@ def test_tile_pins_and_ttcheck(snap):
 # ---------------------------------------------------------------- synth_fits
 
 
-def test_synth_fits(snap):
+def test_synth_fits_names_the_largest_module(snap):
+    """Finding P-12: the per-block evidence is in the detail; the pass rule is the tile's."""
     assert run(snap, "synth_fits")[1].endswith(
-        "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0"
+        "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0; largest module mac_array "
+        "5400 um2 (700 cells, with the instances below it)"
     )
+    for odd in ("none", [7, {"module": "x"}]):
+        unlisted = results(snap, "synth", lambda d, odd=odd: d["results"].update(modules=odd))
+        passed, detail = run(unlisted, "synth_fits")
+        assert passed and detail.endswith("latches 0; no module below the top in this run")
+    old = results(snap, "synth", lambda d: d["results"].pop("modules"))
+    passed, detail = run(old, "synth_fits")
+    assert passed, "a run recorded before the field existed still judges the tile"
+    assert detail.endswith(
+        "latches 0; no per-module areas in this run (`npu-eda synth` records them)"
+    )
+    over = results(snap, "synth", lambda d: d["results"]["modules"][1].update(area_um2=99999.0))
+    assert run(over, "synth_fits")[0], "module areas are evidence for the reviewer, not a rule"
+
+
+def test_synth_fits(snap):
+    assert "is 49.9 % of the 18036 um2 tile (limit 60 %); latches 0" in run(snap, "synth_fits")[1]
     fails(phase3kit.remove_run(snap, "synth"), "synth_fits", "npu-eda synth --target pilot")
     big = results(snap, "synth", lambda d: d["results"].update(area_um2=12000.0))
     fails(
@@ -808,7 +922,7 @@ def test_synth_latches(snap):
     waived = results(waived, "dftcheck", lambda d: d["results"].update(findings=[latch]))
     dftcheck = phase3kit.run_id(snap, "dftcheck")
     passed, detail = run(waived, "synth_fits")
-    assert passed and detail.endswith(f"; 1 latches waived in {dftcheck}"), detail
+    assert passed and f"; 1 latches waived in {dftcheck}; largest module " in detail, detail
     half = results(
         waived,
         "dftcheck",
@@ -846,14 +960,60 @@ def test_synth_of_a_production_target(snap):
         target="production",
     )
     passed, detail = run(add_run(prod, record), "synth_fits")
-    assert passed and detail == f"{record.id}: 90000 cells (liberty); latches 0"
+    assert passed and detail == (
+        f"{record.id}: 90000 cells (liberty); latches 0; "
+        "no per-module areas in this run (`npu-eda synth` records them)"
+    )
 
 
 # ---------------------------------------------------------------- tests_pass
 
 
+HOST_ROW = "| VP-005 | BLK-host-if | cocotb | Pass |"
+PLAN = UARCH + "verification-plan.md"
+
+
+def test_every_judged_block_has_a_passing_cocotb_test(snap):
+    """Finding P-14: a plan without S6 rows asks nothing, so every judged block is tested."""
+    formal_only = edit(snap, STATUS, HOST_ROW, "| VP-005 | BLK-mac-array | cocotb | Pass |")
+    fails(
+        formal_only,
+        "tests_pass",
+        "BLK-host-if has no Pass cocotb test in the latest fresh sim run of target pilot",
+    )
+    planned = edit(snap, STATUS, HOST_ROW, "| VP-005 | BLK-host-if | cocotb | Planned |")
+    detail = fails(planned, "tests_pass", "TEST-005 is Planned but RUN-")
+    assert "BLK-host-if has no Pass cocotb test" in detail
+
+    def drop(data):
+        data["results"]["tests"] = data["results"]["tests"][:3]
+
+    not_run = results(snap, "sim", drop)
+    detail = fails(not_run, "tests_pass", "TEST-005 is Pass but", "did not run it")
+    assert "BLK-host-if has no Pass cocotb test" in detail
+    assert designchecks.tested_blocks(not_run) == {"BLK-mac-array", "BLK-softmax", "BLK-sram"}
+    assert designchecks.tested_blocks(phase3kit.remove_run(snap, "sim")) == set()
+
+
+def test_the_detail_counts_the_tested_blocks_and_the_s6_rows(snap):
+    """The rule on S6 rows is vacuous for a plan written before Phase 3: say so in the detail.
+
+    The kit's plan stages each of its four pilot blocks in S6 (VP-001, VP-002,
+    VP-008 and VP-005), as G4 ``verification_planned`` asks since 0.7.0.
+    """
+    assert run(snap, "tests_pass") == (
+        True,
+        "5 tests agree with the sim runs; 4 judged blocks tested; 4 S6 rows covered",
+    )
+    no_s6 = edit(snap, PLAN, "| S6 |", "| S7 |", count=4)
+    assert run(no_s6, "tests_pass") == (
+        True,
+        "5 tests agree with the sim runs; 4 judged blocks tested; 0 S6 rows covered",
+    )
+
+
 def test_tests_pass(snap):
-    assert run(snap, "tests_pass") == (True, "5 tests agree with the sim runs; S6 rows covered")
+    assert run(snap, "tests_pass")[0]
     fails(checks.with_files(snap, {STATUS: None}), "tests_pass", f"{STATUS} is missing")
     fails(edit(snap, STATUS, "| cocotb | Pass |", "| cocotb | Passed |"), "tests_pass", "[enum]")
     unknown = edit(snap, STATUS, "| VP-005 | BLK-host-if |", "| VP-099 | BLK-dsp |")
@@ -929,25 +1089,261 @@ def test_tests_of_a_production_target(snap):
 # ---------------------------------------------------------------- golden_compared
 
 
+GEMM_OP = "| GEMM | BLK-mac-array | pilot | Implemented | — |"
+SOFTMAX_OP = "| softmax | BLK-softmax | pilot | Implemented | — |"
+OP_HEADER = "| Op | Block | Target | Status | Note |"
+
+
+def compared(snap, ops: int, deferred: int, target: str = "pilot") -> str:
+    """The detail of a passing golden_compared: the ops compared and the ops deferred."""
+    return (
+        f"{ops} ops: each has a golden vector file named by a test file of the passing sim run "
+        f"{phase3kit.run_id(snap, 'sim')} (the literal path is in a Python file of the folders "
+        "run; G5-H2 confirms the test reads the file and compares every line); "
+        f"{deferred} deferred (Op implementation table: Deferred or not of target {target}; "
+        "G5-H16 reviews the reasons)"
+    )
+
+
 def test_golden_compared(snap):
     passed, detail = run(snap, "golden_compared")
-    assert passed and detail.startswith("2 ops compared with their golden vectors in RUN-")
+    assert passed and detail == compared(snap, 2, 0), (
+        "the check sees the path in a test file, not the comparison (finding P-13), and counts "
+        "the ops the Op implementation table defers"
+    )
     numerics = "docs/architecture-and-plan/architecture/numerics.md"
     fails(checks.with_files(snap, {numerics: None}), "golden_compared", f"{numerics} is missing")
+    fails(checks.with_files(snap, {RTL: None}), "golden_compared", f"{RTL} is missing")
     read_one = results(
         snap, "sim", lambda d: d["results"].update(vectors=["model/vectors/gemm_w4a8.jsonl"])
     )
-    fails(read_one, "golden_compared", "softmax: model/vectors/softmax_i8.jsonl not read by RUN-")
+    fails(
+        read_one,
+        "golden_compared",
+        "softmax: model/vectors/softmax_i8.jsonl is not named by a test file of RUN-",
+    )
     broken = results(snap, "sim", lambda d: d["results"].update(vectors="all"))
     fails(broken, "golden_compared", "GEMM:", "softmax:")
 
 
 def test_golden_compared_needs_a_passing_run(snap):
     failed = results(snap, "sim", lambda d: d.update(ok=False))
-    fails(failed, "golden_compared", "not read by any passing fresh sim run")
+    fails(failed, "golden_compared", "is not named by a test file of any passing fresh sim run")
     empty = results(snap, "sim", lambda d: d["results"].update(tests=[]))
-    fails(empty, "golden_compared", "not read by any passing fresh sim run")
+    fails(empty, "golden_compared", "is not named by a test file of any passing fresh sim run")
     fails(phase3kit.remove_run(snap, "sim"), "golden_compared", "any passing fresh sim run")
+
+
+ISA = "docs/architecture-and-plan/architecture/isa.md"
+NUMERICS = "docs/architecture-and-plan/architecture/numerics.md"
+MANIFEST = "model/vectors/manifest.toml"
+CONV_OP = (
+    "| convolution | INT8 | INT8 | INT32 | INT8 | integer MAC | 0 | lsb | "
+    "npu_golden.conv.conv_i8 | REQ-NUM-001 |"
+)
+CONV_ROW = (
+    "| 0x04 | CONV | descriptor | src, dst, k | Convolution (production die only) | "
+    "convolution | BLK-mac-array | REQ-NUM-001 |"
+)
+CONV_VECTORS = (
+    '\n[[vector]]\nop = "convolution"\nfunction = "npu_golden.conv.conv_i8"\n'
+    'file = "model/vectors/conv_i8.jsonl"\n'
+)
+
+
+def shared_block(snap):
+    """The kit with BLK-mac-array shared by the pilot and the production die.
+
+    Its ISA rows also name a convolution that only the production die runs,
+    with a golden function and vectors, as in ``examples/adas-vision-soc``
+    (``BLK-cnn-array``); the pilot tile implements and tests GEMM alone.
+    """
+    more = edit(snap, NUMERICS, "| softmax | — |", f"{CONV_OP}\n| softmax | — |")
+    more = edit(more, ISA, "| 0x02 | SOFTMAX |", f"{CONV_ROW}\n| 0x02 | SOFTMAX |")
+    return checks.with_files(more, {MANIFEST: more.files[MANIFEST] + CONV_VECTORS})
+
+
+def op_row(op: str, block: str, target: str, status: str, note: str = "—") -> str:
+    """Render one Op implementation row."""
+    return f"| {op} | {block} | {target} | {status} | {note} |"
+
+
+CONV_DEFERRED = op_row(
+    "convolution", "BLK-mac-array", "production", "Deferred", "Production die only: no line buffer"
+)
+
+
+def with_op(snap, row: str):
+    """Add a row to the kit's Op implementation table."""
+    return edit(snap, RTL, SOFTMAX_OP, f"{SOFTMAX_OP}\n{row}")
+
+
+def test_golden_compared_demands_a_row_for_every_op_of_a_block_the_pilot_shares(snap):
+    """The shared-block case (contract §6): the ISA gives the pairs, the Op table decides each."""
+    shared = shared_block(snap)
+    assert designchecks.isa_ops(shared) == (
+        [("GEMM", "BLK-mac-array"), ("convolution", "BLK-mac-array"), ("softmax", "BLK-softmax")],
+        [],
+    )
+    detail = fails(
+        shared, "golden_compared", "convolution in BLK-mac-array has no Op implementation row"
+    )
+    assert "GEMM" not in detail and "softmax" not in detail, "the gate cannot pass by omission"
+    implemented = with_op(shared, op_row("convolution", "BLK-mac-array", "pilot", "Implemented"))
+    detail = fails(
+        implemented,
+        "golden_compared",
+        "convolution: model/vectors/conv_i8.jsonl is not named by a test file of RUN-",
+    )
+    assert "GEMM:" not in detail and "softmax:" not in detail
+    both = with_op(shared, op_row("convolution", "BLK-mac-array", "both", "Implemented"))
+    fails(both, "golden_compared", "convolution: model/vectors/conv_i8.jsonl is not named")
+    moved = ("| convolution | BLK-mac-array |", "| convolution | BLK-sram |")
+    own_block = edit(outside_pilot(shared), ISA, *moved)
+    assert run(own_block, "golden_compared") == (True, compared(snap, 2, 0)), (
+        "an op of a block the pilot does not hold needs no row"
+    )
+    fails(
+        with_op(own_block, op_row("convolution", "BLK-sram", "production", "Deferred", "later")),
+        "golden_compared",
+        "convolution in BLK-sram is not an op that an ISA row of a judged block names",
+    )
+
+
+def test_golden_compared_asks_only_for_the_ops_implemented_for_the_judged_target(snap):
+    """A pilot that implements GEMM alone defers the convolution and owes no vectors for it."""
+    shared = with_op(shared_block(snap), CONV_DEFERRED)
+    assert run(shared, "golden_compared") == (True, compared(snap, 2, 1))
+    one_row = edit(shared, ISA, CONV_ROW + "\n", "")
+    one_row = edit(one_row, ISA, "| Matrix multiply | GEMM |", "| Multiply | GEMM; convolution |")
+    assert run(one_row, "golden_compared") == (True, compared(snap, 2, 1)), (
+        "one ISA row with a pilot op and a production op, as in examples/adas-vision-soc"
+    )
+    module_both = edit(shared, RTL, "| BLK-mac-array | pilot |", "| BLK-mac-array | both |")
+    assert run(module_both, "golden_compared") == (True, compared(snap, 2, 1))
+    other_die = edit(shared, RTL, CONV_DEFERRED, CONV_DEFERRED.replace("Deferred", "Implemented"))
+    assert run(other_die, "golden_compared") == (True, compared(snap, 2, 1)), (
+        "Implemented for the die G5 does not judge is not compared either"
+    )
+    lower = edit(shared, RTL, "| convolution | BLK-mac-array |", "| Convolution  | BLK-mac-array |")
+    assert run(lower, "golden_compared")[0], "op names match as the ISA's Numerics cells do"
+
+
+_DECLARED = st.tuples(
+    st.sampled_from(layout.MODULE_TARGETS), st.sampled_from(layout.MODULE_STATUSES)
+)
+
+
+@settings(max_examples=40, deadline=None)
+@given(gemm=_DECLARED, conv=_DECLARED, softmax=_DECLARED)
+def test_only_the_ops_implemented_for_the_pilot_need_vectors(snap, gemm, conv, softmax):
+    """Property: an op is compared exactly when its row is Implemented for pilot or both."""
+    declared = {"GEMM": gemm, "convolution": conv, "softmax": softmax}
+    blocks = {"GEMM": "BLK-mac-array", "convolution": "BLK-mac-array", "softmax": "BLK-softmax"}
+    table = "\n".join(
+        op_row(op, blocks[op], target, status, "the reason")
+        for op, (target, status) in declared.items()
+    )
+    shared = edit(shared_block(snap), RTL, f"{GEMM_OP}\n{SOFTMAX_OP}", table)
+    done = [
+        op
+        for op, (target, status) in declared.items()
+        if status == "Implemented" and target in ("pilot", "both")
+    ]
+    passed, detail = run(shared, "golden_compared")
+    assert passed == ("convolution" not in done), "the kit's tests name every file but the conv's"
+    if passed and done:
+        assert detail == compared(snap, len(done), 3 - len(done))
+    elif passed:
+        assert detail.startswith("no Numerics op is Implemented for target pilot; 3 deferred (")
+    else:
+        assert detail.startswith("convolution: model/vectors/conv_i8.jsonl is not named by")
+
+
+def test_golden_compared_names_the_missing_op_table(snap):
+    """No Op implementation table: the check fails and says which table (no old-rule fallback)."""
+    wanted = (
+        f"{RTL} has no Op implementation table ({OP_HEADER}) with a row for each of the 2 ops "
+        "the ISA rows of the judged blocks name: GEMM in BLK-mac-array, softmax in BLK-softmax"
+    )
+    renamed = edit(snap, RTL, OP_HEADER, "| Operation | Block | Target | Status | Note |")
+    assert run(renamed, "golden_compared") == (False, wanted)
+    empty = edit(snap, RTL, f"{GEMM_OP}\n{SOFTMAX_OP}\n", "")
+    assert run(empty, "golden_compared") == (False, wanted)
+    no_ops = edit(renamed, ISA, "| GEMM | BLK-mac-array |", "| — | BLK-mac-array |")
+    no_ops = edit(no_ops, ISA, "| softmax | BLK-softmax |", "| — | BLK-softmax |")
+    assert run(no_ops, "golden_compared") == (
+        True,
+        "no ISA row of a judged block names a Numerics op",
+    ), "nothing to declare, so no table is needed"
+
+
+def test_golden_compared_wants_exactly_one_row_for_each_pair(snap):
+    one = edit(snap, RTL, SOFTMAX_OP + "\n", "")
+    assert run(one, "golden_compared") == (
+        False,
+        "softmax in BLK-softmax has no Op implementation row",
+    )
+    wrong_block = with_op(snap, op_row("softmax", "BLK-mac-array", "pilot", "Deferred", "later"))
+    fails(
+        wrong_block,
+        "golden_compared",
+        "softmax in BLK-mac-array is not an op that an ISA row of a judged block names",
+    )
+    unknown = with_op(snap, op_row("layernorm", "BLK-softmax", "pilot", "Deferred", "later"))
+    fails(unknown, "golden_compared", "layernorm in BLK-softmax is not an op that an ISA row")
+    twice = with_op(snap, op_row("gemm", "BLK-mac-array", "production", "Deferred", "later"))
+    fails(twice, "golden_compared", "GEMM in BLK-mac-array has 2 Op implementation rows")
+    bad_status = edit(snap, RTL, GEMM_OP, GEMM_OP.replace("Implemented", "Done"))
+    fails(bad_status, "golden_compared", f"1 errors in {RTL}", "[enum]")
+    unreasoned = edit(snap, RTL, GEMM_OP, GEMM_OP.replace("Implemented", "Deferred"))
+    fails(unreasoned, "golden_compared", "[note] Status: a Deferred row needs a Note (the reason)")
+
+
+def test_golden_compared_reports_an_isa_op_the_numerics_table_lacks(snap):
+    odd = edit(snap, ISA, "| Matrix multiply | GEMM |", "| Matrix multiply | GEMM; rmsnorm |")
+    assert designchecks.isa_ops(odd) == (
+        [("GEMM", "BLK-mac-array"), ("softmax", "BLK-softmax")],
+        ["rmsnorm (ISA, BLK-mac-array) is not an op of the Numerics table"],
+    )
+    fails(odd, "golden_compared", "rmsnorm (ISA, BLK-mac-array) is not an op of the Numerics table")
+
+
+def test_a_block_may_defer_every_op_when_each_is_listed(snap):
+    """An Implemented block none of whose ops is Implemented: allowed, every op being listed."""
+    reason = "Not in this tile: the softmax runs on the host"
+    softmax_off = edit(
+        snap, RTL, SOFTMAX_OP, op_row("softmax", "BLK-softmax", "pilot", "Deferred", reason)
+    )
+    assert run(softmax_off, "golden_compared") == (True, compared(snap, 1, 1))
+    assert run(softmax_off, "rtl_plan_valid")[0], "the block's module stays Implemented"
+    none = edit(
+        softmax_off, RTL, GEMM_OP, op_row("GEMM", "BLK-mac-array", "pilot", "Deferred", reason)
+    )
+    assert run(none, "golden_compared") == (
+        True,
+        "no Numerics op is Implemented for target pilot; 2 deferred (Op implementation table: "
+        "Deferred or not of target pilot; G5-H16 reviews the reasons)",
+    )
+    unlisted = edit(softmax_off, RTL, GEMM_OP + "\n", "")
+    fails(unlisted, "golden_compared", "GEMM in BLK-mac-array has no Op implementation row")
+
+
+def test_golden_compared_reads_the_target_of_an_op_row(snap):
+    """Target covers the judged target as in the Module table: `both` counts for either die."""
+    fpga = production(snap)
+    passed, detail = run(fpga, "golden_compared")
+    assert passed and detail.startswith("no Numerics op is Implemented for target production; 2 ")
+    op_both = edit(fpga, RTL, GEMM_OP, op_row("GEMM", "BLK-mac-array", "both", "Implemented"))
+    fails(
+        op_both,
+        "golden_compared",
+        "GEMM is Implemented for target production in BLK-mac-array, which has no Implemented "
+        "module of that target in the Module table",
+    )
+    module = "| BLK-mac-array | pilot | Implemented |"
+    both = edit(op_both, RTL, module, module.replace("pilot", "both"))
+    fails(both, "golden_compared", "GEMM: model/vectors/gemm_w4a8.jsonl is not named by a test")
 
 
 def test_golden_compared_reads_the_manifest(snap):
@@ -965,7 +1361,7 @@ def test_golden_compared_reads_the_manifest(snap):
     )
 
 
-def test_golden_compared_without_executed_ops(snap):
+def test_an_implemented_op_needs_an_implemented_module_of_the_judged_target(snap):
     deferred = snap
     for module in ("mac_array", "softmax_unit"):
         deferred = edit(
@@ -986,7 +1382,17 @@ def test_golden_compared_without_executed_ops(snap):
         "| BLK-softmax | pilot | Implemented |",
         "| BLK-softmax | production | Implemented |",
     )
-    assert run(deferred, "golden_compared") == (True, "no judged block executes a Numerics op")
+    fails(
+        deferred,
+        "golden_compared",
+        "GEMM is Implemented for target pilot in BLK-mac-array, which has no Implemented module "
+        "of that target in the Module table",
+        "softmax is Implemented for target pilot in BLK-softmax",
+    )
+    for row in (GEMM_OP, SOFTMAX_OP):
+        deferred = edit(deferred, RTL, row, row.replace("| pilot |", "| production |"))
+    passed, detail = run(deferred, "golden_compared")
+    assert passed and detail.startswith("no Numerics op is Implemented for target pilot; 2 ")
 
 
 # ---------------------------------------------------------------- dft_implemented

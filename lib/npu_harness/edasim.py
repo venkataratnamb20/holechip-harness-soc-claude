@@ -61,6 +61,23 @@ _VECTOR = re.compile(r"model/vectors/[A-Za-z0-9_.\-/]+")
 _MAJOR = re.compile(r"^\s*v?(\d+)")
 #: A character that may not go unquoted through make and the shell in a test filter.
 _UNSAFE = re.compile(r"[^A-Za-z0-9_]")
+#: A ``--set`` value: a make variable name and a value on one line.
+_VARIABLE = re.compile(r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)=[^\r\n]*")
+#: Make variables ``npu-eda sim`` sets itself, and the option that sets each.
+RESERVED: Mapping[str, str] = {
+    "SIM": "--simulator",
+    "SIM_BUILD": "",
+    "COCOTB_RESULTS_FILE": "",
+    "COCOTB_RANDOM_SEED": "--seed",
+    "RANDOM_SEED": "--seed",
+    "COCOTB_TEST_FILTER": "--test",
+    "TESTCASE": "--test",
+}
+#: cocotb's log line for one test's verdict.
+_VERDICT = re.compile(r"cocotb\.regression\s+(?P<name>\S+) (?P<status>passed|failed)\s*$", re.M)
+#: A line that says why a test or the simulator failed.
+_REASON = re.compile(r"\b[A-Z][A-Za-z]*Error: |Segmentation fault|core dumped|Aborted")
+_CRASH = re.compile(r"Segmentation fault|core dumped|Aborted")
 
 
 class SimError(ValueError):
@@ -148,7 +165,7 @@ def sim_results(
 
     Args:
         tests: The parsed tests of every folder.
-        vectors: The vector files the tests read.
+        vectors: The vector files the test files name (:func:`vector_refs`).
         simulator: ``icarus`` or ``verilator``.
 
     Returns:
@@ -272,14 +289,84 @@ def sim_env(
     return env
 
 
+def variable_problem(text: str) -> str | None:
+    """Explain why a ``--set`` value cannot be passed to make.
+
+    Args:
+        text: ``NAME=VALUE``.
+
+    Returns:
+        None for a make variable ``npu-eda sim`` may set; otherwise why not: a
+        malformed entry, a variable the command sets itself, or ``GATES``.
+    """
+    match = _VARIABLE.fullmatch(text)
+    if match is None:
+        return f"'{text}' must be NAME=VALUE (a make variable; the value on one line)"
+    name = match["name"]
+    if name in RESERVED:
+        option = f" (use {RESERVED[name]})" if RESERVED[name] else ""
+        return f"{name} is set by npu-eda{option}"
+    if name == "GATES":
+        return (
+            "GATES is not allowed: a sim run is evidence for the RTL of the target; the "
+            "gate-level test runs in the Tiny Tapeout CI"
+        )
+    return None
+
+
+def failure_report(output: str, lines: int = 12) -> list[str]:
+    """Say what a simulation printed before it stopped without ``results.xml``.
+
+    cocotb logs every test's verdict and its failure message before the
+    simulator exits. When the simulator then crashes, cocotb's makefile
+    deletes ``results.xml`` and the tail of the output is the crash, so the
+    verdicts and the first-divergence message are picked out of the log.
+
+    Args:
+        output: Everything ``make`` printed.
+        lines: How many last lines to quote.
+
+    Returns:
+        Messages, most telling first: the tests reported and their verdicts,
+        each exception or crash line once, a hint when the simulator crashed
+        at exit, and the last lines of the output. Empty for no output.
+    """
+    verdicts = [(m["name"], m["status"]) for m in _VERDICT.finditer(output)]
+    report = []
+    if verdicts:
+        passed = sum(status == "passed" for _, status in verdicts)
+        named = ", ".join(f"{name} {status}" for name, status in verdicts)
+        report.append(
+            f"the simulator stopped after reporting {len(verdicts)} tests ({passed} passed, "
+            f"{len(verdicts) - passed} failed): {named}"
+        )
+    reasons = [line.strip() for line in output.splitlines() if _REASON.search(line)]
+    report += list(dict.fromkeys(reasons))[:8]
+    if verdicts and _CRASH.search(output):
+        report.append(
+            "the simulator crashed at exit: with Icarus and cocotb 2.1 this happens when the "
+            "last test ends with a pin write still pending; end every test on an awaited "
+            "trigger (the `bench_test` wrapper of the cocotb-testbench skill)"
+        )
+    tail = et.excerpt(output, lines, tail=True)
+    return [*report, f"last lines of the output:\n{tail}"] if tail else report
+
+
 def _run_dir(
-    root: Path, sim_dir: str, make: str, simulator: str, env: Mapping[str, str], timeout: float
+    root: Path,
+    sim_dir: str,
+    make: str,
+    simulator: str,
+    env: Mapping[str, str],
+    timeout: float,
+    variables: Sequence[str] = (),
 ) -> tuple[list[dict[str, Any]] | None, list[str]]:
     """Run ``make`` in one folder; return its tests (None on failure) and messages."""
     with tempfile.TemporaryDirectory(prefix="npu-eda-sim-") as scratch:
         results = Path(scratch) / "results.xml"
         argv = [
             make,
+            *variables,
             f"SIM={simulator}",
             f"SIM_BUILD={Path(scratch) / 'sim_build'}",
             f"COCOTB_RESULTS_FILE={results}",
@@ -290,8 +377,8 @@ def _run_dir(
         if done.timed_out:
             return None, [f"{sim_dir}: make timed out after {timeout:g} s"]
         if not results.is_file():
-            detail = et.excerpt(done.output, 12, tail=True)
-            return None, [f"{sim_dir}: make exited {done.code} without results.xml", detail]
+            headline = f"{sim_dir}: make exited {done.code} without results.xml"
+            return None, [headline, *failure_report(done.output)]
         try:
             return parse_results(results.read_text(encoding="utf-8"), root, sim_dir), []
         except SimError as exc:
@@ -321,6 +408,7 @@ def run_sim(
     test: str | None = None,
     dirs: Sequence[str] | None = None,
     timeout: float = TIMEOUT,
+    variables: Sequence[str] = (),
 ) -> et.Outcome:
     """Run the cocotb tests of a target.
 
@@ -333,17 +421,23 @@ def run_sim(
         test: Run only this test (function name or ``file::function``).
         dirs: Folders to run instead of the target's ``sim_dirs``.
         timeout: Seconds each folder may run.
+        variables: Make variables as ``NAME=VALUE`` (``--set``), passed to
+            every folder's ``make`` and recorded in the params as ``set``.
 
     Returns:
         The outcome of a ``sim`` run.
 
     Raises:
-        SimError: For an unknown simulator or a folder that does not exist.
+        SimError: For an unknown simulator, a folder that does not exist or a
+            make variable the command may not set (:func:`variable_problem`).
         MissingTool: When make, cocotb or the simulator is missing.
         ConfigError: When a source pattern matches nothing.
     """
     if simulator not in SIMULATORS:
         raise SimError("simulator must be icarus or verilator")
+    problems = [problem for item in variables if (problem := variable_problem(item))]
+    if problems:
+        raise SimError("--set: " + "; ".join(problems))
     folders = _folders(root, target, dirs)
     programs = SIMULATORS[simulator]
     exe = box.require(programs[0])
@@ -358,7 +452,8 @@ def run_sim(
     messages: list[str] = []
     broken = False
     for folder in folders:
-        found, notes = _run_dir(root, folder, box.require("make"), simulator, env, timeout)
+        make = box.require("make")
+        found, notes = _run_dir(root, folder, make, simulator, env, timeout, variables)
         messages += [note for note in notes if note]
         broken = broken or found is None
         tests += found or []
@@ -380,6 +475,7 @@ def run_sim(
         "seed": seed,
         "test": test,
         "dirs": list(folders),
+        "set": list(variables),
     }
     includes = ec.included_files(root, target, sources)
     inputs = tuple(dict.fromkeys((ec.CONFIG_PATH, *sources, *includes, *files, *vectors)))

@@ -66,10 +66,12 @@ Example:
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import re
 import sys
+import tomllib
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -93,6 +95,8 @@ DEFAULT_PATH = "docs/architecture-and-plan/micro-architecture/register-map.md"
 DEFAULT_OUT = "rtl/regs"
 DEFAULT_SV_OUT = "rtl/regs/gen"
 DEFAULT_MICROARCH = "docs/architecture-and-plan/micro-architecture/microarch-spec.md"
+#: The EDA targets of the project; a written ``.sv`` file must be a source of one.
+EDA_CONFIG = "eda/config.toml"
 SCRIPT_NAME = "skills/register-map/scripts/regmap.py"
 #: Control table of a versioned document (phase1-contract, layout 2).
 CONTROL_HEADER: tuple[str, ...] = ("Document", "Version", "Status", "Date", "Owner")
@@ -994,8 +998,89 @@ def render_text(report: Report, path: str) -> str:
     return "\n".join(lines)
 
 
+def glob_match(pattern: str, path: str) -> bool:
+    """Tell whether a ``sources`` glob of ``eda/config.toml`` matches a path.
+
+    The harness rule (phase3-contract §5.2): ``*`` and ``?`` stay inside one
+    path segment, and ``**`` as a whole segment crosses folders.
+
+    Args:
+        pattern: The glob, project-relative.
+        path: The file, project-relative.
+
+    Returns:
+        True when the whole path matches.
+    """
+    want, have = pattern.split("/"), path.split("/")
+    rest = "/".join(want[1:])
+    if want[0] == "**":
+        return not rest or any(glob_match(rest, "/".join(have[n:])) for n in range(len(have)))
+    if not fnmatch.fnmatchcase(have[0], want[0]):
+        return False
+    if len(want) == 1 or len(have) == 1:
+        return len(want) == len(have)
+    return glob_match(rest, "/".join(have[1:]))
+
+
+def unlisted_sources(config: str | None, files: Sequence[str]) -> list[str]:
+    """Return the files no target of ``eda/config.toml`` lists in its ``sources``.
+
+    Args:
+        config: The text of ``eda/config.toml``, or None when there is none.
+        files: Project-relative files.
+
+    Returns:
+        The files no ``sources`` glob matches, in order; every file when the
+        configuration is missing or is not valid TOML.
+    """
+    try:
+        data = tomllib.loads(config or "")
+    except tomllib.TOMLDecodeError:
+        data = {}
+    targets = data.get("target")
+    patterns = [
+        glob
+        for target in (targets if isinstance(targets, list) else [])
+        if isinstance(target, dict) and isinstance(target.get("sources"), list)
+        for glob in target["sources"]
+        if isinstance(glob, str)
+    ]
+    return [file for file in files if not any(glob_match(pattern, file) for pattern in patterns)]
+
+
+def sources_notes(config: str | None, written: Sequence[str], out: str) -> list[str]:
+    """Say which written register blocks no EDA target would read.
+
+    ``npu-eda tt init`` lists ``pilot/tt/src/*.v`` as the pilot target's
+    sources; the generated blocks are ``.sv`` files, so they need their own
+    glob before ``npu-eda`` lints or synthesizes them.
+
+    Args:
+        config: The text of ``eda/config.toml``, or None.
+        written: The ``.sv`` files written, project-relative.
+        out: The output folder, project-relative.
+
+    Returns:
+        One note naming the files and the glob to add, or nothing.
+    """
+    missing = unlisted_sources(config, written)
+    if not missing:
+        return []
+    one = len(missing) == 1
+    return [
+        f"Note: {', '.join(missing)} {'is' if one else 'are'} not matched by the `sources` of "
+        f'any target in {EDA_CONFIG}: add "{out}/*.sv" to the target that builds '
+        f"{'it' if one else 'them'}, or `npu-eda lint` reports `not-in-sources` and synthesis "
+        f"cannot find the module{'' if one else 's'}."
+    ]
+
+
 def report_to_dict(
-    report: Report, path: str, written: Sequence[str], compared: Sequence[str] = ()
+    report: Report,
+    path: str,
+    written: Sequence[str],
+    compared: Sequence[str] = (),
+    notes: Sequence[str] = (),
 ) -> dict[str, object]:
     """Return the JSON form of a report.
 
@@ -1004,9 +1089,10 @@ def report_to_dict(
         path: Document path.
         written: Project-relative paths of the files written.
         compared: Paths of the existing ``.rdl`` files compared by ``--check``.
+        notes: What the author still has to do (:func:`sources_notes`).
 
     Returns:
-        ``{"path", "ok", "registers", "findings", "written", "compared"}``.
+        ``{"path", "ok", "registers", "findings", "written", "compared", "notes"}``.
     """
     return {
         "path": path,
@@ -1018,6 +1104,7 @@ def report_to_dict(
         ],
         "written": list(written),
         "compared": list(compared),
+        "notes": list(notes),
     }
 
 
@@ -1130,15 +1217,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         compared = [f"{out}/{name}" for name in existing]
         drift = drift_findings(expected, existing, out, rule)
         report = Report(report.registers, report.findings + drift)
+    notes: list[str] = []
+    if written and args.emit_sv:
+        notes = sources_notes(_read_optional(_resolve(args.project_dir, EDA_CONFIG)), written, out)
     if args.json:
-        print(json.dumps(report_to_dict(report, shown, written, compared), indent=2))
+        print(json.dumps(report_to_dict(report, shown, written, compared, notes), indent=2))
     else:
         lines = [*(f"Wrote {path}" for path in written), render_text(report, shown)]
         if compared:
             lines.append(
                 f"Compared {_plural(len(compared), 'file')} in {out} with the register map."
             )
-        print("\n".join(lines))
+        print("\n".join([*lines, *notes]))
     return 1 if report.errors else 0
 
 

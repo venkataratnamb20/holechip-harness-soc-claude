@@ -35,7 +35,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from npu_harness import citations, runs
+from npu_harness import citations, layout, runs
 from npu_harness import edaconfig as ec
 from npu_harness import edadft as dft
 from npu_harness import edalint as el
@@ -54,7 +54,7 @@ from npu_harness.cli_common import (
     relative_path,
     warn,
 )
-from npu_harness.tables import render_table
+from npu_harness.tables import find_tables, render_table, row_records
 
 #: Folders whose Markdown documents cite EDA runs (contract §2).
 DOC_DIRS: tuple[str, ...] = ("docs/design", "docs/verification")
@@ -106,6 +106,25 @@ def tool_arg(text: str) -> str:
     raise argparse.ArgumentTypeError(f"invalid tool name '{text}': letters, digits, . _ + -")
 
 
+def variable_arg(text: str) -> str:
+    """Parse a ``--set`` value of ``npu-eda sim``.
+
+    Args:
+        text: ``NAME=VALUE``.
+
+    Returns:
+        The text.
+
+    Raises:
+        argparse.ArgumentTypeError: When make may not get it
+            (:func:`npu_harness.edasim.variable_problem`).
+    """
+    problem = es.variable_problem(text)
+    if problem:
+        raise argparse.ArgumentTypeError(problem)
+    return text
+
+
 def percent_arg(text: str) -> float:
     """Validate a percentage in [0, 100).
 
@@ -155,6 +174,14 @@ def build_parser() -> argparse.ArgumentParser:
     sim.add_argument("--test", help="run one test (function or file::function)")
     sim.add_argument("--seed", type=int, help="random seed")
     sim.add_argument("--simulator", choices=tuple(es.SIMULATORS), default="icarus")
+    sim.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        type=variable_arg,
+        metavar="NAME=VALUE",
+        help="make variable for every folder, such as WAVES=1 (repeat); recorded in the run",
+    )
     _record_options(sim)
     synth = sub.add_parser("synth", help="quick synthesis, area and tile fit")
     synth.add_argument("--liberty", help="liberty file (project-relative)")
@@ -340,6 +367,7 @@ def cmd_sim(args: argparse.Namespace, io: Io) -> int:
         seed=args.seed,
         test=args.test,
         dirs=dirs or None,
+        variables=tuple(args.set),
     )
     return _report(args, io, root, outcome)
 
@@ -438,14 +466,33 @@ def tt_workflows(args: argparse.Namespace, io: Io, root: Path) -> int:
 
 
 def tt_pinout(args: argparse.Namespace, io: Io, root: Path) -> int:
-    """Print the Pin table ``info.yaml``'s pinout implies."""
+    """Print the Pin table skeleton ``info.yaml``'s pinout implies.
+
+    The Port and Block of a pin come from the Port table of microarch-spec.md
+    where an external port matches the pinout text; the pins no port matches
+    are named on standard error.
+    """
     path = root / tt.INFO_YAML
     if not path.is_file():
         warn(io, f"npu-eda tt pinout: {tt.INFO_YAML} is missing; run npu-eda tt init")
         return 1
     data = ty.load(path.read_text(encoding="utf-8"))
     pinout = data.get("pinout") if isinstance(data, dict) else None
-    io.stdout.write(tt.pinout_table(pinout if isinstance(pinout, dict) else {}))
+    spec = root / layout.for_project(root).path("microarch_spec")
+    text = spec.read_text(encoding="utf-8", errors="replace") if spec.is_file() else ""
+    tables = find_tables(text, layout.HEADERS["port"])
+    ports = [row for table in tables for row in row_records(table)]
+    rows = tt.pinout_rows(pinout if isinstance(pinout, dict) else {}, ports)
+    io.stdout.write(render_table(tt.PIN_HEADER, rows))
+    unmatched = [row[0] for row in rows if row[1] == tt.NO_PORT]
+    if unmatched:
+        warn(
+            io,
+            "npu-eda tt pinout: no external port of the Port table matches the pinout text of "
+            f"{', '.join(unmatched)}: its Port is `{tt.NO_PORT}`, which the Pin table rules "
+            "refuse; name a port of the Port table (Peer `external`) or ask for an ECO that "
+            "adds one. clk, rst_n and ena are fixed Tiny Tapeout pins and need no Port-table row.",
+        )
     return 0
 
 
@@ -564,7 +611,17 @@ def render(record: runs.RunRecord) -> str:
             "fill_pct",
             "fits",
         )
-        return head + "".join(f"- {key}: {r[key]}\n" for key in keys)
+        modules = r.get("modules") or []
+        table = (
+            "Modules, each with the instances below it:\n"
+            + render_table(
+                ("Module", "Cells", "Area (µm²)"),
+                ((str(m["module"]), str(m["cells"]), f"{m['area_um2']:g}") for m in modules),
+            )
+            if modules
+            else ""
+        )
+        return head + "".join(f"- {key}: {r[key]}\n" for key in keys) + table
     files = "".join(f"- {path}\n" for path in r.get("files", {}))
     note = f"{r['note']}\n" if r.get("note") else ""
     return f"Imported from {r.get('tool', record.engine)}:\n{files}{note}"

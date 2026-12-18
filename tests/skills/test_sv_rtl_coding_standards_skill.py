@@ -36,13 +36,14 @@ SPEC = chk.SkillSpec(
         "https://tinytapeout.com/",
     ),
     output=OUT,
-    tables=("module", "ip", "signoff"),
+    tables=("module", "ip", "op_impl", "signoff"),
     template="rtl-design.md",
     owner="rtl-designer",
     files=("templates/mac_lane.v", "references/language-subset.md"),
 )
 MODULES = chk.filled_rows(SPEC.template_text, "module")
 IPS = chk.filled_rows(SPEC.template_text, "ip")
+OPS = chk.filled_rows(SPEC.template_text, "op_impl")
 SIGNOFF = chk.filled_rows(SPEC.template_text, "signoff")
 
 
@@ -56,17 +57,52 @@ def test_module_rows_follow_the_contract():
     assert len(names) == len(set(names))
     for row in MODULES:
         assert re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", row["Module"]), row
-        assert re.fullmatch(r"(rtl|pilot/tt/src)/[\w./-]+\.s?v", row["File"]), row
+        no_file = row["Status"] == "Deferred" and row["File"] == "—"
+        assert no_file or re.fullmatch(r"(rtl|pilot/tt/src)/[\w./-]+\.s?v", row["File"]), row
         assert row["Target"] in ("pilot", "production", "both"), row
         assert row["Status"] in ("Implemented", "Deferred"), row
         if row["Status"] == "Deferred":
             assert row["Note"].strip() not in ("", "—"), row
 
 
+def test_the_template_shows_a_deferred_production_block_without_a_file():
+    """Finding P-06: a production-only block is listed, with File `—` and its reason."""
+    deferred = [row for row in MODULES if row["Status"] == "Deferred"]
+    assert [(row["File"], row["Target"]) for row in deferred] == [("—", "production")]
+    template = SPEC.template_text
+    assert "Every block of the architecture's Block table needs at least one row" in template
+    skill = SPEC.skill_text
+    assert "`—` only in a `Deferred` row" in skill
+    assert "Every block of the Block table has at least one row" in skill
+
+
+def test_the_template_declares_which_numerics_ops_the_judged_target_implements():
+    """A block shared with the production die: its ops are Implemented or Deferred, one by one."""
+    assert "### 2.1 Operations" in SPEC.template_text, "a subsection: no section is renumbered"
+    built = {row["Block"] for row in MODULES if row["Status"] == "Implemented"}
+    pairs = [(row["Op"], row["Block"]) for row in OPS]
+    assert len(pairs) == len(set(pairs)) >= 3
+    for row in OPS:
+        assert row["Target"] in ("pilot", "production", "both"), row
+        assert row["Status"] in ("Implemented", "Deferred"), row
+        assert row["Block"] in built, row
+        if row["Status"] == "Deferred":
+            assert row["Note"].strip() not in ("", "—"), row
+    statuses = {(row["Block"], row["Status"]) for row in OPS}
+    shared = [block for block, status in statuses if status == "Deferred"]
+    assert shared and all((block, "Implemented") in statuses for block in shared), (
+        "the example shows one block with an op the pilot implements and one it defers"
+    )
+    skill = SPEC.skill_text
+    assert "`golden_compared`" in skill and "Op implementation table" in skill
+    assert "exactly one row" in skill and "G5-H16" in skill
+
+
 def test_one_module_per_file_named_after_it():
     """Verilator -Wall flags DECLFILENAME when a file is not named after its module."""
     for row in MODULES:
-        assert Path(row["File"]).stem == row["Module"], row
+        if row["File"] != "—":
+            assert Path(row["File"]).stem == row["Module"], row
 
 
 def test_every_block_of_the_s5_example_has_an_implemented_module():
