@@ -79,6 +79,7 @@ Main stage 3, design (S6–S8, gate G5): RTL and IP integration, the start of ve
     - When `make` ends without `results.xml`, the run reports what the simulator printed before it stopped: each test's verdict, the exception and crash lines (the first-divergence message among them) and the last lines of the output, where it kept only the tail.
     - With cocotb 2.1 and Icarus Verilog 14 the simulator crashes at exit when the last test of a run ends with a pin write still pending, and the makefile deletes `results.xml`. The cocotb-testbench template's own golden test did so whenever it ran alone (`--test`), passing or failing. Its tests are now declared through `bench_test`, which awaits a time step after the test body, and the skill says exactly when the crash happens.
     - The block-bench template Makefile has `WAVES ?= 0`, and the skill shows how to keep the tile bench's dump off by default in the project's own `tb.v` (the vendored template is unchanged).
+  - **`npu-trace evidence` false positives (P-16).** A cross-reference is no longer counted as an untagged number: `section 3`, `§4.2`, `step 5`, `row 12`, `line 340`, `Table 2`, `Figure 7`, and plural lists and ranges of them. Only the number directly after the word is exempt ("section 3 lists 14 blocks" still states 14). An operand value such as `lane count 0` is written as inline code, which was never counted; formulas in prose are unchanged. The same rule serves the subagent report hook and `evals/score_quality.py`, which use this lint.
 
 ## 0.6.0 — 2026-12-17
 
