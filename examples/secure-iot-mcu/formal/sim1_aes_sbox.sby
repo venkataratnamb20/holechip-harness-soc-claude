@@ -1,0 +1,34 @@
+# formal/sim1_aes_sbox.sby: SymbiYosys job for the pilot AES core's S-box and MixColumns
+# (sim1_aes_sbox, sim1_aes_mixcol; BLK-pilot-aes, VP-043).
+# Run from formal/:  sby -f sim1_aes_sbox.sby          (all tasks)
+#                    sby -f sim1_aes_sbox.sby prove    (one task)
+# Each task writes formal/sim1_aes_sbox_<task>/ with a status file and, on failure, a trace.
+# Test-table row: | TEST-012 | formal/sim1_aes_sbox.sby | VP-043 | BLK-pilot-aes | formal | Pass |
+
+[tasks]
+bmc
+prove
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 2
+prove: mode prove
+cover: mode cover
+cover: depth 2
+
+[engines]
+bmc: smtbmc
+prove: abc pdr
+cover: smtbmc
+
+[script]
+read -formal sim1_aes_sbox.v
+read -formal sim1_aes_mixcol.v
+read -formal sim1_aes_sbox_formal.sv
+prep -top sim1_aes_sbox_formal
+
+[files]
+../pilot/tt/src/sim1_aes_sbox.v
+../pilot/tt/src/sim1_aes_mixcol.v
+sim1_aes_sbox_formal.sv

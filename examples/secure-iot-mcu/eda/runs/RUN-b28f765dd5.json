@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "RUN-b28f765dd5",
+  "kind": "synth",
+  "engine": "npu-eda",
+  "engine_version": "1",
+  "created": "2026-12-18T00:17:18Z",
+  "inputs": {
+    "eda/config.toml": "021846fbf50a08d12c34ca0c08ba07bc5f21d684513486f05873258dd571abf8",
+    "pilot/tt/src/pilot_hostif_regs.sv": "d2201ecd3ac71f50c7349b1f957f44d7233f1c39256e7769f64ae6413d1e4414",
+    "pilot/tt/src/sim1_aes.v": "a2e17fde00c0cb448b6dc103f4a8dbcd76b740e449fbee66bfb98c11373c5ea5",
+    "pilot/tt/src/sim1_aes_mixcol.v": "014255092d9385325d67def9d8a939674171f5110105696de00c382cbaa68ea8",
+    "pilot/tt/src/sim1_aes_sbox.v": "4749d5255c00235e932f33428894efd56c11b9fe70efe899f41c5efadf63de1e",
+    "pilot/tt/src/sim1_hostif.v": "ac31d6e954e0ebd7f13e0b0314d7cb2cbcd682b9cd5c309371d1c94455ef20f1",
+    "pilot/tt/src/sim1_mac.v": "6c6ee39fb97f894185eedafba4923c2b2b789a02046f8ef35cd376e3528a9425",
+    "pilot/tt/src/sim1_mac_buf.v": "d4790b82b3e38cc0ab90ff4ff40545da991d801ec607abbf2ced58f4c6ceb5a7",
+    "pilot/tt/src/sim1_mac_lanes.v": "6e8c1b042ec86aef33d1f237b9e3902cd56411f481816324e7c53cd1ec71d522",
+    "pilot/tt/src/sim1_mac_rq.v": "a5ab81a1e38ab5fc458891f2cf3dfe292690d1d54d98e14aab3ef3c5a30e9941",
+    "pilot/tt/src/sim1_reset_sync.v": "fd57ae2a93eea283e689cf768586e2628735593325d428880b764c880c1789eb",
+    "pilot/tt/src/tt_um_secure_iot_mcu.v": "8f5a653f9ac4f0d143804f4631c0cccc8456c853cb041b8a733580445305ed40",
+    "pilot/tt/info.yaml": "7d3b8025562352f31614387470165923375b5dca017fe583cde0c8dc88929c68"
+  },
+  "params": {
+    "target": "pilot",
+    "tool": "yosys",
+    "tool_version": "Yosys 0.72+25 (git sha1 6655329b6, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "top": "tt_um_secure_iot_mcu",
+    "language": "systemverilog",
+    "defines": [],
+    "include_dirs": [
+      "pilot/tt/src"
+    ],
+    "pdk": "sky130A",
+    "liberty": null,
+    "macros": [],
+    "tile_area_headroom_pct": 40.0
+  },
+  "ok": true,
+  "results": {
+    "top": "tt_um_secure_iot_mcu",
+    "cells": {
+      "$_ANDNOT_": 147,
+      "$_AND_": 555,
+      "$_DFFE_PN0P_": 59,
+      "$_DFFE_PN1P_": 1,
+      "$_DFFE_PP_": 693,
+      "$_DFF_PN0_": 27,
+      "$_DFF_PN1_": 2,
+      "$_MUX_": 281,
+      "$_NAND_": 490,
+      "$_NOR_": 96,
+      "$_NOT_": 79,
+      "$_ORNOT_": 61,
+      "$_OR_": 250,
+      "$_SDFFCE_PP0P_": 34,
+      "$_XNOR_": 233,
+      "$_XOR_": 327
+    },
+    "total_cells": 3335,
+    "flops": 816,
+    "latches": 0,
+    "blackboxes": [],
+    "area_um2": 42758.5088,
+    "area_method": "estimate",
+    "tile_area_um2": 75602.5088,
+    "fill_pct": 56.557,
+    "fits": true
+  }
+}

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import re
+import subprocess
 from xml.sax.saxutils import escape, quoteattr
 
 import pytest
@@ -100,8 +103,27 @@ def test_vector_references_are_literal_paths():
 
 
 def test_test_filter_matches_the_function_after_the_module():
-    assert es.test_filter("test_project") == r"(^|\.)test_project$"
-    assert es.test_filter("pilot/tt/test/test.py::test_a.b") == r"(^|\.)test_a\.b$"
+    assert es.test_filter("test_project") == "[.]test_project$"
+    assert es.test_filter("pilot/tt/test/test.py::test_a.b") == "[.]test_a.b$"
+    value = es.test_filter("pilot/tt/test/test.py::test_reset_state")
+    assert re.search(value, "test.test_reset_state")
+    assert not re.search(value, "test.test_reset_state_twice")
+    assert not re.search(value, "test.xtest_reset_state")
+
+
+def test_test_filter_survives_make_and_an_unquoted_shell_command_line(tmp_path):
+    """The makefiles of cocotb put the filter on the simulator's command line unquoted."""
+    value = es.test_filter("pilot/tt/test/test.py::test_reset_state")
+    (tmp_path / "Makefile").write_text("all:\n\t@F=$(COCOTB_TEST_FILTER) MARK=1 env\n")
+    done = subprocess.run(
+        ["make", "-C", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "COCOTB_TEST_FILTER": value},
+    )
+    lines = done.stdout.splitlines()
+    assert f"F={value}" in lines and "MARK=1" in lines
 
 
 def test_sim_files_skip_build_output(tmp_path):
@@ -179,7 +201,7 @@ def test_run_sim_runs_make_and_records_everything(tmp_path, monkeypatch):
     assert call["cwd"] == str(root / "pilot/tt/test")
     assert call["args"]["SIM"] == "icarus" and call["args"]["SIM_BUILD"].endswith("sim_build")
     assert call["env"]["COCOTB_RANDOM_SEED"] == "7" and call["env"]["RANDOM_SEED"] is None
-    assert call["env"]["COCOTB_TEST_FILTER"] == r"(^|\.)test_project$"
+    assert call["env"]["COCOTB_TEST_FILTER"] == "[.]test_project$"
     assert call["env"]["PYTHONDONTWRITEBYTECODE"] == "1" and call["env"]["GATES"] is None
     assert not outcome.ok and outcome.kind == "sim"
     assert outcome.results["failed"] == 1

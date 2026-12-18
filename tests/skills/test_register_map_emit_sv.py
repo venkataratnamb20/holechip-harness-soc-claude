@@ -153,6 +153,53 @@ def test_emit_sv_into_the_tile_source_folder_leaves_hand_written_files(tmp_path,
     assert "pilot/tt/src/glue.sv" in data["compared"] and data["ok"]
 
 
+def test_block_option_emits_and_checks_only_the_named_blocks(tmp_path, capsys):
+    """A tile builds only its own blocks: --block keeps the other blocks' files out of src/."""
+    write(tmp_path, "rm.md", ALL)
+    base = ["rm.md", "--project-dir", str(tmp_path), "--emit-sv", "--out", "pilot/tt/src"]
+    assert rm.main([*base, "--block", "BLK-mac-array"]) == 0
+    assert "Wrote pilot/tt/src/mac_array_regs.sv" in capsys.readouterr().out
+    assert sorted(path.name for path in (tmp_path / "pilot/tt/src").iterdir()) == [
+        "mac_array_regs.sv"
+    ]
+    assert rm.main([*base, "--block", "BLK-mac-array", "--check"]) == 0
+    capsys.readouterr()
+    # Without the option the check still expects every block of the table.
+    assert rm.main([*base, "--check", "--json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [f["rule"] for f in findings] == ["sv-drift"] and "ctrl_regs.sv" in findings[0][
+        "message"
+    ]
+    # Both blocks, one option each; a generated file of a block left out is an orphan.
+    assert rm.main([*base, "--block", "BLK-mac-array", "--block", "BLK-ctrl"]) == 0
+    capsys.readouterr()
+    assert rm.main([*base, "--block", "BLK-ctrl", "--check", "--json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [f["rule"] for f in findings] == ["sv-drift"]
+    assert "mac_array_regs.sv" in findings[0]["message"]
+
+
+def test_block_option_refuses_an_unknown_block_and_the_rdl_mode(tmp_path, capsys):
+    write(tmp_path, "rm.md", ALL)
+    base = ["rm.md", "--project-dir", str(tmp_path)]
+    assert rm.main([*base, "--emit-sv", "--block", "BLK-none"]) == 2
+    assert "BLK-none" in capsys.readouterr().err
+    assert not (tmp_path / "rtl").exists()
+    assert rm.main([*base, "--block", "BLK-ctrl"]) == 2
+    assert "--emit-sv" in capsys.readouterr().err
+    assert not (tmp_path / "rtl").exists()
+
+
+def test_the_g5_check_finds_every_register_in_the_generated_files():
+    """G5 registers_implemented reads the files this script writes: the two must agree."""
+    from npu_harness import designchecks
+
+    report = rm.analyse(ALL)
+    files = rm.render_all_sv(report, "rm.md", "1.2", PORTS)
+    names = set().union(*(designchecks.register_names(text) for text in files.values()))
+    assert {reg.name.lower() for reg in report.registers} <= names
+
+
 _ACCESS = st.sampled_from(rm.ACCESS)
 
 
